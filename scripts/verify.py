@@ -20,6 +20,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert read('blockstates/'+name)['variants']['']['model'] == ns+':block/'+name
         item = read('models/item/'+name)
         assert item['parent'] == 'minecraft:builtin/entity'
+        assert item['gui_light'] == 'front', name
         assert 'head' in item['display']
         model = read('models/block/'+name)
         for tex in model['textures'].values():

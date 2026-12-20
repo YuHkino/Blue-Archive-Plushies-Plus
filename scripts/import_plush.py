@@ -25,7 +25,8 @@ with zipfile.ZipFile(archive) as pack:
         # Preserve each character's original hand and head transforms.
         display.setdefault('fixed', {'rotation':[0,180,0],'translation':[0,1.5,0]})
         save(assets/'models/block'/(name+'.json'),dict(textures=model['textures'],elements=model['elements'],render_type='minecraft:cutout'))
-        save(assets/'models/item'/(name+'.json'),dict(parent='minecraft:builtin/entity',display=display,textures={'particle':model['textures']['particle']}))
+        save(assets/'models/item'/(name+'.json'),dict(parent='minecraft:builtin/entity',
+             gui_light='front', display=display, textures={'particle':model['textures']['particle']}))
         save(assets/'blockstates'/(name+'.json'),{'variants':{'':{'model':ns+':block/'+name}}})
         print(name,len(model['elements']))
 
