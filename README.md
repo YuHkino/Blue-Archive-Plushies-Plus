@@ -2,9 +2,9 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks, and respond to an empty-hand hold with a speaking squash. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha.1-dev.7 测试版
+## 0.3.0-alpha.1-dev.8 测试版
 
-基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音，dev.6 修正优香 Motors 与冰冻小雪的模型渲染，dev.7 改用标准方块半透明层以兼容光影；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.7/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.7-local-ja.jar`。
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音，dev.6 修正优香 Motors 与冰冻小雪的模型渲染，dev.7 改用标准方块半透明层，dev.8 绕过 Iris 对方块实体缓冲的透明通道重定向以兼容 Photon 光影；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.8/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.8-local-ja.jar`。
 
 ### 充能与守护
 
@@ -36,10 +36,10 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 | 水下呼吸 `water_breathing` | `saori` | 防毒面具与生存 |
 | 缓降 `slow_falling` | `hiyori` | 轻柔、谨慎 |
 
-### 模型显示修正（dev.6–dev.7）
+### 模型显示修正（dev.6–dev.8）
 
 - 优香 Motors：帽子上的 `HAYASE` 字母原先贴在一个零厚度元素的北面，背面却映射着同深度的不透明布面。现在只保留朝外的字母面，并把它略微移到帽体表面之前，避免字母被背面或帽体重叠覆盖而闪烁。
-- 冰冻小雪：冰层外罩使用半透明冰纹贴图，现已改用半透明渲染层，不再是全不透明或直接镂空；六片透明外罩也略微移到实心冰块外侧，避免共面深度冲突，让冰霜花纹和内部娃娃正常显示。dev.7 将半透明冰层从实体渲染通道改为原版世界方块的半透明通道，并把六片外罩整理成朝外的单面，兼容使用延迟管线的光影。
+- 冰冻小雪：冰层外罩使用半透明冰纹贴图，现已改用半透明渲染层，不再是全不透明或直接镂空；六片透明外罩也略微移到实心冰块外侧，避免共面深度冲突，让冰霜花纹和内部娃娃正常显示。dev.7 将半透明冰层从实体渲染通道改为原版世界方块的半透明通道，并把六片外罩整理成朝外的单面。dev.8 发现 Iris 会把方块实体渲染器里申请的任意层重新标记成方块实体通道，于是 Photon 等光影仍把冰层当不透明方块绘制；现在只对已放置的冰冻小雪绕过这层包装，使用原始缓冲请求方块半透明层，手持和其他娃娃的路径不变。
 - 两款模型的贴图内容和其余几何未改，另外 32 款娃娃仍使用原来的镂空渲染层。
 
 ### 声音与粒子

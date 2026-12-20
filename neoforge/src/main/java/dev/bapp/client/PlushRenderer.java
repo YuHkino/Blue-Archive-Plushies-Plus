@@ -11,8 +11,12 @@ import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
+import java.lang.reflect.Method;
 
 final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final String IRIS_BUFFER_WRAPPER = "net.irisshaders.iris.layer.BufferSourceWrapper";
+    private static final Method IRIS_GET_ORIGINAL = findIrisGetOriginal();
+
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
 
     @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
@@ -28,7 +32,7 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.translate(.5,0,.5);
         poses.scale(width, motion.height(), width);
         poses.translate(-.5,0,-.5);
-        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians());
+        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians(), false);
         poses.popPose();
     }
 
@@ -43,27 +47,49 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.mulPose(Axis.YP.rotationDegrees(pose.degrees() - 22.5f * state.getValue(PlushBlock.ROTATION)));
         poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
         poses.translate(-.5,0,-.5);
-        draw(state,poses,buffers,light,overlay,0);
+        draw(state,poses,buffers,light,overlay,0,true);
         poses.popPose();
     }
 
-    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay, float angle) {
+    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
+            float angle, boolean placed) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
         boolean translucent = model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)
                 .contains(RenderType.translucent());
-        // Use the terrain translucent layer so shaderpacks blend the ice as a
-        // normal world block instead of routing it through the entity pass.
         var layer = translucent
                 ? RenderType.translucent()
                 : RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
-        var buffer = buffers.getBuffer(layer);
+        // Iris tags every layer requested from a block-entity buffer as a
+        // block-entity draw. Photon disables that translucent program on
+        // 1.21.1, so ask the original buffer for the terrain translucent layer
+        // instead. Vanilla buffers are already unwrapped and are left alone.
+        var source = translucent && placed ? irisOriginal(buffers) : buffers;
+        var buffer = source.getBuffer(layer);
         if (angle == 0) {
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
         } else {
             // Feed local coordinates to the bend before applying hand, camera and player transforms.
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, new PoseStack(),
                     new SoftVertices(buffer, poses.last(), Squeeze.Bend.of(angle)));
+        }
+    }
+
+    private static Method findIrisGetOriginal() {
+        try {
+            return Class.forName(IRIS_BUFFER_WRAPPER, false, PlushRenderer.class.getClassLoader())
+                    .getMethod("getOriginal");
+        } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
+            return null;
+        }
+    }
+
+    private static MultiBufferSource irisOriginal(MultiBufferSource buffers) {
+        if (IRIS_GET_ORIGINAL == null || !IRIS_GET_ORIGINAL.getDeclaringClass().isInstance(buffers)) return buffers;
+        try {
+            return (MultiBufferSource) IRIS_GET_ORIGINAL.invoke(buffers);
+        } catch (ReflectiveOperationException | RuntimeException ignored) {
+            return buffers;
         }
     }
 

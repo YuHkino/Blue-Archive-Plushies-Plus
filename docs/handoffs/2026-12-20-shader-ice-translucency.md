@@ -1,4 +1,6 @@
-# 冰冻小雪半透明冰层 · 光影兼容交接 · 2026-12-20
+# 冰冻小雪半透明冰层 · 光影兼容交接（dev.7，历史） · 2026-12-20
+
+> **已被 [dev.8 的 Iris 缓冲解包修复](2026-12-20-iris-translucent-ice-unwrap.md) 取代。** 用户实测 dev.7 加载 Photon v1.4 后冰层仍不透明；反编译确认 Iris 会把方块实体缓冲申请的 `RenderType.translucent()` 又归入不透明方块程序。以下保留 dev.7 的诊断与交付记录，不再代表当前代码。
 
 > 当前版本：`0.3.0-alpha.1-dev.7`。本地分支 `feat/held-buffs-on-main`；`dist/` 与远端未改。语音包仍仅限本地测试。本文件是 [dev.6 渲染修正交接](2026-12-20-plush-rendering-fixes.md) 的后续；Motors 字牌的修复未改动。
 
