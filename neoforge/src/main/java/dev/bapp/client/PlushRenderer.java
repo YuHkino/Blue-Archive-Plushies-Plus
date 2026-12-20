@@ -32,6 +32,7 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
 
     static void placed(PlushEntity entity, float partial, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
         BlockState state = entity.getBlockState();
+        Feedback.observe(entity);
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         var pose = entity.clock().sample(entity.getLevel().getGameTime(), partial);

@@ -27,7 +27,10 @@ public final class ClientSetup {
     }
     private static long tick;
 
-    public ClientSetup(IEventBus bus) {
+    public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
+        Feedback.init(container);
+        bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
+                e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)Feedback::reload));
         bus.addListener(ClientSetup::items);
         bus.addListener(ClientSetup::blocks);
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
@@ -49,6 +52,7 @@ public final class ClientSetup {
     // Track the exact stack, never the item id: two equal plushies must move independently.
     static void update(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        Feedback.tick(mc);
         if (mc.level == null) { ACTIVE.clear(); return; }
         if (mc.isPaused()) return;
         tick++;

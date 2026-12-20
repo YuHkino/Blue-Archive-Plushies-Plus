@@ -3,6 +3,7 @@ package dev.bapp.test;
 import dev.bapp.*;
 import dev.bapp.core.Squeeze;
 import dev.bapp.core.Dance;
+import dev.bapp.core.FeedbackPolicy;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.core.*;
@@ -21,6 +22,80 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class PlushTests {
+    @GameTest(template="empty")
+    public static void feedback(GameTestHelper h) {
+        var policy = new FeedbackPolicy();
+        var pool = java.util.List.of("a","b","c","d");
+        String last = "";
+        for (int cycle=0;cycle<50;cycle++) {
+            var seen = new java.util.HashSet<String>();
+            for (int i=0;i<4;i++) {
+                String clip = policy.take(pool);
+                h.assertTrue(!clip.equals(last) && seen.add(clip), "voice repeated");
+                last = clip;
+            }
+        }
+        policy.started(1,false);
+        h.assertTrue(!policy.allow(2,false,false) && !policy.allow(32,true,false), "voice overlap");
+        h.assertTrue(policy.allow(2,true,true) && policy.allow(25,false,false), "rescue priority");
+        int live = 0;
+        for (int i=1;i<=240;i++) {
+            if (FeedbackPolicy.particle(i,6,live)) live++;
+            h.assertTrue(!FeedbackPolicy.particle(i,0,0), "particles not disabled");
+        }
+        h.assertTrue(live==12 && !FeedbackPolicy.particle(1,6,0), "particle budget");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void rescue(GameTestHelper h) {
+        for (var hand : InteractionHand.values()) {
+            var player = h.makeMockPlayer(GameType.SURVIVAL);
+            var doll = new ItemStack(Bapp.PLUSHIES.get("hina").get());
+            doll.set(DataComponents.CUSTOM_NAME, Component.literal("guardian"));
+            var fuel = new ItemStack(Items.TOTEM_OF_UNDYING);
+            var other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            player.setItemInHand(hand,doll);
+            player.setItemInHand(other,fuel);
+            player.setShiftKeyDown(true);
+            doll.use(h.getLevel(),player,hand);
+            h.assertTrue(Rescue.charged(doll) && fuel.isEmpty(), "charge or fuel");
+            var extra = new ItemStack(Items.TOTEM_OF_UNDYING);
+            h.assertTrue(!Rescue.charge(player,doll,extra) && extra.getCount()==1,"double charge");
+            var bypass = new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player,player.damageSources().genericKill());
+            Rescue.dying(bypass);
+            h.assertTrue(!bypass.isCanceled() && Rescue.charged(doll), "bypass damage protected");
+            player.hurt(player.damageSources().generic(),100);
+            h.assertTrue(player.getHealth()==1 && !Rescue.charged(doll) && doll.getCount()==1, "rescue or discharge");
+            h.assertTrue(player.getItemInHand(hand)==doll && doll.getHoverName().getString().equals("guardian"), "lost original");
+            h.assertTrue(player.hasEffect(net.minecraft.world.effect.MobEffects.REGENERATION)
+                    && player.hasEffect(net.minecraft.world.effect.MobEffects.ABSORPTION)
+                    && player.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE), "missing effects");
+            var next = new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(player,player.damageSources().generic());
+            Rescue.dying(next);
+            h.assertTrue(!next.isCanceled() && Rescue.charge(player,doll,extra), "reuse without fuel or failed recharge");
+            player.setItemInHand(hand,ItemStack.EMPTY);
+            player.setItemSlot(EquipmentSlot.HEAD,doll);
+            Rescue.dying(next);
+            h.assertTrue(!next.isCanceled() && Rescue.charged(doll), "hat protected");
+        }
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        for (var hand : InteractionHand.values()) {
+            var doll = new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+            Rescue.charge(player,doll,new ItemStack(Items.TOTEM_OF_UNDYING));
+            player.setItemInHand(hand,doll);
+        }
+        player.hurt(player.damageSources().generic(),100);
+        h.assertTrue(!Rescue.charged(player.getMainHandItem()) && Rescue.charged(player.getOffhandItem()), "double rescue");
+        var mixed = h.makeMockPlayer(GameType.SURVIVAL);
+        var spare = player.getOffhandItem().copy();
+        mixed.setItemInHand(InteractionHand.MAIN_HAND,spare);
+        mixed.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.TOTEM_OF_UNDYING));
+        mixed.hurt(mixed.damageSources().generic(),100);
+        h.assertTrue(mixed.getOffhandItem().isEmpty() && Rescue.charged(spare), "vanilla totem priority");
+        h.succeed();
+    }
+
     @GameTest(template = "empty")
     public static void squeezeUse(GameTestHelper h) {
         var player = h.makeMockPlayer(GameType.SURVIVAL);
@@ -51,6 +126,7 @@ public final class PlushTests {
                 level.setBlockAndUpdate(base,support.defaultBlockState());
                 var stack = new ItemStack(item);
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
+                h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
                 player.setItemInHand(InteractionHand.MAIN_HAND,stack);

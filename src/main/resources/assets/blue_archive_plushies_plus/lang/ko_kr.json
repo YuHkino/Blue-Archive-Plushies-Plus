@@ -94,5 +94,7 @@
   "block.blue_archive_plushies_plus.saori": "사오리 인형",
   "block.blue_archive_plushies_plus.hiyori": "히요리 인형",
   "block.blue_archive_plushies_plus.misaki": "미사키 인형",
-  "block.blue_archive_plushies_plus.hoshino-classic": "호시노·초기형 인형"
+  "block.blue_archive_plushies_plus.hoshino-classic": "호시노·초기형 인형",
+  "blue_archive_plushies_plus.charged": "수호 충전 완료 · 손에 들면 발동",
+  "blue_archive_plushies_plus.charge_hint": "반대 손에 불사의 토템을 들고 웅크린 채 허공에 사용하여 충전"
 }

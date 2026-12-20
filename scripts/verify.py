@@ -10,10 +10,14 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.read('CREDITS.md') and jar.read('META-INF/neoforge.mods.toml')
     assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
     catalogue = json.loads(jar.read('bapp/plushies.json'))
+    colors = json.loads(jar.read('bapp/colors.json'))
+    assert all(len(colors[k])==6 and 0 <= int(colors[k],16) <= 0xffffff for k in catalogue)
     def read(path):
         return json.loads(jar.read(root + path + '.json'))
     for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
         labels = read('lang/' + locale)
+        for suffix in ('charged','charge_hint'):
+            assert labels[ns+'.'+suffix].strip()
         for name in catalogue:
             assert labels[f'block.{ns}.{name}'].strip()
     for name in catalogue:

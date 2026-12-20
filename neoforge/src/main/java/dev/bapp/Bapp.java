@@ -24,6 +24,7 @@ public final class Bapp {
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     private static final List<Supplier<PlushBlock>> BLOCK_LIST = new ArrayList<>();
     public static final Map<String, Supplier<PlushItem>> PLUSHIES = new LinkedHashMap<>();
+    public static final Map<String, Integer> COLORS = new LinkedHashMap<>();
     public static final Supplier<BlockEntityType<PlushEntity>> TYPE = ENTITIES.register("plush", () ->
         BlockEntityType.Builder.of(PlushEntity::new, BLOCK_LIST.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
 
@@ -31,9 +32,17 @@ public final class Bapp {
         var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         events.addListener(Music::event);
         events.addListener(Music::tick);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
+        bus.addListener(Cue::register);
+        try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
+             var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(
+                    e -> COLORS.put(e.getKey(), Integer.parseInt(e.getValue().getAsString(),16)));
+        } catch (IOException e) { throw new IllegalStateException("Unreadable theme colors",e); }
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/plushies.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             for (String id : JsonParser.parseReader(reader).getAsJsonObject().keySet()) {
+                COLORS.putIfAbsent(id,0x78dafa);
                 Supplier<PlushBlock> block = BLOCKS.register(id, () -> new PlushBlock());
                 BLOCK_LIST.add(block);
                 PLUSHIES.put(id, ITEMS.register(id, () -> new PlushItem(block.get())));

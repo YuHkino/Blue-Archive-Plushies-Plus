@@ -2,7 +2,19 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Squeeze, wear and display 34 Blue Archive plush designs including variants. Placed plushies dance together near playing jukeboxes and repeated note blocks. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.2.0-alpha 试玩
+## 0.3.0-alpha 试玩
+
+### 充能与守护
+
+- 一手拿娃娃，另一手拿原版不死图腾，潜行对空使用。生存模式消耗一枚图腾，最多储存一次。旧版娃娃默认未充能，物品提示显示状态。
+- 手持已充能的娃娃受到可被原版图腾抵挡的致命伤时，保留娃娃并消耗充能，恢复到 1 点生命并获得原版再生、伤害吸收和抗火。原版图腾先于娃娃消耗，两只已充能娃娃优先主手。虚空和强制击杀等绕过无敌的伤害不会触发。
+- 摆放、头戴或收在背包中不触发守护。收回仍保留充能和自定义名称。
+
+### 声音与粒子
+
+- 基础包不含角色录音。启用对应声音资源包后，空手点击已放置的娃娃或对空轻点可说话。握住 0.6 秒触发按压语音，松手时若上一句仍在播放则跳过反应。仅互动者听到。复活语音独立抽取并优先播放。
+- 主题色微光与白色星点在舞蹈时错峰出现。整个视野共用 12 个音乐粒子名额。游戏粒子选项调到最少时关闭。
+- 客户端配置位于实例的 `config/blue_archive_plushies_plus-client.toml`。将 `musicParticles` 设为 false 可单独关闭音乐粒子。`voiceVolume` 取值 0 到 1，默认 0.85。没有语音资源时仍可看到复活动画和主题色粒子。
 
 物品栏和快捷栏的娃娃图标使用正面光照，世界内渲染仍受环境光影响。
 
@@ -17,7 +29,7 @@ Java 21，开发及测试使用 NeoForge 21.1.268。将 build/libs 中的模组 
 - 在娃娃 16 格内播放唱片。每 0.6 秒回弹一次，五拍转一圈。这个节奏沿用预览，暂不分析各首唱片的音频。弹出唱片或自然播放完毕后，娃娃会平滑归位。
 - 连续触发音符盒三次起舞。以第一处音符盒为中心，16 格内的音符合并为一组。间隔少于 2 游戏刻按和弦处理，超过 24 刻视为停奏。按第二、三次间隔定拍，过快时每两拍或四拍弹一次。范围重叠时优先跟随先开始的唱片。
 - 同一音源使用服务器共享时钟。摆放时间不影响节拍，旋转以各自摆放朝向为基准，想要始终面朝同一方向可朝同一方向摆放。
-- 语音、图腾、增益、陪伴、合成和收藏进度尚未开放。缝纫机和收藏册仅保留美术资源。
+- 角色常驻增益、陪伴、合成和收藏进度尚未开放。缝纫机和收藏册仅保留美术资源。
 
 ## Development
 
@@ -34,5 +46,7 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - Stable character IDs live in `src/main/resources/bapp/plushies.json`. Preserve these across releases and reuse them for future optional voice packs. Never rename a registry ID without a world migration.
 - To extend the original pack import, add a mapping and all four short name translations, then run `python scripts/import_plush.py pack.zip classic-hoshino.zip`. Pass both ZIPs after the JAR to scripts/verify.py for the optional geometry and display comparison. Normal builds use checked-in assets and require no original ZIP.
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
+- Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
+- For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script writes a resource pack and a combined local JAR. Install only one JAR. Recordings and local builds stay outside Git.
 - See [asset credits](CREDITS.md) before sharing.
 

@@ -1,0 +1,66 @@
+"""Package local Japanese recordings. No downloads, no modification of the base JAR."""
+from pathlib import Path
+from collections import Counter
+import json, zipfile, sys, re, shutil
+
+root = Path(__file__).resolve().parents[1]
+ns = 'blue_archive_plushies_plus'
+assets = 'assets/'+ns+'/'
+variant = {'beena':'hina'}
+def speaker(name):
+    return variant.get(name, name.split('-')[0])
+
+def build(base, selection):
+    output = root/'dist'
+    output.mkdir(exist_ok=True)
+    selected = json.loads(selection.read_text('utf8'))
+    counts = Counter()
+    sounds, files, pools = {}, {}, {}
+    for actor, groups in selected.items():
+        assert set(groups)=={'chat','hold','release','rescue'}
+        pools[actor] = {}
+        for category, recordings in groups.items():
+            assert recordings
+            keys = []
+            for rel in recordings:
+                path = (selection.parent/rel).resolve()
+                assert path.is_relative_to(selection.parent.resolve()) and path.parent.name==actor
+                data = path.read_bytes()
+                assert data.startswith(b'OggS') and data[29:35]==b'vorbis'
+                assert data[39]==1 and int.from_bytes(data[40:44],'little')==24000
+                end = data.rfind(b'OggS')+6
+                duration = int.from_bytes(data[end:end+8],'little')/24000
+                assert .3<duration<12, (path,duration)
+                key = 'voice/'+actor+'/'+path.stem
+                assert re.fullmatch('[a-z0-9_/]+',key) and key not in sounds
+                keys.append(key)
+                sounds[key] = {'sounds':[ns+':'+key]}
+                files[assets+'sounds/'+key+'.ogg'] = data
+                counts[category] += 1
+            pools[actor][category] = keys
+    with zipfile.ZipFile(base) as jar:
+        catalogue = json.loads(jar.read('bapp/plushies.json'))
+    for doll in catalogue:
+        if speaker(doll) not in pools:
+            print('No recordings for', doll)
+            continue
+        files[assets+'voices/'+doll+'.json'] = json.dumps(pools[speaker(doll)]).encode()
+    files[assets+'sounds.json'] = json.dumps(sounds,separators=(',',':')).encode()
+    pack = output/(base.stem+'-voices-ja.zip')
+    local = output/(base.stem+'-local-ja.jar')
+    shutil.copyfile(base,local)
+    with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z, zipfile.ZipFile(local,'a',zipfile.ZIP_DEFLATED) as jar:
+        z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':34,'description':'Blue Archive Plushies Plus • Japanese voices (local preview)'}}))
+        for name,data in files.items():
+            z.writestr(name,data)
+            jar.writestr(name,data)
+    for artifact in [pack,local]:
+        with zipfile.ZipFile(artifact) as z:
+            assert z.testzip() is None and len(set(z.namelist()))==len(z.namelist())
+            for name,data in files.items():
+                assert z.read(name)==data
+        print(artifact.name,artifact.stat().st_size)
+    print(len(catalogue),len(pools),len(sounds),counts)
+
+if __name__=='__main__':
+    build(Path(sys.argv[1]),Path(sys.argv[2]))

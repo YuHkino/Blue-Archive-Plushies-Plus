@@ -94,5 +94,7 @@
   "block.blue_archive_plushies_plus.saori": "Saori Plush",
   "block.blue_archive_plushies_plus.hiyori": "Hiyori Plush",
   "block.blue_archive_plushies_plus.misaki": "Misaki Plush",
-  "block.blue_archive_plushies_plus.hoshino-classic": "Hoshino-Classic Plush"
+  "block.blue_archive_plushies_plus.hoshino-classic": "Hoshino-Classic Plush",
+  "blue_archive_plushies_plus.charged": "Guardian charged · Hold in either hand",
+  "blue_archive_plushies_plus.charge_hint": "Hold a Totem of Undying in the other hand and sneak-use in air to charge"
 }

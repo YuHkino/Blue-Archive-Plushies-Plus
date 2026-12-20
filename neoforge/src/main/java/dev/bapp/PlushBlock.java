@@ -83,7 +83,12 @@ public final class PlushBlock extends Block implements EntityBlock {
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,
             Player player, BlockHitResult hit) {
-        if (!player.isShiftKeyDown() || !player.getMainHandItem().isEmpty() || !player.mayBuild()
+        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        if (!player.isShiftKeyDown()) {
+            Cue.send(player,asItem(),"chat");
+            return InteractionResult.sidedSuccess(level.isClientSide);
+        }
+        if (!player.mayBuild()
                 || !level.mayInteract(player,pos)) return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity entity) {
             ItemStack stack = entity.takeCopy();
