@@ -35,9 +35,11 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         Feedback.observe(entity);
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
-        var pose = entity.clock().sample(entity.getLevel().getGameTime(), partial);
+        long tick = entity.getLevel().getGameTime();
+        var pose = entity.clock().sample(tick, partial);
+        var press = entity.press().squash(tick, partial);
         poses.mulPose(Axis.YP.rotationDegrees(pose.degrees() - 22.5f * state.getValue(PlushBlock.ROTATION)));
-        poses.scale(pose.width(), pose.height(), pose.width());
+        poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
         poses.translate(-.5,0,-.5);
         draw(state,poses,buffers,light,overlay,0);
         poses.popPose();

@@ -11,8 +11,18 @@ import net.minecraft.world.level.block.state.BlockState;
 
 /** Store the full stack so names and future data components survive a placement cycle. */
 public final class PlushEntity extends BlockEntity {
+    public static final int PRESS_BEAT = 12;
+    public static final int PRESS_TICKS = 72;
     private Dance clock = Dance.IDLE;
+    private Dance press = Dance.IDLE;
     public Dance clock() { return clock; }
+    public Dance press() { return press; }
+
+    /** A voice-triggered squash uses the music bounce without its turn. The server owns the clock. */
+    void startPress(long tick) {
+        press = new Dance(tick, PRESS_BEAT, tick + PRESS_TICKS - Dance.TAIL_TICKS);
+        if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+    }
 
     void updateMusic(Level world) {
         Dance next = Music.at(world, worldPosition);
@@ -34,6 +44,9 @@ public final class PlushEntity extends BlockEntity {
         tag.putLong("start", clock.start());
         tag.putInt("beat", clock.beat());
         tag.putLong("stop", clock.stop());
+        tag.putLong("pressStart", press.start());
+        tag.putInt("pressBeat", press.beat());
+        tag.putLong("pressStop", press.stop());
         return tag;
     }
     private ItemStack stored = ItemStack.EMPTY;
@@ -49,10 +62,10 @@ public final class PlushEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
-        if (tag.contains("beat")) {
-            clock = new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop"));
-        } else {
-            stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
-        }
+        clock = tag.contains("start")
+                ? new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop")) : Dance.IDLE;
+        press = tag.contains("pressStart")
+                ? new Dance(tag.getLong("pressStart"), tag.getInt("pressBeat"), tag.getLong("pressStop")) : Dance.IDLE;
+        if (tag.contains("plush")) stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
     }
 }

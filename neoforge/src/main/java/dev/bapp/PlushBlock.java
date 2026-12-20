@@ -85,6 +85,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             Player player, BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if (!player.isShiftKeyDown()) {
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity plush) {
+                plush.startPress(level.getGameTime());
+            }
             Cue.send(player,asItem(),"chat");
             return InteractionResult.sidedSuccess(level.isClientSide);
         }

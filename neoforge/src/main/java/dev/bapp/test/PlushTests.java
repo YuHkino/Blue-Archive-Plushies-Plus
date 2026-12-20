@@ -239,6 +239,9 @@ public final class PlushTests {
                 var p = clock.sample(origin+frame/4,(frame%4)/4f);
                 h.assertTrue(p.height()>=.7299 && p.height()<=1.1501, "bounce bounds");
                 h.assertTrue(Math.abs(p.width()*p.width()*p.height()-1)<.0001, "volume");
+                var squash = clock.squash(origin+frame/4,(frame%4)/4f);
+                h.assertTrue(squash.degrees()==0 && squash.height()==p.height() && squash.width()==p.width(),
+                        "squash changed the bounce scale or turned");
                 for (double base : new double[]{0,-.5}) {
                     var matrix = new org.joml.Matrix4f().translate(.5f,(float)base,.5f)
                             .rotateY((float)Math.toRadians(p.degrees())).scale(p.width(),p.height(),p.width())
@@ -247,6 +250,35 @@ public final class PlushTests {
                 }
             }
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void placedChatPress(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var pos = h.absolutePos(new BlockPos(2,1,2));
+        var state = Bapp.PLUSHIES.get("hina").get().getBlock().defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        long start = level.getGameTime();
+        h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "placed chat click failed");
+        var plush = (PlushEntity)level.getBlockEntity(pos);
+        h.assertTrue(plush.press().equals(new Dance(start, PlushEntity.PRESS_BEAT,
+                start + PlushEntity.PRESS_TICKS - Dance.TAIL_TICKS)), "press clock not started");
+        var squeezed = plush.press().squash(start + 6, 0);
+        h.assertTrue(squeezed.degrees() == 0 && Math.abs(squeezed.height() - .73f) < .0001f
+                && squeezed.width() > 1, "press did not squash without turning: " + squeezed);
+        h.assertTrue(Math.abs(plush.press().squash(start + 12, 0).height() - 1.15f) < .0001f,
+                "press did not rebound to a stretch");
+        h.assertTrue(plush.press().squash(start + PlushEntity.PRESS_TICKS, 0).equals(Dance.REST),
+                "press did not settle");
+
+        var copy = new PlushEntity(pos, state);
+        copy.loadWithComponents(plush.getUpdateTag(level.registryAccess()), level.registryAccess());
+        h.assertTrue(copy.press().equals(plush.press()), "press clock was not synchronized");
+        h.assertTrue(!plush.saveWithFullMetadata(level.registryAccess()).contains("pressStart"),
+                "saved transient press");
         h.succeed();
     }
 
