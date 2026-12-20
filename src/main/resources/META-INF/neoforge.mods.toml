@@ -1,0 +1,22 @@
+modLoader="javafml"
+loaderVersion="[4,)"
+license="All Rights Reserved. See CREDITS.md for third-party assets."
+[[mods]]
+modId="blue_archive_plushies_plus"
+version="0.1.0-alpha"
+displayName="Blue Archive Plushies Plus"
+authors="YuHkino"
+credits="Original plush models and textures by NKYS plush team"
+description="Collect, wear and squeeze Blue Archive plushies."
+[[dependencies.blue_archive_plushies_plus]]
+modId="minecraft"
+type="required"
+versionRange="[1.21.1,1.21.2)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.blue_archive_plushies_plus]]
+modId="neoforge"
+type="required"
+versionRange="[21.1.0,21.2)"
+ordering="NONE"
+side="BOTH"

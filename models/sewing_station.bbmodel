@@ -1,0 +1,2330 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "sewing_station",
+  "resolution": {
+    "width": 256,
+    "height": 256
+  },
+  "elements": [
+    {
+      "from": [
+        0.5,
+        0.0,
+        3.5
+      ],
+      "to": [
+        15.5,
+        0.75,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            77,
+            108,
+            137,
+            111
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            77,
+            108,
+            137,
+            111
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            39,
+            108,
+            75,
+            111
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            39,
+            108,
+            75,
+            111
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            133,
+            1,
+            193,
+            37
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_1",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "5a13ab11-64d7-5e3d-a8db-a77c552d82dd",
+      "origin": [
+        8.0,
+        0.375,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        0.0,
+        0.75,
+        3.0
+      ],
+      "to": [
+        16.0,
+        1.75,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            102,
+            65,
+            106
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            1,
+            102,
+            65,
+            106
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            165,
+            92,
+            205,
+            96
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            165,
+            92,
+            205,
+            96
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            1,
+            1,
+            65,
+            41
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_2",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "a081ac37-e338-5f69-9a19-419e5822c5f9",
+      "origin": [
+        8.0,
+        1.25,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        0.0,
+        1.75,
+        3.0
+      ],
+      "to": [
+        16.0,
+        2.75,
+        13.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            175,
+            102,
+            239,
+            106
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            109,
+            102,
+            173,
+            106
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            67,
+            102,
+            107,
+            106
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            67,
+            102,
+            107,
+            106
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            67,
+            1,
+            131,
+            41
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_3",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "6e94895b-1a8b-5776-9cb2-138d28169949",
+      "origin": [
+        8.0,
+        2.25,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        0.5,
+        2.75,
+        3.5
+      ],
+      "to": [
+        15.5,
+        3.0,
+        12.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            105,
+            114,
+            165,
+            115
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            105,
+            114,
+            165,
+            115
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            67,
+            114,
+            103,
+            115
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            67,
+            114,
+            103,
+            115
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            195,
+            1,
+            255,
+            37
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_4",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "703c80a7-855e-51cf-aade-1c7f512f8bb1",
+      "origin": [
+        8.0,
+        2.875,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        9.6,
+        4.5,
+        5.25
+      ],
+      "to": [
+        15.0,
+        8.25,
+        10.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            133,
+            72,
+            155,
+            87
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            109,
+            72,
+            131,
+            87
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            85,
+            72,
+            107,
+            87
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            85,
+            72,
+            107,
+            87
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_5",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "7def9e64-939e-5394-914d-369fd87c21cb",
+      "origin": [
+        12.3,
+        6.375,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        9.55,
+        3.0,
+        5.125
+      ],
+      "to": [
+        15.05,
+        4.5,
+        10.875
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            109,
+            92,
+            131,
+            98
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            109,
+            92,
+            131,
+            98
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            84,
+            92,
+            107,
+            98
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            84,
+            92,
+            107,
+            98
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            36,
+            43,
+            58,
+            66
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_6",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "02bbfd2d-af6b-5870-a173-2846b13859d1",
+      "origin": [
+        12.3,
+        3.75,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        11.4,
+        6.825,
+        10.75
+      ],
+      "to": [
+        13.4,
+        7.575,
+        11.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            143,
+            108,
+            151,
+            111
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            139,
+            108,
+            141,
+            111
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            139,
+            108,
+            141,
+            111
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            177,
+            108,
+            185,
+            110
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            177,
+            108,
+            185,
+            110
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_7",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "28da7cff-4e6a-535d-af06-1da025c3e805",
+      "origin": [
+        12.4,
+        7.2,
+        11.0
+      ]
+    },
+    {
+      "from": [
+        10.6,
+        3.25,
+        4.625
+      ],
+      "to": [
+        14.1,
+        4.25,
+        5.125
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            108,
+            15,
+            112
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            241,
+            102,
+            243,
+            106
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            241,
+            102,
+            243,
+            106
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            187,
+            108,
+            201,
+            110
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            187,
+            108,
+            201,
+            110
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_8",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "d42dde58-9fe4-5461-bc61-acd8d40a3701",
+      "origin": [
+        12.35,
+        3.75,
+        4.875
+      ]
+    },
+    {
+      "from": [
+        5.075,
+        8.25,
+        5.25
+      ],
+      "to": [
+        15.0,
+        12.65,
+        10.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            43,
+            72,
+            83,
+            90
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            1,
+            72,
+            41,
+            90
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            213,
+            43,
+            235,
+            61
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            60,
+            43,
+            100,
+            65
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            60,
+            43,
+            100,
+            65
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_9",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "199a2126-03b4-53f4-acec-56ddea10ad8e",
+      "origin": [
+        10.0375,
+        10.45,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        2.225,
+        12.65,
+        5.625
+      ],
+      "to": [
+        14.475,
+        12.9,
+        10.375
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            188,
+            114,
+            237,
+            115
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            188,
+            114,
+            237,
+            115
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            167,
+            114,
+            186,
+            115
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            167,
+            114,
+            186,
+            115
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            162,
+            43,
+            211,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_10",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "bc06a5bf-200e-5f3d-9ed4-c70cea853285",
+      "origin": [
+        8.35,
+        12.775,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.325,
+        7.55,
+        5.0
+      ],
+      "to": [
+        5.075,
+        12.65,
+        11.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            145,
+            43,
+            160,
+            63
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            128,
+            43,
+            143,
+            63
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            102,
+            43,
+            126,
+            63
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            102,
+            43,
+            126,
+            63
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            19,
+            43,
+            34,
+            67
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            19,
+            43,
+            34,
+            67
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_11",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "6dce3177-d977-5592-a354-fdd7eaf47fdd",
+      "origin": [
+        3.2,
+        10.1,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.95,
+        7.05,
+        6.25
+      ],
+      "to": [
+        4.45,
+        7.55,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            219,
+            108,
+            229,
+            110
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            219,
+            108,
+            229,
+            110
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            203,
+            108,
+            217,
+            110
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            203,
+            108,
+            217,
+            110
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            157,
+            72,
+            167,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_12",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "52a9cc33-6406-5e02-b9f4-71c8f9e8291c",
+      "origin": [
+        3.2,
+        7.3,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        3.075,
+        3.75,
+        7.875
+      ],
+      "to": [
+        3.325,
+        7.05,
+        8.125
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            196,
+            72,
+            197,
+            85
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            196,
+            72,
+            197,
+            85
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            193,
+            72,
+            194,
+            85
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            193,
+            72,
+            194,
+            85
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_13",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "60df773a-4b54-57a1-ab10-1af62f68cb3c",
+      "origin": [
+        3.2,
+        5.4,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        2.575,
+        3.25,
+        7.325
+      ],
+      "to": [
+        3.825,
+        3.75,
+        9.075
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            240,
+            108,
+            245,
+            110
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            240,
+            108,
+            245,
+            110
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            231,
+            108,
+            238,
+            110
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            231,
+            108,
+            238,
+            110
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            77,
+            92,
+            82,
+            99
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_14",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "5f8f9c1e-93e5-595f-bcc8-79118c919400",
+      "origin": [
+        3.2,
+        3.5,
+        8.2
+      ]
+    },
+    {
+      "from": [
+        1.2,
+        3.0,
+        6.75
+      ],
+      "to": [
+        5.2,
+        3.25,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            30,
+            118,
+            46,
+            119
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            30,
+            118,
+            46,
+            119
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            1,
+            118,
+            28,
+            119
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            1,
+            118,
+            28,
+            119
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            1,
+            43,
+            17,
+            70
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            1,
+            43,
+            17,
+            70
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_15",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "93a61899-09c6-5df1-bc6a-845a12dd6037",
+      "origin": [
+        3.2,
+        3.125,
+        10.125
+      ]
+    },
+    {
+      "from": [
+        1.2,
+        1.0,
+        13.0
+      ],
+      "to": [
+        5.2,
+        3.0,
+        13.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            19,
+            92,
+            35,
+            100
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            1,
+            92,
+            17,
+            100
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            243,
+            72,
+            245,
+            80
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            243,
+            72,
+            245,
+            80
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            1,
+            114,
+            17,
+            116
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_16",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "4f1802f6-f851-503f-a084-94a8b1262309",
+      "origin": [
+        3.2,
+        2.0,
+        13.25
+      ]
+    },
+    {
+      "from": [
+        9.8,
+        8.95,
+        10.75
+      ],
+      "to": [
+        14.3,
+        11.95,
+        11.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            203,
+            72,
+            221,
+            84
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            199,
+            72,
+            201,
+            84
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            199,
+            72,
+            201,
+            84
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            19,
+            114,
+            37,
+            116
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            19,
+            114,
+            37,
+            116
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_17",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "2c0a375d-7a0c-52dc-ac61-6d8fb534b9a5",
+      "origin": [
+        12.05,
+        10.45,
+        11.0
+      ]
+    },
+    {
+      "from": [
+        15.0,
+        8.25,
+        6.25
+      ],
+      "to": [
+        15.5,
+        11.75,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            189,
+            72,
+            191,
+            86
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            189,
+            72,
+            191,
+            86
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            169,
+            72,
+            183,
+            86
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            185,
+            72,
+            187,
+            86
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            185,
+            72,
+            187,
+            86
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_18",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "982b412b-06fe-5eca-bb3a-c2185d6c193f",
+      "origin": [
+        15.25,
+        10.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        15.5,
+        8.75,
+        6.75
+      ],
+      "to": [
+        16.0,
+        11.25,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            239,
+            72,
+            241,
+            82
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            239,
+            72,
+            241,
+            82
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            223,
+            72,
+            233,
+            82
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            235,
+            72,
+            237,
+            82
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            235,
+            72,
+            237,
+            82
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_19",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "e0e550cf-4b1c-5843-8189-2d4efce01305",
+      "origin": [
+        15.75,
+        10.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        2.95,
+        13.15,
+        7.25
+      ],
+      "to": [
+        4.45,
+        14.65,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            141,
+            92,
+            147,
+            98
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            141,
+            92,
+            147,
+            98
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            133,
+            92,
+            139,
+            98
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            133,
+            92,
+            139,
+            98
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_20",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "ec600933-6cf5-5363-b3d5-4d7d17ab239b",
+      "origin": [
+        3.7,
+        13.9,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        2.7,
+        12.9,
+        7.0
+      ],
+      "to": [
+        4.7,
+        13.15,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            48,
+            118,
+            56,
+            119
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            48,
+            118,
+            56,
+            119
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            37,
+            92,
+            45,
+            100
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_21",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "dbbec354-1dac-5f5b-b75c-1366b63035d0",
+      "origin": [
+        3.7,
+        13.025,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        2.7,
+        14.65,
+        7.0
+      ],
+      "to": [
+        4.7,
+        14.9,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            47,
+            92,
+            55,
+            100
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            47,
+            92,
+            55,
+            100
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_22",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "aa24da5f-cc27-5486-bc5b-e885231a4930",
+      "origin": [
+        3.7,
+        14.775,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        5.55,
+        13.15,
+        7.25
+      ],
+      "to": [
+        7.05,
+        14.65,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            157,
+            92,
+            163,
+            98
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            157,
+            92,
+            163,
+            98
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            149,
+            92,
+            155,
+            98
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            149,
+            92,
+            155,
+            98
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_23",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "6c3c4c2d-8111-596e-873b-d714aed082a1",
+      "origin": [
+        6.3,
+        13.9,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        5.3,
+        12.9,
+        7.0
+      ],
+      "to": [
+        7.3,
+        13.15,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            68,
+            118,
+            76,
+            119
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            68,
+            118,
+            76,
+            119
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            57,
+            92,
+            65,
+            100
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_24",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "f7e9676f-031c-51f5-a168-b6b020cdb723",
+      "origin": [
+        6.3,
+        13.025,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        5.3,
+        14.65,
+        7.0
+      ],
+      "to": [
+        7.3,
+        14.9,
+        9.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            58,
+            118,
+            66,
+            119
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            48,
+            118,
+            56,
+            119
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            48,
+            118,
+            56,
+            119
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            67,
+            92,
+            75,
+            100
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            67,
+            92,
+            75,
+            100
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_25",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "4b93d7d8-cae4-56cb-847c-96e168a53263",
+      "origin": [
+        6.3,
+        14.775,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        8.5,
+        13.6,
+        7.5
+      ],
+      "to": [
+        13.5,
+        14.1,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            45,
+            114,
+            65,
+            116
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            45,
+            114,
+            65,
+            116
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            39,
+            114,
+            43,
+            116
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            39,
+            114,
+            43,
+            116
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            17,
+            108,
+            37,
+            112
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            17,
+            108,
+            37,
+            112
+          ],
+          "texture": 0
+        }
+      },
+      "name": "sewing_station_26",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "2a928107-807a-52f1-b725-eea6d7d4c28e",
+      "origin": [
+        11.0,
+        13.85,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        8.5,
+        12.9,
+        7.5
+      ],
+      "to": [
+        9.5,
+        13.6,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            159,
+            108,
+            163,
+            111
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            159,
+            108,
+            163,
+            111
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            153,
+            108,
+            157,
+            111
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            153,
+            108,
+            157,
+            111
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_27",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "ef97167d-d286-54e6-ae61-7437932e2b7d",
+      "origin": [
+        9.0,
+        13.25,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        12.5,
+        12.9,
+        7.5
+      ],
+      "to": [
+        13.5,
+        13.6,
+        8.5
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            171,
+            108,
+            175,
+            111
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            171,
+            108,
+            175,
+            111
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            165,
+            108,
+            169,
+            111
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            165,
+            108,
+            169,
+            111
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "sewing_station_28",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "70c17722-e004-58e6-9574-601aa954817f",
+      "origin": [
+        13.0,
+        13.25,
+        8.0
+      ]
+    }
+  ],
+  "outliner": [
+    "5a13ab11-64d7-5e3d-a8db-a77c552d82dd",
+    "a081ac37-e338-5f69-9a19-419e5822c5f9",
+    "6e94895b-1a8b-5776-9cb2-138d28169949",
+    "703c80a7-855e-51cf-aade-1c7f512f8bb1",
+    "7def9e64-939e-5394-914d-369fd87c21cb",
+    "02bbfd2d-af6b-5870-a173-2846b13859d1",
+    "28da7cff-4e6a-535d-af06-1da025c3e805",
+    "d42dde58-9fe4-5461-bc61-acd8d40a3701",
+    "199a2126-03b4-53f4-acec-56ddea10ad8e",
+    "bc06a5bf-200e-5f3d-9ed4-c70cea853285",
+    "6dce3177-d977-5592-a354-fdd7eaf47fdd",
+    "52a9cc33-6406-5e02-b9f4-71c8f9e8291c",
+    "60df773a-4b54-57a1-ab10-1af62f68cb3c",
+    "5f8f9c1e-93e5-595f-bcc8-79118c919400",
+    "93a61899-09c6-5df1-bc6a-845a12dd6037",
+    "4f1802f6-f851-503f-a084-94a8b1262309",
+    "2c0a375d-7a0c-52dc-ac61-6d8fb534b9a5",
+    "982b412b-06fe-5eca-bb3a-c2185d6c193f",
+    "e0e550cf-4b1c-5843-8189-2d4efce01305",
+    "ec600933-6cf5-5363-b3d5-4d7d17ab239b",
+    "dbbec354-1dac-5f5b-b75c-1366b63035d0",
+    "aa24da5f-cc27-5486-bc5b-e885231a4930",
+    "6c3c4c2d-8111-596e-873b-d714aed082a1",
+    "f7e9676f-031c-51f5-a168-b6b020cdb723",
+    "4b93d7d8-cae4-56cb-847c-96e168a53263",
+    "2a928107-807a-52f1-b725-eea6d7d4c28e",
+    "ef97167d-d286-54e6-ae61-7437932e2b7d",
+    "70c17722-e004-58e6-9574-601aa954817f"
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        22,
+        -30,
+        0
+      ],
+      "scale": [
+        0.79,
+        0.79,
+        0.79
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -20,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        65,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ]
+    },
+    "fixed": {
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "head": {
+      "translation": [
+        0,
+        10,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        65,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        -20,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  },
+  "textures": [
+    {
+      "id": "0",
+      "name": "sewing_station.png",
+      "namespace": "blue_archive_plushies_plus",
+      "folder": "block",
+      "uuid": "7de6735d-3379-5c42-8f01-b65b6dfec4ee",
+      "width": 256,
+      "height": 256,
+      "uv_width": 256,
+      "uv_height": 256,
+      "source": "data:image/png;base64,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"
+    }
+  ]
+}

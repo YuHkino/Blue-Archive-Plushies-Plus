@@ -1,0 +1,72 @@
+package dev.bapp.client;
+
+import com.mojang.blaze3d.vertex.*;
+import com.mojang.math.Axis;
+import dev.bapp.*;
+import dev.bapp.core.Squeeze;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.state.BlockState;
+
+final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+    PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
+
+    @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
+            MultiBufferSource buffers, int light, int overlay) {
+        if (!(stack.getItem() instanceof PlushItem item)) return;
+        Squeeze.Pose motion = switch (context) {
+            case FIRST_PERSON_LEFT_HAND, FIRST_PERSON_RIGHT_HAND, THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND ->
+                    ClientSetup.pose(stack);
+            default -> Squeeze.REST;
+        };
+        poses.pushPose();
+        float width = (float)(1/Math.sqrt(motion.height()));
+        poses.translate(.5,0,.5);
+        poses.scale(width, motion.height(), width);
+        poses.translate(-.5,0,-.5);
+        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians());
+        poses.popPose();
+    }
+
+    static void placed(PlushEntity entity, float partial, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
+        BlockState state = entity.getBlockState();
+        poses.pushPose();
+        poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
+        poses.mulPose(Axis.YP.rotationDegrees(-22.5f * state.getValue(PlushBlock.ROTATION)));
+        poses.scale(.8f,.8f,.8f);
+        poses.translate(-.5,0,-.5);
+        draw(state,poses,buffers,light,overlay,0);
+        poses.popPose();
+    }
+
+    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay, float angle) {
+        Minecraft mc = Minecraft.getInstance();
+        var model = mc.getBlockRenderer().getBlockModel(state);
+        var buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        if (angle == 0) {
+            mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
+        } else {
+            // Feed local coordinates to the bend before applying hand, camera and player transforms.
+            mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, new PoseStack(),
+                    new SoftVertices(buffer, poses.last(), Squeeze.Bend.of(angle)));
+        }
+    }
+
+    private record SoftVertices(VertexConsumer out, PoseStack.Pose pose, Squeeze.Bend bend) implements VertexConsumer {
+        @Override public VertexConsumer addVertex(float x,float y,float z) {
+            float mid = x-.5f;
+            out.addVertex(pose, .5f+bend.x(mid,y), bend.y(mid,y),z);
+            return this;
+        }
+        @Override public VertexConsumer setNormal(float x,float y,float z) {
+            out.setNormal(pose,bend.cos()*x-bend.sin()*y,bend.sin()*x+bend.cos()*y,z);
+            return this;
+        }
+        @Override public VertexConsumer setColor(int r,int g,int b,int a) { out.setColor(r,g,b,a); return this; }
+        @Override public VertexConsumer setUv(float u,float v) { out.setUv(u,v); return this; }
+        @Override public VertexConsumer setUv1(int u,int v) { out.setUv1(u,v); return this; }
+        @Override public VertexConsumer setUv2(int u,int v) { out.setUv2(u,v); return this; }
+    }
+}

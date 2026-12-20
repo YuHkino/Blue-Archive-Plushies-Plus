@@ -1,0 +1,22 @@
+# Keep local art, auditions, game instances and caches outside the repository.
+/*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/CREDITS.md
+!/gradle.properties
+!/gradlew
+!/gradlew.bat
+!/settings.gradle
+!/build.gradle
+!/gradle/
+!/src/
+!/common/
+!/neoforge/
+!/scripts/
+!/docs/
+!/models/
+**/__pycache__/
+**/*.log
+**/.DS_Store
+

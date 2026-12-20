@@ -1,0 +1,51 @@
+package dev.bapp;
+
+import com.google.gson.JsonParser;
+import java.io.InputStreamReader;
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.function.Supplier;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.registries.DeferredRegister;
+
+@Mod(Bapp.ID)
+public final class Bapp {
+    public static final String ID = "blue_archive_plushies_plus";
+    private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
+    private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
+    private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
+    private static final List<Supplier<PlushBlock>> BLOCK_LIST = new ArrayList<>();
+    public static final Map<String, Supplier<PlushItem>> PLUSHIES = new LinkedHashMap<>();
+    public static final Supplier<BlockEntityType<PlushEntity>> TYPE = ENTITIES.register("plush", () ->
+        BlockEntityType.Builder.of(PlushEntity::new, BLOCK_LIST.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
+
+    public Bapp(IEventBus bus) {
+        try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/plushies.json"));
+             var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            for (String id : JsonParser.parseReader(reader).getAsJsonObject().keySet()) {
+                Supplier<PlushBlock> block = BLOCKS.register(id, () -> new PlushBlock());
+                BLOCK_LIST.add(block);
+                PLUSHIES.put(id, ITEMS.register(id, () -> new PlushItem(block.get())));
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Unreadable plush catalogue", e);
+        }
+        TABS.register("plushies", () -> CreativeModeTab.builder()
+            .title(Component.translatable(ID + ".title"))
+            .icon(() -> PLUSHIES.values().iterator().next().get().getDefaultInstance())
+            .displayItems((params, out) -> PLUSHIES.values().forEach(item -> out.accept(item.get())))
+            .build());
+        BLOCKS.register(bus);
+        ITEMS.register(bus);
+        ENTITIES.register(bus);
+        TABS.register(bus);
+    }
+}

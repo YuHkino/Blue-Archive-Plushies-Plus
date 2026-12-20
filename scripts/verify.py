@@ -1,0 +1,35 @@
+"""Smoke-test the distributable independently from the dev classpath."""
+import json
+import sys
+import zipfile
+
+ns = 'blue_archive_plushies_plus'
+root = f'assets/{ns}/'
+with zipfile.ZipFile(sys.argv[1]) as jar:
+    assert jar.testzip() is None
+    assert jar.read('CREDITS.md') and jar.read('META-INF/neoforge.mods.toml')
+    assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
+    catalogue = json.loads(jar.read('bapp/plushies.json'))
+    def read(path):
+        return json.loads(jar.read(root + path + '.json'))
+    for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
+        labels = read('lang/' + locale)
+        for name in catalogue:
+            assert labels[f'block.{ns}.{name}'].strip()
+    for name in catalogue:
+        assert read('blockstates/'+name)['variants']['']['model'] == ns+':block/'+name
+        item = read('models/item/'+name)
+        assert item['parent'] == 'minecraft:builtin/entity'
+        assert 'head' in item['display']
+        model = read('models/block/'+name)
+        for tex in model['textures'].values():
+            assert tex.startswith(ns+':')
+            assert jar.read(root+'textures/'+tex.split(':')[1]+'.png').startswith(b'\x89PNG\r\n\x1a\n')
+        for element in model['elements']:
+            assert all(-16 <= v <= 32 for v in element['from']+element['to'])
+            assert element.get('rotation', {}).get('angle', 0) in (0, 22.5, -22.5, 45, -45)
+            for face in element['faces'].values():
+                assert face['texture'].removeprefix('#') in model['textures']
+        print(name, len(model['elements']), 'elements OK')
+    print('JAR integrity and four locales OK')
+

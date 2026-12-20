@@ -1,0 +1,1935 @@
+{
+  "meta": {
+    "format_version": "4.10",
+    "model_format": "java_block",
+    "box_uv": false
+  },
+  "name": "plush_handbook",
+  "resolution": {
+    "width": 256,
+    "height": 256
+  },
+  "elements": [
+    {
+      "from": [
+        3.2,
+        1.0,
+        6.75
+      ],
+      "to": [
+        13.5,
+        15.0,
+        7.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            48,
+            1,
+            89,
+            57
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            5,
+            1,
+            46,
+            57
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            1,
+            1,
+            3,
+            57
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            155,
+            59,
+            196,
+            61
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            155,
+            59,
+            196,
+            61
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_1",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "826ad0b2-b401-5682-8a33-f677c81fd846",
+      "origin": [
+        8.35,
+        8.0,
+        7.0
+      ]
+    },
+    {
+      "from": [
+        3.2,
+        1.25,
+        7.25
+      ],
+      "to": [
+        13.25,
+        14.75,
+        8.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            199,
+            1,
+            205,
+            55
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            38,
+            59,
+            78,
+            65
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            38,
+            59,
+            78,
+            65
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_2",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "7ed96e00-8b95-5584-913f-e3f8740e67bc",
+      "origin": [
+        8.225,
+        8.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        3.2,
+        1.0,
+        8.75
+      ],
+      "to": [
+        13.5,
+        15.0,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            138,
+            1,
+            179,
+            57
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            95,
+            1,
+            136,
+            57
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            91,
+            1,
+            93,
+            57
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            198,
+            59,
+            239,
+            61
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            198,
+            59,
+            239,
+            61
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_3",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "8a495d97-f353-5b58-bebb-8edad1c45636",
+      "origin": [
+        8.35,
+        8.0,
+        9.0
+      ]
+    },
+    {
+      "from": [
+        2.2,
+        1.0,
+        6.75
+      ],
+      "to": [
+        3.2,
+        15.0,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            193,
+            1,
+            197,
+            57
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            193,
+            1,
+            197,
+            57
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            181,
+            1,
+            191,
+            57
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            181,
+            1,
+            191,
+            57
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            241,
+            1,
+            245,
+            11
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            241,
+            1,
+            245,
+            11
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_4",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "792244da-6512-59dc-896b-d58e2f79483b",
+      "origin": [
+        2.7,
+        8.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        2.75,
+        6.25
+      ],
+      "to": [
+        3.7,
+        3.25,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            1,
+            71,
+            9,
+            73
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            241,
+            59,
+            243,
+            61
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            241,
+            59,
+            243,
+            61
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            245,
+            59,
+            253,
+            61
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            245,
+            59,
+            253,
+            61
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_5",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "84ef1f2a-5bf1-5899-9dbd-739ab695cc98",
+      "origin": [
+        2.7,
+        3.0,
+        6.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        2.75,
+        9.25
+      ],
+      "to": [
+        3.7,
+        3.25,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            25,
+            71,
+            33,
+            73
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            11,
+            71,
+            13,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            11,
+            71,
+            13,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            15,
+            71,
+            23,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            15,
+            71,
+            23,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_6",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "1ea24cd1-5385-5b06-a1d5-9e8d1b1c815d",
+      "origin": [
+        2.7,
+        3.0,
+        9.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        2.75,
+        6.75
+      ],
+      "to": [
+        2.2,
+        3.25,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            35,
+            71,
+            45,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            247,
+            1,
+            249,
+            11
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            247,
+            1,
+            249,
+            11
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_7",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "cbd8d8cf-d084-573f-b93d-c03af0940e5a",
+      "origin": [
+        1.9500000000000002,
+        3.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        4.75,
+        6.25
+      ],
+      "to": [
+        3.7,
+        5.25,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            61,
+            71,
+            69,
+            73
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            47,
+            71,
+            49,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            47,
+            71,
+            49,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            51,
+            71,
+            59,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            51,
+            71,
+            59,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_8",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "ed874ba0-aafd-5db0-8b62-aac888edb134",
+      "origin": [
+        2.7,
+        5.0,
+        6.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        4.75,
+        9.25
+      ],
+      "to": [
+        3.7,
+        5.25,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            75,
+            71,
+            83,
+            73
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            71,
+            71,
+            73,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            71,
+            71,
+            73,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            75,
+            71,
+            83,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            75,
+            71,
+            83,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_9",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "adfab10b-95ca-599c-aca1-b8c163505c43",
+      "origin": [
+        2.7,
+        5.0,
+        9.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        4.75,
+        6.75
+      ],
+      "to": [
+        2.2,
+        5.25,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            85,
+            71,
+            95,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            251,
+            1,
+            253,
+            11
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            251,
+            1,
+            253,
+            11
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_10",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "76b304ef-9bc3-5c3c-9ff6-5c722a5dbf81",
+      "origin": [
+        1.9500000000000002,
+        5.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        10.75,
+        6.25
+      ],
+      "to": [
+        3.7,
+        11.25,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            111,
+            71,
+            119,
+            73
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            97,
+            71,
+            99,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            97,
+            71,
+            99,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            101,
+            71,
+            109,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            101,
+            71,
+            109,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_11",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "d37419f3-e7b2-5e32-bea0-584ebe41e4f5",
+      "origin": [
+        2.7,
+        11.0,
+        6.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        10.75,
+        9.25
+      ],
+      "to": [
+        3.7,
+        11.25,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            135,
+            71,
+            143,
+            73
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            121,
+            71,
+            123,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            121,
+            71,
+            123,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            125,
+            71,
+            133,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            125,
+            71,
+            133,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_12",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "440edeeb-02ce-5c8c-b9a4-8fbd6e4eabe9",
+      "origin": [
+        2.7,
+        11.0,
+        9.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        10.75,
+        6.75
+      ],
+      "to": [
+        2.2,
+        11.25,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            145,
+            71,
+            155,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            1,
+            59,
+            3,
+            69
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            1,
+            59,
+            3,
+            69
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_13",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "bac1b776-65a2-5f14-94e6-16f42c0b12df",
+      "origin": [
+        1.9500000000000002,
+        11.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        12.75,
+        6.25
+      ],
+      "to": [
+        3.7,
+        13.25,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            171,
+            71,
+            179,
+            73
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            157,
+            71,
+            159,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            157,
+            71,
+            159,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            161,
+            71,
+            169,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            161,
+            71,
+            169,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_14",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "e12b0b6b-8ed6-55e6-bf5e-8fa89a6a8ecf",
+      "origin": [
+        2.7,
+        13.0,
+        6.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        12.75,
+        9.25
+      ],
+      "to": [
+        3.7,
+        13.25,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            191,
+            71,
+            199,
+            73
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            97,
+            71,
+            99,
+            73
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            97,
+            71,
+            99,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            181,
+            71,
+            189,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            181,
+            71,
+            189,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_15",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "c546a204-0550-55ce-b2c1-51336d3c300b",
+      "origin": [
+        2.7,
+        13.0,
+        9.5
+      ]
+    },
+    {
+      "from": [
+        1.7,
+        12.75,
+        6.75
+      ],
+      "to": [
+        2.2,
+        13.25,
+        9.25
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "west": {
+          "uv": [
+            201,
+            71,
+            211,
+            73
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            5,
+            59,
+            7,
+            69
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            5,
+            59,
+            7,
+            69
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_16",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "3622d9bc-f10c-5125-97db-7e96bf40e499",
+      "origin": [
+        1.9500000000000002,
+        13.0,
+        8.0
+      ]
+    },
+    {
+      "from": [
+        13.25,
+        11.25,
+        7.795
+      ],
+      "to": [
+        14.25,
+        12.75,
+        8.445
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            85,
+            59,
+            89,
+            65
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            85,
+            59,
+            89,
+            65
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            80,
+            59,
+            83,
+            65
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            129,
+            59,
+            133,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            129,
+            59,
+            133,
+            62
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_17",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "f8c9271f-64fc-5a54-919d-b5e50ad2cae4",
+      "origin": [
+        13.75,
+        12.0,
+        8.120000000000001
+      ]
+    },
+    {
+      "from": [
+        13.25,
+        9.25,
+        7.795
+      ],
+      "to": [
+        14.25,
+        10.75,
+        8.445
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            96,
+            59,
+            100,
+            65
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            96,
+            59,
+            100,
+            65
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            91,
+            59,
+            94,
+            65
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            135,
+            59,
+            139,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            135,
+            59,
+            139,
+            62
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_18",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "efa20c00-a86c-55e3-ac1f-b01bb1ae50c6",
+      "origin": [
+        13.75,
+        10.0,
+        8.120000000000001
+      ]
+    },
+    {
+      "from": [
+        13.25,
+        7.25,
+        7.795
+      ],
+      "to": [
+        14.25,
+        8.75,
+        8.445
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            107,
+            59,
+            111,
+            65
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            107,
+            59,
+            111,
+            65
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            102,
+            59,
+            105,
+            65
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "up": {
+          "uv": [
+            141,
+            59,
+            145,
+            62
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            141,
+            59,
+            145,
+            62
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_19",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "c5c28128-b438-57e2-8dd0-275f2c3c4885",
+      "origin": [
+        13.75,
+        8.0,
+        8.120000000000001
+      ]
+    },
+    {
+      "from": [
+        11.55,
+        5.25,
+        9.25
+      ],
+      "to": [
+        14.05,
+        6.75,
+        9.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            117,
+            59,
+            127,
+            65
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            117,
+            59,
+            127,
+            65
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            113,
+            59,
+            115,
+            65
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            113,
+            59,
+            115,
+            65
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            213,
+            71,
+            223,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            213,
+            71,
+            223,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_20",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "a502e690-a9d9-5256-bdde-4369132d1bad",
+      "origin": [
+        12.8,
+        6.0,
+        9.5
+      ]
+    },
+    {
+      "from": [
+        11.975,
+        5.625,
+        9.75
+      ],
+      "to": [
+        12.725,
+        6.375,
+        10.0
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "south": {
+          "uv": [
+            150,
+            59,
+            153,
+            62
+          ],
+          "texture": 0
+        },
+        "east": {
+          "uv": [
+            147,
+            59,
+            148,
+            62
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            147,
+            59,
+            148,
+            62
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            1,
+            75,
+            4,
+            76
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            1,
+            75,
+            4,
+            76
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_21",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "197494a9-8226-5686-b524-e1c68f1f2bed",
+      "origin": [
+        12.35,
+        6.0,
+        9.875
+      ]
+    },
+    {
+      "from": [
+        5.45,
+        7.5,
+        6.5
+      ],
+      "to": [
+        11.45,
+        9.5,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            12,
+            59,
+            36,
+            67
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            9,
+            59,
+            10,
+            67
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            9,
+            59,
+            10,
+            67
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            6,
+            75,
+            30,
+            76
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        }
+      },
+      "name": "plush_handbook_22",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "fb2175ea-0d13-5465-acb8-fd5f04ef8fdf",
+      "origin": [
+        8.45,
+        8.5,
+        6.625
+      ]
+    },
+    {
+      "from": [
+        4.95,
+        3.25,
+        6.25
+      ],
+      "to": [
+        11.95,
+        7.5,
+        6.75
+      ],
+      "faces": {
+        "north": {
+          "uv": [
+            211,
+            1,
+            239,
+            18
+          ],
+          "texture": 0
+        },
+        "south": {
+          "uv": [
+            0,
+            0,
+            0,
+            0
+          ],
+          "texture": null
+        },
+        "east": {
+          "uv": [
+            207,
+            1,
+            209,
+            18
+          ],
+          "texture": 0
+        },
+        "west": {
+          "uv": [
+            207,
+            1,
+            209,
+            18
+          ],
+          "texture": 0
+        },
+        "up": {
+          "uv": [
+            225,
+            71,
+            253,
+            73
+          ],
+          "texture": 0
+        },
+        "down": {
+          "uv": [
+            225,
+            71,
+            253,
+            73
+          ],
+          "texture": 0
+        }
+      },
+      "name": "plush_handbook_23",
+      "autouv": 0,
+      "box_uv": false,
+      "type": "cube",
+      "uuid": "8ba09ead-a2f3-5797-93ee-6e71d7ec41dd",
+      "origin": [
+        8.45,
+        5.375,
+        6.5
+      ]
+    }
+  ],
+  "outliner": [
+    "826ad0b2-b401-5682-8a33-f677c81fd846",
+    "7ed96e00-8b95-5584-913f-e3f8740e67bc",
+    "8a495d97-f353-5b58-bebb-8edad1c45636",
+    "792244da-6512-59dc-896b-d58e2f79483b",
+    "84ef1f2a-5bf1-5899-9dbd-739ab695cc98",
+    "1ea24cd1-5385-5b06-a1d5-9e8d1b1c815d",
+    "cbd8d8cf-d084-573f-b93d-c03af0940e5a",
+    "ed874ba0-aafd-5db0-8b62-aac888edb134",
+    "adfab10b-95ca-599c-aca1-b8c163505c43",
+    "76b304ef-9bc3-5c3c-9ff6-5c722a5dbf81",
+    "d37419f3-e7b2-5e32-bea0-584ebe41e4f5",
+    "440edeeb-02ce-5c8c-b9a4-8fbd6e4eabe9",
+    "bac1b776-65a2-5f14-94e6-16f42c0b12df",
+    "e12b0b6b-8ed6-55e6-bf5e-8fa89a6a8ecf",
+    "c546a204-0550-55ce-b2c1-51336d3c300b",
+    "3622d9bc-f10c-5125-97db-7e96bf40e499",
+    "f8c9271f-64fc-5a54-919d-b5e50ad2cae4",
+    "efa20c00-a86c-55e3-ac1f-b01bb1ae50c6",
+    "c5c28128-b438-57e2-8dd0-275f2c3c4885",
+    "a502e690-a9d9-5256-bdde-4369132d1bad",
+    "197494a9-8226-5686-b524-e1c68f1f2bed",
+    "fb2175ea-0d13-5465-acb8-fd5f04ef8fdf",
+    "8ba09ead-a2f3-5797-93ee-6e71d7ec41dd"
+  ],
+  "display": {
+    "gui": {
+      "rotation": [
+        10,
+        -22,
+        0
+      ],
+      "scale": [
+        0.97,
+        0.97,
+        0.97
+      ]
+    },
+    "firstperson_righthand": {
+      "rotation": [
+        0,
+        -20,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    },
+    "thirdperson_righthand": {
+      "rotation": [
+        65,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "ground": {
+      "translation": [
+        0,
+        3,
+        0
+      ],
+      "scale": [
+        0.35,
+        0.35,
+        0.35
+      ]
+    },
+    "fixed": {
+      "scale": [
+        0.75,
+        0.75,
+        0.75
+      ]
+    },
+    "head": {
+      "translation": [
+        0,
+        10,
+        0
+      ]
+    },
+    "thirdperson_lefthand": {
+      "rotation": [
+        65,
+        0,
+        0
+      ],
+      "scale": [
+        0.4,
+        0.4,
+        0.4
+      ]
+    },
+    "firstperson_lefthand": {
+      "rotation": [
+        0,
+        -20,
+        0
+      ],
+      "scale": [
+        0.55,
+        0.55,
+        0.55
+      ]
+    }
+  },
+  "textures": [
+    {
+      "id": "0",
+      "name": "plush_handbook.png",
+      "namespace": "blue_archive_plushies_plus",
+      "folder": "item",
+      "uuid": "868c7497-b544-5bc9-821e-f8a134e558b1",
+      "width": 256,
+      "height": 256,
+      "uv_width": 256,
+      "uv_height": 256,
+      "source": "data:image/png;base64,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"
+    }
+  ]
+}

@@ -1,0 +1,20 @@
+{
+  "variants": {
+    "facing=south": {
+      "model": "blue_archive_plushies_plus:block/sewing_station",
+      "y": 0
+    },
+    "facing=west": {
+      "model": "blue_archive_plushies_plus:block/sewing_station",
+      "y": 90
+    },
+    "facing=north": {
+      "model": "blue_archive_plushies_plus:block/sewing_station",
+      "y": 180
+    },
+    "facing=east": {
+      "model": "blue_archive_plushies_plus:block/sewing_station",
+      "y": 270
+    }
+  }
+}
