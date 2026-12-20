@@ -4,7 +4,7 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 
 ## 0.3.0-alpha.1-dev.2 测试版
 
-基于 `0.3.0-alpha` 的分支测试版本，新增手持增益；正式发布版本号在验收合并时确定。
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.2/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.2-local-ja.jar`。
 
 ### 充能与守护
 
@@ -46,7 +46,7 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 
 放置时采用原始模型尺寸，相比 0.1.0 边长增大 25%。手持和头戴沿用资源包中各角色的显示设置。
 
-Java 21，开发及测试使用 NeoForge 21.1.268。将 build/libs 中的模组 JAR 放进对应实例的 mods 文件夹。多人游戏时服务端和客户端均需安装，模型已内置。
+Java 21，开发及测试使用 NeoForge 21.1.268。正式发布件在 `dist/`；本地测试版在 `test-builds/<版本>/`，其中 `-local-ja.jar` 是本地测试首选（一次只装一个 JAR；`build/libs/` 只是 Gradle 的临时输出）。多人游戏时服务端和客户端均需安装，模型已内置。
 
 - 在创造模式 Blue Archive Plushies Plus 页获取全部 34 款娃娃（含变体和独立版星野）。也可使用 `/give @s blue_archive_plushies_plus:hoshino`，可用 ID 见 [角色清单](src/main/resources/bapp/plushies.json)。
 - 对空长按使用键，松开回弹。上下按压、左弯和右弯按 50%、25%、25% 随机选择。动作由各客户端独立抽取。
@@ -74,5 +74,5 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
 - Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. Every held effect is refreshed to 300 ticks while in hand, above vanilla's 200-tick Night Vision fade window. Update this README and the four `buff` translations when changing the table.
-- For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script writes a resource pack and a combined local JAR. Install only one JAR. **Local test handoffs should use the voiced combined `-local-ja.jar`; the plain JAR from `build/libs` is the voice-less packaging seed.** The checked local selection currently covers 33 of 34 dolls (`rio` has no manifest yet), and `beena` reuses hina's recordings. Recordings and local builds stay outside Git and must not be released until voice rights are confirmed.
+- For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script takes the version from the base JAR name, creates the ignored `test-builds/<version>/` folder, copies the voice-less base JAR there as the packaging seed, and writes the standalone voice resource pack and combined local JAR beside it. `dist/` is reserved for release artifacts, and `build/libs/` is only Gradle's transient output. Install only one JAR. **Local test handoffs should use the voiced combined `-local-ja.jar` from `test-builds/<version>/`; the plain JAR in the same folder is the voice-less packaging seed.** The checked local selection currently covers 33 of 34 dolls (`rio` has no manifest yet), and `beena` reuses hina's recordings. Recordings and local builds stay outside Git (except the folder's README) and must not be released until voice rights are confirmed.
 - See [asset credits](CREDITS.md) before sharing.

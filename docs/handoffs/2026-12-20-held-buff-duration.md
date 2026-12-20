@@ -1,5 +1,9 @@
 # 手持增益时长修正交接 · 2026-12-20
 
+> **归档位置更新 / Archive location update（2026-12-20 稍后 / later on 2026-12-20）**：本地测试版已迁到 `test-builds/<版本>/`，`scripts/voice_pack.py` 现在也只写该目录。本文下面（中英文两部分）出现的旧 `dist/...-dev.2-...`、`build/libs/...-dev.2.jar` 路径和 dev.2 有语音包的旧哈希是构建当时记录，已不再代表实际位置；当前路径与实际哈希见 `docs/handoffs/2026-12-20-test-build-isolation.md`。dev.2 无语音底包内容与哈希未变。
+>
+> Local test builds now live in `test-builds/<version>/`, and `scripts/voice_pack.py` writes there only. The old dev.2 `dist/` / `build/libs/` paths and old voiced-package hashes below are historical records; see the test-build isolation handoff for current paths and hashes. The voice-less dev.2 seed is unchanged.
+
 ## 给下一位开发者 / GPT 的摘要
 
 - 用户实测手持夜视增益时远方场景闪烁。本次已把**所有**手持增益的持续时间从 80 刻提高到 **300 刻（15 秒）**，并补了防回归断言。

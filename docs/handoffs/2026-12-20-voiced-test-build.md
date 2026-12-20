@@ -1,5 +1,9 @@
 # 有语音本地测试版交接 · 2026-12-20
 
+> **归档位置更新 / Archive location update（2026-12-20 稍后 / later on 2026-12-20）**：本地测试版已统一迁到 `test-builds/<版本>/`；本文中的 `dist/...dev.1...` 是当时路径，现有文件在 `test-builds/0.3.0-alpha.1-dev.1/`，内容与哈希未变。新的 `scripts/voice_pack.py` 只写 `test-builds/<版本>/`，见 `docs/handoffs/2026-12-20-test-build-isolation.md`。
+>
+> Local test builds now live in `test-builds/<version>/`. The `dist/...dev.1...` paths in this historical note now correspond to files in `test-builds/0.3.0-alpha.1-dev.1/` with unchanged contents and hashes. The updated packer writes only to `test-builds/<version>/`; see the test-build isolation handoff.
+
 **约定更新：以后本地交付的测试版默认提供“有语音版本”。** 基础无语音 JAR 只作为发布底包保留；只要记录条件满足，就要用本地日语语音包生成合并 JAR 后交付。
 
 ## 给下一位开发者 / GPT 的摘要
