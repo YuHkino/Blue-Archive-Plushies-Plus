@@ -2,7 +2,9 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Collect, squeeze, place and wear Hoshino, Shiroko and Hina. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.1.0-alpha 试玩
+## 0.1.1-alpha 试玩
+
+放置时采用原始模型尺寸，相比 0.1.0 边长增大 25%。手持和头戴沿用资源包中各角色的显示设置。
 
 Java 21，开发及测试使用 NeoForge 21.1.268。将 build/libs 中的模组 JAR 放进对应实例的 mods 文件夹。多人游戏时服务端和客户端均需安装，模型已内置。
 

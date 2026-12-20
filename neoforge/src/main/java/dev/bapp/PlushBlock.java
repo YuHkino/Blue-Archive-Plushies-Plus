@@ -22,8 +22,8 @@ import net.minecraft.world.phys.shapes.*;
 public final class PlushBlock extends Block implements EntityBlock {
     public static final IntegerProperty ROTATION = BlockStateProperties.ROTATION_16;
     public static final BooleanProperty LOWERED = BooleanProperty.create("lowered");
-    private static final VoxelShape NORMAL = box(2,0,2,14,11,14);
-    private static final VoxelShape LOW = box(2,-8,2,14,3,14);
+    private static final VoxelShape NORMAL = box(1,0,1,15,14,15);
+    private static final VoxelShape LOW = NORMAL.move(0,-.5,0);
 
     public PlushBlock() {
         super(Properties.of().noOcclusion().noCollission().instabreak().sound(SoundType.WOOL)

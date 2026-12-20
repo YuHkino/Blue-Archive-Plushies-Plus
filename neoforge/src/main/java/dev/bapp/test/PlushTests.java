@@ -57,6 +57,9 @@ public final class PlushTests {
                 h.assertTrue(state.is(item.getBlock()), "wrong block");
                 h.assertTrue(state.getValue(PlushBlock.LOWERED)==(support==Blocks.OAK_SLAB), "slab offset");
                 h.assertTrue(state.getCollisionShape(level,pos).isEmpty(), "solid collision");
+                var bounds = state.getShape(level,pos).bounds();
+                h.assertTrue(bounds.minY == (support == Blocks.OAK_SLAB ? -.5 : 0)
+                        && bounds.getYsize() == 14.0 / 16, "incorrect selection height or floor");
                 var entity = level.getBlockEntity(pos);
                 var saved = entity.saveWithFullMetadata(level.registryAccess());
                 entity.loadWithComponents(saved,level.registryAccess());

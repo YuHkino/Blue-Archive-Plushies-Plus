@@ -33,3 +33,14 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         print(name, len(model['elements']), 'elements OK')
     print('JAR integrity and four locales OK')
 
+    # Optional original ZIP for checking a fresh import without redistributing it.
+    if len(sys.argv) > 2:
+        with zipfile.ZipFile(sys.argv[2]) as original:
+            for name, source in catalogue.items():
+                path = 'assets/minecraft/models/item/totem_of_undying/' + source + '.json'
+                raw = json.loads(original.read(path))
+                display = read('models/item/'+name)['display']
+                assert all(display[k] == v for k, v in raw['display'].items()), name
+                assert read('models/block/'+name)['elements'] == raw['elements'], name
+                print(name, 'original settings and geometry match')
+

@@ -22,11 +22,8 @@ with zipfile.ZipFile(archive) as pack:
             path.write_bytes(raw)
             model['textures'][key]=ns+':'+dest
         display=model['display']
-        for hand in ['right','left']:
-            display['firstperson_'+hand+'hand']={'rotation':[-12,160,0],'translation':[0,5,0],'scale':[.72]*3}
-            display['thirdperson_'+hand+'hand']={'rotation':[0,180,0],'translation':[0,5,0],'scale':[.68]*3}
-        display['head']={'translation':[0,16,0],'scale':[1.1]*3}
-        display['fixed']={'rotation':[0,180,0],'translation':[0,1.5,0],'scale':[.9]*3}
+        # Preserve each character's original hand and head transforms.
+        display.setdefault('fixed', {'rotation':[0,180,0],'translation':[0,1.5,0]})
         save(assets/'models/block'/(name+'.json'),dict(textures=model['textures'],elements=model['elements'],render_type='minecraft:cutout'))
         save(assets/'models/item'/(name+'.json'),dict(parent='minecraft:builtin/entity',display=display,textures={'particle':model['textures']['particle']}))
         save(assets/'blockstates'/(name+'.json'),{'variants':{'':{'model':ns+':block/'+name}}})

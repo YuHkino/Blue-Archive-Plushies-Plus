@@ -35,7 +35,6 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         poses.mulPose(Axis.YP.rotationDegrees(-22.5f * state.getValue(PlushBlock.ROTATION)));
-        poses.scale(.8f,.8f,.8f);
         poses.translate(-.5,0,-.5);
         draw(state,poses,buffers,light,overlay,0);
         poses.popPose();
