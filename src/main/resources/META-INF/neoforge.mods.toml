@@ -3,7 +3,7 @@ loaderVersion="[4,)"
 license="All Rights Reserved. See CREDITS.md for third-party assets."
 [[mods]]
 modId="blue_archive_plushies_plus"
-version="0.3.0-alpha"
+version="${version}"
 displayName="Blue Archive Plushies Plus"
 authors="YuHkino"
 credits="Original plush models and textures by NKYS plush team"
@@ -20,3 +20,14 @@ type="required"
 versionRange="[21.1.0,21.2)"
 ordering="NONE"
 side="BOTH"
+
+[[dependencies.blue_archive_plushies_plus]]
+modId="jei"
+type="optional"
+versionRange="[19.76.1.484,20)"
+ordering="NONE"
+side="CLIENT"
+
+# Correct the Iris flush point for the placed frozen-Koyuki translucent layer.
+[[mixins]]
+config="bapp.mixins.json"

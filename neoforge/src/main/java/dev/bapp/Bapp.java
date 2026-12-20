@@ -20,6 +20,13 @@ public final class Bapp {
     public static final String ID = "blue_archive_plushies_plus";
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
+    private static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
+    public static final Supplier<SewingStation> STATION = BLOCKS.register("sewing_station", SewingStation::new);
+    public static final Supplier<BlockItem> MACHINE = ITEMS.register("sewing_station", () -> new BlockItem(STATION.get(), new Item.Properties()));
+    public static final Supplier<Item> PATTERN = ITEMS.register("blank_pattern", () -> new Item(new Item.Properties()));
+    public static final Supplier<Item> HANDBOOK = ITEMS.register("plush_handbook", HandbookItem::new);
+    public static final Supplier<net.minecraft.world.inventory.MenuType<SewingMenu>> SEWING = MENUS.register("sewing_station",
+            () -> new net.minecraft.world.inventory.MenuType<>(SewingMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
     private static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
     private static final List<Supplier<PlushBlock>> BLOCK_LIST = new ArrayList<>();
@@ -34,6 +41,8 @@ public final class Bapp {
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);
+        bus.addListener(HandbookItem.Progress::register);
+        bus.addListener(PressPacket::register);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(
@@ -50,14 +59,23 @@ public final class Bapp {
         } catch (IOException e) {
             throw new IllegalStateException("Unreadable plush catalogue", e);
         }
+        HeldBuffs.load();
+        events.addListener(HeldBuffs::tick);
+        events.addListener(HeldBuffs::external);
         TABS.register("plushies", () -> CreativeModeTab.builder()
             .title(Component.translatable(ID + ".title"))
             .icon(() -> PLUSHIES.values().iterator().next().get().getDefaultInstance())
-            .displayItems((params, out) -> PLUSHIES.values().forEach(item -> out.accept(item.get())))
+            .displayItems((params, out) -> {
+                out.accept(MACHINE.get());
+                out.accept(PATTERN.get());
+                out.accept(HANDBOOK.get());
+                PLUSHIES.values().forEach(item -> out.accept(item.get()));
+            })
             .build());
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);
+        MENUS.register(bus);
         TABS.register(bus);
     }
 }

@@ -7,10 +7,12 @@ import dev.bapp.core.Squeeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 
-final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
 
     @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
@@ -26,7 +28,7 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.translate(.5,0,.5);
         poses.scale(width, motion.height(), width);
         poses.translate(-.5,0,-.5);
-        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians());
+        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians(), false);
         poses.popPose();
     }
 
@@ -35,18 +37,36 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         Feedback.observe(entity);
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
-        var pose = entity.clock().sample(entity.getLevel().getGameTime(), partial);
+        long tick = entity.getLevel().getGameTime();
+        var pose = entity.clock().sample(tick, partial);
+        var press = entity.press().squash(tick, partial);
         poses.mulPose(Axis.YP.rotationDegrees(pose.degrees() - 22.5f * state.getValue(PlushBlock.ROTATION)));
-        poses.scale(pose.width(), pose.height(), pose.width());
+        poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
         poses.translate(-.5,0,-.5);
-        draw(state,poses,buffers,light,overlay,0);
+        draw(state,poses,buffers,light,overlay,0,true);
         poses.popPose();
     }
 
-    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay, float angle) {
+    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
+            float angle, boolean placed) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
-        var buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        drawLayer(mc,model,poses,buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),
+                light,overlay,angle);
+        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        for (var layer : PlushMaterials.layers(id)) {
+            var extra = mc.getModelManager().getModel(layer.model());
+            if (extra == mc.getModelManager().getMissingModel()) continue;
+            VertexConsumer buffer = switch (layer.pass()) {
+                case TRANSLUCENT -> placed ? WorldTranslucency.buffer(buffers)
+                        : buffers.getBuffer(RenderType.translucent());
+            };
+            if (buffer != null) drawLayer(mc,extra,poses,buffer,light,overlay,angle);
+        }
+    }
+
+    private static void drawLayer(Minecraft mc, BakedModel model, PoseStack poses, VertexConsumer buffer,
+                                  int light, int overlay, float angle) {
         if (angle == 0) {
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
         } else {

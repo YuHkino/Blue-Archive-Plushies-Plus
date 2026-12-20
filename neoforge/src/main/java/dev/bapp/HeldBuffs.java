@@ -1,0 +1,187 @@
+package dev.bapp;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.Collections;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Objects;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import java.util.List;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.common.EffectCure;
+import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
+
+/**
+ * Applies the vanilla effects granted by dolls held in either hand.
+ * Vanilla dims and brightens Night Vision once at most 200 ticks remain, so the shared
+ * duration must stay safely above that window; otherwise holding the doll blinks the screen.
+ */
+public final class HeldBuffs {
+    public static final int DURATION = 300;
+    private static Map<String, Buff> byDoll = Map.of();
+
+    private static final String KEY = Bapp.ID+":ability";
+    private static final EffectCure GRANTED = EffectCure.get(Bapp.ID+":held");
+    private static final Map<String,String> VARIANTS = new LinkedHashMap<>();
+    private static final Map<String,Buff> ALLOWED = new LinkedHashMap<>();
+    public static Map<String,String> variants() { return Collections.unmodifiableMap(VARIANTS); }
+    public static List<Buff> choices() { return List.copyOf(ALLOWED.values()); }
+
+    public record Buff(Holder<MobEffect> effect, int amplifier) {
+        public Component label() {
+            Component name = effect.value().getDisplayName();
+            return amplifier == 0 ? name : Component.empty().append(name).append(" " + roman(amplifier + 1));
+        }
+
+        private MobEffectInstance instance() {
+            var instance = new MobEffectInstance(effect,DURATION,amplifier);
+            instance.getCures().add(GRANTED);
+            return instance;
+        }
+    }
+
+    private HeldBuffs() {}
+
+    static void load() {
+        Map<String, Buff> loaded = new LinkedHashMap<>();
+        try (var stream = Objects.requireNonNull(HeldBuffs.class.getResourceAsStream("/bapp/buffs.json"), "Missing buff catalogue");
+             var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
+            JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
+            for (var entry : root.entrySet()) {
+                String base = entry.getKey();
+                if (!Bapp.PLUSHIES.containsKey(base)) throw new IllegalStateException("Buff entry for unknown plush: " + base);
+                JsonObject row = entry.getValue().getAsJsonObject();
+                JsonElement rawEffect = row.get("effect");
+                if (rawEffect == null || !rawEffect.isJsonPrimitive()) {
+                    throw new IllegalStateException("Buff entry " + base + " needs an effect id");
+                }
+                ResourceLocation id = ResourceLocation.tryParse(rawEffect.getAsString());
+                if (id == null) throw new IllegalStateException("Invalid effect id for " + base + ": " + rawEffect);
+                Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
+                if (effect == null) throw new IllegalStateException("Unknown mob effect for " + base + ": " + id);
+                int amplifier = row.has("amplifier") ? row.get("amplifier").getAsInt() : 0;
+                if (amplifier != 0 || !id.getNamespace().equals("minecraft") || !effect.value().isBeneficial()) {
+                    throw new IllegalStateException("Buff amplifier for " + base + " must be zero for an allowed vanilla benefit");
+                }
+                Buff buff = new Buff(effect, amplifier);
+                ALLOWED.putIfAbsent(id.toString(),buff);
+                if (loaded.put(base, buff) != null) throw new IllegalStateException("Duplicate buff entry for plush: " + base);
+                if (!row.has("variants")) continue;
+                if (!row.get("variants").isJsonArray()) {
+                    throw new IllegalStateException("Buff variants for " + base + " must be an array");
+                }
+                for (JsonElement variantElement : row.getAsJsonArray("variants")) {
+                    String variant = variantElement.getAsString();
+                    VARIANTS.put(variant,base);
+                    if (!Bapp.PLUSHIES.containsKey(variant)) {
+                        throw new IllegalStateException("Buff entry " + base + " names an unknown variant: " + variant);
+                    }
+                    if (loaded.put(variant, buff) != null) {
+                        throw new IllegalStateException("Plush has more than one buff entry: " + variant);
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw new IllegalStateException("Unreadable held buff catalogue", e);
+        }
+        for (String id : Bapp.PLUSHIES.keySet()) {
+            if (!loaded.containsKey(id)) throw new IllegalStateException("Missing held buff for plush: " + id);
+        }
+        byDoll = Collections.unmodifiableMap(loaded);
+    }
+
+    public static Buff forDoll(String id) {
+        return byDoll.get(id);
+    }
+
+    public static Buff recommended(ItemStack stack) {
+        return byDoll.get(BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath());
+    }
+
+    public static void initialize(ItemStack stack) {
+        if (!stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY))
+            CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putString(KEY,"locked"));
+    }
+
+    public static void migrate(ItemStack stack, net.minecraft.nbt.CompoundTag saved) {
+        if (!(stack.getItem() instanceof PlushItem) || saved.getCompound("components")
+                .getCompound("minecraft:custom_data").contains(KEY)) return;
+        Buff old = recommended(stack);
+        if (old != null) select(stack,old);
+    }
+
+    private static String choice(ItemStack stack) {
+        if (!(stack.getItem() instanceof PlushItem)) return "locked";
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getString(KEY);
+    }
+
+    public static boolean unlocked(ItemStack stack) {
+        String key = choice(stack);
+        return key.equals("off") || ALLOWED.containsKey(key);
+    }
+
+    public static Buff forStack(ItemStack stack) { return ALLOWED.get(choice(stack)); }
+
+    static void select(ItemStack stack, Buff buff) {
+        if (!(stack.getItem() instanceof PlushItem) || (buff!=null && !ALLOWED.containsValue(buff)))
+            throw new IllegalArgumentException("Invalid plush upgrade");
+        String key = buff==null ? "off" : buff.effect().unwrapKey().orElseThrow().location().toString();
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putString(KEY,key));
+    }
+
+    public static void tick(PlayerTickEvent.Post event) {
+        Player player = event.getEntity();
+        if (!player.level().isClientSide) apply(player);
+    }
+
+    // Vanilla updates an existing instance in place. Relinquish ownership when another
+    // source takes over, so a later hand change cannot dispel that source.
+    public static void external(MobEffectEvent.Added event) {
+        var old = event.getOldEffectInstance();
+        var incoming = event.getEffectInstance();
+        if (old!=null && !incoming.getCures().contains(GRANTED)
+                && incoming.getAmplifier()>=old.getAmplifier()) old.getCures().remove(GRANTED);
+    }
+
+    public static void apply(Player player) {
+        Buff selected = forStack(player.getMainHandItem());
+        if (selected==null) selected = forStack(player.getOffhandItem());
+        for (var active : List.copyOf(player.getActiveEffects())) {
+            if (active.getCures().contains(GRANTED) &&
+                    (selected==null || !selected.effect().equals(active.getEffect())))
+                player.removeEffect(active.getEffect());
+        }
+        if (selected==null) return;
+        var active = player.getEffect(selected.effect());
+        if (active!=null && (!active.getCures().contains(GRANTED) || active.isInfiniteDuration()
+                || active.getAmplifier()>0 || active.getDuration()>250)) return;
+        player.addEffect(selected.instance());
+    }
+
+    private static String roman(int value) {
+        int[] numbers = {1000, 900, 500, 400, 100, 90, 50, 40, 10, 9, 5, 4, 1};
+        String[] symbols = {"M", "CM", "D", "CD", "C", "XC", "L", "XL", "X", "IX", "V", "IV", "I"};
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < numbers.length; i++) {
+            while (value >= numbers[i]) {
+                out.append(symbols[i]);
+                value -= numbers[i];
+            }
+        }
+        return out.toString();
+    }
+}

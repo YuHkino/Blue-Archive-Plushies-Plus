@@ -16,7 +16,9 @@
 !/scripts/
 !/docs/
 !/models/
+!/test-builds/
+/test-builds/*
+!/test-builds/README.md
 **/__pycache__/
 **/*.log
 **/.DS_Store
-

@@ -1,6 +1,7 @@
 package dev.bapp.client;
 
 import dev.bapp.Bapp;
+import dev.bapp.HandbookItem;
 import dev.bapp.PlushItem;
 import dev.bapp.core.Squeeze;
 import java.util.*;
@@ -29,9 +30,13 @@ public final class ClientSetup {
 
     public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
         Feedback.init(container);
+        HandbookItem.Progress.receive = data -> Minecraft.getInstance().setScreen(new HandbookScreen(data));
+        bus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) ->
+                e.register(Bapp.SEWING.get(),SewingScreen::new));
         bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
                 e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)Feedback::reload));
         bus.addListener(ClientSetup::items);
+        bus.addListener(PlushMaterials::register);
         bus.addListener(ClientSetup::blocks);
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
     }
@@ -52,6 +57,7 @@ public final class ClientSetup {
     // Track the exact stack, never the item id: two equal plushies must move independently.
     static void update(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        PressInput.tick(mc);
         Feedback.tick(mc);
         if (mc.level == null) { ACTIVE.clear(); return; }
         if (mc.isPaused()) return;

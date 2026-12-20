@@ -1,4 +1,8 @@
-"""Package local Japanese recordings. No downloads, no modification of the base JAR."""
+"""Package local Japanese recordings under test-builds/<version>/.
+
+The voice-less seed, combined local JAR and standalone pack stay isolated
+from release artifacts in dist/. No downloads, no modification of the seed.
+"""
 from pathlib import Path
 from collections import Counter
 import json, zipfile, sys, re, shutil
@@ -7,12 +11,22 @@ root = Path(__file__).resolve().parents[1]
 ns = 'blue_archive_plushies_plus'
 assets = 'assets/'+ns+'/'
 variant = {'beena':'hina'}
+jar_prefix = 'BlueArchivePlushiesPlus-neoforge-1.21.1-'
 def speaker(name):
     return variant.get(name, name.split('-')[0])
 
+def test_build_dir(base):
+    version = base.stem[len(jar_prefix):] if base.stem.startswith(jar_prefix) else ''
+    if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.-]*', version):
+        raise SystemExit('Unexpected base JAR name (expected '+jar_prefix+'<version>.jar): '+base.name)
+    return root/'test-builds'/version
+
 def build(base, selection):
-    output = root/'dist'
-    output.mkdir(exist_ok=True)
+    output = test_build_dir(base)
+    output.mkdir(parents=True, exist_ok=True)
+    seed = output/base.name
+    if base.resolve() != seed.resolve():
+        shutil.copyfile(base, seed)
     selected = json.loads(selection.read_text('utf8'))
     counts = Counter()
     sounds, files, pools = {}, {}, {}
@@ -48,7 +62,7 @@ def build(base, selection):
     files[assets+'sounds.json'] = json.dumps(sounds,separators=(',',':')).encode()
     pack = output/(base.stem+'-voices-ja.zip')
     local = output/(base.stem+'-local-ja.jar')
-    shutil.copyfile(base,local)
+    shutil.copyfile(seed,local)
     with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z, zipfile.ZipFile(local,'a',zipfile.ZIP_DEFLATED) as jar:
         z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':34,'description':'Blue Archive Plushies Plus • Japanese voices (local preview)'}}))
         for name,data in files.items():
@@ -59,7 +73,7 @@ def build(base, selection):
             assert z.testzip() is None and len(set(z.namelist()))==len(z.namelist())
             for name,data in files.items():
                 assert z.read(name)==data
-        print(artifact.name,artifact.stat().st_size)
+        print(artifact.relative_to(root).as_posix(),artifact.stat().st_size)
     print(len(catalogue),len(pools),len(sounds),counts)
 
 if __name__=='__main__':

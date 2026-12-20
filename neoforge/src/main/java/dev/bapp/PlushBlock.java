@@ -40,7 +40,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
         if (level.isClientSide || type != Bapp.TYPE.get()) return null;
         return (world, pos, block, entity) -> {
-            if ((world.getGameTime() & 1) == 0 && entity instanceof PlushEntity plush) plush.updateMusic(world);
+            if (!(entity instanceof PlushEntity plush)) return;
+            plush.tickHold(world);
+            if ((world.getGameTime() & 1) == 0) plush.updateMusic(world);
         };
     }
     @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
@@ -85,7 +87,10 @@ public final class PlushBlock extends Block implements EntityBlock {
             Player player, BlockHitResult hit) {
         if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
         if (!player.isShiftKeyDown()) {
-            Cue.send(player,asItem(),"chat");
+            if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity plush
+                    && plush.startPress(player, level.getGameTime())) {
+                Cue.send(player, asItem(), "chat");
+            }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
         if (!player.mayBuild()

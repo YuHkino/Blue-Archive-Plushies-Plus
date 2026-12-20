@@ -24,10 +24,14 @@ public final class Rescue {
                 stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(KEY);
     }
 
+    static void markCharged(ItemStack doll) {
+        CustomData.update(DataComponents.CUSTOM_DATA,doll,tag -> tag.putBoolean(KEY,true));
+    }
+
     public static boolean charge(Player player, ItemStack doll, ItemStack fuel) {
         if (!(doll.getItem() instanceof PlushItem) || !fuel.is(Items.TOTEM_OF_UNDYING) || charged(doll)) return false;
         if (!player.level().isClientSide) {
-            CustomData.update(DataComponents.CUSTOM_DATA,doll,tag -> tag.putBoolean(KEY,true));
+            markCharged(doll);
             fuel.consume(1, player);
             player.level().playSound(null,player.blockPosition(),SoundEvents.AMETHYST_BLOCK_CHIME,SoundSource.PLAYERS,1,.9f);
         }

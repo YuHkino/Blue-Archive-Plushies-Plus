@@ -4,6 +4,8 @@ import dev.bapp.*;
 import dev.bapp.core.Squeeze;
 import dev.bapp.core.Dance;
 import dev.bapp.core.FeedbackPolicy;
+import dev.bapp.core.Press;
+import dev.bapp.core.FrameBatch;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.core.*;
@@ -12,16 +14,55 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.effect.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.gametest.*;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class PlushTests {
+    @GameTest(template="empty")
+    public static void frameIsolation(GameTestHelper h) {
+        class Probe implements FrameBatch.Batch {
+            int draws, closes;
+            void draw() { draws++; }
+            public void close() { closes++; }
+        }
+        var frame = new FrameBatch<Probe>();
+        Object a = new Object(), b = new Object();
+        h.assertTrue(frame.acquire(a,Probe::new)==null, "queued outside world");
+        frame.begin(a);
+        var current = frame.acquire(a,Probe::new);
+        h.assertTrue(current==frame.acquire(a,Probe::new), "split one pass");
+        frame.flush(a,Probe::draw);
+        frame.flush(a,Probe::draw);
+        frame.end();
+        h.assertTrue(current.draws==1 && current.closes==1, "duplicate submission");
+        frame.begin(a);
+        var stale = frame.acquire(a,Probe::new);
+        frame.begin(b);
+        h.assertTrue(!frame.pending() && stale.draws==0 && stale.closes==1, "abandoned frame");
+        var switched = frame.acquire(b,Probe::new);
+        frame.flush(a,Probe::draw);
+        h.assertTrue(switched.draws==0 && switched.closes==1, "world switch");
+        var skipped = frame.acquire(b,Probe::new);
+        frame.end();
+        h.assertTrue(skipped.closes==1 && skipped.draws==0, "skipped translucent pass");
+        frame.begin(b);
+        var failed = frame.acquire(b,Probe::new);
+        try {
+            frame.flush(b, ignored -> { throw new IllegalStateException("draw failed"); });
+        } catch (IllegalStateException expected) {
+            h.assertTrue(!frame.pending() && failed.closes==1, "failed draw leaked");
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void feedback(GameTestHelper h) {
         var policy = new FeedbackPolicy();
@@ -126,6 +167,7 @@ public final class PlushTests {
                 level.setBlockAndUpdate(base,support.defaultBlockState());
                 var stack = new ItemStack(item);
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
+                HeldBuffs.migrate(stack,new net.minecraft.nbt.CompoundTag());
                 h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
@@ -249,6 +291,96 @@ public final class PlushTests {
     }
 
     @GameTest(template = "empty")
+    public static void holdMath(GameTestHelper h) {
+        long origin = 9000000000L;
+        h.assertTrue(!Press.IDLE.holding(), "idle reported holding");
+        h.assertTrue(Press.IDLE.squash(origin,.5f).equals(Press.REST), "idle did not rest");
+
+        Press held = new Press(origin,-1);
+        h.assertTrue(held.holding(), "held press was not active");
+        float previous = 1;
+        for (int frame=0;frame<240;frame++) {
+            double tick = origin + frame/4 + (frame%4)/4.0;
+            var pose = held.squash(origin+frame/4,(frame%4)/4f);
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,(tick-origin)/20,-1);
+            h.assertTrue(pose.height()==handheld.height(), "hold attack differs from handheld press");
+            h.assertTrue(pose.height()>=.6599f && pose.height()<=1.0001f, "hold height bounds");
+            h.assertTrue(pose.height()<=previous+1e-5, "hold attack did not compress monotonically");
+            h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "hold volume");
+            if (frame>=48) h.assertTrue(Math.abs(pose.height()-.66f)<.0001f, "hold did not stay compressed");
+            previous = pose.height();
+        }
+
+        Press released = held.stopping(origin+20);
+        h.assertTrue(!released.holding() && released.stop()==origin+20, "release was not recorded");
+        h.assertTrue(released.squash(origin+20,0).equals(held.squash(origin+20,0)), "release jumped");
+        float highest = 1, lowestAfterStretch = 1;
+        boolean stretched = false;
+        for (int frame=0;frame<=Press.RELEASE_TICKS*4;frame++) {
+            double tick = origin + 20 + frame/4 + (frame%4)/4.0;
+            var pose = released.squash(origin+20+frame/4,(frame%4)/4f);
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,1,(tick-origin-20)/20);
+            h.assertTrue(pose.height()==handheld.height(), "release differs from handheld press");
+            h.assertTrue(pose.height()>=.6599f && pose.height()<=1.1301f, "release bounds");
+            h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "release volume");
+            highest = Math.max(highest, pose.height());
+            if (pose.height()>1.1f) stretched = true;
+            if (stretched) lowestAfterStretch = Math.min(lowestAfterStretch, pose.height());
+        }
+        h.assertTrue(stretched && highest>1.11f, "release did not overshoot into stretch");
+        h.assertTrue(lowestAfterStretch<.97f, "release did not recoil after stretching");
+        h.assertTrue(released.squash(origin+20+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "release did not settle");
+        Press early = held.stopping(origin+3);
+        h.assertTrue(early.squash(origin+3,0).equals(held.squash(origin+3,0)), "early release jumped");
+        for (int frame=0;frame<=Press.RELEASE_TICKS*4;frame++) {
+            double tick = origin + 3 + frame/4 + (frame%4)/4.0;
+            var pose = early.squash(origin+3+frame/4,(frame%4)/4f);
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,.15,(tick-origin-3)/20);
+            h.assertTrue(pose.height()==handheld.height(), "early release differs from handheld press");
+        }
+        h.assertTrue(early.squash(origin+3+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "early release did not settle");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void placedHoldPress(GameTestHelper h) {
+        var level = h.getLevel();
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var pos = h.absolutePos(new BlockPos(2,1,2));
+        var state = Bapp.PLUSHIES.get("hina").get().getBlock().defaultBlockState();
+        level.setBlockAndUpdate(pos, state);
+        var hit = new BlockHitResult(Vec3.atCenterOf(pos), Direction.UP, pos, false);
+        long start = level.getGameTime();
+        h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "placed chat click failed");
+        var plush = (PlushEntity)level.getBlockEntity(pos);
+        h.assertTrue(plush.press().equals(new Press(start,-1)), "hold clock not started");
+        var squeezed = plush.press().squash(start + 12, 0);
+        h.assertTrue(Math.abs(squeezed.height() - .66f) < .0001f && squeezed.width() > 1,
+                "hold did not squash: " + squeezed);
+        h.assertTrue(plush.press().squash(start + 200, 0).equals(squeezed), "hold did not stay compressed");
+        h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "repeated click failed");
+        h.assertTrue(plush.press().equals(new Press(start,-1)), "repeated click restarted the hold clock");
+        h.assertTrue(!plush.startPress(player,start+7), "another press restarted the hold clock");
+        plush.stopPress(player,start+20);
+        h.assertTrue(plush.press().equals(new Press(start,start+20)), "release clock not recorded");
+        var middle = plush.press().squash(start+24,0);
+        h.assertTrue(middle.height()>1.11f, "release did not keep the handheld spring overshoot: " + middle);
+        h.assertTrue(plush.press().squash(start+28,0).height()<1f, "release did not recoil after the overshoot");
+        h.assertTrue(plush.press().squash(start+20+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "hold did not rebound to rest");
+
+        var copy = new PlushEntity(pos, state);
+        copy.loadWithComponents(plush.getUpdateTag(level.registryAccess()), level.registryAccess());
+        h.assertTrue(copy.press().equals(plush.press()), "hold clock was not synchronized");
+        h.assertTrue(!plush.saveWithFullMetadata(level.registryAccess()).contains("holdStart"),
+                "saved transient hold");
+        h.assertTrue(plush.startPress(player,start+50), "could not start a new hold after settling");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
     public static void motion(GameTestHelper h) {
         for (int roll=0;roll<4;roll++) {
             var kind = Squeeze.choose(roll);
@@ -261,6 +393,93 @@ public final class PlushTests {
                 h.assertTrue(bend.x(.4f,0)==.4f && bend.y(.4f,0)==0, "anchor moved");
             }
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void heldBuffs(GameTestHelper h) {
+        for (String id : Bapp.PLUSHIES.keySet()) {
+            h.assertTrue(HeldBuffs.forDoll(id) != null, "missing held buff for " + id);
+        }
+        for (String[] pair : new String[][] {
+                {"hoshino", "hoshino-wandering"}, {"hoshino", "hoshino-classic"},
+                {"mutsuki", "mutsuki-ii"}, {"yuuka", "yuuka-motors"}, {"koyuki", "koyuki-ice"},
+                {"ayane", "ayane-ii"}, {"aru", "aru-shocked"}}) {
+            h.assertTrue(HeldBuffs.forDoll(pair[0]).equals(HeldBuffs.forDoll(pair[1])),
+                    "variant does not inherit its base buff: " + pair[1]);
+        }
+
+        var hoshino = new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+        var shiroko = new ItemStack(Bapp.PLUSHIES.get("shiroko").get());
+        var buffed = h.makeMockPlayer(GameType.SURVIVAL);
+        h.assertTrue(HeldBuffs.forStack(hoshino)==null && !HeldBuffs.unlocked(hoshino),"new plush has buff");
+        HeldBuffs.migrate(hoshino,new net.minecraft.nbt.CompoundTag());
+        HeldBuffs.migrate(shiroko,new net.minecraft.nbt.CompoundTag());
+        buffed.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        buffed.setItemInHand(InteractionHand.OFF_HAND, shiroko);
+        HeldBuffs.tick(new PlayerTickEvent.Post(buffed));
+        var resistance = HeldBuffs.forDoll("hoshino");
+        var speed = HeldBuffs.forDoll("shiroko");
+        h.assertTrue(!resistance.effect().equals(speed.effect()), "test dolls should give distinct effects");
+        var mainEffect = buffed.getEffect(resistance.effect());
+        var offEffect = buffed.getEffect(speed.effect());
+        h.assertTrue(mainEffect != null && mainEffect.getAmplifier() == resistance.amplifier()
+                && mainEffect.getDuration() == HeldBuffs.DURATION, "main hand buff missing");
+        h.assertTrue(offEffect == null,"off hand stacked");
+        buffed.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("hina").get()));
+        HeldBuffs.apply(buffed);
+        h.assertTrue(!buffed.hasEffect(resistance.effect()) && buffed.hasEffect(speed.effect()),"off hand fallback");
+        buffed.addEffect(new MobEffectInstance(speed.effect(),600,1));
+        buffed.setItemInHand(InteractionHand.MAIN_HAND,hoshino);
+        HeldBuffs.apply(buffed);
+        h.assertTrue(buffed.hasEffect(speed.effect()) && buffed.getEffect(speed.effect()).getAmplifier()==1,"external effect removed");
+        h.assertTrue(HeldBuffs.DURATION > 200, "held buffs would enter Night Vision's fade window");
+
+        var ayane = new ItemStack(Bapp.PLUSHIES.get("ayane").get());
+        HeldBuffs.migrate(ayane,new net.minecraft.nbt.CompoundTag());
+        var scout = h.makeMockPlayer(GameType.SURVIVAL);
+        scout.setItemInHand(InteractionHand.MAIN_HAND, ayane);
+        HeldBuffs.apply(scout);
+        HeldBuffs.apply(scout);
+        var nightVision = scout.getEffect(MobEffects.NIGHT_VISION);
+        h.assertTrue(nightVision != null && !nightVision.endsWithin(200),
+                "Night Vision would flicker while its doll is held");
+
+        var stronger = h.makeMockPlayer(GameType.SURVIVAL);
+        stronger.addEffect(new MobEffectInstance(resistance.effect(), 1200, resistance.amplifier() + 1));
+        stronger.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        HeldBuffs.apply(stronger);
+        var strongerEffect = stronger.getEffect(resistance.effect());
+        h.assertTrue(strongerEffect != null && strongerEffect.getAmplifier() == resistance.amplifier() + 1
+                && strongerEffect.getDuration() == 1200, "a stronger potion was weakened");
+
+        var lasting = h.makeMockPlayer(GameType.SURVIVAL);
+        lasting.addEffect(new MobEffectInstance(resistance.effect(), 1200, resistance.amplifier()));
+        lasting.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        lasting.setItemInHand(InteractionHand.OFF_HAND, hoshino.copy());
+        HeldBuffs.apply(lasting);
+        var lastingEffect = lasting.getEffect(resistance.effect());
+        h.assertTrue(lastingEffect != null && lastingEffect.getAmplifier() == resistance.amplifier()
+                && lastingEffect.getDuration() == 1200, "two equal buffs stacked, refreshed or cut a potion");
+
+        var shortPotion = h.makeMockPlayer(GameType.SURVIVAL);
+        shortPotion.addEffect(new MobEffectInstance(resistance.effect(), 20, resistance.amplifier()));
+        shortPotion.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        HeldBuffs.apply(shortPotion);
+        var toppedUp = shortPotion.getEffect(resistance.effect());
+        h.assertTrue(toppedUp != null && toppedUp.getDuration() == 20,
+                "short potion should remain independent");
+
+        lasting.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        lasting.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        HeldBuffs.apply(lasting);
+        h.assertTrue(lasting.getEffect(resistance.effect()) != null, "removing the doll cleared the effect immediately");
+
+        var worn = h.makeMockPlayer(GameType.SURVIVAL);
+        worn.setItemSlot(EquipmentSlot.HEAD, hoshino.copy());
+        worn.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+        HeldBuffs.apply(worn);
+        h.assertTrue(worn.getActiveEffects().isEmpty(), "worn, stowed or non-plush items granted a buff");
         h.succeed();
     }
 }

@@ -1,0 +1,13 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "dev.bapp.mixin",
+  "compatibilityLevel": "JAVA_21",
+  "mixins": ["PlushMigrationMixin"],
+  "client": [
+    "LevelRendererMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}
