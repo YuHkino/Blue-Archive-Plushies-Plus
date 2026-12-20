@@ -21,9 +21,13 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
-/** Applies the short-lived vanilla effects granted by dolls held in either hand. */
+/**
+ * Applies the vanilla effects granted by dolls held in either hand.
+ * Vanilla dims and brightens Night Vision once at most 200 ticks remain, so the shared
+ * duration must stay safely above that window; otherwise holding the doll blinks the screen.
+ */
 public final class HeldBuffs {
-    public static final int DURATION = 80;
+    public static final int DURATION = 300;
     private static Map<String, Buff> byDoll = Map.of();
 
     public record Buff(Holder<MobEffect> effect, int amplifier) {

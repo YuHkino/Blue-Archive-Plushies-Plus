@@ -2,7 +2,7 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha.1-dev.1 测试版
+## 0.3.0-alpha.1-dev.2 测试版
 
 基于 `0.3.0-alpha` 的分支测试版本，新增手持增益；正式发布版本号在验收合并时确定。
 
@@ -16,7 +16,7 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 ### 手持增益（首版暂定）
 
 - 主手或副手拿着娃娃即可获得对应的原版状态效果，无需充能；头戴、摆放、放进展示框或背包均不生效。两手提供不同效果时同时生效；同一种效果只保留等级最高的一份，两只手不叠加。变体沿用本体增益。
-- 取下后效果最迟在 4 秒（80 游戏刻）内自然到期，不会立刻清除，也不会清除其他来源的效果。已有更高等级的同类效果时不会降级；同级且剩余时间更长的药水或信标效果不会被截短。手持期间会补足至 4 秒。首版全部为 I 级。
+- 取下后效果最迟在 15 秒（300 游戏刻）内自然到期，不会立刻清除，也不会清除其他来源的效果。已有更高等级的同类效果时不会降级；同级且剩余时间更长的药水或信标效果不会被截短。手持期间会补足至 15 秒；所有增益共用这一时长，避开夜视在剩余不超过 10 秒（200 游戏刻）时的亮度闪烁区间。首版全部为 I 级。
 - 下表是按角色原作战力、职责和性格拟定的暂定关联，并非官方设定；具体分配与等级仍可调整。
 
 | 增益（I 级） | 娃娃 ID | 暂定关联 |
@@ -73,6 +73,6 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - To extend the original pack import, add a mapping and all four short name translations, then run `python scripts/import_plush.py pack.zip classic-hoshino.zip`. Pass both ZIPs after the JAR to scripts/verify.py for the optional geometry and display comparison. Normal builds use checked-in assets and require no original ZIP.
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
-- Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. A held effect is refreshed to 80 ticks while in hand. Update this README and the four `buff` translations when changing the table.
+- Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. Every held effect is refreshed to 300 ticks while in hand, above vanilla's 200-tick Night Vision fade window. Update this README and the four `buff` translations when changing the table.
 - For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script writes a resource pack and a combined local JAR. Install only one JAR. **Local test handoffs should use the voiced combined `-local-ja.jar`; the plain JAR from `build/libs` is the voice-less packaging seed.** The checked local selection currently covers 33 of 34 dolls (`rio` has no manifest yet), and `beena` reuses hina's recordings. Recordings and local builds stay outside Git and must not be released until voice rights are confirmed.
 - See [asset credits](CREDITS.md) before sharing.

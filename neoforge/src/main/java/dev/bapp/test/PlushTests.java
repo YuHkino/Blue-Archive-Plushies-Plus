@@ -294,6 +294,16 @@ public final class PlushTests {
                 && mainEffect.getDuration() == HeldBuffs.DURATION, "main hand buff missing");
         h.assertTrue(offEffect != null && offEffect.getAmplifier() == speed.amplifier()
                 && offEffect.getDuration() == HeldBuffs.DURATION, "off hand buff missing");
+        h.assertTrue(HeldBuffs.DURATION > 200, "held buffs would enter Night Vision's fade window");
+
+        var ayane = new ItemStack(Bapp.PLUSHIES.get("ayane").get());
+        var scout = h.makeMockPlayer(GameType.SURVIVAL);
+        scout.setItemInHand(InteractionHand.MAIN_HAND, ayane);
+        HeldBuffs.apply(scout);
+        HeldBuffs.apply(scout);
+        var nightVision = scout.getEffect(MobEffects.NIGHT_VISION);
+        h.assertTrue(nightVision != null && !nightVision.endsWithin(200),
+                "Night Vision would flicker while its doll is held");
 
         var stronger = h.makeMockPlayer(GameType.SURVIVAL);
         stronger.addEffect(new MobEffectInstance(resistance.effect(), 1200, resistance.amplifier() + 1));
