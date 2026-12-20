@@ -4,6 +4,7 @@ import dev.bapp.*;
 import dev.bapp.core.Squeeze;
 import dev.bapp.core.Dance;
 import dev.bapp.core.FeedbackPolicy;
+import dev.bapp.core.Press;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.core.*;
@@ -239,9 +240,6 @@ public final class PlushTests {
                 var p = clock.sample(origin+frame/4,(frame%4)/4f);
                 h.assertTrue(p.height()>=.7299 && p.height()<=1.1501, "bounce bounds");
                 h.assertTrue(Math.abs(p.width()*p.width()*p.height()-1)<.0001, "volume");
-                var squash = clock.squash(origin+frame/4,(frame%4)/4f);
-                h.assertTrue(squash.degrees()==0 && squash.height()==p.height() && squash.width()==p.width(),
-                        "squash changed the bounce scale or turned");
                 for (double base : new double[]{0,-.5}) {
                     var matrix = new org.joml.Matrix4f().translate(.5f,(float)base,.5f)
                             .rotateY((float)Math.toRadians(p.degrees())).scale(p.width(),p.height(),p.width())
@@ -254,7 +252,46 @@ public final class PlushTests {
     }
 
     @GameTest(template = "empty")
-    public static void placedChatPress(GameTestHelper h) {
+    public static void holdMath(GameTestHelper h) {
+        long origin = 9000000000L;
+        h.assertTrue(!Press.IDLE.holding(), "idle reported holding");
+        h.assertTrue(Press.IDLE.squash(origin,.5f).equals(Press.REST), "idle did not rest");
+
+        Press held = new Press(origin,-1);
+        h.assertTrue(held.holding(), "held press was not active");
+        float previous = 1;
+        for (int frame=0;frame<240;frame++) {
+            var pose = held.squash(origin+frame/4,(frame%4)/4f);
+            h.assertTrue(pose.height()>=.7299f && pose.height()<=1.0001f, "hold height bounds");
+            h.assertTrue(pose.height()<=previous+1e-5, "hold attack did not compress monotonically");
+            h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "hold volume");
+            if (frame>=24) h.assertTrue(Math.abs(pose.height()-.73f)<.0001f, "hold did not stay compressed");
+            previous = pose.height();
+        }
+
+        Press released = held.stopping(origin+20);
+        h.assertTrue(!released.holding() && released.stop()==origin+20, "release was not recorded");
+        h.assertTrue(Math.abs(released.squash(origin+20,0).height()-.73f)<.0001f, "release jumped");
+        previous = .73f;
+        for (int frame=1;frame<=Press.RELEASE_TICKS*4;frame++) {
+            var pose = released.squash(origin+20+frame/4,(frame%4)/4f);
+            h.assertTrue(pose.height()>=.7299f && pose.height()<=1.0001f, "release overshot");
+            h.assertTrue(pose.height()>=previous-1e-5, "release was not a smooth rebound");
+            h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "release volume");
+            previous = pose.height();
+        }
+        h.assertTrue(released.squash(origin+20+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "release did not settle");
+        Press early = held.stopping(origin+3);
+        h.assertTrue(Math.abs(early.squash(origin+3,0).height()-held.squash(origin+3,0).height())<.0001f,
+                "early release jumped");
+        h.assertTrue(early.squash(origin+3+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "early release did not settle");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void placedHoldPress(GameTestHelper h) {
         var level = h.getLevel();
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         var pos = h.absolutePos(new BlockPos(2,1,2));
@@ -264,21 +301,27 @@ public final class PlushTests {
         long start = level.getGameTime();
         h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "placed chat click failed");
         var plush = (PlushEntity)level.getBlockEntity(pos);
-        h.assertTrue(plush.press().equals(new Dance(start, PlushEntity.PRESS_BEAT,
-                start + PlushEntity.PRESS_TICKS - Dance.TAIL_TICKS)), "press clock not started");
+        h.assertTrue(plush.press().equals(new Press(start,-1)), "hold clock not started");
         var squeezed = plush.press().squash(start + 6, 0);
-        h.assertTrue(squeezed.degrees() == 0 && Math.abs(squeezed.height() - .73f) < .0001f
-                && squeezed.width() > 1, "press did not squash without turning: " + squeezed);
-        h.assertTrue(Math.abs(plush.press().squash(start + 12, 0).height() - 1.15f) < .0001f,
-                "press did not rebound to a stretch");
-        h.assertTrue(plush.press().squash(start + PlushEntity.PRESS_TICKS, 0).equals(Dance.REST),
-                "press did not settle");
+        h.assertTrue(Math.abs(squeezed.height() - .73f) < .0001f && squeezed.width() > 1,
+                "hold did not squash: " + squeezed);
+        h.assertTrue(plush.press().squash(start + 200, 0).equals(squeezed), "hold did not stay compressed");
+        h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "repeated click failed");
+        h.assertTrue(plush.press().equals(new Press(start,-1)), "repeated click restarted the hold clock");
+        h.assertTrue(!plush.startPress(player,start+7), "another press restarted the hold clock");
+        plush.stopPress(player,start+20);
+        h.assertTrue(plush.press().equals(new Press(start,start+20)), "release clock not recorded");
+        var middle = plush.press().squash(start+24,0);
+        h.assertTrue(middle.height()>.73f && middle.height()<1f, "release was not a smooth rebound");
+        h.assertTrue(plush.press().squash(start+20+Press.RELEASE_TICKS,0).equals(Press.REST),
+                "hold did not rebound to rest");
 
         var copy = new PlushEntity(pos, state);
         copy.loadWithComponents(plush.getUpdateTag(level.registryAccess()), level.registryAccess());
-        h.assertTrue(copy.press().equals(plush.press()), "press clock was not synchronized");
-        h.assertTrue(!plush.saveWithFullMetadata(level.registryAccess()).contains("pressStart"),
-                "saved transient press");
+        h.assertTrue(copy.press().equals(plush.press()), "hold clock was not synchronized");
+        h.assertTrue(!plush.saveWithFullMetadata(level.registryAccess()).contains("holdStart"),
+                "saved transient hold");
+        h.assertTrue(plush.startPress(player,start+50), "could not start a new hold after settling");
         h.succeed();
     }
 

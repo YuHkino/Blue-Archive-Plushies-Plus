@@ -34,6 +34,7 @@ public final class Bapp {
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);
+        bus.addListener(PressPacket::register);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(

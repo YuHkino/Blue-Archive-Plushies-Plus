@@ -52,6 +52,7 @@ public final class ClientSetup {
     // Track the exact stack, never the item id: two equal plushies must move independently.
     static void update(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
+        PressInput.tick(mc);
         Feedback.tick(mc);
         if (mc.level == null) { ACTIVE.clear(); return; }
         if (mc.isPaused()) return;

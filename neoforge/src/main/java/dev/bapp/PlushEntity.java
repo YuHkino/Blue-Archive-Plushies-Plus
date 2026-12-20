@@ -1,26 +1,66 @@
 package dev.bapp;
 
-import net.minecraft.core.*;
 import dev.bapp.core.Dance;
-import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
-import net.minecraft.world.level.Level;
+import dev.bapp.core.Press;
+import java.util.UUID;
+import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 
 /** Store the full stack so names and future data components survive a placement cycle. */
 public final class PlushEntity extends BlockEntity {
-    public static final int PRESS_BEAT = 12;
-    public static final int PRESS_TICKS = 72;
+    public static final int HOLD_GRACE = 8;
     private Dance clock = Dance.IDLE;
-    private Dance press = Dance.IDLE;
+    private Press press = Press.IDLE;
+    private UUID holder;
+    private long pressSeen;
     public Dance clock() { return clock; }
-    public Dance press() { return press; }
+    public Press press() { return press; }
 
-    /** A voice-triggered squash uses the music bounce without its turn. The server owns the clock. */
-    void startPress(long tick) {
-        press = new Dance(tick, PRESS_BEAT, tick + PRESS_TICKS - Dance.TAIL_TICKS);
+    /** One holder owns the press. Vanilla's repeated use packets only refresh that same hold. */
+    public boolean startPress(Player player, long tick) {
+        if (press.holding()) {
+            if (player.getUUID().equals(holder)) pressSeen = tick;
+            return false;
+        }
+        holder = player.getUUID();
+        pressSeen = tick;
+        press = new Press(tick, -1);
+        sync();
+        return true;
+    }
+
+    public void keepPress(Player player, long tick) {
+        if (press.holding() && player.getUUID().equals(holder)) pressSeen = tick;
+    }
+
+    public void stopPress(Player player, long tick) {
+        if (press.holding() && player.getUUID().equals(holder)) release(tick);
+    }
+
+    /** Stop if the holder lets go, shifts, switches away, leaves, or the heartbeat goes silent. */
+    void tickHold(Level world) {
+        if (!press.holding() || holder == null || !(world instanceof ServerLevel server)) return;
+        ServerPlayer player = server.getServer().getPlayerList().getPlayer(holder);
+        if (player == null || player.level() != server || !player.isAlive() || player.isSpectator()
+                || player.isShiftKeyDown() || !player.getMainHandItem().isEmpty()
+                || server.getGameTime() - pressSeen > HOLD_GRACE) release(server.getGameTime());
+    }
+
+    private void release(long tick) {
+        press = press.stopping(tick);
+        holder = null;
+        sync();
+    }
+
+    private void sync() {
         if (level != null) level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
@@ -44,9 +84,8 @@ public final class PlushEntity extends BlockEntity {
         tag.putLong("start", clock.start());
         tag.putInt("beat", clock.beat());
         tag.putLong("stop", clock.stop());
-        tag.putLong("pressStart", press.start());
-        tag.putInt("pressBeat", press.beat());
-        tag.putLong("pressStop", press.stop());
+        tag.putLong("holdStart", press.start());
+        tag.putLong("holdStop", press.stop());
         return tag;
     }
     private ItemStack stored = ItemStack.EMPTY;
@@ -64,8 +103,8 @@ public final class PlushEntity extends BlockEntity {
         super.loadAdditional(tag, registries);
         clock = tag.contains("start")
                 ? new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop")) : Dance.IDLE;
-        press = tag.contains("pressStart")
-                ? new Dance(tag.getLong("pressStart"), tag.getInt("pressBeat"), tag.getLong("pressStop")) : Dance.IDLE;
+        press = tag.contains("holdStart")
+                ? new Press(tag.getLong("holdStart"), tag.getLong("holdStop")) : Press.IDLE;
         if (tag.contains("plush")) stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
     }
 }

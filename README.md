@@ -1,10 +1,10 @@
 # Blue Archive Plushies Plus
 
-A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks, and give a little squash when they speak. Includes Simplified Chinese, English, Japanese and Korean.
+A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks, and respond to an empty-hand hold with a speaking squash. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha.1-dev.3 测试版
+## 0.3.0-alpha.1-dev.4 测试版
 
-基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的语音压缩互动；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.3/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3-local-ja.jar`。
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.4/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4-local-ja.jar`。
 
 ### 充能与守护
 
@@ -38,9 +38,9 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 
 ### 声音与粒子
 
-- 基础包不含角色录音。启用对应声音资源包后，空手点击已放置的娃娃或对空轻点可说话。点击已放置的娃娃会同时触发一次只压缩、不旋转的回弹：复用音乐动画的挤压曲线和 0.6 秒节拍，持续 3.6 秒，最后 0.45 秒平滑归位。动作使用服务器共享时钟，对所有客户端可见，未安装语音包时也会播放；播放音乐时两种压缩叠加，音乐旋转照常。握住 0.6 秒触发按压语音，松手时若上一句仍在播放则跳过反应。仅互动者听到。复活语音独立抽取并优先播放。
+- 基础包不含角色录音。启用对应声音资源包后，空手点击已放置的娃娃或对空轻点可说话。空手长按已放置的娃娃会播放一次对话语音并开始按压：6 刻（0.3 秒）内平滑压到原高度的 73%，宽随之增大、总体积不变，不旋转也不循环回弹。只要继续按住右键且准星仍在同一只娃娃上，就一直保持压缩；松开右键、移开准星或转向其他娃娃后，在 9 刻（0.45 秒）内平滑回弹。转动视角后准星若仍落在同一只娃娃上不会松压，按 F5 切换镜头也一样；打开界面、切出窗口或主手不再为空时会回弹。动作使用服务器共享时钟，对所有客户端可见，未安装语音包时也会按压；播放音乐时两种压缩叠加，音乐旋转照常。保持期间会持续向服务器发送保持信号，信号中断超过 8 刻则自动松开。每次长按只触发一次对话语音，按住期间不会重复触发。握住 0.6 秒触发按压语音，松手时若上一句仍在播放则跳过反应。仅互动者听到。复活语音独立抽取并优先播放。
 - 主题色微光与白色星点在舞蹈时错峰出现。整个视野共用 12 个音乐粒子名额。游戏粒子选项调到最少时关闭。
-- 客户端配置位于实例的 `config/blue_archive_plushies_plus-client.toml`。将 `musicParticles` 设为 false 可单独关闭音乐粒子。`voiceVolume` 取值 0 到 1，默认 0.85。没有语音资源时仍可看到复活、点击压扁动画和主题色粒子。
+- 客户端配置位于实例的 `config/blue_archive_plushies_plus-client.toml`。将 `musicParticles` 设为 false 可单独关闭音乐粒子。`voiceVolume` 取值 0 到 1，默认 0.85。没有语音资源时仍可看到复活、空手按压动画和主题色粒子。
 
 物品栏和快捷栏的娃娃图标使用正面光照，世界内渲染仍受环境光影响。
 
@@ -72,7 +72,7 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - Stable character IDs live in `src/main/resources/bapp/plushies.json`. Preserve these across releases and reuse them for future optional voice packs. Never rename a registry ID without a world migration.
 - To extend the original pack import, add a mapping and all four short name translations, then run `python scripts/import_plush.py pack.zip classic-hoshino.zip`. Pass both ZIPs after the JAR to scripts/verify.py for the optional geometry and display comparison. Normal builds use checked-in assets and require no original ZIP.
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
-- A placed empty-hand chat click starts a transient server `press` clock on the block entity and broadcasts it through the same update-tag path as music. It is a fixed 72-tick (3.6 s) window, not measured from the client's randomly chosen recording. `Dance.squash` returns the bounce without turn; `PlushRenderer` multiplies its scale with the music sampler. The press clock is never saved.
+- An empty-hand hold on a placed plush uses a transient server-owned `Press` clock: a monotone eased 6-tick compression to 0.73, a plateau for as long as the hold lasts, and a 9-tick eased release. It preserves volume, never turns, and is never saved; `PlushRenderer` multiplies its scale with the independent music sampler. `PressInput` on the client watches use-key state, aimed block and invalidation, then sends fresh/keep/release intents through `PressPacket`. The server enforces one holder, a heartbeat timeout, and emits `Cue("chat")` only when a new hold is accepted; repeated vanilla use packets and heartbeats do not replay voice.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
 - Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. Every held effect is refreshed to 300 ticks while in hand, above vanilla's 200-tick Night Vision fade window. Update this README and the four `buff` translations when changing the table.
 - For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script takes the version from the base JAR name, creates the ignored `test-builds/<version>/` folder, copies the voice-less base JAR there as the packaging seed, and writes the standalone voice resource pack and combined local JAR beside it. `dist/` is reserved for release artifacts, and `build/libs/` is only Gradle's transient output. Install only one JAR. **Local test handoffs should use the voiced combined `-local-ja.jar` from `test-builds/<version>/`; the plain JAR in the same folder is the voice-less packaging seed.** The checked local selection currently covers 33 of 34 dolls (`rio` has no manifest yet), and `beena` reuses hina's recordings. Recordings and local builds stay outside Git (except the folder's README) and must not be released until voice rights are confirmed.

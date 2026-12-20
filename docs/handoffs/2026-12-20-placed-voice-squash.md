@@ -1,44 +1,50 @@
-# 放置娃娃语音压缩互动交接 · 2026-12-20
+# 放置娃娃长按按压交接 · 2026-12-20
 
-## 给下一位开发者 / GPT 的摘要
+> 当前版本：`0.3.0-alpha.1-dev.4`。本文取代同文件早先的 dev.3 一次性回弹说明；历史见 Git 与下方“背景”。面向本地 `feat/held-buffs-on-main` 分支，远端与 `dist/` 均未改动。
 
-- 用户要求（2026-12-20）：“现在娃娃在放置状态时空手右键是播放语音，我希望播放语音的同时加上类似按压娃娃的效果，动作你可以复用播放音乐时旋转压缩的动画，但去掉旋转只保留压缩”。本次只调整世界内已放置娃娃的点击互动，不改手持揉捏、手持语音、音乐触发或录音选择。
-- 服务器在 `PlushBlock.useWithoutItem` 的非潜行、主手为空分支里，为放置娃娃启动独立的瞬时 `press` 时钟，然后照旧发送 `Cue("chat")`。`PlushEntity` 沿用音乐的 block-entity update 通道，把 `pressStart`、`pressBeat`、`pressStop` 发给所有客户端；`press` 不会写入 `saveAdditional`。没有新增网络包、语音事件或资源文件。语音仍只有互动者听到，动作则和其他玩家共享同一条服务器时间线。
-- `Dance.squash` 复用 `sample` 的回弹公式和体积守恒缩放，但转角固定为 0；`sample` 现在调用它，音乐原有的旋转和弹跳参数不变。`PlushRenderer` 将音乐的缩放与 `press` 的缩放分别相乘，因此只点击时只有静态摆放朝向、没有动态旋转；音乐与点击同时进行时压缩叠乘，音乐旋转照常。
-- `press` 使用与唱片机相同的 12 刻节拍（0.6 秒），总长 `PRESS_TICKS = 72` 刻（3.6 秒），其中前 6 刻渐入节奏、最后 9 刻（0.45 秒）平滑收束。总长是固定的互动窗口，不随客户端随机抽到的录音长度变化：本地 377 条 `chat` 录音实测最短 0.964 秒、中位数 2.456 秒、最长 6.486 秒，3.6 秒覆盖约 88.6%。若以后要严格在录音结束时归位，需要让客户端回传实际时长或结束事件；本轮没有扩大协议范围。
-- 即使玩家没有安装语音资源包、把 `voiceVolume` 设为 0 或该次语音被客户端策略跳过，点击仍会播放压缩动作（与无语音时仍显示复活动画的做法一致）。潜行收回、手持长按/松手、复活提示不触发 `press`。
-- 测试版本由 `0.3.0-alpha.1-dev.2` 升为 `0.3.0-alpha.1-dev.3`（`gradle.properties` 的 `mod_version` 仍是唯一版本来源）。新增的 GameTest 覆盖点击启动、0.3 秒压至 0.73、0.6 秒回弹到 1.15、3.6 秒归位、update tag 同步以及不落盘。现有 9 项 GameTests 全通过，根包和有语音包都通过 `scripts/verify.py`。
+## 给下一位开发者 / GPT 的摘要（中文）
 
-## 修改文件与行为
+- **用户纠正的可能误解**：“现在娃娃在放置状态时空手右键是播放语音，我希望播放语音的同时加上类似按压娃娃的效果，动作你可以复用播放音乐时旋转压缩的动画，但去掉旋转只保留压缩”之后，dev.3 做成了固定 3.6 秒的“压扁—回弹—再压扁”的一次性动画，无论右键是否仍按着。用户随后明确：“我指的效果是空手时右键长按会压缩，长按保持不动时仍时压缩状态，只有松手或视角切换时才回弹，你是这么做的吗”。因此 dev.3 语义错误；用户选择“准星移开娃娃就回弹”。dev.4 改为真正的按住保持，请勿恢复定时循环。
+- **实际手感**：空手右键按住已放置的娃娃 → 6 刻（0.3 秒）内单调压到原高度 73%，宽度按 `1/sqrt(height)` 变宽以保持体积，不旋转；只要仍按住右键且准星落在同一只娃娃上，就无限期保持这个压缩姿态。松开右键、移开准星、转向另一只娃娃、打开界面、切出窗口或主手不为空 → 9 刻（0.45 秒）内平滑回到原尺寸；从下压中途松开也从当下高度平滑回弹。转动视角但准星仍指着同一只娃娃不会松压；按 F5 只要准星仍落在同一只也一样。与音乐重叠时两个体积守恒缩放相乘，音乐的旋转和独立节拍不变。
+- **语音**：每次成功开始一次长按，服务器仍只向互动者发送一次原有 `Cue("chat")`，所以会正常播放一句对话语音；按住时的原版每 4 刻重复使用、保持心跳和重复开始尝试都不会重播语音。是否真的出声仍由客户端原有 `Feedback`/`FeedbackPolicy`/语音资源包决定；没有语音包也会看到按压。对空轻点、手持揉捏/音效、复活语音、唱片机/音符盒逻辑未改。
 
-| 文件（相对工作区） | 改动 |
+## 修改文件（相对工作区）
+
+| 文件 | 改动 |
 |---|---|
-| `common/src/main/java/dev/bapp/core/Dance.java` | 新增 `TAIL_TICKS = 9` 与无旋转的 `squash(tick, partial)`；`sample` 复用其缩放，音乐行为不变。 |
-| `neoforge/src/main/java/dev/bapp/PlushEntity.java` | 新增 `PRESS_BEAT = 12`、`PRESS_TICKS = 72`、`press()`、`startPress(tick)`；update tag 携带 `pressStart` / `pressBeat` / `pressStop`，读取 transient 与 saved 数据互不依赖。 |
-| `neoforge/src/main/java/dev/bapp/PlushBlock.java` | 已放置娃娃的非潜行空手点击在发送 `chat` 前启动 `press` 时钟。 |
-| `neoforge/src/main/java/dev/bapp/client/PlushRenderer.java` | 同时采样音乐与 `press`，分别相乘高度和宽度缩放；仍保留摆放朝向对应的静态旋转。 |
-| `neoforge/src/main/java/dev/bapp/test/PlushTests.java` | `danceMath` 检查 `squash` 无旋转且缩放等于 `sample`；新增 `placedChatPress` 覆盖互动、同步与不落盘。 |
-| `gradle.properties` | `mod_version` 升至 `0.3.0-alpha.1-dev.3`。 |
-| `README.md`、本地忽略的设计稿 | 同步测试版本、安装路径、互动说明与开发备注。 |
+| `common/src/main/java/dev/bapp/core/Press.java`（新增） | 纯 Java 长按采样：`start`/`stop`、`IDLE=(-1,-1)`、`ATTACK_TICKS=6`、`RELEASE_TICKS=9`、`DEPTH=.27`、`Pose(height,width)`。单调余弦缓入至 `.73`，按住保持，松手按 `1 - .27 ease(age/6) * (1 - ease(tail/9))` 回弹；`width=1/sqrt(height)`，无旋转。 |
+| `common/src/main/java/dev/bapp/core/Dance.java` | 删除仅供 dev.3 一次回弹用的 `squash`；把原高度/体积公式直接内联回 `sample`，音乐弹跳、节拍、旋转、收束行为不变。 |
+| `neoforge/src/main/java/dev/bapp/PressPacket.java`（新增） | C2S `press` 载荷 `(BlockPos pos, boolean holding, boolean fresh)`，在 `Bapp` 注册 `playToServer`。服务器只把它当作意图：检查交互距离，`fresh` 才尝试开始并播放一次 `Cue("chat")`；`keep` 只续心跳；`holding=false` 结束。 |
+| `neoforge/src/main/java/dev/bapp/client/PressInput.java`（新增） | 每个客户端刻轮询输入。只有无界面、鼠标已锁定、右键按下、非潜行/旁观/正在使用物品、空主手且 `mc.hitResult` 的方块是 `PlushBlock` 才算目标 BlockPos。进入/换目标发送 `fresh` 开始并先向旧目标发结束；同一目标发 `keep`；目标为空发结束。即使暂停也执行，避免松键后卡在压缩状态。 |
+| `neoforge/src/main/java/dev/bapp/client/ClientSetup.java` | `update` 中先调用 `PressInput.tick(mc)`（在暂停/空世界提前返回之前），随后才是原有手持揉捏和反馈逻辑。 |
+| `neoforge/src/main/java/dev/bapp/PlushBlock.java` | 服务端 ticker 每刻调用 `plush.tickHold(world)`，音乐仍每 2 刻更新。空手非潜行使用改为调用 `plush.startPress(player, now)`，仅当返回 true（新开始）才发 `Cue("chat")`；潜行收回不变。 |
+| `neoforge/src/main/java/dev/bapp/PlushEntity.java` | 移除旧 `Dance press`/`PRESS_BEAT`/`PRESS_TICKS`；新增瞬时 `Press press`、持有者 UUID、`pressSeen` 与 `HOLD_GRACE=8`。`startPress` 已加压时不重启；同一持有者只刷新心跳且返回 false，别人不能抢。`keepPress`、`stopPress`、服务端 `tickHold`（离线、离开该维度、死亡、旁观、潜行、主手不空或心跳超过 8 刻自动松开）。更新标签改发 `holdStart`/`holdStop`，从标签读回；仍不写入 `saveAdditional`。 |
+| `neoforge/src/main/java/dev/bapp/test/PlushTests.java` | `danceMath` 去掉已删除的 `squash` 断言，保留音乐范围/体积/落地检查；新增 `holdMath` 验证单调下压、6 刻到 0.73、长时间保持不动、体积、无过冲、9 刻回弹和提前松手连续；`placedChatPress` 重写为 `placedHoldPress` 验证方块点击开始、重复使用不重启、200 刻后仍 .73、平滑回弹、update tag 同步、不落盘及回弹后可再次开始。 |
+| `gradle.properties` | 单一版本源 `mod_version` 升至 `0.3.0-alpha.1-dev.4`。 |
+| `README.md`、本地忽略的设计稿、本交接 | 同步版本、安装路径、玩法说明、渲染/输入/网络设计与验证记录。 |
 
-## 构建、校验与交付物
+`PlushRenderer` 无需改动：仍将音乐 `Dance.sample` 与 `Press.squash` 的高度、宽度分别相乘。音乐与保持可按在不同 ticker 更新，压缩相乘，旋转只来自音乐。`PlushBlock` 仍先服务端权威启动（覆盖极短点击），`PressInput` 下一次客户端刻的 `fresh` 会幂等失败，不会重复语音；若短到轮询没看到按下，则服务器在 8 刻心跳超时后自动松开并回弹。
 
-- 构建命令：`$env:GRADLE_USER_HOME='D:\MC mod\.gradle-home'; .\gradlew.bat clean build runGameTestServer --console=plain`。结果 `BUILD SUCCESSFUL in 29s`，`All 9 required tests passed`（1.232 秒），日志在忽略目录 `.local/voice-press-build.log`。这是对逻辑、渲染所用数学和同步的自动验证；实际手感、角色正面和压缩观感仍需进入客户端目视确认。
-- `python scripts/verify.py` 对 base 和 voiced JAR 均报告 `JAR integrity and four locales OK`。`python scripts/voice_pack.py build\libs\<base>.jar voices\selection.json` 退出码 0，在 `test-builds/0.3.0-alpha.1-dev.3/` 生成 3 个文件；`No recordings for rio` 是既有缺口，`beena` 仍复用 hina 录音，665 条语音计数不变。
-- 当前请安装（一次只装一个 JAR）：`test-builds/0.3.0-alpha.1-dev.3/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3-local-ja.jar`。`dist/` 的正式发布件没有改动；旧的 dev.2 测试目录原样保留。
+## 构建、测试、校验与交付物
 
-| 文件（位于 `test-builds/0.3.0-alpha.1-dev.3/`，除另行注明） | 字节数 | SHA-256 |
+- 构建：`$env:GRADLE_USER_HOME='D:\MC mod\.gradle-home'; .\gradlew.bat clean build runGameTestServer --console=plain`。最终结果 **BUILD SUCCESSFUL in 27s**，**All 10 required tests passed**（10 项批跑 1.430 秒）。构建日志在工作区根的 `held-dev4-build.log`（被忽略，不入库）。
+- `python scripts/verify.py build\libs\BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4.jar` 以及有语音 JAR 均以退出码 0 输出 `JAR integrity and four locales OK`。
+- `python scripts/voice_pack.py build\libs\BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4.jar voices/selection.json` 退出码 0，在忽略目录 `test-builds/0.3.0-alpha.1-dev.4/` 生成下表四个文件（含复制的无语音底包）。`No recordings for rio` 是既有音频缺口；仍为 665 条日语录音、33/34 款；`beena` 仍复用 hina，录音许可仍未确认。语音仅本地测试，不提交、不发布。
+- **当前请安装（一次只装一个 JAR）**：`test-builds/0.3.0-alpha.1-dev.4/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4-local-ja.jar`。`dist/` 的正式发布底包未动，旧测试版本目录原样保留。
+
+| 文件（除首行在 `build/libs/`，其余在 `test-builds/0.3.0-alpha.1-dev.4/`） | 字节数 | SHA-256 |
 |---|---:|---|
-| `build/libs/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3.jar`（无语音种子） | 2,133,217 | `ad5f438a8b511aa1b65aed1812cc5c721b48130e69d469b7a401fe8ecfce7b21` |
-| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3.jar`（无语音底包副本） | 2,133,217 | `ad5f438a8b511aa1b65aed1812cc5c721b48130e69d469b7a401fe8ecfce7b21` |
-| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3-local-ja.jar`（**当前测试首选**） | 11,122,438 | `3ec982789d5e435b0285ab2ced240b0904fae00c6ecafdacc3d99d8999f9a696` |
-| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.3-voices-ja.zip` | 8,989,444 | `44ea8f4c412340361bc373a1386635e3ce4b7ef31b08d0f5c3fcf16d4fc65002` |
+| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4.jar`（Gradle 底包种子） | 2,140,629 | `c6ff3a063ad36fcd9d499a738f7ce2f9b7f4a5948fc37d5e7b6e85ec1fcc8c0a` |
+| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4.jar`（无语音底包副本，与种子哈希相同） | 2,140,629 | `c6ff3a063ad36fcd9d499a738f7ce2f9b7f4a5948fc37d5e7b6e85ec1fcc8c0a` |
+| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4-local-ja.jar`（**当前测试首选**） | 11,129,850 | `48720306d4f4cb01870662ef824f0907d39795fbd8d2037e1809f339d24eab9d` |
+| `BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4-voices-ja.zip` | 8,989,444 | `8a632cbd239d5e0841b5f291b98f45e4dfa696f4d5c811c977478e8020cb27a3` |
 
-- 当前分支 `feat/held-buffs-on-main`，变更以功能提交 `feat: add voice-triggered squash for placed plushies` 本地入库；未推送远端，未合入 `origin/main`。提交哈希以 `git log -1` 为准。语音录音和所有测试 JAR 仍仅限本地测试，不提交、不发布。
+- 分支：本地 `feat/held-buffs-on-main`，从 `origin/main` 212f471 整合的既有链上继续；dev.4 代码与文档作为新提交 `fix: hold placed plush squash until release`（确切哈希见 `git log -1`）。**未推送远端，未合入 `origin/main`**。远端仅保留更早的 `feat/held-buffs` 777c11a。
+- **验证范围与遗留**：GameTests 覆盖纯数学、放置方块启动、重复使用不重启、平滑回弹、同步、不落盘；没有自动覆盖真实客户端的 `PressInput` 按键/鼠标抓取/F5 画面、数据包收发往返、多人延迟与目视结果。仍需进入实际客户端确认手感、镜头切换/失焦、与音乐叠加的观看效果和日语语音只播一次；若发现边界问题，优先在这个提交上继续改。
 
 ## English summary
 
-- Request: an empty-hand right-click on a placed plush should keep playing its chat voice and add a squash like squeezing the doll. Reuse the music bounce but drop its rotation. The server now starts a separate transient `press` clock on the block entity and still sends the existing `chat` cue; the clock is broadcast through the existing block-entity update tag to every client and is never saved. Voice playback remains unchanged and audible only to the interacting player.
-- `Dance.squash` returns the same volume-preserving bounce height/width as `sample` with zero degrees of turn; `sample` reuses this helper without changing music behavior. `PlushRenderer` multiplies the music and press scale factors. A press alone has no dynamic spin (the static placement rotation remains); with music, the two compressions multiply and the music rotation continues.
-- The press uses a 12-tick beat (0.6 s), a 6-tick ease-in, and `PRESS_TICKS = 72` ticks (3.6 s) total including the final 9-tick ease-out. It is a fixed interaction window rather than the chosen client clip's duration. In the current local bank, 377 chat clips have a median of 2.456 s and a maximum of 6.486 s; 3.6 s covers about 88.6%. Exact per-clip synchronization would require the client to report its selected clip's length or completion.
-- The squash is visible even without the local voice pack or with `voiceVolume = 0`, consistent with rescue visuals remaining visible without audio. Shift pick-up and handheld actions do not start a press. `gradle.properties` is now `0.3.0-alpha.1-dev.3`; the new `placedChatPress` GameTest and expanded `danceMath` assertions pass with all 9 tests, and both JARs pass `scripts/verify.py`. Install the `-local-ja.jar` under `test-builds/0.3.0-alpha.1-dev.3/`; hashes are in the table above. Release artifacts in `dist/` are untouched, and nothing has been pushed.
+- **Correction**: dev.3 implemented the earlier "squash while speaking" request as a fixed 3.6-second squash/bounce cycle independent of input. The user clarified that holding right-click on a placed plush empty-handed must compress it and keep it compressed while the button and aim stay, rebounding only on release or when the view leaves that doll. Selecting the recommended option, the user said looking away from the doll should rebound. dev.4 replaces the timed cycle with input-driven hold state; do not revive the old behavior.
+- **Current behavior**: a monotone eased 6-tick (0.3 s) press reaches height 0.73 with width `1/sqrt(height)` (volume preserved, no turn) and remains at that plateau indefinitely while empty-hand right-click stays down and the crosshair remains on the same placed doll. Releasing the button, looking at a different block/doll, opening a screen, losing mouse grab, changing the main hand away from empty, sneaking or spectator mode produces a smooth 9-tick (0.45 s) rebound. Rotating the camera while the ray still hits the same doll does not release; F5 also keeps the hold only while it still aims at the same doll. Music stays independent; the two volume-preserving scales multiply and the music still rotates.
+- **Architecture**: new common `dev.bapp.core.Press` owns the pure squash clock; `Dance.sample` keeps the original music bounce with the formula inlined and no longer has `Dance.squash`. New C2S `dev.bapp.PressPacket(pos, holding, fresh)` carries intent; `dev.bapp.client.PressInput` polls input every client tick (even when paused so it can release). On acceptance `PlushEntity.startPress(player, tick)` owns one holder and only a new press emits the existing single `Cue("chat")`; vanilla repeated use and keep heartbeats never restart the clock or replay voice. The server's block ticker checks `tickHold` every tick and releases on logout/dimension/death/spectator/sneak/nonempty main hand or 8 ticks without heartbeat. `holdStart`/`holdStop` are synced in the transient BlockEntity update tag and never saved. `PlushRenderer` is unchanged; `PlushBlock`, `ClientSetup`, `Bapp`, tests, version and docs are updated as listed above.
+- **Verification and artifacts**: `gradle clean build runGameTestServer` succeeds with all 10 GameTests passing (1.430 s); `scripts/verify.py` passes for both JARs; `scripts/voice_pack.py` exits 0 and adds four ignored files under `test-builds/0.3.0-alpha.1-dev.4/`. Install the `-local-ja.jar` listed in the table above (11,129,850 bytes, SHA-256 `48720306d4f4cb01870662ef824f0907d39795fbd8d2037e1809f339d24eab9d`), not the plain JAR. `dist/` and the remote are unchanged; this is a new local commit `fix: hold placed plush squash until release` on `feat/held-buffs-on-main`. Automated tests do not exercise real client input/packet round-trip or visual/audio checks; those remain for an in-game manual pass. Voice material stays local-only pending rights review.
