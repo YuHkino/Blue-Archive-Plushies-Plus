@@ -36,6 +36,13 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override public BlockEntity newBlockEntity(BlockPos pos, BlockState state) { return new PlushEntity(pos,state); }
+    @Override public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
+        if (level.isClientSide || type != Bapp.TYPE.get()) return null;
+        return (world, pos, block, entity) -> {
+            if ((world.getGameTime() & 1) == 0 && entity instanceof PlushEntity plush) plush.updateMusic(world);
+        };
+    }
     @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
 
     @Override public BlockState getStateForPlacement(BlockPlaceContext ctx) {

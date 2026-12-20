@@ -28,6 +28,9 @@ public final class Bapp {
         BlockEntityType.Builder.of(PlushEntity::new, BLOCK_LIST.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
 
     public Bapp(IEventBus bus) {
+        var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        events.addListener(Music::event);
+        events.addListener(Music::tick);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/plushies.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             for (String id : JsonParser.parseReader(reader).getAsJsonObject().keySet()) {

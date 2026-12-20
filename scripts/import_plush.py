@@ -11,11 +11,17 @@ def save(path, value):
     path.parent.mkdir(exist_ok=True, parents=True)
     path.write_text(json.dumps(value, ensure_ascii=False, separators=(',', ':'))+'\n', 'utf8')
 
-with zipfile.ZipFile(archive) as pack:
+classic = Path(sys.argv[2]) if len(sys.argv) > 2 else next(root.glob('*BA Takanashi*zip'))
+with zipfile.ZipFile(archive) as main, zipfile.ZipFile(classic) as legacy:
     for name, source in json.loads((root/'src/main/resources/bapp/plushies.json').read_text()).items():
-        model = json.loads(pack.read('assets/minecraft/models/item/totem_of_undying/'+source+'.json'))
+        old = source.startswith('classic/')
+        pack = legacy if old else main
+        path = source.removeprefix('classic/') if old else 'totem_of_undying/'+source
+        model = json.loads(pack.read('assets/minecraft/models/item/'+path+'.json'))
+        if source == 'hakari_atsuko':
+            model['textures']['particle'] = model['textures']['3']
         for key, location in list(model['textures'].items()):
-            raw = pack.read('assets/minecraft/textures/'+location+'.png')
+            raw = pack.read('assets/minecraft/textures/'+location.removeprefix('minecraft:')+'.png')
             dest = 'block/plush/'+location.split('/')[-1]
             path = assets/'textures'/(dest+'.png')
             path.parent.mkdir(exist_ok=True, parents=True)

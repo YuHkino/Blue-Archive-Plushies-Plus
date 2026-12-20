@@ -36,9 +36,12 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
 
     # Optional original ZIP for checking a fresh import without redistributing it.
     if len(sys.argv) > 2:
-        with zipfile.ZipFile(sys.argv[2]) as original:
+        with zipfile.ZipFile(sys.argv[2]) as main, zipfile.ZipFile(sys.argv[3]) as classic:
             for name, source in catalogue.items():
-                path = 'assets/minecraft/models/item/totem_of_undying/' + source + '.json'
+                old = source.startswith('classic/')
+                original = classic if old else main
+                model_path = source.removeprefix('classic/') if old else 'totem_of_undying/'+source
+                path = 'assets/minecraft/models/item/' + model_path + '.json'
                 raw = json.loads(original.read(path))
                 display = read('models/item/'+name)['display']
                 assert all(display[k] == v for k, v in raw['display'].items()), name

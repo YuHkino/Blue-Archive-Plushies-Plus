@@ -2,6 +2,9 @@ package dev.bapp.test;
 
 import dev.bapp.*;
 import dev.bapp.core.Squeeze;
+import dev.bapp.core.Dance;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
@@ -41,7 +44,7 @@ public final class PlushTests {
         var base = h.absolutePos(new BlockPos(2,1,2));
         var pos = base.above();
         var hit = new BlockHitResult(Vec3.atCenterOf(base),Direction.UP,base,false);
-        h.assertTrue(Bapp.PLUSHIES.size() >= 3, "missing catalogue");
+        h.assertTrue(Bapp.PLUSHIES.size() >= 34, "missing catalogue");
         for (var ref : Bapp.PLUSHIES.values()) {
             var item = ref.get();
             for (var support : new Block[]{Blocks.STONE,Blocks.OAK_SLAB}) {
@@ -71,6 +74,99 @@ public final class PlushTests {
                 h.assertTrue(player.getInventory().contains(expected), "lost pickup");
                 player.getInventory().clearContent();
                 player.setShiftKeyDown(false);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", timeoutTicks = 150)
+    public static void nearbyMusic(GameTestHelper h) {
+        var level = h.getLevel();
+        var source = h.absolutePos(new BlockPos(1,1,1));
+        var first = source.east();
+        var late = first.east();
+        level.setBlockAndUpdate(first.below(), Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(late.below(), Blocks.OAK_SLAB.defaultBlockState());
+        var block = Bapp.PLUSHIES.get("hina").get().getBlock().defaultBlockState();
+        level.setBlockAndUpdate(first, block);
+        level.setBlockAndUpdate(source, Blocks.NOTE_BLOCK.defaultBlockState());
+        Runnable pulse = () -> level.gameEvent(GameEvent.NOTE_BLOCK_PLAY,source,
+                GameEvent.Context.of(level.getBlockState(source)));
+        pulse.run();
+        pulse.run();
+        h.runAtTickTime(8, () -> {
+            h.assertTrue(Music.at(level, first).equals(Dance.IDLE), "single chord triggered dance");
+            pulse.run();
+        });
+        h.runAtTickTime(16,pulse);
+        h.runAtTickTime(21, () -> {
+            var clock = ((PlushEntity)level.getBlockEntity(first)).clock();
+            h.assertTrue(clock.beat()==8, "tempo not detected: " + clock);
+            h.assertTrue(Music.at(level,source.east(17)).equals(Dance.IDLE), "out of range");
+            level.setBlockAndUpdate(late,block.setValue(PlushBlock.LOWERED,true));
+        });
+        h.runAtTickTime(26, () -> {
+            var a = (PlushEntity)level.getBlockEntity(first);
+            var b = (PlushEntity)level.getBlockEntity(late);
+            var copy = new PlushEntity(late, b.getBlockState());
+            copy.loadWithComponents(b.getUpdateTag(level.registryAccess()),level.registryAccess());
+            h.assertTrue(a.clock().equals(copy.clock()) && copy.clock().beat()==8, "late join clock");
+            h.assertTrue(!a.saveWithFullMetadata(level.registryAccess()).contains("beat"), "saved transient dance");
+        });
+        h.runAtTickTime(55, () -> {
+            var a = (PlushEntity)level.getBlockEntity(first);
+            h.assertTrue(a.clock().sample(level.getGameTime(),0).equals(Dance.REST), "notes never stopped");
+            level.setBlockAndUpdate(source, Blocks.JUKEBOX.defaultBlockState());
+            ((JukeboxBlockEntity)level.getBlockEntity(source)).setTheItem(new ItemStack(Items.MUSIC_DISC_CAT));
+        });
+        h.runAtTickTime(63, () -> {
+            var a = (PlushEntity)level.getBlockEntity(first);
+            var b = (PlushEntity)level.getBlockEntity(late);
+            h.assertTrue(a.clock().beat()==12 && a.clock().equals(b.clock()), "jukebox start " + a.clock());
+            level.removeBlock(late,false);
+        });
+        h.runAtTickTime(79, () -> level.setBlockAndUpdate(late,block.setValue(PlushBlock.LOWERED,true)));
+        h.runAtTickTime(84, () -> {
+            var a = (PlushEntity)level.getBlockEntity(first);
+            var b = (PlushEntity)level.getBlockEntity(late);
+            h.assertTrue(a.clock().equals(b.clock()) && a.clock().stop()<0, "disc late join");
+            ((JukeboxBlockEntity)level.getBlockEntity(source)).splitTheItem(1);
+        });
+        h.runAtTickTime(98, () -> {
+            var a = (PlushEntity)level.getBlockEntity(first);
+            h.assertTrue(a.clock().sample(level.getGameTime(),0).equals(Dance.REST), "disc never stopped");
+            ((JukeboxBlockEntity)level.getBlockEntity(source)).setTheItem(new ItemStack(Items.MUSIC_DISC_CAT));
+        });
+        h.runAtTickTime(106, () -> {
+            var box = (JukeboxBlockEntity)level.getBlockEntity(source);
+            var song = JukeboxSong.fromStack(level.registryAccess(),box.getTheItem()).orElseThrow();
+            h.assertTrue(Music.at(level,first).beat()==12, "disc replay failed");
+            box.getSongPlayer().setSongWithoutPlaying(song, song.value().lengthInTicks()-4);
+        });
+        h.runAtTickTime(139, () -> {
+            var box = (JukeboxBlockEntity)level.getBlockEntity(source);
+            var a = (PlushEntity)level.getBlockEntity(first);
+            h.assertTrue(!box.getTheItem().isEmpty() && !box.getSongPlayer().isPlaying(), "expected finished disc");
+            h.assertTrue(a.clock().sample(level.getGameTime(),0).equals(Dance.REST), "dance after song end");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template = "empty")
+    public static void danceMath(GameTestHelper h) {
+        long origin = 9000000000L;
+        for (int beat=8; beat<=24; beat++) {
+            var clock = new Dance(origin,beat,-1);
+            for (int frame=0;frame<600;frame++) {
+                var p = clock.sample(origin+frame/4,(frame%4)/4f);
+                h.assertTrue(p.height()>=.7299 && p.height()<=1.1501, "bounce bounds");
+                h.assertTrue(Math.abs(p.width()*p.width()*p.height()-1)<.0001, "volume");
+                for (double base : new double[]{0,-.5}) {
+                    var matrix = new org.joml.Matrix4f().translate(.5f,(float)base,.5f)
+                            .rotateY((float)Math.toRadians(p.degrees())).scale(p.width(),p.height(),p.width())
+                            .translate(-.5f,0,-.5f);
+                    h.assertTrue(matrix.transformPosition(.2f,0,.7f,new org.joml.Vector3f()).y==base, "floor drift");
+                }
             }
         }
         h.succeed();
