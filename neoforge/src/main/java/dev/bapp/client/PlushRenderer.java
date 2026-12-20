@@ -52,8 +52,10 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         var model = mc.getBlockRenderer().getBlockModel(state);
         boolean translucent = model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)
                 .contains(RenderType.translucent());
+        // Use the terrain translucent layer so shaderpacks blend the ice as a
+        // normal world block instead of routing it through the entity pass.
         var layer = translucent
-                ? RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)
+                ? RenderType.translucent()
                 : RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
         var buffer = buffers.getBuffer(layer);
         if (angle == 0) {

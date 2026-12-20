@@ -5,7 +5,7 @@ import re
 import sys
 import zipfile
 from plush_model_repairs import (
-    FROZEN_KOYUKI, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
+    FROZEN_KOYUKI, ICE_SHELL_FACE_FLIPS, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
     MOTORS_LABEL_Z, repair_model,
 )
 
@@ -56,6 +56,9 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
             for index, axis, _, moved in ICE_SHELL_OVERLAYS:
                 overlay = model['elements'][index]
                 assert overlay['from'][axis] == overlay['to'][axis] == moved, name
+            for index, _, outward in ICE_SHELL_FACE_FLIPS:
+                faces = model['elements'][index]['faces']
+                assert set(faces) == {outward} and faces[outward]['texture'] == '#3', (name, index)
         for tex in model['textures'].values():
             assert tex.startswith(ns+':')
             assert jar.read(root+'textures/'+tex.split(':')[1]+'.png').startswith(b'\x89PNG\r\n\x1a\n')

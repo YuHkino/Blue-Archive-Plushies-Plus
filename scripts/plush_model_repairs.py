@@ -19,6 +19,16 @@ ICE_SHELL_OVERLAYS = (
     (251, 2, 3, 3 - ICE_SHELL_OFFSET),         # south: front
     (252, 2, 12.75, 13 + ICE_SHELL_OFFSET),    # north: back, outside the block
 )
+# The source overlays point inward because they were drawn with culling off.
+# Block translucency culls back faces, so keep only the matching outward face.
+ICE_SHELL_FACE_FLIPS = (
+    (247, 'up', 'down'),
+    (248, 'down', 'up'),
+    (249, 'west', 'east'),
+    (250, 'east', 'west'),
+    (251, 'south', 'north'),
+    (252, 'north', 'south'),
+)
 MOTORS_DECAL_INDEX = 192
 MOTORS_LABEL_Z = 5.2
 
@@ -51,11 +61,22 @@ def repair_model(name, model):
             raise ValueError('unexpected frozen Koyuki ice block geometry')
         for index, axis, original, moved in ICE_SHELL_OVERLAYS:
             overlay = elements[index]
-            if overlay['from'][axis] != original or overlay['to'][axis] != original:
+            if overlay['from'][axis] == overlay['to'][axis] == original:
+                overlay['from'][axis] = moved
+                overlay['to'][axis] = moved
+            elif overlay['from'][axis] != moved or overlay['to'][axis] != moved:
                 raise ValueError(f'unexpected frozen Koyuki overlay geometry: {index}/{axis}')
             if not overlay['faces'] or any(face.get('texture') != '#3' for face in overlay['faces'].values()):
                 raise ValueError(f'unexpected frozen Koyuki overlay texture: {index}')
-            overlay['from'][axis] = moved
-            overlay['to'][axis] = moved
+        for index, inward, outward in ICE_SHELL_FACE_FLIPS:
+            overlay = elements[index]
+            faces = overlay['faces']
+            if set(faces) == {outward}:
+                if faces[outward].get('texture') != '#3':
+                    raise ValueError(f'unexpected frozen Koyuki outward texture: {index}')
+                continue
+            if inward not in faces or faces[inward].get('texture') != '#3':
+                raise ValueError(f'unexpected frozen Koyuki overlay face: {index}/{inward}')
+            overlay['faces'] = {outward: faces[inward]}
         return 'minecraft:translucent'
     return 'minecraft:cutout'

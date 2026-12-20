@@ -1,6 +1,8 @@
 # 优香 Motors 帽标与冰冻小雪渲染修正交接 · 2026-12-20
 
-> 当前版本：`0.3.0-alpha.1-dev.6`。本地分支 `feat/held-buffs-on-main`；`dist/` 与远端未改。所有改动都保留原始贴图内容。
+> 历史版本：`0.3.0-alpha.1-dev.6`。本地分支 `feat/held-buffs-on-main`；`dist/` 与远端未改。所有改动都保留原始贴图内容。
+>
+> **已被 dev.7 部分取代：** 用户确认原版显示正常，但光影下冰冻小雪仍被冰层覆盖。dev.7 将半透明层从 `RenderType.entityTranslucent(...)` 改为标准方块半透明层 `RenderType.translucent()`，并把六片外罩改为朝外的单面。请优先阅读 [dev.7 光影兼容交接](2026-12-20-shader-ice-translucency.md)；本文件保留 dev.6 的历史诊断与构建记录。
 
 ## 给下一位开发者 / GPT 的摘要（中文）
 
