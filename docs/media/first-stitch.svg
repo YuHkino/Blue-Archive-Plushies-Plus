@@ -1,0 +1,57 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 840 134" width="840" height="134" role="img" aria-labelledby="name">
+  <title id="name">电子缝纫机与首只娃娃的材料 / Sewing station recipe and first plush materials</title>
+  <defs>
+    <g id="iron" stroke="#324862" stroke-width="1.5" stroke-linejoin="round">
+      <path fill="#9bb3c9" d="M2 12 14 4 24 7 24 15 12 22 2 19Z"/>
+      <path fill="#fff" d="M2 12 14 4 24 7 12 15Z"/>
+      <path fill="#d4e0e8" d="M2 12 12 15 12 22 2 19Z"/>
+    </g>
+    <g id="red" stroke-linejoin="round">
+      <path fill="#c02047" stroke="#661d43" stroke-width="1.5" d="M1 19 1 16H5V12H8V8H12V5H16V10H19V14H24V19L14 22Z"/>
+      <path fill="#ff624d" d="M5 17 14 8 18 15 13 18Z"/>
+      <path fill="#ffd599" d="M12 12h3v3h-3z"/>
+    </g>
+    <g id="planks" stroke-linejoin="round">
+      <path fill="#bd8347" stroke="#6c4d32" stroke-width="1.5" d="M2 3H24V23H2Z"/>
+      <path stroke="#f6cd84" stroke-width="3" d="M3 6H23 M3 12H23 M3 18H23"/>
+      <path stroke="#875a32" d="M3 9H23 M3 15H23 M10 4V9 M19 9V15 M8 15V22"/>
+    </g>
+    <g id="wool" stroke="#47779d" stroke-width="1.5" stroke-linejoin="round">
+      <path fill="#ccdef3" d="M2 7 13 2 24 7 24 19 13 24 2 19Z"/>
+      <path fill="#fff" d="M2 7 13 2 24 7 13 12Z"/>
+      <path fill="#f2faff" d="M2 7 13 12 13 24 2 19Z"/>
+      <path fill="none" stroke="#a3bdd9" d="M4 12h3v3h3 M16 18h2v-3h4"/>
+    </g>
+    <g id="string" fill="none" stroke-linecap="round">
+      <path id="loop" stroke="#a4d8f4" stroke-width="4" d="M2 22Q9 22 6 13C3 2 21 1 21 9C21 19 6 19 10 10C13 5 19 13 15 17Q11 22 23 20"/>
+      <use xlink:href="#loop" style="stroke:white;stroke-width:1.5"/>
+    </g>
+  </defs>
+  <rect width="840" height="134" rx="12" fill="#e3f4ff"/>
+  <path d="M444 0H828Q840 0 840 12V122Q840 134 828 134H403Z" fill="#183858"/>
+  <path d="M433 0H440L399 134H392Z" fill="#43cde8"/>
+  <g fill="#fff">
+    <rect x="18" y="17" width="31" height="31" rx="4"/>
+    <rect x="52" y="17" width="31" height="31" rx="4"/>
+    <rect x="86" y="17" width="31" height="31" rx="4"/>
+    <rect x="18" y="51" width="31" height="31" rx="4"/>
+    <rect x="52" y="51" width="31" height="31" rx="4"/>
+    <rect x="86" y="51" width="31" height="31" rx="4"/>
+    <rect x="18" y="85" width="31" height="31" rx="4"/>
+    <rect x="52" y="85" width="31" height="31" rx="4"/>
+    <rect x="86" y="85" width="31" height="31" rx="4"/>
+  </g>
+  <use xlink:href="#iron" x="20" y="20"/><use xlink:href="#iron" x="20" y="54"/>
+  <use xlink:href="#red" x="88" y="54"/>
+  <use xlink:href="#planks" x="20" y="88"/><use xlink:href="#planks" x="54" y="88"/><use xlink:href="#planks" x="88" y="88"/>
+  <g font-family="Arial, sans-serif" fill="#163f68" font-size="15">
+    <text x="140" y="35" font-weight="bold" font-size="17">电子缝纫机 · Sewing station</text>
+    <text x="140" y="61">2 × 铁锭 / Iron ingot</text>
+    <text x="140" y="83">1 × 红石粉 / Redstone dust</text>
+    <text x="140" y="105">3 × 木板 / Planks</text>
+    <text fill="#71e9fc" x="463" y="35" font-weight="bold" font-size="17">第一只娃娃 · Your first plush</text>
+    <use xlink:href="#wool" x="463" y="49"/><use xlink:href="#string" x="463" y="85"/>
+    <text fill="white" x="500" y="68">2 × 羊毛 / Wool of any color</text>
+    <text fill="white" x="500" y="104">4 × 线 / String</text>
+  </g>
+</svg>

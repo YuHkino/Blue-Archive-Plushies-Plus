@@ -34,4 +34,4 @@
 
 两手都有增益时只用主手。主手没有启用的增益才用副手。头戴、摆放、展示和收纳均不提供增益。守护独立判定，例如主手提供速度，副手仍能用自己的充能救命。
 
-[角色推荐表](../README.md#缝纫机与手持增益) · [开发交接](handoffs/2026-12-20-dev12-sewing-buff-upgrades.md)
+[角色推荐表](mechanics.md#缝纫机与手持增益) · [开发交接](handoffs/2026-12-20-dev12-sewing-buff-upgrades.md)
