@@ -2,9 +2,9 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks, and respond to an empty-hand hold with a speaking squash. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha.1-dev.4 测试版
+## 0.3.0-alpha.1-dev.5 测试版
 
-基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.4/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.4-local-ja.jar`。
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.5/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.5-local-ja.jar`。
 
 ### 充能与守护
 
@@ -38,7 +38,7 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 
 ### 声音与粒子
 
-- 基础包不含角色录音。启用对应声音资源包后，空手点击已放置的娃娃或对空轻点可说话。空手长按已放置的娃娃会播放一次对话语音并开始按压：6 刻（0.3 秒）内平滑压到原高度的 73%，宽随之增大、总体积不变，不旋转也不循环回弹。只要继续按住右键且准星仍在同一只娃娃上，就一直保持压缩；松开右键、移开准星或转向其他娃娃后，在 9 刻（0.45 秒）内平滑回弹。转动视角后准星若仍落在同一只娃娃上不会松压，按 F5 切换镜头也一样；打开界面、切出窗口或主手不再为空时会回弹。动作使用服务器共享时钟，对所有客户端可见，未安装语音包时也会按压；播放音乐时两种压缩叠加，音乐旋转照常。保持期间会持续向服务器发送保持信号，信号中断超过 8 刻则自动松开。每次长按只触发一次对话语音，按住期间不会重复触发。握住 0.6 秒触发按压语音，松手时若上一句仍在播放则跳过反应。仅互动者听到。复活语音独立抽取并优先播放。
+- 基础包不含角色录音。启用对应声音资源包后，空手点击已放置的娃娃或对空轻点可说话。空手长按已放置的娃娃会播放一次对话语音并开始按压，直接复用手持上下按压的 `Squeeze` 曲线（只取上下压弹，不随机侧弯）：约 0.56 秒压到原高度的 66%，宽按 `1/sqrt(height)` 增大、总体积不变，不旋转。只要继续按住右键且准星仍在同一只娃娃上，就一直保持当前压缩量、不自动回弹；中途松手则从已压下的幅度开始回弹。松开右键、移开准星或转向其他娃娃后，保留蓄下的形变并运行与手持相同的衰减弹簧：约 0.2 秒后先越过原尺寸拉伸到约 112% 高，约 0.4 秒时再次压缩到约 96%，随后余振减弱，最长 1.46 秒恢复静止。中途松手按当时已压下的幅度等比弹回。转动视角后准星若仍落在同一只娃娃上不会松压，按 F5 切换镜头也一样；打开界面、切出窗口或主手不再为空时会松开。动作使用服务器共享时钟，对所有客户端可见，未安装语音包时也会按压；播放音乐时两种压缩叠加，音乐旋转照常。保持期间会持续向服务器发送保持信号，信号中断超过 8 刻则自动松开。每次长按只触发一次对话语音，按住期间不会重复触发。握住 0.6 秒触发按压语音，松手时若上一句仍在播放则跳过反应。仅互动者听到。复活语音独立抽取并优先播放。
 - 主题色微光与白色星点在舞蹈时错峰出现。整个视野共用 12 个音乐粒子名额。游戏粒子选项调到最少时关闭。
 - 客户端配置位于实例的 `config/blue_archive_plushies_plus-client.toml`。将 `musicParticles` 设为 false 可单独关闭音乐粒子。`voiceVolume` 取值 0 到 1，默认 0.85。没有语音资源时仍可看到复活、空手按压动画和主题色粒子。
 

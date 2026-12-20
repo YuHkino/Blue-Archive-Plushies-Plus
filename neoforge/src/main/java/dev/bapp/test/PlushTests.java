@@ -261,30 +261,45 @@ public final class PlushTests {
         h.assertTrue(held.holding(), "held press was not active");
         float previous = 1;
         for (int frame=0;frame<240;frame++) {
+            double tick = origin + frame/4 + (frame%4)/4.0;
             var pose = held.squash(origin+frame/4,(frame%4)/4f);
-            h.assertTrue(pose.height()>=.7299f && pose.height()<=1.0001f, "hold height bounds");
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,(tick-origin)/20,-1);
+            h.assertTrue(pose.height()==handheld.height(), "hold attack differs from handheld press");
+            h.assertTrue(pose.height()>=.6599f && pose.height()<=1.0001f, "hold height bounds");
             h.assertTrue(pose.height()<=previous+1e-5, "hold attack did not compress monotonically");
             h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "hold volume");
-            if (frame>=24) h.assertTrue(Math.abs(pose.height()-.73f)<.0001f, "hold did not stay compressed");
+            if (frame>=48) h.assertTrue(Math.abs(pose.height()-.66f)<.0001f, "hold did not stay compressed");
             previous = pose.height();
         }
 
         Press released = held.stopping(origin+20);
         h.assertTrue(!released.holding() && released.stop()==origin+20, "release was not recorded");
-        h.assertTrue(Math.abs(released.squash(origin+20,0).height()-.73f)<.0001f, "release jumped");
-        previous = .73f;
-        for (int frame=1;frame<=Press.RELEASE_TICKS*4;frame++) {
+        h.assertTrue(released.squash(origin+20,0).equals(held.squash(origin+20,0)), "release jumped");
+        float highest = 1, lowestAfterStretch = 1;
+        boolean stretched = false;
+        for (int frame=0;frame<=Press.RELEASE_TICKS*4;frame++) {
+            double tick = origin + 20 + frame/4 + (frame%4)/4.0;
             var pose = released.squash(origin+20+frame/4,(frame%4)/4f);
-            h.assertTrue(pose.height()>=.7299f && pose.height()<=1.0001f, "release overshot");
-            h.assertTrue(pose.height()>=previous-1e-5, "release was not a smooth rebound");
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,1,(tick-origin-20)/20);
+            h.assertTrue(pose.height()==handheld.height(), "release differs from handheld press");
+            h.assertTrue(pose.height()>=.6599f && pose.height()<=1.1301f, "release bounds");
             h.assertTrue(Math.abs(pose.width()*pose.width()*pose.height()-1)<.0001, "release volume");
-            previous = pose.height();
+            highest = Math.max(highest, pose.height());
+            if (pose.height()>1.1f) stretched = true;
+            if (stretched) lowestAfterStretch = Math.min(lowestAfterStretch, pose.height());
         }
+        h.assertTrue(stretched && highest>1.11f, "release did not overshoot into stretch");
+        h.assertTrue(lowestAfterStretch<.97f, "release did not recoil after stretching");
         h.assertTrue(released.squash(origin+20+Press.RELEASE_TICKS,0).equals(Press.REST),
                 "release did not settle");
         Press early = held.stopping(origin+3);
-        h.assertTrue(Math.abs(early.squash(origin+3,0).height()-held.squash(origin+3,0).height())<.0001f,
-                "early release jumped");
+        h.assertTrue(early.squash(origin+3,0).equals(held.squash(origin+3,0)), "early release jumped");
+        for (int frame=0;frame<=Press.RELEASE_TICKS*4;frame++) {
+            double tick = origin + 3 + frame/4 + (frame%4)/4.0;
+            var pose = early.squash(origin+3+frame/4,(frame%4)/4f);
+            var handheld = Squeeze.sample(Squeeze.Kind.PRESS,.15,(tick-origin-3)/20);
+            h.assertTrue(pose.height()==handheld.height(), "early release differs from handheld press");
+        }
         h.assertTrue(early.squash(origin+3+Press.RELEASE_TICKS,0).equals(Press.REST),
                 "early release did not settle");
         h.succeed();
@@ -302,8 +317,8 @@ public final class PlushTests {
         h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "placed chat click failed");
         var plush = (PlushEntity)level.getBlockEntity(pos);
         h.assertTrue(plush.press().equals(new Press(start,-1)), "hold clock not started");
-        var squeezed = plush.press().squash(start + 6, 0);
-        h.assertTrue(Math.abs(squeezed.height() - .73f) < .0001f && squeezed.width() > 1,
+        var squeezed = plush.press().squash(start + 12, 0);
+        h.assertTrue(Math.abs(squeezed.height() - .66f) < .0001f && squeezed.width() > 1,
                 "hold did not squash: " + squeezed);
         h.assertTrue(plush.press().squash(start + 200, 0).equals(squeezed), "hold did not stay compressed");
         h.assertTrue(state.useWithoutItem(level, player, hit).consumesAction(), "repeated click failed");
@@ -312,7 +327,8 @@ public final class PlushTests {
         plush.stopPress(player,start+20);
         h.assertTrue(plush.press().equals(new Press(start,start+20)), "release clock not recorded");
         var middle = plush.press().squash(start+24,0);
-        h.assertTrue(middle.height()>.73f && middle.height()<1f, "release was not a smooth rebound");
+        h.assertTrue(middle.height()>1.11f, "release did not keep the handheld spring overshoot: " + middle);
+        h.assertTrue(plush.press().squash(start+28,0).height()<1f, "release did not recoil after the overshoot");
         h.assertTrue(plush.press().squash(start+20+Press.RELEASE_TICKS,0).equals(Press.REST),
                 "hold did not rebound to rest");
 
