@@ -13,9 +13,10 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.neoforged.neoforge.client.model.data.ModelData;
 import java.lang.reflect.Method;
 
-final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
     private static final String IRIS_BUFFER_WRAPPER = "net.irisshaders.iris.layer.BufferSourceWrapper";
     private static final Method IRIS_GET_ORIGINAL = findIrisGetOriginal();
+    private static MultiBufferSource.BufferSource pendingIrisTranslucent;
 
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
 
@@ -66,12 +67,40 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         // instead. Vanilla buffers are already unwrapped and are left alone.
         var source = translucent && placed ? irisOriginal(buffers) : buffers;
         var buffer = source.getBuffer(layer);
+        if (translucent && placed && source != buffers && source instanceof MultiBufferSource.BufferSource original) {
+            pendingIrisTranslucent = original;
+        }
         if (angle == 0) {
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
         } else {
             // Feed local coordinates to the bend before applying hand, camera and player transforms.
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, new PoseStack(),
                     new SoftVertices(buffer, poses.last(), Squeeze.Bend.of(angle)));
+        }
+    }
+
+    // When no Iris shader is active, the original buffer keeps the vanilla ordering.
+    // Under Iris, BufferSource.endBatch() normally runs before beginHand() and the
+    // deferred pass. Ice queued there is not depth-tested against the hand, and its
+    // accumulated color later composites over the held plush. Flush at the start of
+    // renderSectionLayer(RenderType.translucent()): Iris has then drawn the solid hand
+    // and its deferred pass has run, so the ice depth-tests against the hand normally.
+    public static void beforeTranslucentLayer(RenderType layer) {
+        if (layer != RenderType.translucent() || pendingIrisTranslucent == null) return;
+        var source = pendingIrisTranslucent;
+        pendingIrisTranslucent = null;
+        if (irisShadersActive()) source.endBatch(layer);
+    }
+
+    private static boolean irisShadersActive() {
+        try {
+            Class<?> iris = Class.forName("net.irisshaders.iris.Iris", false, PlushRenderer.class.getClassLoader());
+            Object manager = iris.getMethod("getPipelineManager").invoke(null);
+            Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
+            if (pipeline == null) return false;
+            return Boolean.TRUE.equals(pipeline.getClass().getMethod("shouldOverrideShaders").invoke(pipeline));
+        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
+            return false;
         }
     }
 

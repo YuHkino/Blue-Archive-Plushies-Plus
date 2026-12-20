@@ -2,9 +2,9 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks, and respond to an empty-hand hold with a speaking squash. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha.1-dev.8 测试版
+## 0.3.0-alpha.1-dev.9 测试版
 
-基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音，dev.6 修正优香 Motors 与冰冻小雪的模型渲染，dev.7 改用标准方块半透明层，dev.8 绕过 Iris 对方块实体缓冲的透明通道重定向以兼容 Photon 光影；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.8/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.8-local-ja.jar`。
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益和放置娃娃的空手长按按压语音，dev.6 修正优香 Motors 与冰冻小雪的模型渲染，dev.7 改用标准方块半透明层，dev.8 绕过 Iris 对方块实体缓冲的透明通道重定向以兼容 Photon 光影；dev.9 修正 dev.8 的提交时机，让放置态冰层先于手持物绘制并正确被手遮挡；正式发布版本号在验收合并时确定。本地测试版统一放在 `test-builds/<版本>/`，与正式发布件隔离；当前请安装 `test-builds/0.3.0-alpha.1-dev.9/BlueArchivePlushiesPlus-neoforge-1.21.1-0.3.0-alpha.1-dev.9-local-ja.jar`。
 
 ### 充能与守护
 
@@ -36,10 +36,10 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs
 | 水下呼吸 `water_breathing` | `saori` | 防毒面具与生存 |
 | 缓降 `slow_falling` | `hiyori` | 轻柔、谨慎 |
 
-### 模型显示修正（dev.6–dev.8）
+### 模型显示修正（dev.6–dev.9）
 
 - 优香 Motors：帽子上的 `HAYASE` 字母原先贴在一个零厚度元素的北面，背面却映射着同深度的不透明布面。现在只保留朝外的字母面，并把它略微移到帽体表面之前，避免字母被背面或帽体重叠覆盖而闪烁。
-- 冰冻小雪：冰层外罩使用半透明冰纹贴图，现已改用半透明渲染层，不再是全不透明或直接镂空；六片透明外罩也略微移到实心冰块外侧，避免共面深度冲突，让冰霜花纹和内部娃娃正常显示。dev.7 将半透明冰层从实体渲染通道改为原版世界方块的半透明通道，并把六片外罩整理成朝外的单面。dev.8 发现 Iris 会把方块实体渲染器里申请的任意层重新标记成方块实体通道，于是 Photon 等光影仍把冰层当不透明方块绘制；现在只对已放置的冰冻小雪绕过这层包装，使用原始缓冲请求方块半透明层，手持和其他娃娃的路径不变。用户已实测确认 dev.8 在 Photon v1.4 下放置与手持均正常，其他光影包尚未测试。
+- 冰冻小雪：冰层外罩使用半透明冰纹贴图，现已改用半透明渲染层，不再是全不透明或直接镂空；六片透明外罩也略微移到实心冰块外侧，避免共面深度冲突，让冰霜花纹和内部娃娃正常显示。dev.7 将半透明冰层从实体渲染通道改为原版世界方块的半透明通道，并把六片外罩整理成朝外的单面。dev.8 发现 Iris 会把方块实体渲染器里申请的任意层重新标记成方块实体通道，于是 Photon 等光影仍把冰层当不透明方块绘制；现在只对已放置的冰冻小雪绕过这层包装，使用原始缓冲请求方块半透明层，手持和其他娃娃的路径不变。用户实测确认 dev.8 在 Photon v1.4 下冰层可透出内部娃娃，但随后反馈冰层会叠在右手和手持娃娃之上。dev.9 的原因是：原始缓冲中的冰层在 Iris 的 `beginHand()` 和延迟缓冲提交之前就提前刷出；现在通过客户端 Mixin 在原版方块半透明层 `renderSectionLayer(RenderType.translucent())` 开始时才刷新这批冰层，使它们位于 Iris 的手部和延迟通道之后，并按正常深度测试被右手或手持娃娃遮挡。无 Iris 光影、手持和其他 32 款模型仍走原路径。dev.9 的自动化测试通过，但真实光影下的遮挡与观感仍待在游戏中验收。
 - 两款模型的贴图内容和其余几何未改，另外 32 款娃娃仍使用原来的镂空渲染层。
 
 ### 声音与粒子
@@ -81,5 +81,6 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - An empty-hand hold on a placed plush uses a transient server-owned `Press` clock: a monotone eased 6-tick compression to 0.73, a plateau for as long as the hold lasts, and a 9-tick eased release. It preserves volume, never turns, and is never saved; `PlushRenderer` multiplies its scale with the independent music sampler. `PressInput` on the client watches use-key state, aimed block and invalidation, then sends fresh/keep/release intents through `PressPacket`. The server enforces one holder, a heartbeat timeout, and emits `Cue("chat")` only when a new hold is accepted; repeated vanilla use packets and heartbeats do not replay voice.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
 - Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. Every held effect is refreshed to 300 ticks while in hand, above vanilla's 200-tick Night Vision fade window. Update this README and the four `buff` translations when changing the table.
+- Frozen Koyuki's ice uses the standard world translucent layer. Iris wraps every render layer requested inside a block-entity renderer, so `PlushRenderer` reflectively unwraps only the placed, translucent ice buffer; under Iris its pending `RenderType.translucent()` batch must not be flushed at the normal buffer-source batch point, which runs before the hand and the deferred pass. A client-only Mixin calls `PlushRenderer.beforeTranslucentLayer` at the start of `LevelRenderer.renderSectionLayer` for `translucent` terrain; that point is after Iris has drawn the hand and completed its deferred pass. Without an active Iris pipeline, or for handheld, GUI and non-translucent models, the vanilla path is unchanged. The compatibility path is reflective and optional, so a future Iris change falls back rather than introducing a required dependency. `scripts/verify.py` and the GameTests do not render a frame under a shaderpack; verify placement/occlusion in the game after changing this.
 - For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script takes the version from the base JAR name, creates the ignored `test-builds/<version>/` folder, copies the voice-less base JAR there as the packaging seed, and writes the standalone voice resource pack and combined local JAR beside it. `dist/` is reserved for release artifacts, and `build/libs/` is only Gradle's transient output. Install only one JAR. **Local test handoffs should use the voiced combined `-local-ja.jar` from `test-builds/<version>/`; the plain JAR in the same folder is the voice-less packaging seed.** The checked local selection currently covers 33 of 34 dolls (`rio` has no manifest yet), and `beena` reuses hina's recordings. Recordings and local builds stay outside Git (except the folder's README) and must not be released until voice rights are confirmed.
 - See [asset credits](CREDITS.md) before sharing.

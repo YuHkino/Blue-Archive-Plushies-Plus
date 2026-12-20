@@ -20,3 +20,7 @@ type="required"
 versionRange="[21.1.0,21.2)"
 ordering="NONE"
 side="BOTH"
+
+# Correct the Iris flush point for the placed frozen-Koyuki translucent layer.
+[[mixins]]
+config="bapp.mixins.json"

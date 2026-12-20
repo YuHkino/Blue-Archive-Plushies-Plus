@@ -1,6 +1,8 @@
 # Iris 光影下冰冻小雪半透明兼容 · 交接 · 2026-12-20
 
 > 当前版本：`0.3.0-alpha.1-dev.8`。本地分支 `feat/held-buffs-on-main`；`dist/`、`voices/` 与远端未改。语音包仍仅限本地测试。本文件接续 [dev.7 方块半透明层尝试](2026-12-20-shader-ice-translucency.md)；Motors 字牌和模型几何未再改动。
+>
+> **后续（dev.9）**：用户实测发现 dev.8 的冰层会盖在右手和手持娃娃之前；已由 [dev.9 的提交时机修复](2026-12-20-iris-translucent-ice-flush-timing.md) 取代。以下保留 dev.8 当时记录，最新行为与当前安装包以 dev.9 交接为准。
 
 ## 给下一位开发者 / GPT 的摘要（中文）
 
