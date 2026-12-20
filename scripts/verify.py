@@ -1,5 +1,7 @@
 """Smoke-test the distributable independently from the dev classpath."""
 import json
+import os
+import re
 import sys
 import zipfile
 
@@ -9,6 +11,9 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.testzip() is None
     assert jar.read('CREDITS.md') and jar.read('META-INF/neoforge.mods.toml')
     assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
+    metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf-8')
+    version = re.search(r'(?m)^version="([^"]+)"$', metadata).group(1)
+    assert '${' not in version and f'-{version}' in os.path.basename(sys.argv[1]), (version, sys.argv[1])
     catalogue = json.loads(jar.read('bapp/plushies.json'))
     colors = json.loads(jar.read('bapp/colors.json'))
     buffs = json.loads(jar.read('bapp/buffs.json'))

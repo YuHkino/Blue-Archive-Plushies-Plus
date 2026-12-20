@@ -2,7 +2,9 @@
 
 A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks. Includes Simplified Chinese, English, Japanese and Korean.
 
-## 0.3.0-alpha 试玩
+## 0.3.0-alpha.1-dev.1 测试版
+
+基于 `0.3.0-alpha` 的分支测试版本，新增手持增益；正式发布版本号在验收合并时确定。
 
 ### 充能与守护
 

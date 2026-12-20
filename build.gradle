@@ -3,7 +3,7 @@ plugins {
     id 'net.neoforged.moddev' version '2.0.150'
 }
 group = 'dev.bapp'
-version = '0.3.0-alpha'
+version = providers.gradleProperty('mod_version').get()
 base.archivesName = 'BlueArchivePlushiesPlus-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets.main.java.srcDirs += ['common/src/main/java','neoforge/src/main/java']
@@ -19,6 +19,12 @@ neoForge {
     }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+tasks.named('processResources') {
+    inputs.property 'mod_version', project.version
+    filesMatching('META-INF/neoforge.mods.toml') {
+        expand 'version': project.version
+    }
+}
 tasks.jar {
     exclude 'dev/bapp/test/**', 'data/blue_archive_plushies_plus/structure/empty.nbt'
     from 'CREDITS.md'
