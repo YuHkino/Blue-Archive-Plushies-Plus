@@ -12,12 +12,14 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.effect.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.neoforged.neoforge.gametest.*;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
@@ -261,6 +263,73 @@ public final class PlushTests {
                 h.assertTrue(bend.x(.4f,0)==.4f && bend.y(.4f,0)==0, "anchor moved");
             }
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty")
+    public static void heldBuffs(GameTestHelper h) {
+        for (String id : Bapp.PLUSHIES.keySet()) {
+            h.assertTrue(HeldBuffs.forDoll(id) != null, "missing held buff for " + id);
+        }
+        for (String[] pair : new String[][] {
+                {"hoshino", "hoshino-wandering"}, {"hoshino", "hoshino-classic"},
+                {"mutsuki", "mutsuki-ii"}, {"yuuka", "yuuka-motors"}, {"koyuki", "koyuki-ice"},
+                {"ayane", "ayane-ii"}, {"aru", "aru-shocked"}}) {
+            h.assertTrue(HeldBuffs.forDoll(pair[0]).equals(HeldBuffs.forDoll(pair[1])),
+                    "variant does not inherit its base buff: " + pair[1]);
+        }
+
+        var hoshino = new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+        var shiroko = new ItemStack(Bapp.PLUSHIES.get("shiroko").get());
+        var buffed = h.makeMockPlayer(GameType.SURVIVAL);
+        buffed.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        buffed.setItemInHand(InteractionHand.OFF_HAND, shiroko);
+        HeldBuffs.tick(new PlayerTickEvent.Post(buffed));
+        var resistance = HeldBuffs.forDoll("hoshino");
+        var speed = HeldBuffs.forDoll("shiroko");
+        h.assertTrue(!resistance.effect().equals(speed.effect()), "test dolls should give distinct effects");
+        var mainEffect = buffed.getEffect(resistance.effect());
+        var offEffect = buffed.getEffect(speed.effect());
+        h.assertTrue(mainEffect != null && mainEffect.getAmplifier() == resistance.amplifier()
+                && mainEffect.getDuration() == HeldBuffs.DURATION, "main hand buff missing");
+        h.assertTrue(offEffect != null && offEffect.getAmplifier() == speed.amplifier()
+                && offEffect.getDuration() == HeldBuffs.DURATION, "off hand buff missing");
+
+        var stronger = h.makeMockPlayer(GameType.SURVIVAL);
+        stronger.addEffect(new MobEffectInstance(resistance.effect(), 1200, resistance.amplifier() + 1));
+        stronger.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        HeldBuffs.apply(stronger);
+        var strongerEffect = stronger.getEffect(resistance.effect());
+        h.assertTrue(strongerEffect != null && strongerEffect.getAmplifier() == resistance.amplifier() + 1
+                && strongerEffect.getDuration() == 1200, "a stronger potion was weakened");
+
+        var lasting = h.makeMockPlayer(GameType.SURVIVAL);
+        lasting.addEffect(new MobEffectInstance(resistance.effect(), 1200, resistance.amplifier()));
+        lasting.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        lasting.setItemInHand(InteractionHand.OFF_HAND, hoshino.copy());
+        HeldBuffs.apply(lasting);
+        var lastingEffect = lasting.getEffect(resistance.effect());
+        h.assertTrue(lastingEffect != null && lastingEffect.getAmplifier() == resistance.amplifier()
+                && lastingEffect.getDuration() == 1200, "two equal buffs stacked, refreshed or cut a potion");
+
+        var shortPotion = h.makeMockPlayer(GameType.SURVIVAL);
+        shortPotion.addEffect(new MobEffectInstance(resistance.effect(), 20, resistance.amplifier()));
+        shortPotion.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
+        HeldBuffs.apply(shortPotion);
+        var toppedUp = shortPotion.getEffect(resistance.effect());
+        h.assertTrue(toppedUp != null && toppedUp.getDuration() == HeldBuffs.DURATION,
+                "short same-level effect was not granted the held duration");
+
+        lasting.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+        lasting.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        HeldBuffs.apply(lasting);
+        h.assertTrue(lasting.getEffect(resistance.effect()) != null, "removing the doll cleared the effect immediately");
+
+        var worn = h.makeMockPlayer(GameType.SURVIVAL);
+        worn.setItemSlot(EquipmentSlot.HEAD, hoshino.copy());
+        worn.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
+        HeldBuffs.apply(worn);
+        h.assertTrue(worn.getActiveEffects().isEmpty(), "worn, stowed or non-plush items granted a buff");
         h.succeed();
     }
 }

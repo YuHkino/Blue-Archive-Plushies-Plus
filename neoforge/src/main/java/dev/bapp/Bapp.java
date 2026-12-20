@@ -50,6 +50,8 @@ public final class Bapp {
         } catch (IOException e) {
             throw new IllegalStateException("Unreadable plush catalogue", e);
         }
+        HeldBuffs.load();
+        events.addListener(HeldBuffs::tick);
         TABS.register("plushies", () -> CreativeModeTab.builder()
             .title(Component.translatable(ID + ".title"))
             .icon(() -> PLUSHIES.values().iterator().next().get().getDefaultInstance())

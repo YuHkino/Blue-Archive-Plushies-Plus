@@ -96,5 +96,7 @@
   "block.blue_archive_plushies_plus.misaki": "ミサキのぬいぐるみ",
   "block.blue_archive_plushies_plus.hoshino-classic": "ホシノ・旧版のぬいぐるみ",
   "blue_archive_plushies_plus.charged": "守護チャージ済み・手持ち時のみ有効",
-  "blue_archive_plushies_plus.charge_hint": "反対の手に不死のトーテムを持ち、スニークしながら空中に向けて使用"
+  "blue_archive_plushies_plus.charge_hint": "反対の手に不死のトーテムを持ち、スニークしながら空中に向けて使用",
+  "blue_archive_plushies_plus.already_charged": "このぬいぐるみはすでにチャージ済みです（トーテムは消費されません）",
+  "blue_archive_plushies_plus.buff": "手持ちバフ：%s"
 }

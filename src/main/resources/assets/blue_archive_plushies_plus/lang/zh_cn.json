@@ -96,5 +96,7 @@
   "block.blue_archive_plushies_plus.misaki": "美咲棉花娃娃",
   "block.blue_archive_plushies_plus.hoshino-classic": "星野·独立版棉花娃娃",
   "blue_archive_plushies_plus.charged": "守护已充能 · 手持生效",
-  "blue_archive_plushies_plus.charge_hint": "另一只手持不死图腾，潜行对空使用以充能"
+  "blue_archive_plushies_plus.charge_hint": "另一只手持不死图腾，潜行对空使用以充能",
+  "blue_archive_plushies_plus.already_charged": "这只娃娃已经充能，图腾未被消耗",
+  "blue_archive_plushies_plus.buff": "手持增益：%s"
 }

@@ -11,12 +11,21 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
     catalogue = json.loads(jar.read('bapp/plushies.json'))
     colors = json.loads(jar.read('bapp/colors.json'))
+    buffs = json.loads(jar.read('bapp/buffs.json'))
+    covered = []
+    for base, row in buffs.items():
+        assert base in catalogue, base
+        assert row['effect'].startswith('minecraft:') and isinstance(row.get('amplifier'), int) and row['amplifier'] >= 0, base
+        covered.append(base)
+        covered.extend(row.get('variants', []))
+        assert all(name in catalogue for name in row.get('variants', [])), base
+    assert len(covered) == len(set(covered)) and set(covered) == set(catalogue), 'held buff coverage'
     assert all(len(colors[k])==6 and 0 <= int(colors[k],16) <= 0xffffff for k in catalogue)
     def read(path):
         return json.loads(jar.read(root + path + '.json'))
     for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
         labels = read('lang/' + locale)
-        for suffix in ('charged','charge_hint'):
+        for suffix in ('charged','charge_hint','already_charged','buff'):
             assert labels[ns+'.'+suffix].strip()
         for name in catalogue:
             assert labels[f'block.{ns}.{name}'].strip()
@@ -51,4 +60,3 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
                 assert all(display[k] == v for k, v in raw['display'].items()), name
                 assert read('models/block/'+name)['elements'] == raw['elements'], name
                 print(name, 'original settings and geometry match')
-

@@ -23,8 +23,8 @@ public final class PlushItem extends BlockItem {
         var stack = player.getItemInHand(hand);
         var other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
-            Rescue.charge(player, stack, other);
-            if (!level.isClientSide) player.displayClientMessage(Component.translatable(Bapp.ID+".charged"),true);
+            boolean chargedNow = Rescue.charge(player, stack, other);
+            if (!level.isClientSide) player.displayClientMessage(Component.translatable(Bapp.ID+(chargedNow ? ".charged" : ".already_charged")),true);
             return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
         }
         player.startUsingItem(hand);
@@ -36,6 +36,8 @@ public final class PlushItem extends BlockItem {
         boolean charged = Rescue.charged(stack);
         lines.add(Component.translatable(Bapp.ID+(charged ? ".charged" : ".charge_hint"))
                 .withStyle(charged ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GRAY));
+        HeldBuffs.Buff buff = HeldBuffs.forStack(stack);
+        if (buff != null) lines.add(Component.translatable(Bapp.ID+".buff",buff.label()).withStyle(net.minecraft.ChatFormatting.BLUE));
     }
 
     @Override public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {

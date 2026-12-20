@@ -1,6 +1,6 @@
 # Blue Archive Plushies Plus
 
-A fan-made Minecraft 1.21.1 mod for NeoForge. Squeeze, wear and display 34 Blue Archive plush designs including variants. Placed plushies dance together near playing jukeboxes and repeated note blocks. Includes Simplified Chinese, English, Japanese and Korean.
+A fan-made Minecraft 1.21.1 mod for NeoForge. Hold 34 Blue Archive plush designs, including variants, for character-themed vanilla buffs. Squeeze, wear and display them too; placed plushies dance together near playing jukeboxes and repeated note blocks. Includes Simplified Chinese, English, Japanese and Korean.
 
 ## 0.3.0-alpha 试玩
 
@@ -9,6 +9,30 @@ A fan-made Minecraft 1.21.1 mod for NeoForge. Squeeze, wear and display 34 Blue 
 - 一手拿娃娃，另一手拿原版不死图腾，潜行对空使用。生存模式消耗一枚图腾，最多储存一次。旧版娃娃默认未充能，物品提示显示状态。
 - 手持已充能的娃娃受到可被原版图腾抵挡的致命伤时，保留娃娃并消耗充能，恢复到 1 点生命并获得原版再生、伤害吸收和抗火。原版图腾先于娃娃消耗，两只已充能娃娃优先主手。虚空和强制击杀等绕过无敌的伤害不会触发。
 - 摆放、头戴或收在背包中不触发守护。收回仍保留充能和自定义名称。
+- 已经充能的娃娃再次搭配图腾潜行使用时不再消耗图腾，并提示已经充能。
+
+### 手持增益（首版暂定）
+
+- 主手或副手拿着娃娃即可获得对应的原版状态效果，无需充能；头戴、摆放、放进展示框或背包均不生效。两手提供不同效果时同时生效；同一种效果只保留等级最高的一份，两只手不叠加。变体沿用本体增益。
+- 取下后效果最迟在 4 秒（80 游戏刻）内自然到期，不会立刻清除，也不会清除其他来源的效果。已有更高等级的同类效果时不会降级；同级且剩余时间更长的药水或信标效果不会被截短。手持期间会补足至 4 秒。首版全部为 I 级。
+- 下表是按角色原作战力、职责和性格拟定的暂定关联，并非官方设定；具体分配与等级仍可调整。
+
+| 增益（I 级） | 娃娃 ID | 暂定关联 |
+|---|---|---|
+| 抗性提升 `resistance` | `hoshino`、`hoshino-wandering`、`hoshino-classic` | 可靠的守护者 |
+| 速度 `speed` | `shiroko`、`toki` | 骑行与利落的行动力 |
+| 力量 `strength` | `hina`、`nonomi`、`aru`、`aru-shocked`、`beena`、`karin`、`neru` | 火力、臂力与领袖气场 |
+| 隐身 `invisibility` | `mutsuki`、`mutsuki-ii`、`kayoko` | 恶作剧与暗中行动 |
+| 急迫 `haste` | `yuuka`、`yuuka-motors`、`serika`、`rio`、`akane` | 效率、工程与多份打工 |
+| 抗火 `fire_resistance` | `haruka` | 与火和危险料理为伴 |
+| 幸运 `luck` | `koyuki`、`koyuki-ice` | 乐天派的运气 |
+| 夜视 `night_vision` | `ayane`、`ayane-ii`、`noa`、`iori` | 侦察、洞察与狙击 |
+| 伤害吸收 `absorption` | `ako` | 支援与保护同伴 |
+| 生命恢复 `regeneration` | `chinatsu`、`misaki` | 医护与坚韧恢复 |
+| 跳跃提升 `jump_boost` | `asuna` | 活力充沛 |
+| 生命提升 `health_boost` | `atsuko` | 坚韧的生命力 |
+| 水下呼吸 `water_breathing` | `saori` | 防毒面具与生存 |
+| 缓降 `slow_falling` | `hiyori` | 轻柔、谨慎 |
 
 ### 声音与粒子
 
@@ -29,7 +53,7 @@ Java 21，开发及测试使用 NeoForge 21.1.268。将 build/libs 中的模组 
 - 在娃娃 16 格内播放唱片。每 0.6 秒回弹一次，五拍转一圈。这个节奏沿用预览，暂不分析各首唱片的音频。弹出唱片或自然播放完毕后，娃娃会平滑归位。
 - 连续触发音符盒三次起舞。以第一处音符盒为中心，16 格内的音符合并为一组。间隔少于 2 游戏刻按和弦处理，超过 24 刻视为停奏。按第二、三次间隔定拍，过快时每两拍或四拍弹一次。范围重叠时优先跟随先开始的唱片。
 - 同一音源使用服务器共享时钟。摆放时间不影响节拍，旋转以各自摆放朝向为基准，想要始终面朝同一方向可朝同一方向摆放。
-- 角色常驻增益、陪伴、合成和收藏进度尚未开放。缝纫机和收藏册仅保留美术资源。
+- 陪伴、合成和收藏进度尚未开放。缝纫机和收藏册仅保留美术资源。
 
 ## Development
 
@@ -47,6 +71,6 @@ On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/v
 - To extend the original pack import, add a mapping and all four short name translations, then run `python scripts/import_plush.py pack.zip classic-hoshino.zip`. Pass both ZIPs after the JAR to scripts/verify.py for the optional geometry and display comparison. Normal builds use checked-in assets and require no original ZIP.
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
+- Held buffs live in `src/main/resources/bapp/buffs.json`: one entry per base design with an effect id, amplifier and optional `variants`. Startup and `scripts/verify.py` reject missing, duplicate or unknown plush IDs; startup also rejects unknown effect IDs. A held effect is refreshed to 80 ticks while in hand. Update this README and the four `buff` translations when changing the table.
 - For local testing with eligible recordings, run `python scripts/voice_pack.py path/to/base.jar path/to/selection.json`. The selection maps actor names to the four pools of relative OGG paths, each inside a folder named for the actor. Use mono 24 kHz files. The script writes a resource pack and a combined local JAR. Install only one JAR. Recordings and local builds stay outside Git.
 - See [asset credits](CREDITS.md) before sharing.
-
