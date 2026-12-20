@@ -1,0 +1,61 @@
+"""Targeted rendering repairs for upstream plush models.
+
+The importer and the packaged-JAR verifier both call this module. Keep it
+dependency-free so normal builds can validate checked-in assets without the
+original resource packs.
+"""
+
+MOTORS = 'yuuka-motors'
+FROZEN_KOYUKI = 'koyuki-ice'
+
+# The translucent shell sits just outside the opaque ice block. A visible gap
+# also makes the draw order deterministic in the translucent render layer.
+ICE_SHELL_OFFSET = 0.05
+ICE_SHELL_OVERLAYS = (
+    (247, 1, -0.5, -0.5 - ICE_SHELL_OFFSET),   # bottom: down
+    (248, 1, 13, 13 + ICE_SHELL_OFFSET),       # top: up
+    (249, 0, 15.25, 15.25 + ICE_SHELL_OFFSET), # east: right
+    (250, 0, 0.75, 0.75 - ICE_SHELL_OFFSET),   # west: left
+    (251, 2, 3, 3 - ICE_SHELL_OFFSET),         # south: front
+    (252, 2, 12.75, 13 + ICE_SHELL_OFFSET),    # north: back, outside the block
+)
+MOTORS_DECAL_INDEX = 192
+MOTORS_LABEL_Z = 5.2
+
+
+def repair_model(name, model):
+    """Repair model['elements'] in place and return its block render type."""
+    elements = model['elements']
+    if name == MOTORS:
+        if len(elements) != 206:
+            raise ValueError('unexpected Motors model element count')
+        decal = elements[MOTORS_DECAL_INDEX]
+        # This upstream element has opaque fabric on its south face and the
+        # HAYASE letters on its north face, both at the same z coordinate.
+        if decal['from'] != [3.875, 10.349, 5.245] or decal['to'] != [11.875, 12.348, 5.245]:
+            raise ValueError('unexpected Motors label geometry')
+        if set(decal['faces']) != {'north', 'east', 'south', 'west', 'up', 'down'}:
+            raise ValueError('unexpected Motors label faces')
+        if decal['faces']['north'].get('texture') != '#2' or decal['faces']['south'].get('texture') != '#2':
+            raise ValueError('unexpected Motors label texture')
+        # Keep only the outward-facing lettering and move it clear of the cap.
+        decal['from'][2] = MOTORS_LABEL_Z
+        decal['to'][2] = MOTORS_LABEL_Z
+        decal['faces'] = {'north': decal['faces']['north']}
+        return 'minecraft:cutout'
+    if name == FROZEN_KOYUKI:
+        if len(elements) != 253:
+            raise ValueError('unexpected frozen Koyuki model element count')
+        core = elements[246]
+        if core['from'] != [0.75, -0.5, 3] or core['to'] != [15.25, 13, 13]:
+            raise ValueError('unexpected frozen Koyuki ice block geometry')
+        for index, axis, original, moved in ICE_SHELL_OVERLAYS:
+            overlay = elements[index]
+            if overlay['from'][axis] != original or overlay['to'][axis] != original:
+                raise ValueError(f'unexpected frozen Koyuki overlay geometry: {index}/{axis}')
+            if not overlay['faces'] or any(face.get('texture') != '#3' for face in overlay['faces'].values()):
+                raise ValueError(f'unexpected frozen Koyuki overlay texture: {index}')
+            overlay['from'][axis] = moved
+            overlay['to'][axis] = moved
+        return 'minecraft:translucent'
+    return 'minecraft:cutout'

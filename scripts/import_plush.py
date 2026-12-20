@@ -1,6 +1,7 @@
 """Offline importer. The game and the build only use checked-in assets."""
 from pathlib import Path
 import json, sys, zipfile
+from plush_model_repairs import repair_model
 
 root = Path(__file__).resolve().parents[1]
 ns = 'blue_archive_plushies_plus'
@@ -30,7 +31,8 @@ with zipfile.ZipFile(archive) as main, zipfile.ZipFile(classic) as legacy:
         display=model['display']
         # Preserve each character's original hand and head transforms.
         display.setdefault('fixed', {'rotation':[0,180,0],'translation':[0,1.5,0]})
-        save(assets/'models/block'/(name+'.json'),dict(textures=model['textures'],elements=model['elements'],render_type='minecraft:cutout'))
+        render_type = repair_model(name, model)
+        save(assets/'models/block'/(name+'.json'),dict(textures=model['textures'],elements=model['elements'],render_type=render_type))
         save(assets/'models/item'/(name+'.json'),dict(parent='minecraft:builtin/entity',
              gui_light='front', display=display, textures={'particle':model['textures']['particle']}))
         save(assets/'blockstates'/(name+'.json'),{'variants':{'':{'model':ns+':block/'+name}}})
@@ -43,4 +45,3 @@ for locale, fmt in formats.items():
     for name in json.loads((root/'src/main/resources/bapp/plushies.json').read_text('utf8')):
         labels[f'block.{ns}.{name}'] = fmt.format(labels[f'{ns}.doll.{name}'])
     path.write_text(json.dumps(labels, ensure_ascii=False, indent=2)+'\n', 'utf8')
-

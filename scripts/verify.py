@@ -4,6 +4,10 @@ import os
 import re
 import sys
 import zipfile
+from plush_model_repairs import (
+    FROZEN_KOYUKI, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
+    MOTORS_LABEL_Z, repair_model,
+)
 
 ns = 'blue_archive_plushies_plus'
 root = f'assets/{ns}/'
@@ -41,6 +45,17 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert item['gui_light'] == 'front', name
         assert 'head' in item['display']
         model = read('models/block/'+name)
+        expected_render_type = 'minecraft:translucent' if name == FROZEN_KOYUKI else 'minecraft:cutout'
+        assert model['render_type'] == expected_render_type, name
+        if name == MOTORS:
+            decal = model['elements'][MOTORS_DECAL_INDEX]
+            assert decal['from'][2] == decal['to'][2] == MOTORS_LABEL_Z, name
+            assert set(decal['faces']) == {'north'}, name
+            assert decal['faces']['north']['uv'] == [4.5, 2, 6.5, 2.49975], name
+        elif name == FROZEN_KOYUKI:
+            for index, axis, _, moved in ICE_SHELL_OVERLAYS:
+                overlay = model['elements'][index]
+                assert overlay['from'][axis] == overlay['to'][axis] == moved, name
         for tex in model['textures'].values():
             assert tex.startswith(ns+':')
             assert jar.read(root+'textures/'+tex.split(':')[1]+'.png').startswith(b'\x89PNG\r\n\x1a\n')
@@ -63,5 +78,8 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
                 raw = json.loads(original.read(path))
                 display = read('models/item/'+name)['display']
                 assert all(display[k] == v for k, v in raw['display'].items()), name
-                assert read('models/block/'+name)['elements'] == raw['elements'], name
+                render_type = repair_model(name, raw)
+                repaired = read('models/block/'+name)
+                assert repaired['elements'] == raw['elements'], name
+                assert repaired['render_type'] == render_type, name
                 print(name, 'original settings and geometry match')

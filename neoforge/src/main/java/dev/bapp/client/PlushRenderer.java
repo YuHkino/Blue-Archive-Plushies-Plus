@@ -7,8 +7,10 @@ import dev.bapp.core.Squeeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
+import net.neoforged.neoforge.client.model.data.ModelData;
 
 final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
@@ -48,7 +50,12 @@ final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
     private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay, float angle) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
-        var buffer = buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        boolean translucent = model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)
+                .contains(RenderType.translucent());
+        var layer = translucent
+                ? RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS)
+                : RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
+        var buffer = buffers.getBuffer(layer);
         if (angle == 0) {
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
         } else {
