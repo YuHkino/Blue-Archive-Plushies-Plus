@@ -5,6 +5,7 @@ import dev.bapp.core.Squeeze;
 import dev.bapp.core.Dance;
 import dev.bapp.core.FeedbackPolicy;
 import dev.bapp.core.Press;
+import dev.bapp.core.FrameBatch;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.core.*;
@@ -25,6 +26,43 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class PlushTests {
+    @GameTest(template="empty")
+    public static void frameIsolation(GameTestHelper h) {
+        class Probe implements FrameBatch.Batch {
+            int draws, closes;
+            void draw() { draws++; }
+            public void close() { closes++; }
+        }
+        var frame = new FrameBatch<Probe>();
+        Object a = new Object(), b = new Object();
+        h.assertTrue(frame.acquire(a,Probe::new)==null, "queued outside world");
+        frame.begin(a);
+        var current = frame.acquire(a,Probe::new);
+        h.assertTrue(current==frame.acquire(a,Probe::new), "split one pass");
+        frame.flush(a,Probe::draw);
+        frame.flush(a,Probe::draw);
+        frame.end();
+        h.assertTrue(current.draws==1 && current.closes==1, "duplicate submission");
+        frame.begin(a);
+        var stale = frame.acquire(a,Probe::new);
+        frame.begin(b);
+        h.assertTrue(!frame.pending() && stale.draws==0 && stale.closes==1, "abandoned frame");
+        var switched = frame.acquire(b,Probe::new);
+        frame.flush(a,Probe::draw);
+        h.assertTrue(switched.draws==0 && switched.closes==1, "world switch");
+        var skipped = frame.acquire(b,Probe::new);
+        frame.end();
+        h.assertTrue(skipped.closes==1 && skipped.draws==0, "skipped translucent pass");
+        frame.begin(b);
+        var failed = frame.acquire(b,Probe::new);
+        try {
+            frame.flush(b, ignored -> { throw new IllegalStateException("draw failed"); });
+        } catch (IllegalStateException expected) {
+            h.assertTrue(!frame.pending() && failed.closes==1, "failed draw leaked");
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void feedback(GameTestHelper h) {
         var policy = new FeedbackPolicy();
@@ -129,6 +167,7 @@ public final class PlushTests {
                 level.setBlockAndUpdate(base,support.defaultBlockState());
                 var stack = new ItemStack(item);
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
+                HeldBuffs.migrate(stack,new net.minecraft.nbt.CompoundTag());
                 h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
@@ -373,6 +412,9 @@ public final class PlushTests {
         var hoshino = new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
         var shiroko = new ItemStack(Bapp.PLUSHIES.get("shiroko").get());
         var buffed = h.makeMockPlayer(GameType.SURVIVAL);
+        h.assertTrue(HeldBuffs.forStack(hoshino)==null && !HeldBuffs.unlocked(hoshino),"new plush has buff");
+        HeldBuffs.migrate(hoshino,new net.minecraft.nbt.CompoundTag());
+        HeldBuffs.migrate(shiroko,new net.minecraft.nbt.CompoundTag());
         buffed.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
         buffed.setItemInHand(InteractionHand.OFF_HAND, shiroko);
         HeldBuffs.tick(new PlayerTickEvent.Post(buffed));
@@ -383,11 +425,18 @@ public final class PlushTests {
         var offEffect = buffed.getEffect(speed.effect());
         h.assertTrue(mainEffect != null && mainEffect.getAmplifier() == resistance.amplifier()
                 && mainEffect.getDuration() == HeldBuffs.DURATION, "main hand buff missing");
-        h.assertTrue(offEffect != null && offEffect.getAmplifier() == speed.amplifier()
-                && offEffect.getDuration() == HeldBuffs.DURATION, "off hand buff missing");
+        h.assertTrue(offEffect == null,"off hand stacked");
+        buffed.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("hina").get()));
+        HeldBuffs.apply(buffed);
+        h.assertTrue(!buffed.hasEffect(resistance.effect()) && buffed.hasEffect(speed.effect()),"off hand fallback");
+        buffed.addEffect(new MobEffectInstance(speed.effect(),600,1));
+        buffed.setItemInHand(InteractionHand.MAIN_HAND,hoshino);
+        HeldBuffs.apply(buffed);
+        h.assertTrue(buffed.hasEffect(speed.effect()) && buffed.getEffect(speed.effect()).getAmplifier()==1,"external effect removed");
         h.assertTrue(HeldBuffs.DURATION > 200, "held buffs would enter Night Vision's fade window");
 
         var ayane = new ItemStack(Bapp.PLUSHIES.get("ayane").get());
+        HeldBuffs.migrate(ayane,new net.minecraft.nbt.CompoundTag());
         var scout = h.makeMockPlayer(GameType.SURVIVAL);
         scout.setItemInHand(InteractionHand.MAIN_HAND, ayane);
         HeldBuffs.apply(scout);
@@ -418,8 +467,8 @@ public final class PlushTests {
         shortPotion.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
         HeldBuffs.apply(shortPotion);
         var toppedUp = shortPotion.getEffect(resistance.effect());
-        h.assertTrue(toppedUp != null && toppedUp.getDuration() == HeldBuffs.DURATION,
-                "short same-level effect was not granted the held duration");
+        h.assertTrue(toppedUp != null && toppedUp.getDuration() == 20,
+                "short potion should remain independent");
 
         lasting.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
         lasting.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);

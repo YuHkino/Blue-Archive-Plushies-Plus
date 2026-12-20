@@ -7,12 +7,31 @@ version = providers.gradleProperty('mod_version').get()
 base.archivesName = 'BlueArchivePlushiesPlus-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 sourceSets.main.java.srcDirs += ['common/src/main/java','neoforge/src/main/java']
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei' }
+    }
+}
+dependencies {
+    // The optional API is never bundled. A local jar also supports offline development.
+    if (providers.gradleProperty('jeiJar').isPresent()) {
+        compileOnly files(providers.gradleProperty('jeiJar').get())
+    } else {
+        compileOnly "mezz.jei:jei-1.21.1-neoforge-api:${jei_version}"
+    }
+}
 neoForge {
     version = '21.1.268'
     runs {
         client { client() }
         server { server(); programArgument '--nogui' }
-        gameTestServer { type = 'gameTestServer'; systemProperty 'neoforge.enabledGameTestNamespaces', 'blue_archive_plushies_plus' }
+        gameTestServer {
+            type = 'gameTestServer'
+            gameDirectory = project.layout.buildDirectory.dir(providers.gradleProperty('testWithJei').isPresent() ? 'gametest-jei' : 'gametest')
+            systemProperty 'bapp.testWithJei', providers.gradleProperty('testWithJei').isPresent().toString()
+            systemProperty 'neoforge.enabledGameTestNamespaces', 'blue_archive_plushies_plus'
+        }
     }
     mods {
         blue_archive_plushies_plus { sourceSet sourceSets.main }

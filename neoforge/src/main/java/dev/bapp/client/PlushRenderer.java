@@ -7,17 +7,12 @@ import dev.bapp.core.Squeeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
-import net.minecraft.util.RandomSource;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.client.resources.model.BakedModel;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
-import net.neoforged.neoforge.client.model.data.ModelData;
-import java.lang.reflect.Method;
 
 public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
-    private static final String IRIS_BUFFER_WRAPPER = "net.irisshaders.iris.layer.BufferSourceWrapper";
-    private static final Method IRIS_GET_ORIGINAL = findIrisGetOriginal();
-    private static MultiBufferSource.BufferSource pendingIrisTranslucent;
-
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
 
     @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
@@ -56,69 +51,28 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             float angle, boolean placed) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
-        boolean translucent = model.getRenderTypes(state, RandomSource.create(42), ModelData.EMPTY)
-                .contains(RenderType.translucent());
-        var layer = translucent
-                ? RenderType.translucent()
-                : RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS);
-        // Iris tags every layer requested from a block-entity buffer as a
-        // block-entity draw. Photon disables that translucent program on
-        // 1.21.1, so ask the original buffer for the terrain translucent layer
-        // instead. Vanilla buffers are already unwrapped and are left alone.
-        var source = translucent && placed ? irisOriginal(buffers) : buffers;
-        var buffer = source.getBuffer(layer);
-        if (translucent && placed && source != buffers && source instanceof MultiBufferSource.BufferSource original) {
-            pendingIrisTranslucent = original;
+        drawLayer(mc,model,poses,buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),
+                light,overlay,angle);
+        var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
+        for (var layer : PlushMaterials.layers(id)) {
+            var extra = mc.getModelManager().getModel(layer.model());
+            if (extra == mc.getModelManager().getMissingModel()) continue;
+            VertexConsumer buffer = switch (layer.pass()) {
+                case TRANSLUCENT -> placed ? WorldTranslucency.buffer(buffers)
+                        : buffers.getBuffer(RenderType.translucent());
+            };
+            if (buffer != null) drawLayer(mc,extra,poses,buffer,light,overlay,angle);
         }
+    }
+
+    private static void drawLayer(Minecraft mc, BakedModel model, PoseStack poses, VertexConsumer buffer,
+                                  int light, int overlay, float angle) {
         if (angle == 0) {
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, poses, buffer);
         } else {
             // Feed local coordinates to the bend before applying hand, camera and player transforms.
             mc.getItemRenderer().renderModelLists(model, ItemStack.EMPTY, light, overlay, new PoseStack(),
                     new SoftVertices(buffer, poses.last(), Squeeze.Bend.of(angle)));
-        }
-    }
-
-    // When no Iris shader is active, the original buffer keeps the vanilla ordering.
-    // Under Iris, BufferSource.endBatch() normally runs before beginHand() and the
-    // deferred pass. Ice queued there is not depth-tested against the hand, and its
-    // accumulated color later composites over the held plush. Flush at the start of
-    // renderSectionLayer(RenderType.translucent()): Iris has then drawn the solid hand
-    // and its deferred pass has run, so the ice depth-tests against the hand normally.
-    public static void beforeTranslucentLayer(RenderType layer) {
-        if (layer != RenderType.translucent() || pendingIrisTranslucent == null) return;
-        var source = pendingIrisTranslucent;
-        pendingIrisTranslucent = null;
-        if (irisShadersActive()) source.endBatch(layer);
-    }
-
-    private static boolean irisShadersActive() {
-        try {
-            Class<?> iris = Class.forName("net.irisshaders.iris.Iris", false, PlushRenderer.class.getClassLoader());
-            Object manager = iris.getMethod("getPipelineManager").invoke(null);
-            Object pipeline = manager.getClass().getMethod("getPipelineNullable").invoke(manager);
-            if (pipeline == null) return false;
-            return Boolean.TRUE.equals(pipeline.getClass().getMethod("shouldOverrideShaders").invoke(pipeline));
-        } catch (ReflectiveOperationException | LinkageError | RuntimeException ignored) {
-            return false;
-        }
-    }
-
-    private static Method findIrisGetOriginal() {
-        try {
-            return Class.forName(IRIS_BUFFER_WRAPPER, false, PlushRenderer.class.getClassLoader())
-                    .getMethod("getOriginal");
-        } catch (ClassNotFoundException | NoSuchMethodException | LinkageError ignored) {
-            return null;
-        }
-    }
-
-    private static MultiBufferSource irisOriginal(MultiBufferSource buffers) {
-        if (IRIS_GET_ORIGINAL == null || !IRIS_GET_ORIGINAL.getDeclaringClass().isInstance(buffers)) return buffers;
-        try {
-            return (MultiBufferSource) IRIS_GET_ORIGINAL.invoke(buffers);
-        } catch (ReflectiveOperationException | RuntimeException ignored) {
-            return buffers;
         }
     }
 

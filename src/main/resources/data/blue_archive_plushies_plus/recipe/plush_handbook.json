@@ -1,0 +1,16 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "misc",
+  "ingredients": [
+    {
+      "item": "minecraft:book"
+    },
+    {
+      "item": "blue_archive_plushies_plus:blank_pattern"
+    }
+  ],
+  "result": {
+    "id": "blue_archive_plushies_plus:plush_handbook",
+    "count": 1
+  }
+}

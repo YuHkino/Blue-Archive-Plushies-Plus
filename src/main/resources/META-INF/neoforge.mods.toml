@@ -21,6 +21,13 @@ versionRange="[21.1.0,21.2)"
 ordering="NONE"
 side="BOTH"
 
+[[dependencies.blue_archive_plushies_plus]]
+modId="jei"
+type="optional"
+versionRange="[19.76.1.484,20)"
+ordering="NONE"
+side="CLIENT"
+
 # Correct the Iris flush point for the placed frozen-Koyuki translucent layer.
 [[mixins]]
 config="bapp.mixins.json"

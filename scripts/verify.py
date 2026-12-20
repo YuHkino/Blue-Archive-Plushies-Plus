@@ -1,9 +1,12 @@
 """Smoke-test the distributable independently from the dev classpath."""
 import json
+import base64
+from pathlib import Path
 import os
 import re
 import sys
 import zipfile
+from collections import Counter
 from plush_model_repairs import (
     FROZEN_KOYUKI, ICE_SHELL_FACE_FLIPS, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
     MOTORS_LABEL_Z, repair_model,
@@ -11,20 +14,45 @@ from plush_model_repairs import (
 
 ns = 'blue_archive_plushies_plus'
 root = f'assets/{ns}/'
+
+def faces(elements):
+    # Compare geometry per face, including transforms and UV. Splitting a mixed
+    # cuboid into two elements must not silently lose or duplicate a face.
+    return Counter(json.dumps((dict(e, faces={}), side, face), sort_keys=True)
+                   for e in elements for side, face in e['faces'].items())
+
 with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.testzip() is None
     assert jar.read('CREDITS.md') and jar.read('META-INF/neoforge.mods.toml')
     assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
     metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf-8')
+    optional = next(part for part in metadata.split(f'[[dependencies.{ns}]]') if 'modId="jei"' in part)
+    assert 'type="optional"' in optional and 'side="CLIENT"' in optional
+    assert not any(p.startswith('mezz/jei/') for p in jar.namelist())
+    for cls in ('PlushJeiPlugin', 'SewingCategory', 'SewingTransfer'):
+        data = jar.read('dev/bapp/client/jei/'+cls+'.class')
+        if cls == 'PlushJeiPlugin':
+            assert b'Lmezz/jei/api/JeiPlugin;' in data
+    for cls in jar.namelist():
+        if cls.startswith('dev/bapp/') and cls.endswith('.class') and not cls.startswith('dev/bapp/client/jei/'):
+            data = jar.read(cls)
+            assert b'mezz/jei/' not in data and b'dev/bapp/client/jei/' not in data, cls
     version = re.search(r'(?m)^version="([^"]+)"$', metadata).group(1)
     assert '${' not in version and f'-{version}' in os.path.basename(sys.argv[1]), (version, sys.argv[1])
     catalogue = json.loads(jar.read('bapp/plushies.json'))
+    rules = json.loads(jar.read('bapp/materials.json'))
+    assert rules.keys() <= catalogue.keys()
+    expected = {root+f'models/block/layers/{name}/{kind}.json'
+                for name, layers in rules.items() for kind in layers}
+    assert expected == {p for p in jar.namelist() if p.startswith(root+'models/block/layers/') and p.endswith('.json')}
+    assert 'dev/bapp/client/WorldTranslucency.class' in jar.namelist()
+    assert 'LevelRendererMixin' in json.loads(jar.read('bapp.mixins.json'))['client']
     colors = json.loads(jar.read('bapp/colors.json'))
     buffs = json.loads(jar.read('bapp/buffs.json'))
     covered = []
     for base, row in buffs.items():
         assert base in catalogue, base
-        assert row['effect'].startswith('minecraft:') and isinstance(row.get('amplifier'), int) and row['amplifier'] >= 0, base
+        assert row['effect'].startswith('minecraft:') and row['amplifier']==0, base
         covered.append(base)
         covered.extend(row.get('variants', []))
         assert all(name in catalogue for name in row.get('variants', [])), base
@@ -32,8 +60,70 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert all(len(colors[k])==6 and 0 <= int(colors[k],16) <= 0xffffff for k in catalogue)
     def read(path):
         return json.loads(jar.read(root + path + '.json'))
+    assert len({r['effect'] for r in buffs.values()}) <= 14, "add effect pagination before increasing the pool"
+    assert 'PlushMigrationMixin' in json.loads(jar.read('bapp.mixins.json'))['mixins']
+    for cls in ('SewingStation','SewingMenu','Patterns','client/SewingScreen','mixin/PlushMigrationMixin'):
+        assert jar.read('dev/bapp/'+cls+'.class')
+    for item in ('sewing_station','blank_pattern'):
+        assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
+        assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]
+        assert read('models/item/'+item)['parent']
+    assert jar.read(f'data/{ns}/loot_table/blocks/sewing_station.json')
+    machine=read('models/block/sewing_station')
+    models=Path(__file__).resolve().parents[1]/'models'
+    for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
+        assert jar.read('dev/bapp/'+cls+'.class')
+    book=read('models/item/plush_handbook')
+    source=json.loads((models/'plush_handbook.bbmodel').read_text('utf8'))
+    assert book['display']==source['display'] and len(book['elements'])==len(source['elements'])
+    assert book['textures']['0']==ns+':item/plush_handbook'
+    assert jar.read(root+'textures/item/plush_handbook.png')==base64.b64decode(source['textures'][0]['source'].split(',')[1])
+    for cube,original in zip(book['elements'],source['elements']):
+        assert all(cube[k]==original[k] for k in ('from','to'))
+        active={k:v for k,v in original['faces'].items() if v.get('texture') is not None}
+        assert set(cube['faces'])==set(active)
+        for side,face in active.items():
+            actual=cube['faces'][side]
+            assert actual['texture']=='#'+str(face['texture'])
+            assert actual['uv']==[value*16/source['resolution'][axis] for value,axis in zip(face['uv'],('width','height')*2)]
+            assert actual.get('rotation',0)==face.get('rotation',0)
+    assert read('models/item/blank_pattern')['textures']['layer0']==ns+':item/blank_pattern'
+    for texture,size in [('item/blank_pattern',(32,32)),('gui/handbook',(372,230))]:
+        image=jar.read(root+'textures/'+texture+'.png')
+        assert image[1:4]==b'PNG' and tuple(int.from_bytes(image[i:i+4],'big') for i in (16,20))==size
+    item='plush_handbook'
+    assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
+    assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]
+    print('Handbook verified',len(book['elements']),sum(len(e['faces']) for e in book['elements']))
+    export=json.loads((models/'sewing_station.json').read_text('utf8'))
+    original=json.loads((models/'sewing_station.bbmodel').read_text('utf8'))
+    assert machine['elements']==export['elements'] and machine['display']==export['display']
+    assert len(original['elements'])==len(machine['elements'])
+    assert machine['render_type']=='minecraft:cutout'
+    for slot,ref in machine['textures'].items():
+        key=Path(export['textures'][slot]).stem
+        data=next(t for t in original['textures'] if Path(t['name']).stem==key)['source']
+        assert jar.read(root+'textures/'+ref.split(':')[1]+'.png')==base64.b64decode(data.split(',')[1])
+    for e in machine['elements']:
+        assert all(f['texture'][1:] in machine['textures'] for f in e['faces'].values())
+    states=read('blockstates/sewing_station')['variants']
+    for i,direction in enumerate(('south','west','north','east')):
+        assert states['facing='+direction]=={'model':ns+':block/sewing_station','y':90*i}
+    print('Sewing station verified',len(machine['elements']),sum(len(e['faces']) for e in machine['elements']))
+    station_keys = 'upgrade designs slot ready empty charge remove fuel freeSwitch recommend insert toEdit insertHint page upgradeCost craftCost dance first patternCost creative apply applied make special learn found missing locked off short'.split()
     for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
         labels = read('lang/' + locale)
+        assert labels['item.'+ns+'.plush_handbook']
+        for key in 'suffix help count patterns record all owned missing variant empty drag learned locked normal dance repeat first learn cost related station paper music'.split():
+            value=labels[ns+'.album.'+key]
+            assert value.strip() and value.count('%s')=={'count':2,'patterns':2,'dance':1,'related':1}.get(key,0),(locale,key)
+        for key in 'sew upgrade charge once standard choice guardian cursor clear choose insert charged active'.split():
+            value = labels[ns+'.viewer.'+key]
+            assert value.strip() and value.count('%s') == int(key == 'choice'), (locale,key)
+        assert labels['block.'+ns+'.sewing_station'] and labels['item.'+ns+'.blank_pattern']
+        for k in station_keys:
+            value=labels[ns+'.sew.'+k]
+            assert value and value.count('%s')=={'page':2,'found':1,'dance':1,'recommend':1}.get(k,0), (locale,k)
         for suffix in ('charged','charge_hint','already_charged','buff'):
             assert labels[ns+'.'+suffix].strip()
         for name in catalogue:
@@ -45,29 +135,41 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert item['gui_light'] == 'front', name
         assert 'head' in item['display']
         model = read('models/block/'+name)
-        expected_render_type = 'minecraft:translucent' if name == FROZEN_KOYUKI else 'minecraft:cutout'
-        assert model['render_type'] == expected_render_type, name
+        assert model['render_type'] == 'minecraft:cutout', name
+        slots = set()
+        layers = {}
+        for kind, assigned in rules.get(name, {}).items():
+            assert kind in ('translucent',) and assigned and not slots.intersection(assigned)
+            slots.update(assigned)
+            extra = read(f'models/block/layers/{name}/{kind}')
+            assert extra['textures'] == model['textures'] and extra['render_type']=='minecraft:'+kind
+            assert {f['texture'] for e in extra['elements'] for f in e['faces'].values()} == set(assigned)
+            layers[kind] = extra['elements']
+        assert not any(f['texture'] in slots for e in model['elements'] for f in e['faces'].values())
+        elements = model['elements'] + [e for part in layers.values() for e in part]
         if name == MOTORS:
             decal = model['elements'][MOTORS_DECAL_INDEX]
             assert decal['from'][2] == decal['to'][2] == MOTORS_LABEL_Z, name
             assert set(decal['faces']) == {'north'}, name
             assert decal['faces']['north']['uv'] == [4.5, 2, 6.5, 2.49975], name
         elif name == FROZEN_KOYUKI:
+            assert sum(faces(model['elements']).values()) == 1377
+            assert Counter(f['texture'] for e in layers['translucent'] for f in e['faces'].values()) == {'#2':6,'#3':6}
             for index, axis, _, moved in ICE_SHELL_OVERLAYS:
-                overlay = model['elements'][index]
+                overlay = elements[index]
                 assert overlay['from'][axis] == overlay['to'][axis] == moved, name
             for index, _, outward in ICE_SHELL_FACE_FLIPS:
-                faces = model['elements'][index]['faces']
-                assert set(faces) == {outward} and faces[outward]['texture'] == '#3', (name, index)
+                sides = elements[index]['faces']
+                assert set(sides) == {outward} and sides[outward]['texture'] == '#3', (name, index)
         for tex in model['textures'].values():
             assert tex.startswith(ns+':')
             assert jar.read(root+'textures/'+tex.split(':')[1]+'.png').startswith(b'\x89PNG\r\n\x1a\n')
-        for element in model['elements']:
+        for element in elements:
             assert all(-16 <= v <= 32 for v in element['from']+element['to'])
             assert element.get('rotation', {}).get('angle', 0) in (0, 22.5, -22.5, 45, -45)
             for face in element['faces'].values():
                 assert face['texture'].removeprefix('#') in model['textures']
-        print(name, len(model['elements']), 'elements OK')
+        print(name, len(elements), 'elements OK')
     print('JAR integrity and four locales OK')
 
     # Optional original ZIP for checking a fresh import without redistributing it.
@@ -81,8 +183,10 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
                 raw = json.loads(original.read(path))
                 display = read('models/item/'+name)['display']
                 assert all(display[k] == v for k, v in raw['display'].items()), name
-                render_type = repair_model(name, raw)
+                repair_model(name, raw)
                 repaired = read('models/block/'+name)
-                assert repaired['elements'] == raw['elements'], name
-                assert repaired['render_type'] == render_type, name
+                combined = faces(repaired['elements'])
+                for kind in rules.get(name, {}):
+                    combined.update(faces(read(f'models/block/layers/{name}/{kind}')['elements']))
+                assert combined == faces(raw['elements']), name
                 print(name, 'original settings and geometry match')

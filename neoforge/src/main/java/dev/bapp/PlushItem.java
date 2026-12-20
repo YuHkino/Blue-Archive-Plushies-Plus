@@ -11,8 +11,18 @@ import net.minecraft.world.level.Level;
 
 public final class PlushItem extends BlockItem {
     public PlushItem(PlushBlock block) { super(block, new Item.Properties().stacksTo(1)); }
+    @Override public void verifyComponentsAfterLoad(ItemStack stack) {
+        super.verifyComponentsAfterLoad(stack);
+        HeldBuffs.initialize(stack);
+    }
 
     @Override public EquipmentSlot getEquipmentSlot(ItemStack stack) { return EquipmentSlot.HEAD; }
+
+    @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
+        super.inventoryTick(stack,level,entity,slot,selected);
+        if (!level.isClientSide && entity instanceof Player player)
+            Patterns.collect(player,net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this).getPath());
+    }
 
     @Override public InteractionResult useOn(UseOnContext context) {
         if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
@@ -38,6 +48,8 @@ public final class PlushItem extends BlockItem {
                 .withStyle(charged ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GRAY));
         HeldBuffs.Buff buff = HeldBuffs.forStack(stack);
         if (buff != null) lines.add(Component.translatable(Bapp.ID+".buff",buff.label()).withStyle(net.minecraft.ChatFormatting.BLUE));
+        else lines.add(Component.translatable(Bapp.ID+(HeldBuffs.unlocked(stack) ? ".sew.off" : ".sew.locked"))
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
 
     @Override public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {

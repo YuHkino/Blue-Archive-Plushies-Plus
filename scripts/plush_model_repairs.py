@@ -34,7 +34,7 @@ MOTORS_LABEL_Z = 5.2
 
 
 def repair_model(name, model):
-    """Repair model['elements'] in place and return its block render type."""
+    """Repair upstream geometry before assigning individual faces to materials."""
     elements = model['elements']
     if name == MOTORS:
         if len(elements) != 206:
@@ -52,7 +52,7 @@ def repair_model(name, model):
         decal['from'][2] = MOTORS_LABEL_Z
         decal['to'][2] = MOTORS_LABEL_Z
         decal['faces'] = {'north': decal['faces']['north']}
-        return 'minecraft:cutout'
+        return
     if name == FROZEN_KOYUKI:
         if len(elements) != 253:
             raise ValueError('unexpected frozen Koyuki model element count')
@@ -78,5 +78,28 @@ def repair_model(name, model):
             if inward not in faces or faces[inward].get('texture') != '#3':
                 raise ValueError(f'unexpected frozen Koyuki overlay face: {index}/{inward}')
             overlay['faces'] = {outward: faces[inward]}
-        return 'minecraft:translucent'
-    return 'minecraft:cutout'
+
+
+def split_materials(model, rules):
+    """Unassigned faces stay on the cutout body. A cuboid can span passes."""
+    targets = {}
+    for layer, slots in rules.items():
+        if layer not in ('translucent',) or not isinstance(slots, list) or not slots:
+            raise ValueError(f'unsupported or empty material: {layer}')
+        for slot in slots:
+            if slot in targets or not slot.startswith('#') or slot[1:] not in model['textures']:
+                raise ValueError(f'duplicate or unknown texture slot: {slot}')
+            targets[slot] = layer
+    parts = {'cutout': []}
+    used = set()
+    for element in model['elements']:
+        groups = {}
+        for side, face in element['faces'].items():
+            slot = face['texture']
+            used.add(slot)
+            groups.setdefault(targets.get(slot, 'cutout'), {})[side] = face
+        for layer, faces in groups.items():
+            parts.setdefault(layer, []).append(dict(element, faces=faces))
+    if not parts['cutout'] or targets.keys() - used:
+        raise ValueError('missing body or unused material slot')
+    return parts

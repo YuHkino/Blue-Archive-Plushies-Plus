@@ -1,0 +1,56 @@
+package dev.bapp.client.jei;
+
+import dev.bapp.*;
+import dev.bapp.SewingRecipes.*;
+import mezz.jei.api.gui.builder.IRecipeLayoutBuilder;
+import mezz.jei.api.gui.drawable.IDrawable;
+import mezz.jei.api.gui.ingredient.IRecipeSlotsView;
+import mezz.jei.api.recipe.*;
+import mezz.jei.api.recipe.category.IRecipeCategory;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.item.*;
+
+record SewingCategory(RecipeType<Entry> type,IDrawable icon) implements IRecipeCategory<Entry> {
+    private static Component tr(String key,Object... args) {
+        return Component.translatable(Bapp.ID+".viewer."+key,args);
+    }
+    @Override public RecipeType<Entry> getRecipeType() { return type; }
+    @Override public Component getTitle() { return tr(type.getUid().getPath()); }
+    @Override public IDrawable getIcon() { return icon; }
+    @Override public int getWidth() { return 156; }
+    @Override public int getHeight() { return 82; }
+    @Override public ResourceLocation getRegistryName(Entry entry) { return entry.id(); }
+
+    @Override public void setRecipe(IRecipeLayoutBuilder layout,Entry entry,IFocusGroup focuses) {
+        var kind=entry.kind();
+        var output=layout.addOutputSlot(122,7).setOutputSlotBackground().addItemStacks(entry.outputs());
+        if (kind==Kind.SEW) {
+            layout.addSlot(RecipeIngredientRole.CATALYST,10,7).setStandardSlotBackground()
+                    .addItemStack(entry.unlockHint())
+                    .addRichTooltipCallback((slot,tooltip) -> tooltip.add(tr("once")));
+        } else {
+            var input=layout.addInputSlot(10,7).setStandardSlotBackground().addItemStacks(entry.inputs());
+            layout.createFocusLink(input,output);
+        }
+        layout.addInputSlot(kind==Kind.CHARGE ? 54 : 37,7).setStandardSlotBackground().addItemStacks(kind.materials());
+        if (kind.stringCount>0)
+            layout.addInputSlot(64,7).setStandardSlotBackground().addItemStack(new ItemStack(Items.STRING,kind.stringCount));
+    }
+
+    @Override public void draw(Entry entry,IRecipeSlotsView slots,GuiGraphics g,double x,double y) {
+        var font=Minecraft.getInstance().font;
+        g.fill(1,29,155,30,0xff6192a6);
+        g.fill(88,14,108,16,0xff17679b);
+        for (int i=0;i<5;i++) g.fill(104+i,10+i,106+i,20-i,0xff17679b);
+        Component hint=switch (entry.kind()) {
+            case SEW -> HeldBuffs.variants().containsKey(entry.design())
+                    ? Component.translatable(Bapp.ID+".sew.dance",entry.unlockHint().getHoverName()) : tr("standard");
+            case UPGRADE -> tr("choice",entry.buff().label());
+            case CHARGE -> tr("guardian");
+        };
+        g.drawWordWrap(font,hint,4,35,134,0xff203e60);
+    }
+}

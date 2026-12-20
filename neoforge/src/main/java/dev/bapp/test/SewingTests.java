@@ -1,0 +1,252 @@
+package dev.bapp.test;
+
+import dev.bapp.*;
+import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.*;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.*;
+import net.neoforged.neoforge.gametest.*;
+
+import java.util.List;
+
+@GameTestHolder(Bapp.ID)
+@PrefixGameTestTemplate(false)
+public final class SewingTests {
+    private static SewingMenu open(GameTestHelper h,Player player) {
+        var pos=h.absolutePos(new BlockPos(2,1,2));
+        var level=h.getLevel();
+        player.setPos(pos.getX()+.5,pos.getY()+1,pos.getZ()+.5);
+        level.setBlockAndUpdate(pos,Bapp.STATION.get().defaultBlockState());
+        return new SewingMenu(1,player.getInventory(),ContainerLevelAccess.create(level,pos));
+    }
+
+    @GameTest(template="empty")
+    public static void viewerCatalogue(GameTestHelper h) {
+        boolean loaded=net.neoforged.fml.ModList.get().isLoaded("jei");
+        h.assertTrue(loaded==Boolean.getBoolean("bapp.testWithJei"),"unexpected JEI environment");
+        if (loaded) JeiProbe.check(h);
+        var ids=new java.util.HashSet<net.minecraft.resources.ResourceLocation>();
+        for (var kind:SewingRecipes.Kind.values()) {
+            var entries=kind.entries();
+            int expected=switch(kind) {
+                case SEW -> Bapp.PLUSHIES.size();
+                case UPGRADE -> HeldBuffs.choices().size();
+                case CHARGE -> 1;
+            };
+            h.assertTrue(entries.size()==expected && !kind.materials().isEmpty(),"catalogue count "+kind);
+            for (var entry:entries) {
+                h.assertTrue(ids.add(entry.id()),"duplicate viewer id");
+                var outputs=entry.outputs();
+                if (kind==SewingRecipes.Kind.SEW) {
+                    var base=HeldBuffs.variants().get(entry.design());
+                    h.assertTrue(entry.unlockHint().is(base==null ? Bapp.PATTERN.get() : Bapp.PLUSHIES.get(base).get()),"unlock");
+                    h.assertTrue(outputs.size()==1 && outputs.getFirst().is(Bapp.PLUSHIES.get(entry.design()).get()),"design");
+                    continue;
+                }
+                var inputs=entry.inputs();
+                h.assertTrue(inputs.size()==Bapp.PLUSHIES.size() && inputs.size()==outputs.size(),"linked slots");
+                for (int i=0;i<inputs.size();i++) {
+                    var in=inputs.get(i);
+                    var out=outputs.get(i);
+                    h.assertTrue(out.is(in.getItem()) && !Rescue.charged(in) && !HeldBuffs.unlocked(in),"input changed");
+                    h.assertTrue(Rescue.charged(out)==(kind==SewingRecipes.Kind.CHARGE)
+                            && java.util.Objects.equals(HeldBuffs.forStack(out),entry.buff()),"preview lost state");
+                }
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void viewerTransfer(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var menu=open(h,p);
+        var make=SewingRecipes.Kind.SEW.entries().getLast();
+        var upgrade=SewingRecipes.Kind.UPGRADE.entries().getLast();
+        var charge=SewingRecipes.Kind.CHARGE.entries().getFirst();
+        h.assertTrue(make.plan(menu).design()==menu.designs.size()-1 && menu.free(),"page two");
+        h.assertTrue("insert".equals(charge.plan(menu).error()),"missing plush");
+        var doll=make.outputs().getFirst();
+        menu.getSlot(1).set(doll);
+        menu.getSlot(2).set(doll.copy());
+        h.assertTrue("choose".equals(upgrade.plan(menu).error()),"ambiguous inventory");
+        menu.getSlot(2).set(ItemStack.EMPTY);
+        var plan=upgrade.plan(menu);
+        h.assertTrue(plan.moveSlot()==1 && plan.effect()==menu.effects.size()-1 && menu.doll().isEmpty(),"dry run");
+        menu.quickMoveStack(p,plan.moveSlot());
+        menu.preview(plan);
+        h.assertTrue(menu.takePreview()==plan && menu.takePreview()==null,"preview consumed once");
+        h.assertTrue("clear".equals(make.plan(menu).error()) && charge.plan(menu).moveSlot()==-1,"occupied");
+        h.assertTrue(!Rescue.charged(menu.doll()) && !HeldBuffs.unlocked(menu.doll()) && menu.free(),"transfer spent items");
+        menu.setCarried(new ItemStack(Items.STICK));
+        h.assertTrue("cursor".equals(upgrade.plan(menu).error()),"cursor");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void recipes(GameTestHelper h) {
+        var level=h.getLevel();
+        var iron=new ItemStack(Items.IRON_INGOT);
+        var wood=new ItemStack(Items.OAK_PLANKS);
+        var grid=CraftingInput.of(3,3,List.of(iron,ItemStack.EMPTY,ItemStack.EMPTY,iron,ItemStack.EMPTY,
+                new ItemStack(Items.REDSTONE),wood,wood,wood));
+        var paper=CraftingInput.of(2,1,List.of(new ItemStack(Items.STRING),new ItemStack(Items.PAPER)));
+        for (var recipe: List.of(grid,paper)) {
+            var found=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,recipe,level).orElseThrow();
+            h.assertTrue(found.value().assemble(recipe,level.registryAccess()).is(recipe==grid ?
+                    Bapp.MACHINE.get():Bapp.PATTERN.get()),"recipe output");
+        }
+        var station=Bapp.STATION.get().defaultBlockState();
+        var pos=h.absolutePos(new BlockPos(2,1,2));
+        level.setBlockAndUpdate(pos,station);
+        var drops=Block.getDrops(station,level,pos,null);
+        h.assertTrue(drops.size()==1 && drops.getFirst().is(Bapp.MACHINE.get()),"station loot");
+        for (var facing: Direction.Plane.HORIZONTAL)
+            h.assertTrue(!station.setValue(SewingStation.FACING,facing).getShape(level,pos).isEmpty(),"missing shape");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void patterns(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var inv=p.getInventory();
+        var menu=open(h,p);
+        int first=menu.designs.indexOf("koyuki"), next=menu.designs.indexOf("shiroko");
+        int ice=menu.designs.indexOf("koyuki-ice");
+        h.assertTrue(menu.free() && !menu.clickMenuButton(p,SewingMenu.LEARN+ice),"variant bypass");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+first),"missing pattern");
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+first) && !menu.free(),"free pattern");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+next),"second free pattern");
+        inv.setItem(0,new ItemStack(Bapp.PATTERN.get(),2));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+next) && inv.getItem(0).getCount()==1,"paper cost");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+next) && inv.getItem(0).getCount()==1,"duplicate spend");
+        inv.setItem(1,new ItemStack(Items.WHITE_WOOL));
+        inv.setItem(2,new ItemStack(Items.STRING,4));
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+first) && inv.getItem(2).getCount()==4 &&
+                inv.getItem(1).getCount()==1,"partial spend");
+        inv.setItem(3,new ItemStack(Items.PINK_WOOL));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.MAKE+first),"craft failed");
+        h.assertTrue(Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko"),"sewn history");
+        h.assertTrue(menu.doll().is(Bapp.PLUSHIES.get("koyuki").get()) && !HeldBuffs.unlocked(menu.doll())
+                && !Rescue.charged(menu.doll()) && inv.getItem(2).isEmpty() && inv.getItem(3).isEmpty(),"craft state");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+next),"overwrote work slot");
+        menu.removed(p);
+        h.assertTrue(menu.doll().isEmpty() && inv.contains(new ItemStack(Bapp.PLUSHIES.get("koyuki").get())),"return");
+        var second=open(h,p);
+        h.assertTrue(second.known(first) && second.known(next) && !second.known(ice) && !second.free(),"permanent pattern");
+        var other=h.makeMockPlayer(GameType.SURVIVAL);
+        h.assertTrue(!second.clickMenuButton(other,SewingMenu.LEARN+first) && open(h,other).free(),"other player");
+        p.setPos(p.getX()+100,p.getY(),p.getZ());
+        h.assertTrue(!second.clickMenuButton(p,SewingMenu.LEARN+menu.designs.indexOf("hina")),"range");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void upgrade(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var inv=p.getInventory();
+        var menu=open(h,p);
+        var doll=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+        doll.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+        inv.setItem(0,doll);
+        h.assertTrue(!menu.quickMoveStack(p,28).isEmpty() && !menu.doll().isEmpty(),"shift insert");
+        inv.setItem(1,new ItemStack(Items.TOTEM_OF_UNDYING));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.CHARGE) && inv.getItem(1).isEmpty()
+                && !HeldBuffs.unlocked(menu.doll()),"totem only");
+        inv.setItem(1,new ItemStack(Items.TOTEM_OF_UNDYING));
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.CHARGE) && inv.getItem(1).getCount()==1,"double charge");
+        inv.setItem(2,new ItemStack(Items.AMETHYST_SHARD,2));
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.INSTALL) && inv.getItem(2).getCount()==2,"partial unlock");
+        inv.setItem(3,new ItemStack(Items.STRING,3));
+        h.assertTrue(!menu.clickMenuButton(p,Integer.MAX_VALUE) && !menu.clickMenuButton(p,-1),"invalid action");
+        for (int i=0;i<menu.effects.size();i++) {
+            h.assertTrue(menu.clickMenuButton(p,SewingMenu.INSTALL+i),"install "+i);
+            h.assertTrue(menu.effects.get(i).equals(HeldBuffs.forStack(menu.doll())) && Rescue.charged(menu.doll()),"wrong effect");
+        }
+        h.assertTrue(inv.getItem(2).getCount()==1 && inv.getItem(3).getCount()==1,"non-free swap");
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.DISABLE) && HeldBuffs.unlocked(menu.doll())
+                && HeldBuffs.forStack(menu.doll())==null && Rescue.charged(menu.doll()),"disable");
+        var regs=h.getLevel().registryAccess();
+        var copy=ItemStack.parse(regs,menu.doll().save(regs)).orElseThrow();
+        h.assertTrue(HeldBuffs.unlocked(copy) && HeldBuffs.forStack(copy)==null && Rescue.charged(copy),"disabled reload");
+        menu.getSlot(0).set(copy);
+        int speed=menu.effects.indexOf(HeldBuffs.forDoll("shiroko"));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.INSTALL+speed) && inv.getItem(2).getCount()==1,"reactivate");
+        menu.removed(p);
+        h.assertTrue(p.getMainHandItem().getHoverName().getString().equals("test"),"name lost");
+        p.hurt(p.damageSources().generic(),100);
+        h.assertTrue(p.getHealth()==1 && !Rescue.charged(p.getMainHandItem()) &&
+                menu.effects.get(speed).equals(HeldBuffs.forStack(p.getMainHandItem())),"rescue consumed buff");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void variantEvent(GameTestHelper h) {
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=h.absolutePos(new BlockPos(2,1,2));
+        var level=h.getLevel();
+        level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
+        for (var entry:HeldBuffs.variants().entrySet()) {
+            if (Patterns.known(player,entry.getKey())) continue;
+            level.setBlockAndUpdate(pos,Bapp.PLUSHIES.get(entry.getValue()).get().getBlock().defaultBlockState());
+            var entity=(PlushEntity)level.getBlockEntity(pos);
+            entity.startPress(player,10);
+            h.assertTrue(!Patterns.known(player,entry.getKey()),"silent unlock");
+            entity.stopPress(player,11);
+            var playing=new CompoundTag();
+            playing.putLong("start",1);
+            playing.putInt("beat",12);
+            playing.putLong("stop",-1);
+            entity.loadWithComponents(playing,level.registryAccess());
+            entity.startPress(player,15);
+            h.assertTrue(Patterns.known(player,entry.getKey()),"dance unlock failed");
+            level.removeBlock(pos,false);
+        }
+        h.assertTrue(Patterns.first(player),"variant consumed free choice");
+        h.assertTrue(HeldBuffs.variants().keySet().stream().allMatch(id -> Patterns.known(player,id)),"variants missing");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void independentSlots(GameTestHelper h) {
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var menu=open(h,player);
+        var inv=player.getInventory();
+        var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
+        menu.getSlot(0).set(stack);
+        inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(1,new ItemStack(Items.STRING,2));
+        h.assertTrue(menu.clickMenuButton(player,SewingMenu.INSTALL) && !Rescue.charged(stack),"buff required charge");
+        var chosen=HeldBuffs.forStack(stack);
+        h.assertTrue(chosen!=null && !menu.clickMenuButton(player,SewingMenu.CHARGE),"missing totem bypass");
+        inv.setItem(0,new ItemStack(Items.TOTEM_OF_UNDYING));
+        h.assertTrue(menu.clickMenuButton(player,SewingMenu.CHARGE) && chosen.equals(HeldBuffs.forStack(stack)),"charge overwrote buff");
+        h.assertTrue(!menu.quickMoveStack(player,0).isEmpty() && menu.doll().isEmpty(),"shift return");
+        var pos=h.absolutePos(new BlockPos(2,1,2));
+        h.getLevel().removeBlock(pos,false);
+        h.assertTrue(!menu.stillValid(player) && !menu.clickMenuButton(player,SewingMenu.LEARN),"destroyed station");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void migration(GameTestHelper h) {
+        var regs=h.getLevel().registryAccess();
+        for (var entry:Bapp.PLUSHIES.entrySet()) {
+            var fresh=new ItemStack(entry.getValue().get());
+            CompoundTag saved=(CompoundTag)fresh.save(regs);
+            h.assertTrue(!HeldBuffs.unlocked(ItemStack.parse(regs,saved).orElseThrow()),"new stack migrated");
+            saved.remove("components");
+            var migrated=ItemStack.parse(regs,saved).orElseThrow();
+            h.assertTrue(HeldBuffs.forDoll(entry.getKey()).equals(HeldBuffs.forStack(migrated)),"lost legacy buff");
+            h.assertTrue(ItemStack.matches(migrated,ItemStack.parse(regs,migrated.save(regs)).orElseThrow()),"migration not stable");
+        }
+        h.succeed();
+    }
+}

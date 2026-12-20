@@ -33,6 +33,8 @@ public final class PlushEntity extends BlockEntity {
         holder = player.getUUID();
         pressSeen = tick;
         press = new Press(tick, -1);
+        if (clock.beat() > 0 && clock.stop() < 0 && !player.isSpectator())
+            Patterns.discover(player, getBlockState().getBlock().asItem());
         sync();
         return true;
     }
