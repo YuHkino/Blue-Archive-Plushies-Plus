@@ -106,4 +106,3 @@ box('Knot',[7,12.12,7],[9,14,9],7,down=None)
 for a,b in [(4.5,7),(9,11.5)]:box('Loop '+str(a),[a,12.12,7.25],[b,13.75,8.75],8,down=None,up=7)
 save('gift_box','Plush Gift Box',dict(gui=pose([25,-33,0],1),ground=pose([0,0,0],.45,(0,3,0)),
     firstperson_righthand=pose([0,-24,0],.45),thirdperson_righthand=pose([60,0,0],.35)))
-

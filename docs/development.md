@@ -4,10 +4,10 @@ Use JDK 21 and the checked-in Gradle wrapper. The first run needs network access
 
 ```powershell
 .\gradlew.bat build runGameTestServer
-Get-ChildItem build/libs/*dev.14.jar | ForEach-Object { python scripts/verify.py $_.FullName }
+Get-ChildItem build/libs/*dev.21.jar | ForEach-Object { python scripts/verify.py $_.FullName }
 ```
 
-On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/verify.py build/libs/*dev.14.jar`. The Python 3.9+ check inspects the packaged assets. GameTests cover server behavior and motion math. Camera angles, shading and clipping need a separate visual check.
+On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/verify.py build/libs/*dev.21.jar`. The Python 3.9+ check inspects the packaged assets. GameTests cover server behavior and motion math. Camera angles, shading and clipping need a separate visual check.
 
 The JEI API is compile-only. For the optional integration test, put the matching NeoForge JEI and Mezz Config jars under `build/gametest-jei/mods/`, then run `./gradlew runGameTestServer -PtestWithJei`. Verify the test count in the log. The normal test run uses a separate directory without JEI.
 

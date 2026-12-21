@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.14`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.21`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.14` 开发测试版。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.21` 开发测试版。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -36,7 +36,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 ### 从第一只娃娃开始
 
 1. **制作电子缝纫机**　在工作台左上和中左各放 1 个铁锭，右中放 1 份红石粉，底行放 3 块木板（可混用）。放下后右击打开。
-2. **解锁纸样**　保持工作槽为空，选择一款普通娃娃并点击“解锁纸样”。首款普通纸样免费；之后每款需要 1 张空白纸样，用 1 张纸和 1 根线无序合成。解锁后可反复缝制。
+2. **解锁纸样**　保持工作槽为空，选择一款普通娃娃并点击“解锁纸样”。每款普通纸样都需要 1 张空白纸样，用 1 张纸和 1 根线无序合成。解锁后可反复缝制。
 3. **缝制**　在主背包和快捷栏里准备 2 块羊毛（任意颜色，可混用）和 4 根线，点击“缝制”。成品会进入工作槽：取走它可以继续缝制；留在槽内，就可以继续加增益或充能。关闭界面时，成品会退回背包，放不下则掉落在附近。
 
 ### 和娃娃互动
@@ -47,11 +47,39 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 | 按住地面娃娃 | 主手留空，对着摆好的娃娃按住使用键：娃娃先压到约三分之二高度，**保持按压**；松手、准星移开或打开界面后才弹性回弹。动作会同步给其他玩家。 |
 | 摆放与收回 | 右击完整支撑面或干燥下半砖的顶面来摆放。收回时保持**主手留空**、潜行右击；副手可以拿着东西。 |
 | 戴在头上 | 把娃娃放进头盔槽。纯装饰，不提供护甲、手持增益或图腾守护，也不会跟着音乐摆舞。 |
+| 定姿胸针 | 1 个铁粒和 1 个青金石无序合成。手持胸针右击已摆放的娃娃，锁定当时的朝向，恢复正常比例并停止跳舞。仍可空手按压，再用胸针解除。可重复使用，收回娃娃后保留设置。 |
 | 同步舞蹈 | 在 16 格内播放唱片，或连续触发音符盒至少 3 次。同一音源附近的娃娃会一起旋转、随拍轻弹；后摆放的娃娃也会跟上。想队列整齐，摆放时请朝同一方向。 |
 | 解锁变体 | 让基础款随音乐起舞，然后**空手按住**它即可永久学会变体：星野 → 流浪星野、星野·独立版；优香 → 优香·Motors；小雪 → 冰冻小雪；绫音 → 绫音·二；睦月 → 睦月·二；爱露 → 震惊爱露。基础款不会消失。 |
-| 娃娃收藏册 | 用书和空白纸样各 1 个无序合成，手持右击使用。可按“全部 / 已收集 / 未收集 / 变体”筛选，拖动大图旋转（右击复位），滚轮或箭头翻页；点击关联款式可切换查看同一角色的其他娃娃。 |
+| 夏莱平板 | 用书和空白纸样各 1 个无序合成，手持右击进入主页，选择 **学生名册**。可搜索名称或 ID，按学院、星标、收集状态和变体筛选，拖动大图旋转（右击复位），滚轮或箭头翻页；点击关联款式可切换查看同一角色的其他娃娃。 |
 
-**收藏记录与纸样知识分开保存。** 缝出一只娃娃，或让它进入背包（包括收到赠品），就会永久登记到收藏册；只学会纸样不算已收集，赠品也不会教你对应的纸样。旧存档已学会的纸样继续有效；以前放在箱子或地上的娃娃，需要收进背包才会补录。
+**收藏记录与纸样知识分开保存。** 缝出一只娃娃，或让它进入背包（包括收到赠品），就会永久登记到夏莱平板；只学会纸样不算已收集，赠品也不会教你对应的纸样。旧存档已学会的纸样继续有效；以前放在箱子或地上的娃娃，需要收进背包才会补录。
+
+### 我的伙伴与回忆
+
+右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。翻页或滚动鼠标切换娃娃，拖动预览可旋转模型。**陪伴档案** 会并排显示你与它的经历和它的累计经历，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。把鼠标移到回忆上可查看条件。优先展示背包里的娃娃，单次最多显示 64 只。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
+
+| 陪伴方式 | 每分钟羁绊 |
+| --- | ---: |
+| 主手、副手或头戴 | 2 |
+| 未选中的快捷栏 | 1 |
+| 自己放置在 8 格内的娃娃，最多同时计时 8 只 | 0.5 |
+| 普通背包或箱子 | 0 |
+
+按压每分钟最多额外获得 2 点，听音乐每五分钟最多额外获得 3 点。探索新维度、救援和初次解锁回忆也会增加羁绊。五级门槛为 0、100、350、900、2000 点。羁绊跟随玩家与娃娃的组合，分别记录、不会衰减。原版进度页 **与你相伴的日常** 记载玩家首次达成的目标。
+
+### 赠送与失物招领
+
+旧收藏册沿用原物品 ID，打开后进入夏莱平板主页。按 Esc 返回主页，再按一次关闭。**进度** 和 **设置** 分别打开原版进度和本模组配置。
+
+1. **礼盒** 用 2 张纸和 1 根线无序合成。主手持平板，副手持娃娃，背包放一个礼盒。
+2. **赠送娃娃** 输入在线玩家的游戏名，填写最多 80 个字符的留言，选择包装色并确认两次。寄出即消耗礼盒，撤回或退回不退包装。娃娃原件由世界存档保管。
+3. **失物与邮件** 可签收、退回或在签收前撤回，操作前留一个背包空位。收件箱最多同时等待签收 24 件。签收后保留制作信息、充能、升级和编号，双方各自保留羁绊。**我的伙伴 → 赠送记录** 展示最近 8 条与自己有关的赠送留言。回到曾经的持有人身边还会解锁重逢回忆。
+
+**掉落保护**　有持有人记录的娃娃抵御火焰、岩浆、爆炸和仙人掌。正常到期后在 **失物与邮件** 免费领取。掉入虚空或满级伙伴死亡保护触发时自动返还，离线或背包满时暂存。位置仅供最后一次发现时参考。主动销毁或第三方强删无法保证恢复。升级前请备份整个世界，包括 `data` 和 `playerdata`。
+
+**服务器**　`bindOwner` 默认关闭，允许自由交换。开启后限制其他玩家直接拾取、使用、锁定、取回和破坏已绑定娃娃，正式赠送仍可转交。它无法代替领地保护或阻止所有外部管道搬运。可用 `keepMaxBond` 控制满级死亡保护，`autoReturnExpired` 可改为到期自动返还。清理工具支持物品标签时，可将 `#blue_archive_plushies_plus:plushies` 加入白名单。
+
+**异常恢复**　玩家可在平板复制完整编号。如果记录显示「去向待核实」，请先检查箱子、墓碑、离线玩家与仓储网络。确认原物品确实丢失后，权限等级 3 及以上的管理员可执行 `/bapp restore <在线玩家> <完整编号> confirm`，将快照放入该玩家的领取列表。恢复会记录日志。系统无法遍历未加载区块及第三方库存。
 
 ### 两项独立升级
 
@@ -82,7 +110,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.14` test build. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.21` test build. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -95,7 +123,7 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 ### From your first plush to a collection
 
 1. **Craft a sewing station.** Place two iron ingots in the top-left and middle-left slots, one redstone dust in the middle-right slot, and three planks along the bottom row (any mix of wood types works). Place the station and right-click it.
-2. **Learn a pattern.** Leave the work slot empty, choose a standard design, and select **Learn**. Your first standard pattern is free. Each further standard pattern needs one blank pattern, crafted shapelessly from one paper and one string. Learned patterns are reusable.
+2. **Learn a pattern.** Leave the work slot empty, choose a standard design, and select **Learn**. Every standard design, including your first, needs one blank pattern, crafted shapelessly from one paper and one string. Learned patterns are reusable.
 3. **Sew.** Keep two wool of any colors (mixed colors are fine) and four string in your main inventory or hotbar, then select **Sew**. The finished plush appears in the work slot: take it out to sew another, or leave it there to add a buff or a charge. If you close the screen, the plush returns to your inventory or drops nearby if it does not fit.
 
 ### Playing with your plushies
@@ -106,11 +134,39 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 | Press a placed plush | With your main hand empty, hold Use on a placed plush. It compresses to roughly two-thirds of its height and **stays compressed** until you release the button, look away, or open a screen, then bounces back. Other players see the motion too. |
 | Place or pick up | Right-click a solid support surface or the top of a dry bottom slab to place it. To pick one up, keep your **main hand empty**, sneak, and right-click. Your off hand may still hold an item. |
 | Wear it | Put it in the helmet slot. It is decorative only: no armor, held buff, totem guard, or dancing. |
+| Pose Pin | Combine one iron nugget and one lapis lazuli. Use the reusable pin on a placed plush to keep its current facing and relax to normal size. It stops dancing but still responds to squeezes. Pin it again to resume. The lock survives pickup. |
 | Dance together | Play a record within 16 blocks, or trigger a note block at least three times in a row. Plushies sharing the same music source spin and bounce in sync; ones placed later join in too. Place them facing the same direction for a matching line-up. |
 | Unlock variants | Let a base plush dance to the music, then **hold Use with an empty hand** on it to learn its variants permanently: Hoshino → Hoshino-Wandering and Hoshino-Classic; Yuuka → Yuuka-Motors; Koyuki → Koyuki-Ice; Ayane → Ayane-II; Mutsuki → Mutsuki-II; Aru → Aru-Shocked. You keep the base plush. |
-| Use the plush handbook | Craft it shapelessly from one book and one blank pattern, then right-click to open it. Filter by All, Owned, Missing, or Variants; drag the large preview to rotate it (right-click to reset), and turn pages with the mouse wheel or arrows. Select a related design to switch to another version of the same character. |
+| Use the SCHALE tablet | Craft it shapelessly from one book and one blank pattern, then right-click and choose **Roster**. Search by name or ID and filter by school, favorites, collection status or variants; drag the large preview to rotate it (right-click to reset), and turn pages with the mouse wheel or arrows. Select a related design to switch to another version of the same character. |
 
-**Collection history and pattern knowledge are tracked separately.** Sewing a plush or letting one enter your inventory permanently logs it in the handbook, including plushies received as gifts. Gifts do not teach the pattern, and learning a pattern alone does not count as owning the plush. Patterns learned in older saves remain valid; older plushies stored in chests or placed in the world are logged once you move them into your inventory.
+**Collection history and pattern knowledge are tracked separately.** Sewing a plush or letting one enter your inventory permanently logs it in the SCHALE tablet, including plushies received as gifts. Gifts do not teach the pattern, and learning a pattern alone does not count as owning the plush. Patterns learned in older saves remain valid; older plushies stored in chests or placed in the world are logged once you move them into your inventory.
+
+### Companions and memories
+
+Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Scroll to switch plushies or drag the model to rotate it. **Profile** compares your time together with lifetime totals. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet shows up to 64 recent companions, prioritizing carried ones. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+
+| Where the plush is | Bond per minute |
+| --- | ---: |
+| Either hand or worn on your head | 2 |
+| Another hotbar slot | 1 |
+| Placed by you within 8 blocks, up to eight at once | 0.5 |
+| Main inventory or storage | 0 |
+
+Squeezing earns 2 extra points once per minute. Music earns 3 extra points once every five minutes. New dimensions, rescues and memories also grant bond. The five levels start at 0, 100, 350, 900 and 2,000 points. Bond is personal to each player and plush and never decays. The **Days Together** advancement tab tracks firsts across all your plushies.
+
+### Gifts and lost items
+
+Existing handbooks keep their item ID and open the SCHALE tablet. Press Esc to return home and again to close. **Progress** and **Settings** open vanilla advancements and the mod configuration.
+
+1. Craft a **Plush Gift Box** shapelessly with two paper and one string. Hold the tablet in your main hand and the plush in your off hand. Keep the box in your inventory.
+2. Choose **Send a gift**, enter an online player's username, add up to 80 characters and choose a ribbon color. Confirm twice. Sending consumes the box even if the parcel is returned. The server stores the original plush.
+3. Open **Mail & returns** to claim, decline or withdraw an unclaimed gift. Leave a free inventory slot. Each recipient can have up to 24 incoming gifts. Serial, upgrades and maker survive transfers. Each player's bond stays personal. **My companions → Gifts** shows the eight latest exchanges you participated in. Reuniting with a companion unlocks a memory.
+
+**Drop protection** covers fire, lava, explosions and cactus damage. Collect expired drops with a known holder for free in **Mail & returns**. Void rescues and level 5 death protection use automatic delivery. Delivery waits for inventory space and login. Locations are last sightings. Recovery after deliberate destruction or forced removal is not guaranteed. Back up the world including `data` and `playerdata` before upgrading.
+
+**Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
+
+**Recovery** is restricted to unconfirmed losses. Copy the serial on the tablet. Check storage networks, graves, chests and offline inventories first. Once the original is confirmed lost, a level 3 operator can run `/bapp restore <onlinePlayer> <fullSerial> confirm` to put the saved stack in the player's claim queue. Attempts are logged. Unloaded chunks and third-party inventories cannot be comprehensively checked.
 
 ### Two independent upgrades
 
@@ -144,6 +200,8 @@ Buffs and guards apply only while the plush is **held**; placing it, wearing it,
 /give @s blue_archive_plushies_plus:sewing_station
 /give @s blue_archive_plushies_plus:blank_pattern
 /give @s blue_archive_plushies_plus:plush_handbook
+/give @s blue_archive_plushies_plus:gift_box
+/give @s blue_archive_plushies_plus:pose_pin
 /give @s blue_archive_plushies_plus:hoshino
 ```
 
@@ -152,12 +210,22 @@ Buffs and guards apply only while the plush is **held**; placing it, wearing it,
 <details>
 <summary><strong>客户端设置 / Client settings</strong></summary>
 
+模组列表 → Blue Archive Plushies Plus → 配置。Settings are available under Mods → Blue Archive Plushies Plus → Config.
+
 `config/blue_archive_plushies_plus-client.toml`
 
 | 设置 / Setting | 默认 / Default | 作用 / Purpose |
 | --- | --- | --- |
 | `voiceVolume` | `0.85` | 角色语音音量，范围 0–1 / Voice volume from 0 to 1 |
-| `musicParticles` | `true` | 舞蹈时的微光与星点粒子 / Sparkles while dancing |
+| `voices` | `true` | 角色语音 / Character voices |
+| `musicDance` | `true` | 音乐舞蹈总开关 / Music dance |
+| `musicRotation` | `true` | 关闭后只上下弹，胸针锁定优先 / Disable spin for bounce only. The pin still stops all dance motion. |
+| `sideSqueeze` | `true` | 手持随机侧弯 / Random sideways squeeze |
+| `musicParticles` | `true` | 舞蹈音符与星芒 / Dancing notes and stars |
+| `rescueParticles` | `true` | 复活星环 / Rescue star ring |
+| `particleSize` | `1.0` | 粒子大小 / Particle scale (0.5–2) |
+| `plushRenderDistance` | `64` | 放置娃娃渲染距离 / Render distance (16–128 blocks) |
+| `favorites` | `[]` | 客户端星标 / Local favorite IDs |
 
 </details>
 
