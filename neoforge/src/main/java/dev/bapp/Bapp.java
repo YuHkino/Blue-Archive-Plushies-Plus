@@ -18,12 +18,20 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 @Mod(Bapp.ID)
 public final class Bapp {
     public static final String ID = "blue_archive_plushies_plus";
+    private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES=
+            DeferredRegister.create(Registries.PARTICLE_TYPE,ID);
+    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> NOTE=PARTICLES.register("note",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> STAR=PARTICLES.register("star",
+            () -> new net.minecraft.core.particles.SimpleParticleType(false));
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
     private static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
     public static final Supplier<SewingStation> STATION = BLOCKS.register("sewing_station", SewingStation::new);
     public static final Supplier<BlockItem> MACHINE = ITEMS.register("sewing_station", () -> new BlockItem(STATION.get(), new Item.Properties()));
     public static final Supplier<Item> PATTERN = ITEMS.register("blank_pattern", () -> new Item(new Item.Properties()));
+    public static final Supplier<Item> GIFT = ITEMS.register("gift_box", () -> new Item(new Item.Properties()));
+    public static final Supplier<Item> PIN = ITEMS.register("pose_pin", PosePin::new);
     public static final Supplier<Item> HANDBOOK = ITEMS.register("plush_handbook", HandbookItem::new);
     public static final Supplier<net.minecraft.world.inventory.MenuType<SewingMenu>> SEWING = MENUS.register("sewing_station",
             () -> new net.minecraft.world.inventory.MenuType<>(SewingMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
@@ -35,12 +43,29 @@ public final class Bapp {
     public static final Supplier<BlockEntityType<PlushEntity>> TYPE = ENTITIES.register("plush", () ->
         BlockEntityType.Builder.of(PlushEntity::new, BLOCK_LIST.stream().map(Supplier::get).toArray(Block[]::new)).build(null));
 
-    public Bapp(IEventBus bus) {
+    public Bapp(IEventBus bus,net.neoforged.fml.ModContainer container) {
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,CompanionEvents.SPEC);
         var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
         events.addListener(Music::event);
+        events.addListener(CompanionEvents::tick);
+        events.addListener(ServiceDesk::leave);
+        events.addListener(ServiceDesk::picked);
+        events.addListener(ServiceDesk::commands);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::pickup);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::breaking);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::expire);
+        bus.addListener(TabletAction::register);
+        events.addListener(CompanionEvents::trade);
+        events.addListener(CompanionEvents::craft);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::drops);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::bed);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::dragon);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::tame);
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);
+        bus.addListener(RescueBurst::register);
+        PARTICLES.register(bus);
         bus.addListener(HandbookItem.Progress::register);
         bus.addListener(PressPacket::register);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
@@ -69,6 +94,8 @@ public final class Bapp {
                 out.accept(MACHINE.get());
                 out.accept(PATTERN.get());
                 out.accept(HANDBOOK.get());
+                out.accept(PIN.get());
+                out.accept(GIFT.get());
                 PLUSHIES.values().forEach(item -> out.accept(item.get()));
             })
             .build());

@@ -1,0 +1,70 @@
+package dev.bapp;
+
+import java.util.*;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.saveddata.SavedData;
+
+/** One overworld ledger across dimensions. Only detached drops go into the return queue. */
+public final class CompanionLedger extends SavedData {
+    private final CompoundTag totals, pending;
+    public final ServiceDesk desk;
+    public CompanionLedger() { this(new CompoundTag()); }
+    public CompanionLedger(CompoundTag root) {
+        desk=new ServiceDesk(this,root.getCompound("desk"));
+        totals=root.getCompound("totals");
+        pending=root.getCompound("pending");
+    }
+    public static CompanionLedger get(ServerLevel level) {
+        return level.getServer().overworld().getDataStorage().computeIfAbsent(
+            new Factory<>(CompanionLedger::new,(tag,provider)->new CompanionLedger(tag)),Bapp.ID+"_companions");
+    }
+    @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider) {
+        root.put("desk",desk.save());
+        root.put("totals",totals.copy());
+        root.put("pending",pending.copy());
+        return root;
+    }
+    CompoundTag edit(String id) {
+        setDirty();
+        return Companions.child(totals,id);
+    }
+    CompoundTag view(String id) { return totals.getCompound(id); }
+
+    public boolean recover(ItemEntity drop,UUID owner,String reason) {
+        if (owner==null || drop.isRemoved() || !(drop.getItem().getItem() instanceof PlushItem)) return false;
+        desk.acquired(drop.getItem());
+        String key=owner.toString();
+        var queue=pending.getList(key,Tag.TAG_COMPOUND);
+        var entry=new CompoundTag();
+        entry.put("item",drop.getItem().save(drop.level().registryAccess()));
+        entry.putString("reason",reason);
+        queue.add(entry);
+        pending.put(key,queue);
+        setDirty();
+        drop.setItem(ItemStack.EMPTY);
+        drop.discard();
+        return true;
+    }
+    public void deliver(Player player) {
+        String key=player.getStringUUID();
+        if (!pending.contains(key) || !player.isAlive() || player.isSpectator()) return;
+        var queue=pending.getList(key,Tag.TAG_COMPOUND);
+        for (int i=queue.size()-1;i>=0;i--) {
+            int slot=player.getInventory().getFreeSlot();
+            if (slot<0) return;
+            var entry=queue.getCompound(i);
+            var stack=ItemStack.parseOptional(player.registryAccess(),entry.getCompound("item"));
+            if (!(stack.getItem() instanceof PlushItem)) continue;
+            player.getInventory().setItem(slot,stack);
+            queue.remove(i);
+            setDirty();
+            Companions.event(player,stack,entry.getString("reason"));
+        }
+        if (queue.isEmpty()) pending.remove(key);
+    }
+}

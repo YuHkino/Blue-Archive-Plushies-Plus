@@ -1,0 +1,40 @@
+package dev.bapp;
+
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.context.UseOnContext;
+
+public final class PosePin extends Item {
+    static final String ANGLE=Bapp.ID+":pinned_yaw";
+    public PosePin() { super(new Properties().stacksTo(1)); }
+
+    public static boolean pinned(ItemStack stack) {
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(ANGLE);
+    }
+
+    @Override public InteractionResult useOn(UseOnContext context) {
+        var world=context.getLevel();
+        var pos=context.getClickedPos();
+        if (!(world.getBlockEntity(pos) instanceof PlushEntity plush)) return InteractionResult.PASS;
+        var player=context.getPlayer();
+        if (player==null || player.isSpectator() || !player.mayBuild() || !world.mayInteract(player,pos))
+            return InteractionResult.FAIL;
+        if (!world.isClientSide) {
+            if(!plush.allowed(player)) return InteractionResult.FAIL;
+            boolean pinned=plush.togglePin(world.getGameTime());
+            if(pinned) plush.interaction(player,"pin");
+            player.displayClientMessage(Component.translatable(Bapp.ID+(pinned ? ".pin.lock" : ".pin.unlock")),true);
+            world.playSound(null,pos,net.minecraft.sounds.SoundEvents.UI_LOOM_SELECT_PATTERN,
+                    net.minecraft.sounds.SoundSource.BLOCKS,.5f,pinned ? 1.25f : .85f);
+        }
+        return InteractionResult.sidedSuccess(world.isClientSide);
+    }
+
+    @Override public void appendHoverText(ItemStack stack,TooltipContext context,
+            java.util.List<Component> lines,TooltipFlag flags) {
+        lines.add(Component.translatable(Bapp.ID+".pin.hint").withStyle(net.minecraft.ChatFormatting.AQUA));
+    }
+}

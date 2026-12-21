@@ -26,6 +26,7 @@ public final class PlushEntity extends BlockEntity {
 
     /** One holder owns the press. Vanilla's repeated use packets only refresh that same hold. */
     public boolean startPress(Player player, long tick) {
+        if(!allowed(player)) return false;
         if (press.holding()) {
             if (player.getUUID().equals(holder)) pressSeen = tick;
             return false;
@@ -33,6 +34,7 @@ public final class PlushEntity extends BlockEntity {
         holder = player.getUUID();
         pressSeen = tick;
         press = new Press(tick, -1);
+        interaction(player,"hug");
         if (clock.beat() > 0 && clock.stop() < 0 && !player.isSpectator())
             Patterns.discover(player, getBlockState().getBlock().asItem());
         sync();
@@ -48,6 +50,21 @@ public final class PlushEntity extends BlockEntity {
     }
 
     /** Stop if the holder lets go, shifts, switches away, leaves, or the heartbeat goes silent. */
+    public boolean allowed(Player p) { return ServiceDesk.permitted(p,stored); }
+    void companionTick(ServerLevel server) {
+        if(!stored.isEmpty()) CompanionEvents.nearby(server,this,stored);
+    }
+
+    void interaction(Player player,String event) {
+        if(player.level().isClientSide || player.isSpectator()) return;
+        if(stored.isEmpty()) stored=takeCopy();
+        if(Companions.id(stored)==null) {
+            Companions.acquire(player,stored);
+            setChanged();
+        }
+        Companions.event(player,stored,event);
+    }
+
     void tickHold(Level world) {
         if (!press.holding() || holder == null || !(world instanceof ServerLevel server)) return;
         ServerPlayer player = server.getServer().getPlayerList().getPlayer(holder);
@@ -77,12 +94,49 @@ public final class PlushEntity extends BlockEntity {
         world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
-    // Send only the transient clock, never a copy of the stored item over the network.
+    // World-space yaw survives pickup. The music clock keeps running for rejoining.
+    private Float pinnedYaw;
+    private long pinStart;
+    private float pinHeight=1;
+    public Dance.Pose dancePose(long tick,float partial) {
+        return pinned() ? Dance.pinned(pinHeight,tick-pinStart+partial) : clock.sample(tick,partial);
+    }
+    public boolean pinned() { return pinnedYaw!=null; }
+    public float yaw(float danceDegrees) {
+        return pinned() ? pinnedYaw : danceDegrees-22.5f*getBlockState().getValue(PlushBlock.ROTATION);
+    }
+    boolean togglePin(long tick) {
+        if (stored.isEmpty()) stored=takeCopy();
+        pinStart=tick;
+        pinHeight=pinned() ? 1 : clock.sample(tick,0).height();
+        pinnedYaw=pinned() ? null : Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(clock.sample(tick,0).degrees())));
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,stored,tag -> {
+            if (pinned()) tag.putFloat(PosePin.ANGLE,pinnedYaw);
+            else tag.remove(PosePin.ANGLE);
+        });
+        setChanged();
+        sync();
+        return pinned();
+    }
+    private void readPin() {
+        pinnedYaw=PosePin.pinned(stored) ? Float.valueOf(stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                .copyTag().getFloat(PosePin.ANGLE)) : null;
+        if (pinnedYaw!=null && !Float.isFinite(pinnedYaw)) pinnedYaw=null;
+    }
+
+    // Only send the clocks and optional yaw. Keep the stack on the server.
     @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider registries) {
         CompoundTag tag = new CompoundTag();
+        if (pinned()) {
+            tag.putFloat("pin",pinnedYaw);
+            if (pinHeight!=1 && level!=null && level.getGameTime()-pinStart<5) {
+                tag.putLong("pinStart",pinStart);
+                tag.putFloat("pinHeight",pinHeight);
+            }
+        }
         tag.putLong("start", clock.start());
         tag.putInt("beat", clock.beat());
         tag.putLong("stop", clock.stop());
@@ -92,7 +146,7 @@ public final class PlushEntity extends BlockEntity {
     }
     private ItemStack stored = ItemStack.EMPTY;
     public PlushEntity(BlockPos pos, BlockState state) { super(Bapp.TYPE.get(), pos, state); }
-    void store(ItemStack stack) { stored = stack.copyWithCount(1); setChanged(); }
+    void store(ItemStack stack) { stored = stack.copyWithCount(1); readPin(); setChanged(); sync(); }
     ItemStack takeCopy() {
         return stored.is(getBlockState().getBlock().asItem()) ? stored.copyWithCount(1)
                 : new ItemStack(getBlockState().getBlock());
@@ -103,10 +157,15 @@ public final class PlushEntity extends BlockEntity {
     }
     @Override protected void loadAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.loadAdditional(tag, registries);
+        pinStart=tag.getLong("pinStart");
+        pinHeight=tag.contains("pinHeight") ? tag.getFloat("pinHeight") : 1;
         clock = tag.contains("start")
                 ? new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop")) : Dance.IDLE;
         press = tag.contains("holdStart")
                 ? new Press(tag.getLong("holdStart"), tag.getLong("holdStop")) : Press.IDLE;
-        if (tag.contains("plush")) stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
+        if (tag.contains("plush")) {
+            stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
+            readPin();
+        } else pinnedYaw=tag.contains("pin") ? Float.valueOf(tag.getFloat("pin")) : null;
     }
 }

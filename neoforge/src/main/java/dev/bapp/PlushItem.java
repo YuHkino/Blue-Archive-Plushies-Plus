@@ -10,10 +10,30 @@ import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
 public final class PlushItem extends BlockItem {
-    public PlushItem(PlushBlock block) { super(block, new Item.Properties().stacksTo(1)); }
+    public PlushItem(PlushBlock block) { super(block, new Item.Properties().stacksTo(1).fireResistant()); }
+    @Override public boolean canBeHurtBy(ItemStack stack,net.minecraft.world.damagesource.DamageSource source) {
+        return !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
+                && !source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS)
+                && !source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE) && super.canBeHurtBy(stack,source);
+    }
+    @Override public boolean onEntityItemUpdate(ItemStack stack,net.minecraft.world.entity.item.ItemEntity drop) {
+        if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        boolean lost=drop.getY()<server.getMinBuildHeight()-32;
+        if(!lost && drop.tickCount%20!=0) return false;
+        var ledger=CompanionLedger.get(server);
+        var owner=ServiceDesk.owner(drop);
+        if(lost) return ledger.recover(drop,owner,"void");
+        ledger.desk.watch(drop,stack,owner);
+        return false;
+    }
     @Override public void verifyComponentsAfterLoad(ItemStack stack) {
         super.verifyComponentsAfterLoad(stack);
         HeldBuffs.initialize(stack);
+    }
+
+    public static boolean squeezing(Player player,InteractionHand hand) {
+        return player!=null && player.isUsingItem() && player.getUsedItemHand()==hand
+                && player.getUseItem().getItem() instanceof PlushItem;
     }
 
     @Override public EquipmentSlot getEquipmentSlot(ItemStack stack) { return EquipmentSlot.HEAD; }
@@ -21,16 +41,18 @@ public final class PlushItem extends BlockItem {
     @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
         super.inventoryTick(stack,level,entity,slot,selected);
         if (!level.isClientSide && entity instanceof Player player)
-            Patterns.collect(player,net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(this).getPath());
+            Companions.acquire(player,stack);
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
+        if(context.getPlayer()!=null && !ServiceDesk.permitted(context.getPlayer(),context.getItemInHand())) return InteractionResult.FAIL;
         if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
         return super.useOn(context);
     }
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
+        if(!ServiceDesk.permitted(player,stack)) return InteractionResultHolder.fail(stack);
         var other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
             boolean chargedNow = Rescue.charge(player, stack, other);
@@ -43,6 +65,8 @@ public final class PlushItem extends BlockItem {
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines, TooltipFlag flags) {
         super.appendHoverText(stack,context,lines,flags);
+        if (PosePin.pinned(stack)) lines.add(Component.translatable(Bapp.ID+".pin.lock")
+                .withStyle(net.minecraft.ChatFormatting.AQUA));
         boolean charged = Rescue.charged(stack);
         lines.add(Component.translatable(Bapp.ID+(charged ? ".charged" : ".charge_hint"))
                 .withStyle(charged ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GRAY));
@@ -58,6 +82,7 @@ public final class PlushItem extends BlockItem {
 
     @Override public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int remaining) {
         int duration = getUseDuration(stack,user)-remaining;
+        if(duration>=4 && user instanceof Player player) Companions.event(player,stack,"hug");
         Cue.send(user,this,duration < 4 ? "chat" : "release");
     }
 

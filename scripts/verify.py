@@ -64,7 +64,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert 'PlushMigrationMixin' in json.loads(jar.read('bapp.mixins.json'))['mixins']
     for cls in ('SewingStation','SewingMenu','Patterns','client/SewingScreen','mixin/PlushMigrationMixin'):
         assert jar.read('dev/bapp/'+cls+'.class')
-    for item in ('sewing_station','blank_pattern'):
+    for item in ('sewing_station','blank_pattern','pose_pin'):
         assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
         assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]
         assert read('models/item/'+item)['parent']
@@ -74,7 +74,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
         assert jar.read('dev/bapp/'+cls+'.class')
     book=read('models/item/plush_handbook')
-    source=json.loads((models/'plush_handbook.bbmodel').read_text('utf8'))
+    source=json.loads((models/'schale_tablet.bbmodel').read_text('utf8'))
     assert book['display']==source['display'] and len(book['elements'])==len(source['elements'])
     assert book['textures']['0']==ns+':item/plush_handbook'
     assert jar.read(root+'textures/item/plush_handbook.png')==base64.b64decode(source['textures'][0]['source'].split(',')[1])
@@ -87,6 +87,21 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
             assert actual['texture']=='#'+str(face['texture'])
             assert actual['uv']==[value*16/source['resolution'][axis] for value,axis in zip(face['uv'],('width','height')*2)]
             assert actual.get('rotation',0)==face.get('rotation',0)
+    for model,bb in [('plush_handbook','schale_tablet'),('gift_box','gift_box')]:
+        from itertools import combinations
+        src=json.loads((models/(bb+'.bbmodel')).read_text('utf8'))
+        baked=read('models/item/'+model)
+        assert baked['display']==src['display']
+        assert len(baked['elements'])==len(src['elements'])==len(set(src['outliner']))
+        assert jar.read(root+'textures/item/'+model+'.png')==base64.b64decode(src['textures'][0]['source'].split(',')[1])
+        for elem in baked['elements']:
+            assert all(0<=a<b<=16 for a,b in zip(elem['from'],elem['to']))
+            for f in elem['faces'].values():
+                assert f['texture']=='#0' and all(0<=x<=16 for x in f['uv'])
+        for a,b in combinations(baked['elements'],2):
+            assert any(a['from'][i]>=b['to'][i] or a['to'][i]<=b['from'][i] for i in range(3)), (model,a,b)
+    assert set(json.loads(jar.read(f'data/{ns}/tags/item/plushies.json'))['values'])=={ns+':'+k for k in catalogue}
+    assert json.loads(jar.read(f'data/{ns}/recipe/gift_box.json'))['result']['id']==ns+':gift_box'
     assert read('models/item/blank_pattern')['textures']['layer0']==ns+':item/blank_pattern'
     for texture,size in [('item/blank_pattern',(32,32)),('gui/handbook',(372,230))]:
         image=jar.read(root+'textures/'+texture+'.png')
@@ -108,13 +123,58 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert all(f['texture'][1:] in machine['textures'] for f in e['faces'].values())
     states=read('blockstates/sewing_station')['variants']
     for i,direction in enumerate(('south','west','north','east')):
-        assert states['facing='+direction]=={'model':ns+':block/sewing_station','y':90*i}
+        for low in (False,True):
+            assert states['facing='+direction+',lowered='+str(low).lower()]=={
+                'model':ns+':block/sewing_station'+('_lowered' if low else ''),'y':90*i}
+    low=read('models/block/sewing_station_lowered')
+    for cube in low['elements']:
+        for key in ('from','to'):
+            cube[key][1]+=8
+        if 'rotation' in cube:
+            cube['rotation']['origin'][1]+=8
+    assert low==machine
+    assert jar.read(root+'textures/item/pose_pin.png')
+    for fx in ('note','star'):
+        assert read('particles/'+fx)['textures']==[ns+':'+fx]
+        assert jar.read(root+'textures/particle/'+fx+'.png')
+    assert 'PlushHandMixin' in json.loads(jar.read('bapp.mixins.json'))['client']
     print('Sewing station verified',len(machine['elements']),sum(len(e['faces']) for e in machine['elements']))
-    station_keys = 'upgrade designs slot ready empty charge remove fuel freeSwitch recommend insert toEdit insertHint page upgradeCost craftCost dance first patternCost creative apply applied make special learn found missing locked off short'.split()
+    station_keys = 'upgrade designs slot ready empty charge remove fuel freeSwitch recommend insert toEdit insertHint page upgradeCost craftCost dance patternCost creative apply applied make special learn found missing locked off short count unlock'.split()
+    for cls in ('Companions','CompanionEvents','CompanionLedger','core/Bond'):
+        assert jar.read('dev/bapp/'+cls+'.class')
+    tree = {p.split('/')[-1][:-5]:json.loads(jar.read(p)) for p in jar.namelist()
+            if p.startswith(f'data/{ns}/advancement/companions/') and p.endswith('.json')}
+    assert len(tree)>=37 and 'met' in tree
+    for key,node in tree.items():
+        assert node['criteria']['event']['trigger']=='minecraft:impossible'
+        path=set()
+        while 'parent' in node:
+            parent=node['parent']
+            assert parent.startswith(ns+':companions/') and parent not in path
+            path.add(parent)
+            node=tree[parent.split('/')[-1]]
+        assert node is tree['met']
     for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
         labels = read('lang/' + locale)
-        assert labels['item.'+ns+'.plush_handbook']
-        for key in 'suffix help count patterns record all owned missing variant empty drag learned locked normal dance repeat first learn cost related station paper music'.split():
+        for key,node in tree.items():
+            for field in ('title','description'):
+                k=node['display'][field]['translate']
+                assert labels[k].strip(),(locale,k)
+        for field in 'partners profile history mine total day time meters maker date guide back none hug sessions rescue worlds bond'.split():
+            assert labels[ns+'.album.'+field].strip(),(locale,field)
+        assert labels[ns+'.configuration.keepMaxBond'].strip()
+        for field in 'roster goals preferences office compose refresh wrapHint deskHint prepare recipient message boxCost confirm send noMail status.ground status.gift status.inbox status.declined status.unknown status.safe copyId withdraw claim decline letters arrival done failed rank1 rank2 rank3 rank4 rank5 back'.split():
+            assert labels[ns+'.album.'+field].strip(),(locale,field)
+        assert labels['item.'+ns+'.gift_box'].strip()
+        for setting in ['bindOwner','autoReturnExpired']:
+            assert labels[ns+'.configuration.'+setting].strip()
+        assert labels['item.'+ns+'.plush_handbook'] and labels['item.'+ns+'.pose_pin']
+        assert ns+'.sew.first' not in labels and ns+'.album.first' not in labels
+        for suffix in 'pin.lock pin.unlock pin.hint album.favorites album.star album.unstar album.search album.any album.abydos album.gehenna album.millennium album.arius album.other'.split():
+            assert labels[ns+'.'+suffix].strip(), (locale,suffix)
+        for setting in 'musicDance musicRotation sideSqueeze plushRenderDistance rescueParticles musicParticles particleSize voices voiceVolume favorites'.split():
+            assert labels[ns+'.configuration.'+setting].strip(), (locale,setting)
+        for key in 'suffix help count patterns record all owned missing variant empty drag learned locked normal dance repeat learn cost related station paper music'.split():
             value=labels[ns+'.album.'+key]
             assert value.strip() and value.count('%s')=={'count':2,'patterns':2,'dance':1,'related':1}.get(key,0),(locale,key)
         for key in 'sew upgrade charge once standard choice guardian cursor clear choose insert charged active'.split():
@@ -123,7 +183,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert labels['block.'+ns+'.sewing_station'] and labels['item.'+ns+'.blank_pattern']
         for k in station_keys:
             value=labels[ns+'.sew.'+k]
-            assert value and value.count('%s')=={'page':2,'found':1,'dance':1,'recommend':1}.get(k,0), (locale,k)
+            assert value and value.count('%s')=={'page':2,'found':1,'dance':1,'recommend':1,'count':3}.get(k,0), (locale,k)
         for suffix in ('charged','charge_hint','already_charged','buff'):
             assert labels[ns+'.'+suffix].strip()
         for name in catalogue:

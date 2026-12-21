@@ -6,8 +6,10 @@ import dev.bapp.core.FrameBatch;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.Sheets;
+import net.minecraft.world.item.ItemDisplayContext;
 
-/** Only world overlays are deferred. Items, shadows and the cutout body never enter this batch. */
+/** Only world-space geometry may survive until the translucent terrain pass. */
 public final class WorldTranslucency {
     private static final FrameBatch<Vertices> FRAME = new FrameBatch<>();
 
@@ -21,7 +23,9 @@ public final class WorldTranslucency {
     public static void begin() { FRAME.begin(Minecraft.getInstance().level); }
     public static void end() { FRAME.end(); }
 
-    static VertexConsumer buffer(MultiBufferSource normal) {
+    static VertexConsumer buffer(MultiBufferSource normal,ItemDisplayContext context) {
+        // GUI and first person have their own projection and draw time.
+        if (context!=null && !worldItem(context)) return normal.getBuffer(RenderType.translucent());
         switch (IrisCompat.stage()) {
             case SHADOW: return null; // cast only the fabric shadow
             case WORLD:
@@ -30,7 +34,14 @@ public final class WorldTranslucency {
                 break;
             case VANILLA: break;
         }
-        return normal.getBuffer(RenderType.translucent());
+        return normal.getBuffer(context==null ? RenderType.translucent() : Sheets.translucentItemSheet());
+    }
+
+    private static boolean worldItem(ItemDisplayContext context) {
+        return switch(context) {
+            case THIRD_PERSON_LEFT_HAND, THIRD_PERSON_RIGHT_HAND, HEAD, GROUND, FIXED -> true;
+            default -> false;
+        };
     }
 
     public static void beforeLayer(RenderType layer) {

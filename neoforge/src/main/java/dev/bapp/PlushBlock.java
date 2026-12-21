@@ -42,6 +42,8 @@ public final class PlushBlock extends Block implements EntityBlock {
         return (world, pos, block, entity) -> {
             if (!(entity instanceof PlushEntity plush)) return;
             plush.tickHold(world);
+            if(world instanceof net.minecraft.server.level.ServerLevel server && world.getGameTime()%20==0)
+                plush.companionTick(server);
             if ((world.getGameTime() & 1) == 0) plush.updateMusic(world);
         };
     }
@@ -54,7 +56,7 @@ public final class PlushBlock extends Block implements EntityBlock {
         return defaultBlockState().setValue(ROTATION, step).setValue(LOWERED, bottomSlab(support));
     }
 
-    private static boolean bottomSlab(BlockState state) {
+    static boolean bottomSlab(BlockState state) {
         return state.getBlock() instanceof SlabBlock && state.getValue(SlabBlock.TYPE) == SlabType.BOTTOM
                 && state.getFluidState().isEmpty();
     }
@@ -75,7 +77,12 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
-        if (level.getBlockEntity(pos) instanceof PlushEntity entity) entity.store(stack);
+        if (placer instanceof Player p) Companions.acquire(p,stack);
+        if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
+            if(!level.isClientSide && placer instanceof Player p) ServiceDesk.of(p).acquired(stack);
+            entity.store(stack);
+            if(placer instanceof Player p && p.isCreative() && !level.isClientSide) Companions.separate(p,stack);
+        }
     }
 
     @Override protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
@@ -96,6 +103,7 @@ public final class PlushBlock extends Block implements EntityBlock {
         if (!player.mayBuild()
                 || !level.mayInteract(player,pos)) return InteractionResult.PASS;
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity entity) {
+            if(!entity.allowed(player)) return InteractionResult.FAIL;
             ItemStack stack = entity.takeCopy();
             if (level.removeBlock(pos,false)) player.getInventory().placeItemBackInInventory(stack);
         }

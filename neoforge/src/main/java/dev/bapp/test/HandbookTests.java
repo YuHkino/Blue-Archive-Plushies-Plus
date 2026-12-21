@@ -41,7 +41,7 @@ public final class HandbookTests {
         player.getInventory().removeItemNoUpdate(7);
         var progress=Progress.snapshot(player);
         h.assertTrue(progress.collected().equals(List.of("koyuki-ice")) && progress.learned().isEmpty()
-                && progress.free(),"gift must count once and not grant a pattern");
+               ,"gift must count once and not grant a pattern");
         h.assertTrue(Progress.snapshot(old).collected().isEmpty(),"shared progress");
         // Simulate loading the death-persistent tag from a dev.12/13 save.
         var root=old.getPersistentData();
@@ -52,7 +52,7 @@ public final class HandbookTests {
         root.put(key,new net.minecraft.nbt.CompoundTag());
         root.getCompound(key).put(Bapp.ID+":patterns",legacy);
         var before=Progress.snapshot(old);
-        h.assertTrue(!before.free() && before.learned().equals(List.of("hoshino")) &&
+        h.assertTrue(before.learned().equals(List.of("hoshino")) &&
                 before.collected().isEmpty(),"old paper is not ownership");
         root.put(key,player.getPersistentData().getCompound(key).copy());
         h.assertTrue(Progress.snapshot(old).equals(progress),"persisted history");
@@ -68,7 +68,7 @@ public final class HandbookTests {
 
     @GameTest(template="empty")
     public static void handbookNavigation(GameTestHelper h) {
-        var roster=new HandbookRoster(new Progress(List.of("hoshino"),List.of("shiroko"),false));
+        var roster=new HandbookRoster(new Progress(List.of("hoshino"),List.of("shiroko")));
         var seen=new LinkedHashSet<String>();
         for (int i=0;i<roster.pages();i++) {
             h.assertTrue(roster.cards().size()<=HandbookRoster.PAGE && roster.page()==i,"bad page");
@@ -88,13 +88,19 @@ public final class HandbookTests {
             roster.jump(pair.getValue());
             h.assertTrue(roster.related().contains(pair.getKey()) && roster.cards().contains(roster.selected()),"back link");
         }
-        var empty=new HandbookRoster(new Progress(List.of(),List.of(),true));
+        var empty=new HandbookRoster(new Progress(List.of(),List.of()));
         empty.filter(Filter.OWNED);
         empty.turn(1);
         empty.select(0);
         h.assertTrue(empty.cards().isEmpty() && empty.related().isEmpty() && empty.selected()==null,"empty");
         empty.filter(Filter.ALL);
         h.assertTrue(empty.selected()!=null,"empty recovery");
+        var stars=Set.of("koyuki-ice","hoshino");
+        roster.refine(HandbookRoster.School.MILLENNIUM,id -> id.contains("koyuki"),stars);
+        roster.filter(Filter.FAVORITES);
+        h.assertTrue(roster.cards().equals(List.of("koyuki-ice")),"school and stars");
+        roster.jump("hoshino");
+        h.assertTrue("hoshino".equals(roster.selected()),"jump clears active search");
         h.succeed();
     }
 }

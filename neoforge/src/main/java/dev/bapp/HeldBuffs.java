@@ -158,8 +158,8 @@ public final class HeldBuffs {
     }
 
     public static void apply(Player player) {
-        Buff selected = forStack(player.getMainHandItem());
-        if (selected==null) selected = forStack(player.getOffhandItem());
+        Buff selected = ServiceDesk.permitted(player,player.getMainHandItem()) ? forStack(player.getMainHandItem()) : null;
+        if (selected==null && ServiceDesk.permitted(player,player.getOffhandItem())) selected = forStack(player.getOffhandItem());
         for (var active : List.copyOf(player.getActiveEffects())) {
             if (active.getCures().contains(GRANTED) &&
                     (selected==null || !selected.effect().equals(active.getEffect())))

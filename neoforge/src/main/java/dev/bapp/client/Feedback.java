@@ -19,11 +19,19 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
-import org.joml.Vector3f;
 import com.mojang.logging.LogUtils;
 
 final class Feedback {
     private static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
+    static final ModConfigSpec.BooleanValue DANCE=CONFIG.define("musicDance",true);
+    static final ModConfigSpec.BooleanValue SPIN=CONFIG.define("musicRotation",true);
+    static final ModConfigSpec.BooleanValue SIDE=CONFIG.define("sideSqueeze",true);
+    static final ModConfigSpec.IntValue RANGE=CONFIG.defineInRange("plushRenderDistance",64,16,128);
+    static final ModConfigSpec.BooleanValue RESCUE=CONFIG.define("rescueParticles",true);
+    static final ModConfigSpec.DoubleValue SIZE=CONFIG.defineInRange("particleSize",1.,.5,2.);
+    static final ModConfigSpec.ConfigValue<List<? extends String>> FAVORITES=CONFIG.defineListAllowEmpty(
+            "favorites",List.<String>of(),() -> "hoshino",v -> v instanceof String s && s.matches("[a-z0-9_-]+"));
+    private static final ModConfigSpec.BooleanValue VOICES=CONFIG.define("voices",true);
     private static final ModConfigSpec.BooleanValue MUSIC = CONFIG.define("musicParticles",true);
     private static final ModConfigSpec.DoubleValue VOLUME = CONFIG.defineInRange("voiceVolume",.85,0.,1.);
     private static final Map<String,List<String>> pools = new HashMap<>();
@@ -34,10 +42,12 @@ final class Feedback {
     private static SoundInstance playing;
     private static long ticks;
     private static int cursor;
+    private static boolean sampling;
 
     static void init(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT,CONFIG.build());
         Cue.receive = Feedback::cue;
+        RescueBurst.receive=AccentParticle::burst;
     }
 
     static void reload(ResourceManager manager) {
@@ -77,7 +87,7 @@ final class Feedback {
         }
         String key = cue.doll()+"/"+cue.action();
         var bank = pools.get(key);
-        if (bank == null || VOLUME.get() == 0) return;
+        if (!VOICES.get() || bank == null || VOLUME.get() == 0) return;
         for (int i=0;i<bank.size();i++) {
             String clip = policy.take(bank);
             var id = ResourceLocation.fromNamespaceAndPath(Bapp.ID,clip);
@@ -90,7 +100,7 @@ final class Feedback {
     }
 
     static void observe(PlushEntity entity) {
-        if (entity.clock().beat()>0 && entity.clock().stop()<0 && MUSIC.get())
+        if (sampling && entity.clock().beat()>0 && entity.clock().stop()<0)
             visible.put(entity.getBlockPos(),entity);
     }
 
@@ -104,6 +114,10 @@ final class Feedback {
             live.clear();
         }
         if (world == null || mc.isPaused()) return;
+        if (playing!=null && (!VOICES.get() || VOLUME.get()==0)) {
+            mc.getSoundManager().stop(playing);
+            playing=null;
+        }
         ticks++;
         live.removeIf(p -> !p.isAlive());
         // Share a single budget across the entire view, even with overlapping music sources.
@@ -112,18 +126,22 @@ final class Feedback {
             case DECREASED -> 12;
             case MINIMAL -> 0;
         };
-        if (FeedbackPolicy.particle(ticks,delay,live.size()) && MUSIC.get() && !visible.isEmpty()) {
+        // Collect candidates only during the frame interval preceding an emission.
+        sampling=MUSIC.get() && DANCE.get() && FeedbackPolicy.particle(ticks+1,delay,live.size());
+        if (FeedbackPolicy.particle(ticks,delay,live.size()) && MUSIC.get() && DANCE.get() && !visible.isEmpty()) {
             var target = visible.values().stream().skip(Math.floorMod(cursor++, visible.size())).findFirst().orElseThrow();
             var pos = target.getBlockPos();
-            if (!target.isRemoved() && target.clock().stop()<0 && mc.player != null && mc.player.distanceToSqr(pos.getCenter())<24*24) {
+            if (!target.isRemoved() && !target.pinned() && target.clock().beat()>0 && target.clock().stop()<0 && mc.player != null && mc.player.distanceToSqr(pos.getCenter())<24*24) {
                 var rng = world.random;
                 int color = Bapp.COLORS.get(BuiltInRegistries.BLOCK.getKey(target.getBlockState().getBlock()).getPath());
-                ParticleOptions type = cursor%4==0 ? ParticleTypes.END_ROD :
-                        new DustParticleOptions(new Vector3f((color>>16)/255f,((color>>8)&255)/255f,(color&255)/255f),.72f);
+                ParticleOptions type = cursor%3==0 ? Bapp.STAR.get() : Bapp.NOTE.get();
                 double y = pos.getY() + .85 + rng.nextDouble()*.3 - (target.getBlockState().getValue(PlushBlock.LOWERED) ? .5 : 0);
                 var particle = mc.particleEngine.createParticle(type,pos.getX()+.5+(rng.nextBoolean()?.45:-.45),
                         y,pos.getZ()+rng.nextDouble(),0,.022,0);
-                if (particle != null) live.add(particle);
+                if (particle != null) {
+                    AccentParticle.tint(particle,color);
+                    live.add(particle);
+                }
             }
         }
         visible.clear();

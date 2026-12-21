@@ -12,6 +12,13 @@ public record Dance(long start, int beat, long stop) {
         return .5 - .5 * Math.cos(Math.PI * Math.clamp(t, 0, 1));
     }
 
+    /** Settle from the sampled height once. Hand pressure is composed independently. */
+    public static Pose pinned(float height,double elapsed) {
+        if (elapsed>=5 || height==1) return REST;
+        float h=(float)(1+(height-1)*(1-ease(elapsed/5)));
+        return new Pose(0,h,(float)(1/Math.sqrt(h)));
+    }
+
     public Pose sample(long tick, float partial) {
         if (beat <= 0) return REST;
         double tail = stop < 0 ? 0 : Math.max(0, tick - stop + (double)partial);

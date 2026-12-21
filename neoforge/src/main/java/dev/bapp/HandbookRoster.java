@@ -4,13 +4,33 @@ import java.util.List;
 
 /** Read-only navigation shared by the screen and headless tests. */
 public final class HandbookRoster {
-    public enum Filter { ALL, OWNED, MISSING, VARIANT }
+    public enum Filter { ALL, OWNED, MISSING, VARIANT, FAVORITES }
     public static final int PAGE=12;
     private final List<String> all=List.copyOf(Bapp.PLUSHIES.keySet());
     public final HandbookItem.Progress progress;
     private Filter filter=Filter.ALL;
     private List<String> visible=all;
     private int index;
+    private java.util.function.Predicate<String> search=id -> true;
+    private java.util.Set<String> favorites=java.util.Set.of();
+    public enum School { ANY, ABYDOS, GEHENNA, MILLENNIUM, ARIUS, OTHER }
+    private School school=School.ANY;
+    public School school() { return school; }
+    public School academy(String id) {
+        return switch(base(id)) {
+            case "shiroko","hoshino","serika","nonomi","ayane" -> School.ABYDOS;
+            case "hina","mutsuki","haruka","kayoko","aru","ako","chinatsu","iori" -> School.GEHENNA;
+            case "yuuka","koyuki","rio","noa","toki","asuna","karin","neru","akane" -> School.MILLENNIUM;
+            case "atsuko","saori","hiyori","misaki" -> School.ARIUS;
+            default -> School.OTHER;
+        };
+    }
+    public void refine(School school,java.util.function.Predicate<String> query,java.util.Set<String> favorites) {
+        this.school=school;
+        this.search=query;
+        this.favorites=java.util.Set.copyOf(favorites);
+        filter(filter);
+    }
 
     public HandbookRoster(HandbookItem.Progress progress) { this.progress=progress; }
     public int total() { return all.size(); }
@@ -24,7 +44,8 @@ public final class HandbookRoster {
     public void filter(Filter next) {
         String before=selected();
         filter=next;
-        visible=all.stream().filter(id -> switch(next) {
+        visible=all.stream().filter(search).filter(id -> school==School.ANY || school==academy(id)).filter(id -> switch(next) {
+            case FAVORITES -> favorites.contains(id);
             case ALL -> true;
             case OWNED -> progress.collected().contains(id);
             case MISSING -> !progress.collected().contains(id);
@@ -44,6 +65,8 @@ public final class HandbookRoster {
     }
     public void jump(String id) {
         if (!all.contains(id)) return;
+        school=School.ANY;
+        search=id2 -> true;
         filter(Filter.ALL);
         index=all.indexOf(id);
     }

@@ -43,6 +43,8 @@ record SewingCategory(RecipeType<Entry> type,IDrawable icon) implements IRecipeC
     @Override public void draw(Entry entry,IRecipeSlotsView slots,GuiGraphics g,double x,double y) {
         var font=Minecraft.getInstance().font;
         g.fill(1,29,155,30,0xff6192a6);
+        g.fill(1,32,140,80,0xffe5f4fc);
+        g.fill(1,32,3,80,0xff12a9cf);
         g.fill(88,14,108,16,0xff17679b);
         for (int i=0;i<5;i++) g.fill(104+i,10+i,106+i,20-i,0xff17679b);
         Component hint=switch (entry.kind()) {
@@ -51,6 +53,16 @@ record SewingCategory(RecipeType<Entry> type,IDrawable icon) implements IRecipeC
             case UPGRADE -> tr("choice",entry.buff().label());
             case CHARGE -> tr("guardian");
         };
-        g.drawWordWrap(font,hint,4,35,134,0xff203e60);
+        float scale=1;
+        var lines=font.split(hint,130);
+        while (lines.size()*10*scale>44 && scale>.5f) {
+            scale-=.05f;
+            lines=font.split(hint,(int)(130/scale));
+        }
+        g.pose().pushPose();
+        g.pose().translate(7,35,0);
+        g.pose().scale(scale,scale,1);
+        for (int i=0;i<lines.size();i++) g.drawString(font,lines.get(i),0,i*10,0xff203e60,false);
+        g.pose().popPose();
     }
 }

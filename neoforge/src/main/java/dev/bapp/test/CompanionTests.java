@@ -1,0 +1,184 @@
+package dev.bapp.test;
+
+import dev.bapp.*;
+import dev.bapp.core.Bond;
+import java.util.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.gametest.*;
+import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+
+@GameTestHolder(Bapp.ID)
+@PrefixGameTestTemplate(false)
+public final class CompanionTests {
+    private static ItemStack doll() { return new ItemStack(Bapp.PLUSHIES.get("hina").get()); }
+
+    @GameTest(template="empty")
+    public static void companionship(GameTestHelper h) {
+        var a=h.makeMockPlayer(GameType.SURVIVAL);
+        var b=h.makeMockPlayer(GameType.SURVIVAL);
+        var first=doll();
+        var second=doll();
+        Companions.acquire(a,first);
+        Companions.acquire(a,second);
+        var id=Companions.id(first);
+        h.assertTrue(id!=null && !id.equals(Companions.id(second)),"shared serial");
+        Companions.event(a,first,"hug");
+        Companions.event(a,first,"hug");
+        Companions.second(a,first,Bond.Mode.HELD,12);
+        Companions.second(a,first,Bond.Mode.HOTBAR,25);
+        var entries=Companions.snapshot(a);
+        var r=entries.stream().filter(t->t.contains("hug")).findFirst().orElseThrow();
+        h.assertTrue(entries.size()==2 && r.getLong("hug")==2 && r.getInt("bond")==7*Bond.UNIT+4
+                && r.getLong("time")==1 && r.getDouble("meters")==12,"duplicate rewards");
+        Companions.acquire(b,first);
+        Companions.second(b,first,Bond.Mode.NEARBY,100);
+        var next=Companions.snapshot(b).getFirst();
+        h.assertTrue(Companions.id(first).equals(id) && next.getInt("bond")==1 && !next.contains("hug")
+                && next.getCompound("total").getLong("hug")==2 && next.getCompound("total").getLong("time")==2,
+                "personal bond and lifetime history mixed");
+        h.assertTrue(Bond.distance(256)==0 && Bond.distance(Double.NaN)==0 && Bond.add(Bond.MAX,1)==Bond.MAX,"bounds");
+        for(int i=0;i<5;i++) h.assertTrue(Bond.level(new int[]{0,100,350,900,2000}[i]*Bond.UNIT)==i+1,"level");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void safeReturn(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var level=h.getLevel();
+        var stack=doll();
+        Rescue.charge(p,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
+        var copy=stack.copy();
+        var drop=new ItemEntity(level,0,0,0,stack);
+        var sources=level.damageSources();
+        h.assertTrue(drop.fireImmune() && !stack.canBeHurtBy(sources.cactus()) &&
+                !stack.canBeHurtBy(sources.explosion(null,null)),"environment protection");
+        drop.lifespan=2;
+        drop.tick();
+        h.assertTrue(!drop.isRemoved(),"early recovery");
+        drop.tick();
+        h.assertTrue(drop.isRemoved() && drop.getItem().isEmpty(),"expired drop not detached");
+        var data=CompanionLedger.get(level);
+        h.assertTrue(!data.recover(drop,p.getUUID(),"returned"),"queued twice");
+        var saved=data.save(new CompoundTag(),level.registryAccess());
+        var reloaded=new CompanionLedger(saved);
+        var inv=p.getInventory();
+        for(int i=0;i<36;i++) inv.setItem(i,new ItemStack(Items.DIRT));
+        String ticket=reloaded.desk.snapshot(p).getFirst().getString("ticket");
+        h.assertTrue(!reloaded.desk.handle(p,ticket,"claim"),"full inventory accepted");
+        h.assertTrue(!inv.contains(copy),"full inventory overwritten");
+        inv.setItem(3,ItemStack.EMPTY);
+        inv.setItem(4,ItemStack.EMPTY);
+        h.assertTrue(reloaded.desk.handle(p,ticket,"claim") && !reloaded.desk.handle(p,ticket,"claim"),"ticket not single-use");
+        h.assertTrue(ItemStack.matches(copy,inv.getItem(3)) && inv.getItem(4).isEmpty(),"return after reload");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void voidAndRescue(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var level=h.getLevel();
+        var stack=doll();
+        Companions.acquire(p,stack);
+        var drop=new ItemEntity(level,0,level.getMinBuildHeight()-40,0,stack);
+        drop.tick();
+        CompanionLedger.get(level).deliver(p);
+        h.assertTrue(drop.isRemoved() && p.getMainHandItem().getItem() instanceof PlushItem,"void loss");
+        var saved=p.getMainHandItem();
+        for(int i=0;i<40;i++) Companions.event(p,saved,"rescue");
+        var r=Companions.snapshot(p).getFirst();
+        h.assertTrue(r.getInt("bond")==Bond.MAX && r.getCompound("memories").contains("close")
+                && r.getCompound("memories").contains("void") && r.getCompound("memories").contains("five"),"milestones");
+        var drops=new ArrayList<ItemEntity>();
+        drops.add(new ItemEntity(level,0,0,0,p.getInventory().removeItemNoUpdate(0)));
+        drops.add(new ItemEntity(level,0,0,0,doll()));
+        CompanionEvents.drops(new LivingDropsEvent(p,level.damageSources().fall(),drops,false));
+        h.assertTrue(drops.size()==1 && Companions.id(drops.getFirst().getItem())==null,"death retention");
+        CompanionLedger.get(level).deliver(p);
+        h.assertTrue(ItemStack.matches(saved,p.getMainHandItem()),"death lost data");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void activeSlots(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.tickCount=20;
+        var inv=p.getInventory();
+        var main=doll();
+        Companions.acquire(p,main);
+        inv.setItem(0,main);
+        inv.setItem(1,main.copy());
+        inv.setItem(9,doll());
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,doll());
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,doll());
+        CompanionEvents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        var rows=Companions.snapshot(p);
+        h.assertTrue(rows.size()==5 && !Companions.id(main).equals(Companions.id(inv.getItem(1))),"creative clone");
+        var scores=rows.stream().map(t->t.getInt("bond")).sorted().toList();
+        h.assertTrue(scores.equals(List.of(0,2,4,4,604)),"slot rates "+scores);
+        h.assertTrue(rows.stream().filter(t->t.contains("time")).count()==4,"inactive slot ticking");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void memoryCooldown(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var stack=doll();
+        Companions.acquire(p,stack);
+        for(int i=0;i<30;i++) Companions.event(p,stack,"music");
+        var r=Companions.snapshot(p).getFirst();
+        h.assertTrue(r.getLong("music")==1 && r.getInt("bond")==8*Bond.UNIT,"music spam");
+        for(int i=0;i<68;i++) Companions.acquire(p,doll());
+        p.getInventory().setItem(3,stack);
+        var snapshot=HandbookItem.Progress.snapshot(p).companions();
+        h.assertTrue(snapshot.size()==64 && snapshot.getFirst().contains("music"),"held record not prioritized");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void festival(GameTestHelper h) {
+        var level=h.getLevel();
+        var p=h.makeMockServerPlayerInLevel();
+        try {
+            var pos=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1));
+            p.setPos(pos.getCenter());
+            var model=new PlushEntity(pos,Bapp.PLUSHIES.get("hina").get().getBlock().defaultBlockState());
+            var tag=new CompoundTag();
+            tag.putLong("start",level.getGameTime());
+            tag.putInt("beat",8);
+            tag.putLong("stop",-1);
+            model.loadWithComponents(tag,level.registryAccess());
+            h.assertTrue(model.clock().beat()==8,"mock music clock");
+            var first=doll();
+            Companions.acquire(p,first);
+            for(int i=0;i<5;i++) CompanionEvents.nearby(level,model,first);
+            var party=level.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"companions/party"));
+            h.assertTrue(!p.getAdvancements().getOrStartProgress(party).isDone(),"one doll counted five times");
+            for(int i=0;i<4;i++) {
+                var stack=doll();
+                Companions.acquire(p,stack);
+                CompanionEvents.nearby(level,model,stack);
+            }
+            h.assertTrue(p.getAdvancements().getOrStartProgress(party).isDone(),"missing player advancement");
+            h.assertTrue(Companions.snapshot(p).stream().filter(t->t.getCompound("memories").contains("party")).count()==5,
+                    "missing group memories");
+        } finally {
+            level.getServer().getPlayerList().remove(p);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void advancementTree(GameTestHelper h) {
+        var manager=h.getLevel().getServer().getAdvancements();
+        for(String key:"gift reunion met station sewn buff charge book variant hug wear music party pin close nether end flight dragon rescue five same_day returned void snow nap trade wolf set5 set15 set34 hour1 km1 hour10 km10 hour100 km100".split(" ")) {
+            var a=manager.get(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"companions/"+key));
+            h.assertTrue(a!=null && a.value().criteria().containsKey("event"),"missing advancement "+key);
+        }
+        h.succeed();
+    }
+}

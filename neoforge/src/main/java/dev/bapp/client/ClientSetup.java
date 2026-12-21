@@ -21,7 +21,7 @@ public final class ClientSetup {
     private static final Map<ItemStack, Motion> ACTIVE = new IdentityHashMap<>();
     private static final Random RANDOM = new Random();
     private static final class Motion {
-        final Squeeze.Kind kind = Squeeze.choose(RANDOM.nextInt(4));
+        final Squeeze.Kind kind = Feedback.SIDE.get() ? Squeeze.choose(RANDOM.nextInt(4)) : Squeeze.Kind.PRESS;
         final long start;
         long last;
         Motion(long tick) { start = last = tick; }
@@ -30,7 +30,10 @@ public final class ClientSetup {
 
     public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
         Feedback.init(container);
-        HandbookItem.Progress.receive = data -> Minecraft.getInstance().setScreen(new HandbookScreen(data));
+        bus.addListener(AccentParticle::register);
+        container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
+                (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
+        HandbookItem.Progress.receive = HandbookScreen::open;
         bus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) ->
                 e.register(Bapp.SEWING.get(),SewingScreen::new));
         bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
@@ -51,7 +54,13 @@ public final class ClientSetup {
         Bapp.PLUSHIES.values().forEach(item -> event.registerItem(extension, item.get()));
     }
     static void blocks(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(Bapp.TYPE.get(), context -> PlushRenderer::placed);
+        event.registerBlockEntityRenderer(Bapp.TYPE.get(), context -> new net.minecraft.client.renderer.blockentity.BlockEntityRenderer<dev.bapp.PlushEntity>() {
+            @Override public int getViewDistance() { return Feedback.RANGE.get(); }
+            @Override public void render(dev.bapp.PlushEntity entity,float partial,com.mojang.blaze3d.vertex.PoseStack pose,
+                    net.minecraft.client.renderer.MultiBufferSource buffers,int light,int overlay) {
+                PlushRenderer.placed(entity,partial,pose,buffers,light,overlay);
+            }
+        });
     }
 
     // Track the exact stack, never the item id: two equal plushies must move independently.

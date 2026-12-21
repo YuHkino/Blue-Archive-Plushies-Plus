@@ -1,0 +1,200 @@
+package dev.bapp;
+
+import dev.bapp.core.Bond;
+import java.util.*;
+import java.time.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.Level;
+
+/** Identity travels with the stack. Bond and memories belong to the player/doll pair. */
+public final class Companions {
+    private static final String ID=Bapp.ID+":serial", HOLDER=Bapp.ID+":holder";
+    static CompoundTag child(CompoundTag tag,String key) {
+        if (!tag.contains(key)) tag.put(key,new CompoundTag());
+        return tag.getCompound(key);
+    }
+    private static UUID read(ItemStack stack,String key) {
+        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        return tag.hasUUID(key) ? tag.getUUID(key) : null;
+    }
+    public static UUID id(ItemStack stack) { return read(stack,ID); }
+    static UUID holder(ItemStack stack) { return read(stack,HOLDER); }
+    static String role(ItemStack stack) { return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(); }
+    private static CompoundTag records(Player p) { return child(Patterns.data(p),"partners"); }
+    private static long day(Player p) { return 1+p.getServer().overworld().getDayTime()/24000; }
+    static void transfer(Player p,ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(HOLDER));
+        acquire(p,stack);
+    }
+    public static void acquire(Player p,ItemStack stack) {
+        if (p.level().isClientSide || p.isSpectator() || !(stack.getItem() instanceof PlushItem)) return;
+        if(!ServiceDesk.permitted(p,stack)) return;
+        UUID serial=id(stack);
+        var old=holder(stack);
+        if (serial!=null && p.getUUID().equals(old) && records(p).contains(serial.toString())) {
+            if(p.tickCount%20==0) ledger(p).desk.acquired(stack);
+            return;
+        }
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,t->{
+            if (!t.hasUUID(ID)) t.putUUID(ID,UUID.randomUUID());
+            t.putUUID(HOLDER,p.getUUID());
+        });
+        String role=role(stack);
+        ledger(p).desk.acquired(stack);
+        Patterns.collect(p,role);
+        var r=record(p,stack);
+        if(serial!=null && r.getCompound("memories").contains("met") && !p.getUUID().equals(old))
+            remember(p,r,"reunion",10);
+        remember(p,r,"met",0);
+        int count=(int)Bapp.PLUSHIES.keySet().stream().filter(k->Patterns.collected(p,k)).count();
+        for(int n:new int[]{5,15,34}) if(count>=n) award(p,"set"+n);
+        if(HeldBuffs.variants().containsKey(role)) remember(p,r,"variant",5);
+    }
+    static void separate(Player p,ItemStack stack) {
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(ID));
+        acquire(p,stack);
+    }
+    static void sewn(Player p,ItemStack stack) {
+        acquire(p,stack);
+        var total=ledger(p).edit(id(stack).toString());
+        total.putString("maker",p.getGameProfile().getName());
+        total.putString("date",LocalDate.now(ZoneOffset.UTC).toString());
+        event(p,stack,"sewn");
+    }
+    private static CompanionLedger ledger(Player p) { return CompanionLedger.get((ServerLevel)p.level()); }
+    private static CompoundTag record(Player p,ItemStack stack) {
+        var r=child(records(p),id(stack).toString());
+        r.putString("role",role(stack));
+        r.putLong("seen",p.level().getGameTime());
+        if(stack.has(DataComponents.CUSTOM_NAME)) r.putString("name",stack.getHoverName().getString(48));
+        else r.remove("name");
+        return r;
+    }
+    static void award(Player p,String key) {
+        if (!(p instanceof ServerPlayer sp) || sp.connection==null) return;
+        var a=sp.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"companions/"+key));
+        if (a!=null) sp.getAdvancements().award(a,"event");
+    }
+    private static void gain(Player p,CompoundTag r,int units) {
+        int old=r.getInt("bond"), next=Bond.add(old,units);
+        if(old==next) return;
+        r.putInt("bond",next);
+        if(next==Bond.MAX) remember(p,r,"close",0);
+    }
+    private static void remember(Player p,CompoundTag r,String key,int points) {
+        var memories=child(r,"memories");
+        if (memories.contains(key)) return;
+        memories.putLong(key,day(p));
+        award(p,key);
+        gain(p,r,points*Bond.UNIT);
+    }
+    private static void count(CompoundTag r,CompoundTag total,String key) {
+        r.putLong(key,r.getLong(key)+1);
+        total.putLong(key,total.getLong(key)+1);
+    }
+    public static void event(Player p,ItemStack stack,String key) {
+        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem)) return;
+        if (id(stack)==null) acquire(p,stack);
+        if(id(stack)==null) return;
+        var r=record(p,stack);
+        if (!key.equals("met")) remember(p,r,"met",0);
+        long now=p.level().getGameTime();
+        switch(key) {
+            case "hug","music" -> {
+                String last="last_"+key;
+                boolean hug=key.equals("hug");
+                if(hug) count(r,ledger(p).edit(id(stack).toString()),key);
+                if(r.contains(last) && now-r.getLong(last)<(hug?1200:6000)) return;
+                r.putLong(last,now);
+                if(!hug) count(r,ledger(p).edit(id(stack).toString()),key);
+                gain(p,r,(hug?2:3)*Bond.UNIT);
+            }
+            case "rescue" -> {
+                count(r,ledger(p).edit(id(stack).toString()),key);
+                gain(p,r,50*Bond.UNIT);
+                if(r.getLong(key)>=5) remember(p,r,"five",20);
+                if(r.getCompound("memories").getLong("met")==day(p)) remember(p,r,"same_day",10);
+            }
+            case "void" -> remember(p,r,"returned",5);
+        }
+        remember(p,r,key,5);
+    }
+    public static void second(Player p,ItemStack stack,Bond.Mode mode,double distance) {
+        acquire(p,stack);
+        if (p.level().isClientSide || id(stack)==null || p.isSpectator() || !ServiceDesk.permitted(p,stack)) return;
+        var r=record(p,stack);
+        long now=p.level().getGameTime();
+        if(r.contains("second") && now-r.getLong("second")<20) return;
+        r.putLong("second",now);
+        var total=ledger(p).edit(id(stack).toString());
+        count(r,total,"time");
+        gain(p,r,mode.units);
+        if(mode==Bond.Mode.WORN) remember(p,r,"wear",5);
+        long seconds=r.getLong("time");
+        for(int h:new int[]{1,10,100}) if(seconds>=h*3600) remember(p,r,"hour"+h,10);
+        if(mode==Bond.Mode.NEARBY) return;
+        double d=Bond.distance(distance);
+        if(d>0) {
+            for(var t:List.of(r,total)) t.putDouble("meters",t.getDouble("meters")+d);
+            for(int km:new int[]{1,10,100}) if(r.getDouble("meters")>=km*1000) remember(p,r,"km"+km,10);
+        }
+        var dim=p.level().dimension();
+        String name=dim.location().toString();
+        child(total,"worlds").putBoolean(name,true);
+        var worlds=child(r,"worlds");
+        if(!worlds.contains(name)) {
+            worlds.putBoolean(name,true);
+            if(dim!=Level.OVERWORLD) gain(p,r,30*Bond.UNIT);
+        }
+        if(dim==Level.NETHER) remember(p,r,"nether",10);
+        if(dim==Level.END) remember(p,r,"end",10);
+        if(p.isFallFlying()) remember(p,r,"flight",10);
+        if(p.isInPowderSnow && role(stack).equals("koyuki-ice")) remember(p,r,"snow",15);
+    }
+    static int level(Player p,ItemStack stack) {
+        return Bond.level(records(p).getCompound(String.valueOf(id(stack))).getInt("bond"));
+    }
+    public static List<CompoundTag> snapshot(Player p) {
+        var all=records(p);
+        var held=new HashSet<String>();
+        for(int i=0;i<p.getInventory().getContainerSize();i++) {
+            var stack=p.getInventory().getItem(i);
+            if(stack.getItem() instanceof PlushItem) {
+                acquire(p,stack);
+                held.add(String.valueOf(id(stack)));
+            }
+        }
+        return all.getAllKeys().stream().sorted(Comparator
+            .comparing((String k)->!held.contains(k))
+            .thenComparing(k->-all.getCompound(k).getLong("seen")).thenComparing(k->k))
+            .limit(64).map(k->{
+                var r=all.getCompound(k).copy();
+                r.remove("worlds");
+                r.putString("serial",k.substring(0,8));
+                var total=ledger(p).view(k).copy();
+                var gifts=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
+                total.putInt("giftCount",gifts.size());
+                var recent=new net.minecraft.nbt.ListTag();
+                for(int i=gifts.size()-1;i>=0 && recent.size()<8;i--) {
+                    var letter=gifts.getCompound(i);
+                    if(!p.getStringUUID().equals(letter.getString("owner")) &&
+                            !p.getStringUUID().equals(letter.getString("to"))) continue;
+                    letter.remove("owner");
+                    letter.remove("to");
+                    recent.add(letter);
+                }
+                total.put("gifts",recent);
+                total.putInt("dimensions",total.getCompound("worlds").size());
+                total.remove("worlds");
+                r.put("total",total);
+                return r;
+            }).toList();
+    }
+}

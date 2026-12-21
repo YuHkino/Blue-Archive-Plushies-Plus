@@ -28,27 +28,27 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.translate(.5,0,.5);
         poses.scale(width, motion.height(), width);
         poses.translate(-.5,0,-.5);
-        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians(), false);
+        draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians(), context);
         poses.popPose();
     }
 
     static void placed(PlushEntity entity, float partial, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
         BlockState state = entity.getBlockState();
-        Feedback.observe(entity);
+        if (Feedback.DANCE.get() && !entity.pinned()) Feedback.observe(entity);
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         long tick = entity.getLevel().getGameTime();
-        var pose = entity.clock().sample(tick, partial);
+        var pose = Feedback.DANCE.get() ? entity.dancePose(tick, partial) : dev.bapp.core.Dance.REST;
         var press = entity.press().squash(tick, partial);
-        poses.mulPose(Axis.YP.rotationDegrees(pose.degrees() - 22.5f * state.getValue(PlushBlock.ROTATION)));
+        poses.mulPose(Axis.YP.rotationDegrees(entity.yaw(Feedback.SPIN.get() ? pose.degrees() : 0)));
         poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
         poses.translate(-.5,0,-.5);
-        draw(state,poses,buffers,light,overlay,0,true);
+        draw(state,poses,buffers,light,overlay,0,null);
         poses.popPose();
     }
 
     private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
-            float angle, boolean placed) {
+            float angle, ItemDisplayContext context) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
         drawLayer(mc,model,poses,buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),
@@ -58,8 +58,7 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             var extra = mc.getModelManager().getModel(layer.model());
             if (extra == mc.getModelManager().getMissingModel()) continue;
             VertexConsumer buffer = switch (layer.pass()) {
-                case TRANSLUCENT -> placed ? WorldTranslucency.buffer(buffers)
-                        : buffers.getBuffer(RenderType.translucent());
+                case TRANSLUCENT -> WorldTranslucency.buffer(buffers,context);
             };
             if (buffer != null) drawLayer(mc,extra,poses,buffer,light,overlay,angle);
         }

@@ -14,6 +14,20 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     private static final int INK=0xff203e60, BLUE=0xff146cbc, AQUA=0xff5fe3f3, PAPER=0xfff6fbff;
     private static final int PAGE=18;
     private final List<ItemStack> previews;
+    private final ItemStack shard=new ItemStack(Items.AMETHYST_SHARD), string=new ItemStack(Items.STRING);
+    private void ingredient(GuiGraphics g,ItemStack icon,int need,int x,int mx,int my) {
+        int have=menu.materialCount(icon.getItem());
+        boolean enough=have>=need;
+        g.fill(x,107,x+55,129,enough ? 0xffd7f8ee : 0xffffe2dd);
+        g.renderItem(icon,x+3,110);
+        text(g,Component.literal(have+" / "+need),x+20,114,33,enough ? 0xff096650 : 0xffa22726);
+        if (hit(x,107,55,22,mx,my)) tooltip=tr("count",icon.getHoverName(),have,need);
+    }
+
+    private void click() {
+        minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
+                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,1.2f));
+    }
     private int design, effect;
     private boolean editing;
     private ItemStack previous = ItemStack.EMPTY;
@@ -87,6 +101,10 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         g.fill(0,0,274,222,0xffe3f0fa);
         g.fill(0,0,274,20,INK);
         g.fill(0,0,5,20,AQUA);
+        for (int i=0;i<3;i++) for (int row=0;row<20;row++) {
+            int x=130+i*7-row/2;
+            g.fill(x,row,x+4,row+1,i==2 ? AQUA : 0xff3284bf);
+        }
         g.drawString(font,title,11,6,0xffffffff,false);
         text(g,tr(editing ? "upgrade" : "designs"),158,6,109,AQUA);
         g.fill(6,24,70,132,PAPER);
@@ -140,12 +158,20 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         else if (menu.special(design)) {
             String base=HeldBuffs.variants().get(menu.designs.get(design));
             cost=tr("dance",Bapp.PLUSHIES.get(base).get().getDescription());
-        } else cost=tr(menu.free()?"first":"patternCost");
+        } else cost=tr("patternCost");
         if (minecraft.player.isCreative()) cost=tr("creative");
-        text(g,cost,80,114,119,INK);
-        if (hit(80,106,119,24,mx,my)) tooltip=cost;
+        boolean purchase=editing && !minecraft.player.isCreative() && !HeldBuffs.unlocked(doll);
+        if (purchase) {
+            var recipe=SewingRecipes.Kind.UPGRADE;
+            ingredient(g,shard,recipe.materialCount,81,mx,my);
+            ingredient(g,string,recipe.stringCount,140,mx,my);
+        } else {
+            text(g,cost,80,114,119,INK);
+            if (hit(80,106,119,24,mx,my)) tooltip=cost;
+        }
+        if (hit(202,110,60,17,mx,my)) tooltip=cost;
         boolean paid = menu.canPay(editing ? SewingMenu.INSTALL : menu.known(design) ? SewingMenu.MAKE : SewingMenu.LEARN);
-        String actionLabel = editing ? (canApply()?"apply":"applied") :
+        String actionLabel = editing ? (canApply()?(purchase?"unlock":"apply"):"applied") :
                 (menu.known(design)?"make":menu.special(design)?"special":"learn");
         button(g,202,110,60,tr(canApply() && !paid ? "short" : actionLabel),canApply() && paid,mx,my);
         for (var slot:menu.slots) {
@@ -171,13 +197,16 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             int i=gridIndex(mx,my);
             if (i>=0) {
                 if (editing) effect=i; else design=i;
+                click();
                 return true;
             }
             if (!editing && hit(81,25,20,17,mx,my) && design>=PAGE) {
+                click();
                 design=(design/PAGE-1)*PAGE;
                 return true;
             }
             if (!editing && hit(242,25,20,17,mx,my) && (design/PAGE+1)*PAGE<previews.size()) {
+                click();
                 design=(design/PAGE+1)*PAGE;
                 return true;
             }

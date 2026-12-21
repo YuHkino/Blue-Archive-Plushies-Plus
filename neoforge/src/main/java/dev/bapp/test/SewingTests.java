@@ -71,7 +71,7 @@ public final class SewingTests {
         var make=SewingRecipes.Kind.SEW.entries().getLast();
         var upgrade=SewingRecipes.Kind.UPGRADE.entries().getLast();
         var charge=SewingRecipes.Kind.CHARGE.entries().getFirst();
-        h.assertTrue(make.plan(menu).design()==menu.designs.size()-1 && menu.free(),"page two");
+        h.assertTrue(make.plan(menu).design()==menu.designs.size()-1,"page two");
         h.assertTrue("insert".equals(charge.plan(menu).error()),"missing plush");
         var doll=make.outputs().getFirst();
         menu.getSlot(1).set(doll);
@@ -84,9 +84,85 @@ public final class SewingTests {
         menu.preview(plan);
         h.assertTrue(menu.takePreview()==plan && menu.takePreview()==null,"preview consumed once");
         h.assertTrue("clear".equals(make.plan(menu).error()) && charge.plan(menu).moveSlot()==-1,"occupied");
-        h.assertTrue(!Rescue.charged(menu.doll()) && !HeldBuffs.unlocked(menu.doll()) && menu.free(),"transfer spent items");
+        h.assertTrue(!Rescue.charged(menu.doll()) && !HeldBuffs.unlocked(menu.doll()),"transfer spent items");
         menu.setCarried(new ItemStack(Items.STICK));
         h.assertTrue("cursor".equals(upgrade.plan(menu).error()),"cursor");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void stationSupport(GameTestHelper h) {
+        var level=h.getLevel();
+        var pos=h.absolutePos(new BlockPos(2,2,2));
+        level.setBlockAndUpdate(pos.below(),Blocks.OAK_SLAB.defaultBlockState());
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,new ItemStack(Bapp.MACHINE.get()));
+        var hit=new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),Direction.UP,pos.below(),false);
+        var ctx=new net.minecraft.world.item.context.BlockPlaceContext(player,net.minecraft.world.InteractionHand.MAIN_HAND,
+                player.getMainHandItem(),hit);
+        var low=Bapp.STATION.get().getStateForPlacement(ctx);
+        h.assertTrue(low.getValue(SewingStation.LOWERED),"slab placement");
+        for (var facing:Direction.Plane.HORIZONTAL) {
+            var s=low.setValue(SewingStation.FACING,facing);
+            h.assertTrue(s.getShape(level,pos).min(Direction.Axis.Y)==-.5 &&
+                    s.getCollisionShape(level,pos).min(Direction.Axis.Y)==-.5,"station floats");
+        }
+        level.setBlockAndUpdate(pos,low);
+        level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
+        h.assertTrue(!level.getBlockState(pos).getValue(SewingStation.LOWERED),"buried station");
+        level.removeBlock(pos.below(),false);
+        h.assertTrue(level.isEmptyBlock(pos),"unsupported station");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void pinDance(GameTestHelper h) {
+        var level=h.getLevel();
+        var regs=level.registryAccess();
+        var pos=h.absolutePos(new BlockPos(2,2,2));
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var hand=net.minecraft.world.InteractionHand.MAIN_HAND;
+        var pin=new ItemStack(Bapp.PIN.get());
+        var grid=CraftingInput.of(2,1,List.of(new ItemStack(Items.LAPIS_LAZULI),new ItemStack(Items.IRON_NUGGET)));
+        h.assertTrue(level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow()
+                .value().assemble(grid,regs).is(Bapp.PIN.get()),"pin recipe");
+        player.setItemInHand(hand,pin);
+        var item=Bapp.PLUSHIES.get("shiroko").get();
+        var state=item.getBlock().defaultBlockState().setValue(PlushBlock.ROTATION,3);
+        level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
+        level.setBlockAndUpdate(pos,state);
+        var plush=(PlushEntity)level.getBlockEntity(pos);
+        var stack=new ItemStack(item);
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+        Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
+        state.getBlock().setPlacedBy(level,pos,state,player,stack);
+        var tag=plush.getUpdateTag(regs);
+        long now=level.getGameTime();
+        tag.putLong("start",now-18);
+        tag.putInt("beat",12);
+        plush.loadWithComponents(tag,regs);
+        float yaw=plush.yaw(plush.clock().sample(now,0).degrees());
+        var hit=new net.minecraft.world.phys.BlockHitResult(pos.getCenter(),Direction.UP,pos,false);
+        var ctx=new net.minecraft.world.item.context.UseOnContext(player,hand,hit);
+        h.assertTrue(pin.getItem().useOn(ctx).consumesAction() && plush.pinned() && pin.getCount()==1,"pin interaction");
+        h.assertTrue(plush.yaw(300)==yaw && plush.dancePose(now,0).height()<1 &&
+                plush.dancePose(now+6,0).equals(dev.bapp.core.Dance.REST),"freeze yaw and relax");
+        var client=new PlushEntity(pos,state);
+        client.loadWithComponents(plush.getUpdateTag(regs),regs);
+        h.assertTrue(client.pinned() && client.yaw(0)==yaw,"late observer");
+        var saved=plush.saveWithFullMetadata(regs);
+        var restored=new PlushEntity(pos,state);
+        restored.loadWithComponents(saved,regs);
+        h.assertTrue(restored.pinned() && restored.yaw(10)==yaw,"pin reload");
+        player.setItemInHand(hand,ItemStack.EMPTY);
+        h.assertTrue(plush.startPress(player,now+7) && plush.press().squash(now+22,0).height()<1,"locked squeeze");
+        plush.stopPress(player,now+23);
+        var drops=Block.getDrops(state,level,pos,plush);
+        var held=drops.getFirst();
+        h.assertTrue(PosePin.pinned(held) && Rescue.charged(held) && held.getHoverName().getString().equals("test"),"pickup");
+        player.setItemInHand(hand,pin);
+        pin.getItem().useOn(ctx);
+        h.assertTrue(!plush.pinned() && plush.dancePose(now+9,0).equals(plush.clock().sample(now+9,0)),"rejoin");
         h.succeed();
     }
 
@@ -120,9 +196,11 @@ public final class SewingTests {
         var menu=open(h,p);
         int first=menu.designs.indexOf("koyuki"), next=menu.designs.indexOf("shiroko");
         int ice=menu.designs.indexOf("koyuki-ice");
-        h.assertTrue(menu.free() && !menu.clickMenuButton(p,SewingMenu.LEARN+ice),"variant bypass");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+ice),"variant bypass");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+first),"missing pattern");
-        h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+first) && !menu.free(),"free pattern");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+first),"no free first pattern");
+        inv.setItem(0,new ItemStack(Bapp.PATTERN.get()));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+first) && inv.getItem(0).isEmpty(),"first pattern cost");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+next),"second free pattern");
         inv.setItem(0,new ItemStack(Bapp.PATTERN.get(),2));
         h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+next) && inv.getItem(0).getCount()==1,"paper cost");
@@ -137,12 +215,16 @@ public final class SewingTests {
         h.assertTrue(menu.doll().is(Bapp.PLUSHIES.get("koyuki").get()) && !HeldBuffs.unlocked(menu.doll())
                 && !Rescue.charged(menu.doll()) && inv.getItem(2).isEmpty() && inv.getItem(3).isEmpty(),"craft state");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+next),"overwrote work slot");
+        var made=menu.doll().copy();
+        var details=Companions.snapshot(p).getFirst().getCompound("total");
+        h.assertTrue(Companions.id(made)!=null && details.getString("maker").equals(p.getGameProfile().getName())
+                && !details.getString("date").isBlank(),"missing provenance");
         menu.removed(p);
-        h.assertTrue(menu.doll().isEmpty() && inv.contains(new ItemStack(Bapp.PLUSHIES.get("koyuki").get())),"return");
+        h.assertTrue(menu.doll().isEmpty() && inv.contains(made),"return original doll");
         var second=open(h,p);
-        h.assertTrue(second.known(first) && second.known(next) && !second.known(ice) && !second.free(),"permanent pattern");
+        h.assertTrue(second.known(first) && second.known(next) && !second.known(ice),"permanent pattern");
         var other=h.makeMockPlayer(GameType.SURVIVAL);
-        h.assertTrue(!second.clickMenuButton(other,SewingMenu.LEARN+first) && open(h,other).free(),"other player");
+        h.assertTrue(!second.clickMenuButton(other,SewingMenu.LEARN+first) && !open(h,other).known(first),"other player");
         p.setPos(p.getX()+100,p.getY(),p.getZ());
         h.assertTrue(!second.clickMenuButton(p,SewingMenu.LEARN+menu.designs.indexOf("hina")),"range");
         h.succeed();
@@ -209,7 +291,6 @@ public final class SewingTests {
             h.assertTrue(Patterns.known(player,entry.getKey()),"dance unlock failed");
             level.removeBlock(pos,false);
         }
-        h.assertTrue(Patterns.first(player),"variant consumed free choice");
         h.assertTrue(HeldBuffs.variants().keySet().stream().allMatch(id -> Patterns.known(player,id)),"variants missing");
         h.succeed();
     }
@@ -222,8 +303,16 @@ public final class SewingTests {
         var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
         menu.getSlot(0).set(stack);
         inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
-        inv.setItem(1,new ItemStack(Items.STRING,2));
-        h.assertTrue(menu.clickMenuButton(player,SewingMenu.INSTALL) && !Rescue.charged(stack),"buff required charge");
+        inv.setItem(1,new ItemStack(Items.STRING));
+        h.assertTrue(!menu.canPay(SewingMenu.INSTALL) && !menu.clickMenuButton(player,SewingMenu.INSTALL)
+                && menu.materialCount(Items.AMETHYST_SHARD)==1 && !HeldBuffs.unlocked(stack),"one string bypass");
+        inv.setItem(4,new ItemStack(Items.STRING));
+        inv.setItem(0,ItemStack.EMPTY);
+        h.assertTrue(!menu.canPay(SewingMenu.INSTALL) && !menu.clickMenuButton(player,SewingMenu.INSTALL)
+                && menu.materialCount(Items.STRING)==2,"shard missing");
+        inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
+        h.assertTrue(menu.canPay(SewingMenu.INSTALL) && menu.clickMenuButton(player,SewingMenu.INSTALL) && !Rescue.charged(stack),"buff required charge");
+        h.assertTrue(menu.materialCount(Items.AMETHYST_SHARD)==0 && menu.materialCount(Items.STRING)==0,"exact cost");
         var chosen=HeldBuffs.forStack(stack);
         h.assertTrue(chosen!=null && !menu.clickMenuButton(player,SewingMenu.CHARGE),"missing totem bypass");
         inv.setItem(0,new ItemStack(Items.TOTEM_OF_UNDYING));

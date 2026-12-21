@@ -138,6 +138,23 @@ public final class PlushTests {
     }
 
     @GameTest(template = "empty")
+    public static void rapidUse(GameTestHelper h) {
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        for (var hand:InteractionHand.values()) {
+            var doll=new ItemStack(Bapp.PLUSHIES.get("shiroko").get());
+            player.setItemInHand(hand,doll);
+            var other=hand==InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
+            for (int i=0;i<32;i++) {
+                doll.use(h.getLevel(),player,hand);
+                h.assertTrue(PlushItem.squeezing(player,hand) && !PlushItem.squeezing(player,other),"hand isolation");
+                player.releaseUsingItem();
+                h.assertTrue(!PlushItem.squeezing(player,hand),"stale use");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void squeezeUse(GameTestHelper h) {
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         for (var ref : Bapp.PLUSHIES.values()) {
@@ -169,6 +186,7 @@ public final class PlushTests {
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
                 HeldBuffs.migrate(stack,new net.minecraft.nbt.CompoundTag());
                 h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
+                Companions.acquire(player,stack);
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
                 player.setItemInHand(InteractionHand.MAIN_HAND,stack);
