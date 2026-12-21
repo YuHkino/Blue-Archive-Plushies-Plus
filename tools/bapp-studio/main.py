@@ -1,0 +1,568 @@
+"""BAPP Studio • Phase 1A. The browser never writes project resources."""
+from pathlib import Path
+import sys
+
+from PySide6.QtCore import Qt, QSize, QTimer, QFileSystemWatcher
+from PySide6.QtGui import QPixmap, QKeySequence, QShortcut
+from PySide6.QtWidgets import (
+    QApplication, QMainWindow, QLineEdit, QListWidget, QListWidgetItem,
+    QAbstractItemView, QScrollArea, QFileDialog, QButtonGroup, QDialog,
+    QPlainTextEdit, QVBoxLayout, QComboBox, QFrame,
+)
+
+import project
+from projection import project as draw, texture
+from widgets import (
+    Canvas, box, label, button, glyph, icon, divider, stretch_text, clear,
+    STYLE, INK, MUTED, TEAL, CENTER,
+)
+
+VERSION = "0.1.0-alpha.1"
+ROOT = Path(__file__).resolve().parents[2]
+ANGLES = [(22,12), (0,0), (90,0), (180,0)]
+EFFECTS = dict(resistance="抗性提升", speed="速度", strength="力量", invisibility="隐身",
+               haste="急迫", fire_resistance="抗火", luck="幸运", night_vision="夜视",
+               absorption="伤害吸收", regeneration="生命恢复", jump_boost="跳跃提升",
+               health_boost="生命提升", water_breathing="水下呼吸", slow_falling="缓降")
+BAD = "#bc5a30"
+
+
+def tabs(titles, changed):
+    row = box(gap=2, margins=(3,3,3,3), name="tabs")
+    group = QButtonGroup(row)
+    for i, text in enumerate(titles):
+        btn = button(text, lambda: None, kind="seg")
+        btn.setCheckable(True)
+        btn.setFixedHeight(29)
+        group.addButton(btn, i)
+        row.layout().addWidget(btn, 1)
+    group.button(0).setChecked(True)
+    group.idClicked.connect(changed)
+    return row, group
+
+
+def chip(text, bg="#e1f5f1", color=TEAL):
+    w = label(text, 12, color, 600)
+    w.setStyleSheet(w.styleSheet()+f"background:{bg};border-radius:6px;padding:3px 8px;")
+    w.setAlignment(CENTER)
+    return w
+
+
+def copy_btn(value):
+    b = button("", lambda: QApplication.clipboard().setText(value), "copy", "small", "复制")
+    b.setFixedSize(28,28)
+    return b
+
+
+def projection_or_error(doll, size, angle):
+    try:
+        return draw(doll, size, *angle), ""
+    except (KeyError, ValueError, ArithmeticError, TypeError, IndexError, AttributeError, OSError) as exc:
+        return None, f"无法投影：{exc}"
+
+
+class Window(QMainWindow):
+    def __init__(self, root=ROOT):
+        super().__init__()
+        self.setWindowTitle(f"BAPP Studio   ·   {VERSION}")
+        self.setWindowIcon(icon("logo"))
+        self.setStyleSheet(STYLE)
+        self.setMinimumSize(992, 660)
+        area = self.screen().availableGeometry()
+        self.resize(min(1360,area.width()-36), min(858,area.height()-65))
+        self.watcher = QFileSystemWatcher(self)
+        self.watcher.fileChanged.connect(self.changed)
+        self.watcher.directoryChanged.connect(self.changed)
+        self.project = None
+        self.current = None
+        self.thumbs = {}
+        self.queue = []
+        self.collapsed = set()
+        self.timer = QTimer(self)
+        self.timer.timeout.connect(self.next_thumb)
+        main = box(True)
+        self.setCentralWidget(main)
+        main.layout().addWidget(self.toolbar())
+        main.layout().addWidget(divider())
+        body = box()
+        main.layout().addWidget(body, 1)
+        body.layout().addWidget(self.sidebar())
+        body.layout().addWidget(divider(True))
+        body.layout().addWidget(self.workspace(), 1)
+        body.layout().addWidget(divider(True))
+        body.layout().addWidget(self.inspector())
+        main.layout().addWidget(divider())
+        main.layout().addWidget(self.status())
+        QShortcut(QKeySequence("Ctrl+F"), self, activated=self.search.setFocus)
+        QShortcut(QKeySequence("Ctrl+O"), self, activated=self.open_folder)
+        QShortcut(QKeySequence("F5"), self, activated=self.refresh)
+        self.open_project(root)
+
+    def toolbar(self):
+        w = box(gap=11, margins=(20,0,20,0), name="bar")
+        w.setFixedHeight(66)
+        bar = w.layout()
+        bar.addWidget(glyph("logo",36))
+        bar.addWidget(label("BAPP Studio",21,INK,700))
+        bar.addSpacing(15)
+        line = divider(True)
+        line.setFixedHeight(25)
+        bar.addWidget(line)
+        self.folder = button("打开项目", self.open_folder, "folder", tip="选择项目目录  Ctrl+O")
+        self.folder.setMaximumWidth(260)
+        bar.addWidget(self.folder)
+        self.release = label("",12,MUTED,500)
+        bar.addWidget(self.release)
+        bar.addStretch()
+        bar.addWidget(glyph("lock",15))
+        bar.addWidget(label("只读模式",13,MUTED))
+        bar.addSpacing(9)
+        bar.addWidget(button("重新加载", self.refresh, "sync", "outline", "从磁盘重读  F5"))
+        bar.addWidget(button("检查资源", self.validate, "check", "primary"))
+        return w
+
+    def sidebar(self):
+        pane = box(True, margins=(10,0,10,0), name="bar")
+        pane.setFixedWidth(262)
+        col = pane.layout()
+        header = box(True, 13, (7,19,7,10))
+        title = box(gap=9)
+        title.layout().addWidget(label("角色目录",17,INK,650))
+        self.count = chip("0", "#edf2f6", MUTED)
+        title.layout().addWidget(self.count)
+        title.layout().addStretch()
+        header.layout().addWidget(title)
+        self.search = QLineEdit()
+        self.search.setPlaceholderText("搜索名称、ID 或来源")
+        self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
+        self.search.setClearButtonEnabled(True)
+        self.search.setFixedHeight(36)
+        self.search.textChanged.connect(self.filter_list)
+        header.layout().addWidget(self.search)
+        self.filters, self.filter = tabs(["全部", "基础款", "变体"], self.filter_list)
+        header.layout().addWidget(self.filters)
+        col.addWidget(header)
+        self.list = QListWidget()
+        self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
+        self.list.setSpacing(2)
+        self.list.currentItemChanged.connect(self.select)
+        col.addWidget(self.list,1)
+        self.no_results = label("没有匹配的角色",14,MUTED)
+        self.no_results.setAlignment(CENTER)
+        col.addWidget(self.no_results,1)
+        self.no_results.hide()
+        return pane
+
+    def workspace(self):
+        pane = box(True, name="preview")
+        header = box(gap=8, margins=(23,18,21,13))
+        self.title = label("选择角色",23,INK,700)
+        self.title.setMinimumWidth(0)
+        header.layout().addWidget(self.title)
+        self.kind = chip("基础款")
+        header.layout().addWidget(self.kind)
+        header.layout().addStretch()
+        self.views, self.view = tabs(["模型投影","原始贴图"], self.render)
+        self.views.setFixedWidth(186)
+        header.layout().addWidget(self.views)
+        pane.layout().addWidget(header)
+        self.canvas = Canvas()
+        pane.layout().addWidget(self.canvas,1)
+        tools = box(gap=4,margins=(19,9,20,17))
+        self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.render)
+        self.angles.setFixedWidth(224)
+        tools.layout().addWidget(self.angles)
+        self.slots = QComboBox()
+        self.slots.setMinimumWidth(120)
+        self.slots.setMaximumWidth(272)
+        self.slots.setFixedHeight(33)
+        self.slots.currentIndexChanged.connect(self.render)
+        tools.layout().addWidget(self.slots)
+        self.slots.hide()
+        tools.layout().addStretch()
+        for name, tip, fn in [("minus","缩小",lambda: self.canvas.magnify(.8)),
+                              ("plus","放大",lambda: self.canvas.magnify(1.25)),
+                              ("fit","适应窗口 · 双击复位",self.canvas.reset)]:
+            b = button("",fn,name,"outline",tip)
+            b.setFixedSize(34,34)
+            tools.layout().addWidget(b)
+        pane.layout().addWidget(tools)
+        pane.layout().addWidget(divider())
+        self.stats = box(margins=(14,15,14,16),name="bar")
+        pane.layout().addWidget(self.stats)
+        return pane
+
+    def inspector(self):
+        panel = box(True, margins=(19,18,19,0), name="bar")
+        panel.setFixedWidth(315)
+        self.sections, self.section = tabs(["角色属性","资源文件"], self.details)
+        panel.layout().addWidget(self.sections)
+        self.scroll = QScrollArea()
+        self.scroll.setWidgetResizable(True)
+        self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        panel.layout().addWidget(self.scroll)
+        return panel
+
+    def status(self):
+        w = box(gap=8, margins=(18,0,18,0), name="bar")
+        w.setFixedHeight(37)
+        self.health = label("尚未加载",12,TEAL,500)
+        self.loc = stretch_text(label("",12,MUTED))
+        self.target = label("",12,MUTED)
+        self.branch = label("",12,MUTED)
+        self.branch.setMaximumWidth(218)
+        for widget in (self.health,self.loc,self.target,glyph("branch",15),self.branch):
+            w.layout().addWidget(widget)
+        w.layout().setStretch(1,1)
+        return w
+
+    def message(self, title, content):
+        d = QDialog(self)
+        d.setStyleSheet(STYLE)
+        d.setWindowTitle(title)
+        d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        d.resize(600,350)
+        layout = QVBoxLayout(d)
+        layout.setContentsMargins(20,18,20,18)
+        layout.addWidget(label(title,18,INK,600))
+        text = QPlainTextEdit()
+        text.setReadOnly(True)
+        text.setPlainText(content)
+        layout.addWidget(text)
+        layout.addWidget(button("关闭",d.close,kind="primary"),0,Qt.AlignmentFlag.AlignRight)
+        d.show()
+
+    def open_folder(self):
+        root = QFileDialog.getExistingDirectory(self, "选择 BAPP 项目根目录",
+                    str(self.project.root if self.project else ROOT))
+        if root:
+            self.open_project(root)
+
+    def refresh(self):
+        return self.open_project(self.project.root if self.project else ROOT)
+
+    def open_project(self, root):
+        try:
+            loaded = project.load(root)
+        except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
+            note = "当前仍显示上次读取的快照。" if self.project else "请重新选择项目根目录。"
+            self.message("未能载入项目", f"{note}\n\n{root}\n\n{exc}")
+            self.health.setText("读取失败 · 未更新")
+            self.health.setStyleSheet(f"color:{BAD};font-size:12px;")
+            return False
+        same = self.project and loaded.root == self.project.root
+        previous = self.current.id if same and self.current else None
+        self.timer.stop()
+        self.thumbs.clear()
+        texture.cache_clear()
+        self.project = loaded
+        self.watch_project()
+        self.current = None
+        self.collapsed.clear()
+        if not same:
+            self.search.blockSignals(True)
+            self.search.clear()
+            self.search.blockSignals(False)
+            for group in (self.filter, self.angle, self.view, self.section):
+                group.button(0).setChecked(True)
+        self.folder.setText(loaded.root.name + "   ▾")
+        self.folder.setToolTip(f"{loaded.root}\n切换项目  Ctrl+O")
+        self.release.setText(loaded.version)
+        self.target.setText(loaded.target + "     ")
+        self.branch.setText(loaded.git)
+        self.branch.setToolTip(loaded.git)
+        self.loc.setText("   " + str(loaded.root))
+        self.loc.setToolTip(str(loaded.root))
+        self.set_health()
+        self.filter_list(prefer=previous)
+        return True
+
+    def watch_project(self):
+        old = self.watcher.files() + self.watcher.directories()
+        if old:
+            self.watcher.removePaths(old)
+        root = self.project.root
+        base = self.project.resources
+        files = {root/"gradle.properties", root/"build.gradle", base/"META-INF/neoforge.mods.toml",
+                 base/f"data/{project.NS}/tags/item/plushies.json"}
+        files.update(base/f"bapp/{k}.json" for k in ("plushies","materials","colors","buffs"))
+        files.update(base/f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS)
+        files.update(base/path for d in self.project.dolls.values() for path in d.files)
+        files.update({path.parent for path in files if path.parent.is_relative_to(base)})
+        paths = [str(p) for p in files if p.exists() and p.resolve().is_relative_to(root)]
+        if paths:
+            self.watcher.addPaths(paths)
+
+    def changed(self, _):
+        self.health.setText("●  文件已变化 · 按 F5 重新加载")
+        self.health.setStyleSheet(f"color:{BAD};font-size:12px;")
+
+    def set_health(self):
+        count = len(self.project.issues) + sum(len(x.issues) for x in self.project.dolls.values())
+        self.health.setStyleSheet(f"color:{BAD if count else TEAL};font-size:12px;")
+        self.health.setText(f"●  {count} 项待检查" if count else "●  资源索引正常")
+
+    def validate(self):
+        if not self.refresh():
+            return
+        dolls = self.project.dolls
+        files = {p for d in dolls.values() for p in d.textures.values()}
+        issues = list(self.project.issues)
+        for d in dolls.values():
+            for file in set(d.textures.values()):
+                if file.exists():
+                    try:
+                        texture(file)
+                    except ValueError as exc:
+                        d.issues.append(str(exc))
+            issues.extend(f"{d.id} · {i}" for i in d.issues)
+        self.set_health()
+        self.details()
+        self.message("资源检查 · " + (f"{len(issues)} 项异常" if issues else "未发现异常"),
+            f"{len(dolls)} 款角色   /   {sum(bool(d.parent) for d in dolls.values())} 个变体"
+            f"   /   {len(files)} 张贴图\n\n"
+            + ("\n".join(issues) if issues else "已核对目录、四语名称、标签、模型与纹理引用，并解码 PNG。")
+            + "\n\n仅基础资源检查，不包含游戏注册表、语音包、构建或客户端视觉验收。")
+
+    def toggle(self, key):
+        self.collapsed.symmetric_difference_update({key})
+        self.filter_list(prefer=key)
+
+    def jump(self, key):
+        self.search.blockSignals(True)
+        self.search.clear()
+        self.search.blockSignals(False)
+        self.filter.button(0).setChecked(True)
+        self.collapsed.discard(self.project.dolls[key].parent)
+        self.filter_list(prefer=key)
+
+    def filter_list(self, *_, prefer=None):
+        if not self.project:
+            return
+        if prefer is None and self.current:
+            prefer = self.current.id
+        query = self.search.text().strip()
+        kind = self.filter.checkedId()
+        self.list.blockSignals(True)
+        self.list.clear()
+        self.queue.clear()
+        chosen = 0
+        total = 0
+        for doll in self.project.ordered():
+            if not doll.matches(query) or (kind == 1 and doll.parent) or (kind == 2 and not doll.parent):
+                continue
+            total += 1
+            tree = not query and kind == 0
+            if tree and doll.parent in self.collapsed:
+                continue
+            if doll.id == prefer:
+                chosen = self.list.count()
+            item = QListWidgetItem(self.list)
+            item.setData(Qt.ItemDataRole.UserRole, doll.id)
+            item.setSizeHint(QSize(180,56))
+            row = box(gap=9, margins=(10,3,6,3))
+            if tree and doll.parent:
+                row.layout().addWidget(glyph("child",14,"#95a7b7"))
+            thumb = label()
+            thumb.setAlignment(CENTER)
+            thumb.setFixedSize(41,42)
+            self.queue.append((thumb,doll))
+            row.layout().addWidget(thumb)
+            titles = box(True,1)
+            titles.layout().addStretch()
+            titles.layout().addWidget(stretch_text(label(doll.title,14,INK,600)))
+            titles.layout().addWidget(stretch_text(label(doll.id,12,MUTED,mono=True)))
+            titles.layout().addStretch()
+            row.layout().addWidget(titles,1)
+            if doll.issues:
+                row.layout().addWidget(glyph("alert",16,BAD))
+            if doll.children and tree:
+                arrow = "right" if doll.id in self.collapsed else "down"
+                b = button("", lambda _, key=doll.id:self.toggle(key), arrow, "small", "展开 / 折叠变体")
+                b.setFixedSize(28,28)
+                row.layout().addWidget(b)
+            row.setToolTip(f"{doll.title} · {doll.id}")
+            self.list.setItemWidget(item,row)
+        self.count.setText(str(total))
+        self.list.blockSignals(False)
+        self.no_results.setVisible(not total)
+        self.list.setVisible(bool(total))
+        if total:
+            self.list.setCurrentRow(chosen)
+            self.list.scrollToItem(self.list.currentItem())
+            self.timer.start(5)
+        else:
+            self.select(None)
+
+    def next_thumb(self):
+        if not self.queue:
+            self.timer.stop()
+            return
+        thumb, doll = self.queue.pop(0)
+        if doll.id not in self.thumbs:
+            image, _ = projection_or_error(doll, 104, (0,6))
+            self.thumbs[doll.id] = QPixmap.fromImage(image).scaled(
+                40,40,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation
+            ) if image else icon("cube").pixmap(25,25)
+        thumb.setPixmap(self.thumbs[doll.id])
+
+    def select(self, item, *_):
+        self.current = d = self.project.dolls[item.data(Qt.ItemDataRole.UserRole)] if item else None
+        self.title.setText(d.title if d else "选择角色")
+        self.title.setToolTip(d.title if d else "")
+        self.kind.setVisible(bool(d))
+        self.kind.setText("变体" if d and d.parent else "基础款")
+        self.slots.blockSignals(True)
+        self.slots.clear()
+        clear(self.stats.layout())
+        if d:
+            for slot, path in d.textures.items():
+                self.slots.addItem(f"#{slot}   {path.name}", slot)
+            values = [("cube","模型元素",d.elements),("face","模型面",d.faces),
+                      ("image","纹理槽",len(d.textures.keys()-{"particle"})),
+                      ("layers","材质层",len(d.layers))]
+            for i,(symbol,title,value) in enumerate(values):
+                if i:
+                    self.stats.layout().addWidget(divider(True))
+                block = box(True,2,(14,0,4,0))
+                top = box(gap=6)
+                top.layout().addWidget(glyph(symbol,15))
+                top.layout().addWidget(label(title,12,MUTED))
+                top.layout().addStretch()
+                block.layout().addWidget(top)
+                block.layout().addWidget(label(f"{value:,}",21,INK,650))
+                self.stats.layout().addWidget(block,1)
+        self.slots.blockSignals(False)
+        self.render()
+        self.details()
+
+    def render(self, *_):
+        d = self.current
+        model = self.view.checkedId() == 0
+        self.angles.setVisible(model)
+        self.slots.setVisible(not model)
+        if not d:
+            self.canvas.present(None,model)
+        elif model:
+            image, note = projection_or_error(d, 780, ANGLES[self.angle.checkedId()])
+            self.canvas.present(image,True,note)
+            self.canvas.setToolTip("静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位")
+        else:
+            try:
+                path = d.textures[self.slots.currentData()]
+                image = texture(path)
+                self.canvas.present(image,False)
+                self.canvas.setToolTip(f"{path.name} · {image.width()} × {image.height()} px")
+            except (ValueError, KeyError) as exc:
+                self.canvas.present(None,False,f"贴图不可用：{exc}")
+
+    def details(self, *_):
+        pane = box(True,9,(1,17,6,16))
+        self.scroll.setWidget(pane)
+        col = pane.layout()
+        d = self.current
+        if not d:
+            return
+
+        def heading(title,symbol):
+            row = box(gap=7)
+            row.layout().addWidget(glyph(symbol,17,TEAL))
+            row.layout().addWidget(label(title,14,INK,650))
+            row.layout().addStretch()
+            col.addWidget(row)
+
+        def field(key, value, copy=False, mono=False):
+            row = box(gap=4)
+            tag = label(key,13,MUTED)
+            tag.setFixedWidth(70)
+            row.layout().addWidget(tag)
+            txt = label(value or "—",13,INK,500,mono)
+            txt.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+            txt.setWordWrap(True)
+            txt.setMinimumHeight(24)
+            txt.setToolTip(value)
+            row.layout().addWidget(stretch_text(txt),1)
+            if copy:
+                row.layout().addWidget(copy_btn(value))
+            col.addWidget(row)
+
+        def separate():
+            col.addSpacing(3)
+            col.addWidget(divider())
+            col.addSpacing(4)
+
+        if d.issues:
+            for note in d.issues:
+                warn = label(note,12,BAD)
+                warn.setWordWrap(True)
+                col.addWidget(warn)
+        if self.section.checkedId() == 1:
+            heading("角色资源","folder")
+            col.addWidget(label("相对于 src/main/resources · 点击复制完整路径",11,MUTED))
+            paths = d.files + [f"bapp/{x}.json" for x in ("plushies","colors","buffs","materials")]
+            paths += [f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS]
+            paths += [f"data/{project.NS}/tags/item/plushies.json"]
+            for name in paths:
+                path = self.project.resources / name
+                row = box(True,2,(9,7,9,8),name="tile")
+                top = box()
+                top.layout().addWidget(stretch_text(label(path.name,13,INK,600)),1)
+                top.layout().addWidget(copy_btn(str(path)))
+                row.layout().addWidget(top)
+                row.layout().addWidget(stretch_text(label(name.rsplit("/",1)[0].removeprefix(
+                    project.ASSETS+"/"),11,MUTED)))
+                row.setToolTip(str(path))
+                col.addWidget(row)
+            col.addStretch()
+            return
+        heading("基础信息","sliders")
+        field("角色 ID",d.id,True,True)
+        field("模型来源",d.source,mono=True)
+        color = box(gap=7)
+        color.layout().addWidget(label("主题色",13,MUTED))
+        color.layout().addSpacing(28)
+        swatch = QFrame()
+        swatch.setFixedSize(18,18)
+        swatch.setStyleSheet(f"background:#{d.color or 'cccccc'};border-radius:5px")
+        color.layout().addWidget(swatch)
+        color.layout().addWidget(label("#"+d.color.upper() if d.color else "—",13,INK,500,True))
+        color.layout().addStretch()
+        color.layout().addWidget(copy_btn("#"+d.color))
+        col.addWidget(color)
+        effect = d.effect.removeprefix("minecraft:")
+        field("推荐强化", EFFECTS.get(effect, effect)+"  I" if effect else "—")
+        separate()
+        heading("多语言名称","lang")
+        for key, text in zip(project.LANGS, ["简体中文","English","日本語","한국어"]):
+            field(text,d.names[key])
+        separate()
+        heading("纹理与材质","layers")
+        for slot, path in d.textures.items():
+            if slot == "particle":
+                continue
+            row = box(gap=7)
+            btn = button(f"#{slot}   {path.name}",lambda _,key=slot:self.show_texture(key),
+                         "image","link",str(path))
+            row.layout().addWidget(stretch_text(btn),1)
+            col.addWidget(row)
+        field("渲染层","  +  ".join(d.layers),mono=True)
+        related = [d.parent] if d.parent else d.children
+        if related:
+            separate()
+            heading("继承自基础款" if d.parent else "关联变体","link")
+            for key in related:
+                target = self.project.dolls[key]
+                col.addWidget(button(target.title,lambda _,key=key:self.jump(key),"child","link"))
+        col.addStretch()
+
+    def show_texture(self, slot):
+        self.slots.setCurrentIndex(self.slots.findData(slot))
+        self.view.button(1).click()
+
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT)
+    window.show()
+    sys.exit(app.exec())

@@ -1,6 +1,6 @@
 # BAPP Studio · Phase 0 设计与审计报告
 
-状态：待维护者评审；未实施功能。审计对象为 feature/bapp-studio 独立工作树，基线 9ab330c。本文版本号和数量仅作审计证据。开发入口见 [AGENTS](../../tools/bapp-studio/AGENTS.md)，实时进度见 [状态](DEVELOPMENT_STATUS.md)。
+本文是 Phase 0 设计基线；Phase 1A 只读实现与差异见 [实施决策](DECISIONS.md)。审计对象为 feature/bapp-studio 独立工作树，基线 9ab330c。本文版本号和数量仅作审计证据。开发入口见 [AGENTS](../../tools/bapp-studio/AGENTS.md)，实时进度见 [状态](DEVELOPMENT_STATUS.md)。
 
 **结论：** 普通角色的运行时注册已是数据驱动。第一版应交付从模型到可审查文件计划的完整流程，无需改 Java 注册。不能承诺现有所有测试天然适配第 35 款；需先处理 [JEI 测试的固定数量](IMPLEMENTATION_PLAN.md)。角色独立配方、指定学院、更高强化等级和新增材质通道均不是当前 JSON 可表达的能力。
 

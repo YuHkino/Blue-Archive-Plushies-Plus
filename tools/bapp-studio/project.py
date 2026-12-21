@@ -1,0 +1,263 @@
+"""Read-only adapter for the observed BAPP / NeoForge resource layout."""
+from dataclasses import dataclass, field
+from pathlib import Path
+import json
+import re
+import tomllib
+
+NS = "blue_archive_plushies_plus"
+ASSETS = f"assets/{NS}"
+LANGS = ("zh_cn", "en_us", "ja_jp", "ko_kr")
+ID = re.compile(r"[a-z0-9_-]+")
+
+
+class ProjectError(ValueError):
+    pass
+
+
+def inside(root, relative):
+    path = (root / relative).resolve()
+    if not path.is_relative_to(root):
+        raise ProjectError(f"路径超出项目范围：{relative}")
+    return path
+
+
+def unique(pairs):
+    obj = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ProjectError(f"重复键 {key}")
+        obj[key] = value
+    return obj
+
+
+def read(root, name):
+    try:
+        file = inside(root, name)
+        if file.stat().st_size > 8_000_000:
+            raise ProjectError("文件超过 8 MB 浏览限制")
+        return file.read_text("utf-8-sig")
+    except (OSError, ValueError) as exc:
+        raise ProjectError(f"{name}：{exc}") from exc
+
+
+def obj(root, name):
+    try:
+        value = json.loads(read(root, name), object_pairs_hook=unique)
+        if not isinstance(value, dict):
+            raise ValueError("需要 JSON 对象")
+        return value
+    except (ValueError, RecursionError) as exc:
+        raise ProjectError(f"{name}：{exc}") from exc
+
+
+def branch(root):
+    """Read HEAD in a normal checkout or a linked worktree; never execute project code."""
+    try:
+        git = root / ".git"
+        if git.is_file():
+            with git.open(encoding="utf-8") as stream:
+                line = stream.readline(2048).strip()
+            if not line.startswith("gitdir: "):
+                return "未知分支"
+            raw = line[8:].replace(chr(92), "/")
+            if raw.startswith("//") or "/.git/worktrees/" not in raw:
+                return "未知分支"
+            git = (root / raw).resolve()
+            if git.parent.name != "worktrees" or git.parent.parent.name != ".git":
+                return "未知分支"
+        with (git / "HEAD").open(encoding="utf-8") as stream:
+            head = stream.readline(256).strip()
+        if head.startswith("ref: refs/heads/"):
+            return head[16:]
+        if re.fullmatch(r"[a-f0-9]{40,64}", head):
+            return f"detached · {head[:8]}"
+    except (OSError, UnicodeError):
+        pass
+    return "未识别 Git 分支"
+
+
+@dataclass
+class Doll:
+    id: str
+    source: str
+    names: dict
+    color: str
+    effect: str
+    parent: str = ""
+    children: list = field(default_factory=list)
+    layers: dict = field(default_factory=dict)
+    textures: dict = field(default_factory=dict)
+    files: list = field(default_factory=list)
+    issues: list = field(default_factory=list)
+
+    @property
+    def title(self):
+        return self.names.get("zh_cn") or self.id
+
+    @property
+    def elements(self):
+        return sum(len(v) for v in self.layers.values())
+
+    @property
+    def faces(self):
+        return sum(len(e["faces"]) for group in self.layers.values() for e in group)
+
+    def matches(self, query):
+        return query.casefold().strip() in " ".join(
+            [self.id, self.source, *self.names.values()]).casefold()
+
+
+@dataclass
+class Project:
+    root: Path
+    version: str
+    target: str
+    git: str
+    dolls: dict = field(default_factory=dict)
+    issues: list = field(default_factory=list)
+
+    @property
+    def resources(self):
+        return self.root / "src/main/resources"
+
+    def ordered(self):
+        for doll in self.dolls.values():
+            if not doll.parent:
+                yield doll
+                for child in doll.children:
+                    yield self.dolls[child]
+
+
+def identify(root):
+    root = Path(root).resolve()
+    meta = tomllib.loads(read(root, "src/main/resources/META-INF/neoforge.mods.toml"))
+    if not any(isinstance(m, dict) and m.get("modId") == NS for m in meta.get("mods", [])):
+        raise ProjectError("未找到 BAPP 的 NeoForge 模组声明")
+    prop = read(root, "gradle.properties")
+    version = re.search(r"(?m)^\s*mod_version\s*=\s*([^\s#]+)", prop)
+    build = read(root, "build.gradle")
+    mc = re.search(r"""archivesName\s*=\s*['"][^'"]*-neoforge-([\d.]+)['"]""", build)
+    neo = re.search(r"""neoForge\s*\{\s*version\s*=\s*['"]([\d.]+)['"]""", build)
+    deps = meta.get("dependencies", {}).get(NS, [])
+    ranges = {x["modId"]: x.get("versionRange") for x in deps}
+    if not (mc and mc[1] == "1.21.1" and ranges.get("minecraft") == "[1.21.1,1.21.2)"
+            and neo and neo[1] == "21.1.268" and ranges.get("neoforge") == "[21.1.0,21.2)"):
+        raise ProjectError("未知或未核验的 Minecraft / NeoForge 目标，不能按当前布局浏览")
+    return Project(root, version[1] if version else "未知版本",
+                   f"Minecraft {mc[1]}   /   NeoForge {neo[1]}", branch(root))
+
+
+def load_model(project, doll, rules):
+    folder = project.resources
+    key = doll.id
+
+    def asset(path):
+        doll.files.append(f"{ASSETS}/{path}.json")
+        return obj(folder, doll.files[-1])
+
+    state = asset(f"blockstates/{key}")
+    if state["variants"][""]["model"] != f"{NS}:block/{key}":
+        doll.issues.append("方块状态引用与 ID 不符")
+    item = asset(f"models/item/{key}")
+    if (item.get("parent") != "minecraft:builtin/entity" or item.get("gui_light") != "front"
+            or "head" not in item.get("display", {})):
+        doll.issues.append("检查物品 parent、gui_light 或 display.head")
+    body = asset(f"models/block/{key}")
+    for slot, loc in body["textures"].items():
+        if not isinstance(loc, str) or not re.fullmatch(NS + r":[a-z0-9_/-]+", loc):
+            raise ProjectError(f"非法纹理引用 #{slot}：{loc}")
+        path = f"{ASSETS}/textures/{loc.split(':')[1]}.png"
+        file = inside(project.root, f"src/main/resources/{path}")
+        if not file.is_file():
+            doll.issues.append(f"缺失贴图：{path}")
+        doll.textures[slot] = file
+        if path not in doll.files:
+            doll.files.append(path)
+    if not isinstance(rules, dict) or set(rules) - {"translucent"}:
+        raise ProjectError("不支持的材质类型")
+    slots = rules.get("translucent", [])
+    if rules and (not isinstance(slots, list) or not slots or len(set(slots)) != len(slots)):
+        raise ProjectError("半透明槽为空、重复或格式错误")
+    parts = {"cutout": body}
+    if slots:
+        parts["translucent"] = asset(f"models/block/layers/{key}/translucent")
+    for layer, part in parts.items():
+        if part["textures"] != body["textures"] or part["render_type"] != f"minecraft:{layer}":
+            raise ProjectError(f"{layer} 层纹理或渲染类型不一致")
+        elements = part["elements"]
+        if not isinstance(elements, list) or not 0 < len(elements) <= 4096:
+            raise ProjectError("模型为空或超过浏览限制")
+        used = set()
+        for e in elements:
+            for point in (e["from"], e["to"]):
+                if len(point) != 3 or not all(-16 <= n <= 32 for n in point):
+                    raise ProjectError("元素坐标超出范围")
+            for face in e["faces"].values():
+                ref = face["texture"]
+                if not ref.startswith("#") or ref[1:] not in doll.textures:
+                    raise ProjectError(f"纹理槽不存在：{ref}")
+                used.add(ref)
+        if (layer == "cutout" and used.intersection(slots)) or (
+                layer == "translucent" and used != set(slots)):
+            raise ProjectError(f"{layer} 与 materials.json 指定的槽不符")
+        doll.layers[layer] = elements
+
+
+def load(root):
+    project = identify(root)
+    base = inside(project.root, "src/main/resources")
+    catalogue, colors, buffs, materials = (
+        obj(base, f"bapp/{key}.json") for key in ("plushies", "colors", "buffs", "materials"))
+    if not catalogue or any(not ID.fullmatch(k) for k in catalogue):
+        raise ProjectError("plushies.json 为空或含非法角色 ID")
+    if any(not isinstance(s, str) or not s.strip() for s in catalogue.values()):
+        raise ProjectError("plushies.json 模型来源必须为非空字符串")
+    langs = {lang: obj(base, f"{ASSETS}/lang/{lang}.json") for lang in LANGS}
+    tag = obj(base, f"data/{NS}/tags/item/plushies.json")["values"]
+    if not isinstance(tag, list) or len(tag) != len(catalogue) or set(tag) != {
+            f"{NS}:{key}" for key in catalogue}:
+        project.issues.append("tags/item/plushies.json 与目录成员不一致")
+    parents = {}
+    for key, row in buffs.items():
+        if key not in catalogue or not isinstance(row, dict):
+            raise ProjectError(f"buffs.json 基础款无效：{key}")
+        children = row.get("variants", [])
+        if not isinstance(children, list):
+            raise ProjectError(f"{key} 的 variants 应为数组")
+        for child in children:
+            if child not in catalogue or child in parents or child in buffs:
+                raise ProjectError(f"buffs.json 变体重复、嵌套或不存在：{child}")
+            parents[child] = key
+    if set(materials) - set(catalogue):
+        project.issues.append("materials.json 引用了目录外的款式")
+    for key, source in catalogue.items():
+        parent = parents.get(key, "")
+        row = buffs.get(parent or key, {})
+        color = colors.get(key)
+        names = {}
+        doll = Doll(key, source, names, color, row.get("effect", ""), parent)
+        project.dolls[key] = doll
+        if not isinstance(color, str) or not re.fullmatch("[0-9a-fA-F]{6}", color):
+            doll.issues.append("colors.json 缺失或颜色无效")
+            doll.color = ""
+        if (not isinstance(doll.effect, str) or not re.fullmatch("minecraft:[a-z_]+", doll.effect)
+                or row.get("amplifier") != 0):
+            doll.issues.append("buffs.json 推荐效果或等级异常")
+            doll.effect = ""
+        for lang, table in langs.items():
+            for prefix in (f"{NS}.doll.", f"block.{NS}."):
+                value = table.get(prefix + key)
+                if not isinstance(value, str) or not value.strip():
+                    doll.issues.append(f"{lang}.json 缺少 {prefix}{key}")
+            value = table.get(f"{NS}.doll.{key}")
+            names[lang] = value if isinstance(value, str) else ""
+        try:
+            load_model(project, doll, materials.get(key, {}))
+        except (OSError, KeyError, TypeError, ValueError, AttributeError) as exc:
+            doll.issues.append(f"模型资源异常：{exc}")
+            doll.layers.clear()
+    for key, doll in project.dolls.items():
+        if doll.parent:
+            project.dolls[doll.parent].children.append(key)
+    return project
