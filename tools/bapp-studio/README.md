@@ -1,5 +1,7 @@
 # BAPP Studio · 0.1.0-beta.1
 
+**简体中文** | [English](README.en.md)
+
 维护者本地测试版，简体中文 / English。开发现场请先读 [入口](AGENTS.md) 与 [状态](../../docs/bapp-studio/DEVELOPMENT_STATUS.md)。
 
 ## 快速上手
@@ -21,8 +23,6 @@
 ## 界面语言 / Language
 
 首次启动默认简体中文。在右上角语言菜单选择 English 或简体中文，立即切换。偏好保存在 Studio 所在工作树的 `.local/bapp-studio/preferences.ini`，不写入所选项目的资源。角色名优先使用对应语言，仍支持中英日韩四语搜索。
-
-Run the local EXE with its _internal folder or [BAPP-Studio.bat](BAPP-Studio.bat) after setup. Choose **English** at the top right. Ctrl+O opens a project, Ctrl+F searches all four languages, F5 reloads. External projects are read-only. On the Studio feature tree, use Edit or New, check the diff, then confirm. For New, choose Minecraft JSON with adjacent PNGs or the original ZIP plus model path. Keep source files. Tools provides batch edits, restore, local voice packs (authorized audio only), recipes, Git, build/test logs and theme switching.
 
 ## 启动
 
