@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:amethyst_shard"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.buff"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.buff.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/sewn"
+}

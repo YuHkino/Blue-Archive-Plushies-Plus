@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:jukebox"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.music"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.music.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/hug"
+}

@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:plush_handbook"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.met"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.met.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false,
+    "background": "minecraft:textures/gui/advancements/backgrounds/adventure.png"
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  }
+}

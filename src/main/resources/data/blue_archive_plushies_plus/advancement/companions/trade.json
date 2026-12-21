@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:yuuka"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.trade"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.trade.desc"
+    },
+    "frame": "goal",
+    "hidden": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/wear"
+}

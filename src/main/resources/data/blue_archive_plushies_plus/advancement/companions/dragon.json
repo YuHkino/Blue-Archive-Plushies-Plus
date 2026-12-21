@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:dragon_egg"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.dragon"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.dragon.desc"
+    },
+    "frame": "challenge",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/end"
+}

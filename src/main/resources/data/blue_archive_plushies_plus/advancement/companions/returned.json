@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:chest"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.returned"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.returned.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/met"
+}

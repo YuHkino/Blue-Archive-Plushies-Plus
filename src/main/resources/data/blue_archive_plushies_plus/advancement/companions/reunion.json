@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:gift_box"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.reunion"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.reunion.desc"
+    },
+    "frame": "goal",
+    "hidden": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/met"
+}

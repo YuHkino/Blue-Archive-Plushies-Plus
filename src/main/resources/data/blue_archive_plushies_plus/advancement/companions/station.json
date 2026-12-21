@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:sewing_station"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.station"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.station.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/met"
+}

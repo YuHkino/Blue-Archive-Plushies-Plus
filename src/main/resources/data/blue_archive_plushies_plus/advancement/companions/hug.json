@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:hina"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.hug"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.hug.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/met"
+}

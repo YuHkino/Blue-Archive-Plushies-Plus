@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:pose_pin"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.pin"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.pin.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/music"
+}

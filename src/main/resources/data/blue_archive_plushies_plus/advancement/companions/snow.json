@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:koyuki-ice"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.snow"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.snow.desc"
+    },
+    "frame": "goal",
+    "hidden": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/variant"
+}

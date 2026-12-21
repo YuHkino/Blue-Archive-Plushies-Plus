@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "blue_archive_plushies_plus:plush_handbook"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.set15"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.set15.desc"
+    },
+    "frame": "task",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/set5"
+}

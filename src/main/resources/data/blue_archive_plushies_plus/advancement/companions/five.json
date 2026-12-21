@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:golden_apple"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.five"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.five.desc"
+    },
+    "frame": "challenge",
+    "hidden": false,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/rescue"
+}

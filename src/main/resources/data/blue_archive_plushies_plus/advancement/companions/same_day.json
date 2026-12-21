@@ -1,0 +1,22 @@
+{
+  "display": {
+    "icon": {
+      "id": "minecraft:clock"
+    },
+    "title": {
+      "translate": "blue_archive_plushies_plus.memory.same_day"
+    },
+    "description": {
+      "translate": "blue_archive_plushies_plus.memory.same_day.desc"
+    },
+    "frame": "goal",
+    "hidden": true,
+    "announce_to_chat": false
+  },
+  "criteria": {
+    "event": {
+      "trigger": "minecraft:impossible"
+    }
+  },
+  "parent": "blue_archive_plushies_plus:companions/rescue"
+}
