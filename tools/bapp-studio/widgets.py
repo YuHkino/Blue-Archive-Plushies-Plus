@@ -68,7 +68,8 @@ def label(text="", size=13, color=INK, weight=400, mono=False):
     widget = QLabel(str(text))
     widget.setTextFormat(Qt.TextFormat.PlainText)
     font = "font-family:Consolas,monospace;" if mono else ""
-    widget.setStyleSheet(f"color:{color};font-size:{size}px;font-weight:{weight};{font}")
+    widget.setProperty("tone",color)
+    widget.setStyleSheet(f"font-size:{size}px;font-weight:{weight};{font}")
     return widget
 
 
@@ -165,8 +166,9 @@ class Canvas(QWidget):
     def paintEvent(self, _):
         w, h = self.width(), self.height()
         with QPainter(self) as p:
-            p.fillRect(self.rect(), QColor("#f1f6fa"))
-            p.setPen(QColor("#cddce5"))
+            night = self.window().property("night")
+            p.fillRect(self.rect(), QColor("#172333" if night else "#f1f6fa"))
+            p.setPen(QColor("#425264" if night else "#cddce5"))
             for x in range(w//2 % 22, w, 22):
                 for y in range(h//2 % 22, h, 22):
                     p.drawPoint(x, y)
@@ -200,6 +202,9 @@ class Canvas(QWidget):
 
 
 STYLE = """
+QLabel[tone="#627589"] {color:#627589;}
+QLabel[tone="#007f7a"] {color:#007f7a;}
+QLabel[tone="#bc5a30"],QLabel[tone="#c45a33"] {color:#bc5a30;}
 QWidget {font-family:"Segoe UI","Microsoft YaHei UI","Microsoft YaHei"; font-size:13px; color:#18293c;}
 QMainWindow,QDialog,QScrollArea,QScrollArea > QWidget > QWidget,QListWidget {background:white; border:0;}
 QLabel {background:transparent;}

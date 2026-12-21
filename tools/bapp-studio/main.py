@@ -1,4 +1,4 @@
-"""BAPP Studio • Phase 1A. The browser never writes project resources."""
+"""BAPP Studio. External projects remain read-only."""
 from pathlib import Path
 import sys
 
@@ -11,6 +11,9 @@ from PySide6.QtWidgets import (
 )
 
 import project
+import editor
+import storage
+from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from projection import project as draw, texture
 from widgets import (
@@ -18,8 +21,11 @@ from widgets import (
     STYLE, INK, MUTED, TEAL, CENTER,
 )
 
-VERSION = "0.1.0-alpha.2"
+VERSION = "0.1.0-beta.1"
 ROOT = Path(__file__).resolve().parents[2]
+if getattr(sys, "frozen", False):
+    exe = Path(sys.executable).resolve()
+    ROOT = next((p for p in exe.parents if (p/"tools/bapp-studio/AGENTS.md").is_file()), exe.parent)
 ANGLES = [(22,12), (0,0), (90,0), (180,0)]
 EFFECTS = dict(resistance="抗性提升", speed="速度", strength="力量", invisibility="隐身",
                haste="急迫", fire_resistance="抗火", luck="幸运", night_vision="夜视",
@@ -44,7 +50,7 @@ def tabs(titles, changed, bind):
 
 def chip(text, bg="#e1f5f1", color=TEAL):
     w = label(text, 12, color, 600)
-    w.setStyleSheet(w.styleSheet()+f"background:{bg};border-radius:6px;padding:3px 8px;")
+    w.setStyleSheet(w.styleSheet()+f"color:{color};background:{bg};border-radius:6px;padding:3px 8px;")
     w.setAlignment(CENTER)
     return w
 
@@ -69,9 +75,11 @@ class Window(QMainWindow):
         saved = preferences.value("language") if preferences is not None else None
         self.locale_id = saved if saved in LANGUAGES else "zh_cn"
         self.bindings = []
+        self.baseline = None
+        self.dark = preferences is not None and preferences.value("theme") == "dark"
         self.setWindowTitle(f"BAPP Studio   ·   {VERSION}")
         self.setWindowIcon(icon("logo"))
-        self.setStyleSheet(STYLE)
+        theme(self)
         self.setMinimumSize(992, 660)
         area = self.screen().availableGeometry()
         self.resize(min(1360,area.width()-36), min(858,area.height()-65))
@@ -101,7 +109,19 @@ class Window(QMainWindow):
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self.search.setFocus)
         QShortcut(QKeySequence("Ctrl+O"), self, activated=self.open_folder)
         QShortcut(QKeySequence("F5"), self, activated=self.refresh)
+        if Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio":
+            try:
+                editor.interrupted(self,ROOT)
+            except Exception as exc:
+                self.message(self.bi("需要恢复","Recovery required"),str(exc))
         self.open_project(root)
+
+    def bi(self, zh, en):
+        return en if self.locale_id == "en_us" else zh
+
+    @property
+    def effects(self):
+        return {"minecraft:"+key:self.bi(value,key.replace("_"," ").title()) for key,value in EFFECTS.items()}
 
     def t(self, source, *args):
         return translate(self.locale_id, source, *args)
@@ -151,8 +171,8 @@ class Window(QMainWindow):
         self.release = label("",12,MUTED,500)
         bar.addWidget(self.release)
         bar.addStretch()
-        bar.addWidget(glyph("lock",15))
-        bar.addWidget(self.bind(label("",13,MUTED), "只读模式"))
+        self.more = button("Tools ▾",lambda: actions(self),kind="outline")
+        bar.addWidget(self.more)
         self.language = QComboBox()
         for key, title in LANGUAGES.items():
             self.language.addItem(title, key)
@@ -249,6 +269,13 @@ class Window(QMainWindow):
         self.scroll.setWidgetResizable(True)
         self.scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         panel.layout().addWidget(self.scroll)
+        row = box(gap=8,margins=(0,10,0,14))
+        self.edit_btn = self.bind(button("",lambda:editor.Editor(self,"edit").exec(),kind="outline"),"编辑角色")
+        self.new_btn = self.bind(button("",lambda:editor.Editor(self,"new").exec(),kind="primary"),"＋ 新增角色")
+        for btn in (self.edit_btn,self.new_btn):
+            btn.setEnabled(False)
+            row.layout().addWidget(btn,1)
+        panel.layout().addWidget(row)
         return panel
 
     def status(self):
@@ -267,7 +294,6 @@ class Window(QMainWindow):
 
     def message(self, title, content):
         d = QDialog(self)
-        d.setStyleSheet(STYLE)
         d.setWindowTitle(title)
         d.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         d.resize(600,350)
@@ -292,7 +318,14 @@ class Window(QMainWindow):
 
     def open_project(self, root):
         try:
+            writable = (Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio"
+                        and not any((ROOT/".local/bapp-studio/backups").glob("*/pending")))
+            baseline = storage.snapshot(ROOT) if writable else None
             loaded = project.load(root)
+            if writable and (loaded.issues or any(d.issues or d.effect not in self.effects
+                                                 for d in loaded.dolls.values())
+                             or storage.snapshot(ROOT) != baseline):
+                baseline = None
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
             note = self.t("当前仍显示上次读取的快照。") if self.project else self.t("请重新选择项目根目录。")
             reason = diagnostic(exc)
@@ -309,6 +342,7 @@ class Window(QMainWindow):
         self.thumbs.clear()
         texture.cache_clear()
         self.project = loaded
+        self.baseline = baseline
         self.watch_project()
         self.current = None
         self.collapsed.clear()
@@ -325,6 +359,9 @@ class Window(QMainWindow):
 
     def project_labels(self):
         loaded = self.project
+        self.more.setText(self.bi("工作台 ▾","Tools ▾") if self.baseline is not None
+                          else self.bi("只读 ▾","Read-only ▾"))
+        self.new_btn.setEnabled(self.baseline is not None)
         self.folder.setText(loaded.root.name + "   ▾")
         self.folder.setToolTip(str(loaded.root) + "\n" + self.t("切换项目  Ctrl+O"))
         self.release.setText(self.t(loaded.version) if isinstance(loaded.version, Message) else loaded.version)
@@ -358,7 +395,8 @@ class Window(QMainWindow):
 
     def set_health(self):
         count = len(self.project.issues) + sum(len(x.issues) for x in self.project.dolls.values())
-        self.health.setStyleSheet(f"color:{BAD if count else TEAL};font-size:12px;")
+        color = ("#ffb78f" if count else "#76e3d6") if self.dark else (BAD if count else TEAL)
+        self.health.setStyleSheet(f"color:{color};font-size:12px;")
         self.health_state = msg("●  {} 项待检查", count) if count else msg("●  资源索引正常")
         self.health.setText(self.t(self.health_state))
 
@@ -383,6 +421,16 @@ class Window(QMainWindow):
                        sum(bool(d.parent) for d in dolls.values()), len(files))
         report = "\n".join(issues) or self.t("已核对目录、四语名称、标签、模型与纹理引用，并解码 PNG。")
         scope = self.t("仅基础资源检查，不包含游戏注册表、语音包、构建或客户端视觉验收。")
+        referenced = {p.resolve() for p in files}
+        folder = self.project.resources/project.ASSETS
+        unused = [str(p.relative_to(folder)) for p in (folder/"textures/block/plush").rglob("*.png")
+                  if p.resolve() not in referenced]
+        for path in (folder/"models/block/layers").rglob("*.json"):
+            role = self.project.dolls.get(path.parent.name)
+            if not role or path.stem not in role.layers:
+                unused.append(str(path.relative_to(folder)))
+        if unused:
+            report += "\n\n"+self.bi("警告 · 目录未引用，请人工复核","Warning · unreferenced, review manually")+"\n"+"\n".join(sorted(unused))
         self.message(self.t("资源检查 · {}", result), "\n\n".join([stats, report, scope]))
 
     def toggle(self, key):
@@ -472,6 +520,7 @@ class Window(QMainWindow):
         self.title.setText(d.title(self.locale_id) if d else self.t("选择角色"))
         self.title.setToolTip(d.title(self.locale_id) if d else "")
         self.kind.setVisible(bool(d))
+        self.edit_btn.setEnabled(bool(d) and self.baseline is not None)
         self.kind.setText(self.t("变体款" if d and d.parent else "基础款"))
         self.slots.blockSignals(True)
         self.slots.clear()
@@ -627,6 +676,17 @@ class Window(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    if "--smoke-test" in sys.argv:
+        from audio_tools import Voice
+        window = Window()
+        window.show()
+        app.processEvents()
+        if not window.current or window.baseline is None:
+            sys.exit(2)
+        dialogs = [editor.Editor(window,"edit"),editor.Editor(window,"new"),editor.Batch(window),Voice(window)]
+        window.language.setCurrentIndex(1)
+        theme(window,True)
+        sys.exit(0 if not window.grab().isNull() and len(dialogs)==4 else 3)
     settings = QSettings(str(ROOT / ".local/bapp-studio/preferences.ini"), QSettings.Format.IniFormat)
     window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT, settings)
     window.show()

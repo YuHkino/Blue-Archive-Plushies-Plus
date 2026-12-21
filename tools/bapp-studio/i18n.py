@@ -3,6 +3,8 @@ from dataclasses import dataclass
 
 LANGUAGES = {"zh_cn": "简体中文", "en_us": "English"}
 EN = {
+    "编辑角色": "Edit",
+    "＋ 新增角色": "+ New",
     "打开项目": "Open project",
     "选择项目目录  Ctrl+O": "Choose project folder  Ctrl+O",
     "切换项目  Ctrl+O": "Switch project  Ctrl+O",

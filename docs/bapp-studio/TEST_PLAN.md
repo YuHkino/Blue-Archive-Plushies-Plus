@@ -1,5 +1,14 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 本机 Beta 实测（2026-12-21）
+
+- Studio unittest 18/18，scripts/test_materials.py 3/3。覆盖浏览、隔离编辑、组合复制和表格、名称和显示变换、输入拒绝、导入分层、计划确定性、原字节恢复、外改、注入中途失败、模拟中断与未知嵌套键；合成静音 WAV 经 FFmpeg 与原语音模块生成并核对四池、变体、ZIP 和本地 JAR。未试听真人录音。
+- D 盘 .dev-cache 下三个独立副本，源基线 9ab330c，JDK 21.0.11、Minecraft 1.21.1 / NeoForge 21.1.268。Gradle build runGameTestServer，不安装 JEI；分别对 build/libs 运行 scripts/verify.py。初次 NeoForm recompile 失败，重试成功。
+  - joint：原始 34 款，构建、JAR 校验及 GameTest 39/39 通过。
+  - joint-import：通过 author.prepare 和 Plan.commit 从测试 JSON、PNG 新增独立基础款，带 cutout 和 translucent，35 款，构建、JAR 校验及 GameTest 39/39 通过。
+  - joint-added：复制为星野第三个变体，35 款。构建和 JAR 校验通过；GameTest 38/39，handbookNavigation 在 HandbookTests.java:80 固定要求 related().size()==2。测试未改，不能据独立款结果宣布变体通过。JeiProbe.java:23 同样固定数量，未实测含 JEI 环境。
+- 离屏检查浅色、深色和编辑窗口。清空 Python 路径、PATH 只保留系统目录，运行 Windows 目录包 BAPP-Studio.exe --smoke-test，打开项目、构造新增/编辑/批量/语音窗口及语言主题切换，退出 0。不等同干净机安装、正式签名、真人试听、原双包全量重建或客户端视觉验收。
+
 ## Phase 1A 实测（2026-12-21）
 
 按 [启动及测试说明](../../tools/bapp-studio/README.md) 用 Python 3.13.12 / Qt 6.9.3 执行 10/10 通过，材质回归 3/3。覆盖真实全量读取、四向静态投影非空、PNG 解码、树筛选与跳转、变体在基础款之前、重复键及非法 ID/目标、缺图、失败保留旧快照、外改提示和重读、双语往返切换、筛选与预览状态保持、偏好重启读取、英文缺图及重复键诊断、隔离副本文件哈希不变。Qt offscreen 检查模型、贴图、窄窗和资源文件视图。非空不等于逐像素正确。未执行写入、联合构建或游戏视觉验收。
