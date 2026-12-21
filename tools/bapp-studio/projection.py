@@ -2,6 +2,7 @@
 from functools import lru_cache
 from math import radians, sin, cos, isfinite
 
+from i18n import msg
 from PySide6.QtCore import Qt, QRectF, QPointF
 from PySide6.QtGui import QImage, QImageReader, QPainter, QTransform, QColor
 
@@ -18,10 +19,10 @@ def texture(path):
     reader = QImageReader(str(path), b"png")
     size = reader.size()
     if size.isEmpty() or max(size.width(), size.height()) > 4096:
-        raise ValueError(f"无效或过大的 PNG：{path.name}")
+        raise ValueError(msg("无效或过大的 PNG：{}", path.name))
     image = reader.read()
     if image.isNull():
-        raise ValueError(f"PNG 无法解码：{path.name}")
+        raise ValueError(msg("PNG 无法解码：{}", path.name))
     return image
 
 
@@ -61,7 +62,7 @@ def project(doll, size=640, angle=22, tilt=12):
                 quad = quad[shift:] + quad[:shift]
                 faces.append((sum(v[2] for v in quad), quad, side, face))
     if not faces:
-        raise ValueError("没有可显示的模型面")
+        raise ValueError(msg("没有可显示的模型面"))
     bounds = [pt for _, quad, _, _ in faces for pt in quad]
     x, y, _ = zip(*bounds)
     w, h = max(x) - min(x), max(y) - min(y)
@@ -74,7 +75,7 @@ def project(doll, size=640, angle=22, tilt=12):
             image = texture(doll.textures[face["texture"][1:]])
             u, v, u1, v1 = face["uv"]
             if not all(isfinite(n) and abs(n) <= 128 for n in (u, v, u1, v1)):
-                raise ValueError("无效 UV")
+                raise ValueError(msg("无效 UV"))
             if u1 == u or v1 == v:
                 continue
             a, b, _, d = [QPointF(px*scale+ox, py*scale+oy) for px, py, _ in quad]

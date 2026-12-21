@@ -173,7 +173,7 @@ class Canvas(QWidget):
             if self.image is None:
                 p.setPen(QColor(MUTED))
                 p.drawText(self.rect().adjusted(22,0,-22,0), CENTER | Qt.TextFlag.TextWordWrap,
-                           self.note or "未选择角色")
+                           self.note)
                 return
             iw, ih = self.image.width(), self.image.height()
             ratio = min(w/iw, h/ih) * self.zoom * (.84 if self.is_model else .9)

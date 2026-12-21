@@ -1,6 +1,12 @@
-# BAPP Studio · 0.1.0-alpha.1
+# BAPP Studio · 0.1.0-alpha.2
 
-Phase 1A 本地试用版，简体中文界面。**只读**：显示现有 BAPP 资源，不修改角色、不构建 Mod、不启动 Minecraft。开发现场请先读 [入口](AGENTS.md) 与 [状态](../../docs/bapp-studio/DEVELOPMENT_STATUS.md)。
+Phase 1A 本地试用版，简体中文 / English。**只读**：显示现有 BAPP 资源，不修改角色、不构建 Mod、不启动 Minecraft。开发现场请先读 [入口](AGENTS.md) 与 [状态](../../docs/bapp-studio/DEVELOPMENT_STATUS.md)。
+
+## 界面语言 / Language
+
+首次启动默认简体中文。在右上角语言菜单选择 English 或简体中文，立即切换。偏好保存在 Studio 所在工作树的 `.local/bapp-studio/preferences.ini`，不写入所选项目的资源。角色名优先使用对应语言，仍支持中英日韩四语搜索。
+
+Run [BAPP-Studio.bat](BAPP-Studio.bat) after setup. Select **English** from the top-right language menu beside 只读模式. Studio remembers your choice. Press Ctrl+O to open a local BAPP project, Ctrl+F to search in any of the four supported languages, or F5 to reload. This preview is read-only.
 
 ## 启动
 

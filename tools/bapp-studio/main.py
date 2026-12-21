@@ -2,7 +2,7 @@
 from pathlib import Path
 import sys
 
-from PySide6.QtCore import Qt, QSize, QTimer, QFileSystemWatcher
+from PySide6.QtCore import Qt, QSize, QTimer, QFileSystemWatcher, QSettings
 from PySide6.QtGui import QPixmap, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication, QMainWindow, QLineEdit, QListWidget, QListWidgetItem,
@@ -11,13 +11,14 @@ from PySide6.QtWidgets import (
 )
 
 import project
+from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from projection import project as draw, texture
 from widgets import (
     Canvas, box, label, button, glyph, icon, divider, stretch_text, clear,
     STYLE, INK, MUTED, TEAL, CENTER,
 )
 
-VERSION = "0.1.0-alpha.1"
+VERSION = "0.1.0-alpha.2"
 ROOT = Path(__file__).resolve().parents[2]
 ANGLES = [(22,12), (0,0), (90,0), (180,0)]
 EFFECTS = dict(resistance="抗性提升", speed="速度", strength="力量", invisibility="隐身",
@@ -27,11 +28,11 @@ EFFECTS = dict(resistance="抗性提升", speed="速度", strength="力量", inv
 BAD = "#bc5a30"
 
 
-def tabs(titles, changed):
+def tabs(titles, changed, bind):
     row = box(gap=2, margins=(3,3,3,3), name="tabs")
     group = QButtonGroup(row)
     for i, text in enumerate(titles):
-        btn = button(text, lambda: None, kind="seg")
+        btn = bind(button("", lambda: None, kind="seg"), text)
         btn.setCheckable(True)
         btn.setFixedHeight(29)
         group.addButton(btn, i)
@@ -48,8 +49,8 @@ def chip(text, bg="#e1f5f1", color=TEAL):
     return w
 
 
-def copy_btn(value):
-    b = button("", lambda: QApplication.clipboard().setText(value), "copy", "small", "复制")
+def copy_btn(value, language):
+    b = button("", lambda: QApplication.clipboard().setText(value), "copy", "small", translate(language, "复制"))
     b.setFixedSize(28,28)
     return b
 
@@ -58,12 +59,16 @@ def projection_or_error(doll, size, angle):
     try:
         return draw(doll, size, *angle), ""
     except (KeyError, ValueError, ArithmeticError, TypeError, IndexError, AttributeError, OSError) as exc:
-        return None, f"无法投影：{exc}"
+        return None, msg("无法投影：{}", diagnostic(exc))
 
 
 class Window(QMainWindow):
-    def __init__(self, root=ROOT):
+    def __init__(self, root=ROOT, preferences=None):
         super().__init__()
+        self.preferences = preferences
+        saved = preferences.value("language") if preferences is not None else None
+        self.locale_id = saved if saved in LANGUAGES else "zh_cn"
+        self.bindings = []
         self.setWindowTitle(f"BAPP Studio   ·   {VERSION}")
         self.setWindowIcon(icon("logo"))
         self.setStyleSheet(STYLE)
@@ -98,6 +103,37 @@ class Window(QMainWindow):
         QShortcut(QKeySequence("F5"), self, activated=self.refresh)
         self.open_project(root)
 
+    def t(self, source, *args):
+        return translate(self.locale_id, source, *args)
+
+    def bind(self, widget, source, setter="setText"):
+        update = getattr(widget, setter)
+        self.bindings.append((update, source))
+        update(self.t(source))
+        if setter == "setToolTip" and not widget.text():
+            self.bind(widget, source, "setAccessibleName")
+        return widget
+
+    def switch_language(self, index):
+        self.locale_id = self.language.itemData(index)
+        for update, source in self.bindings:
+            update(self.t(source))
+        self.health.setText(self.t(self.health_state))
+        if self.project:
+            self.project_labels()
+            zoom, pan = self.canvas.zoom, self.canvas.pan
+            slot = self.slots.currentData()
+            self.filter_list()
+            if slot is not None:
+                self.slots.setCurrentIndex(self.slots.findData(slot))
+            self.canvas.zoom, self.canvas.pan = zoom, pan
+            self.canvas.update()
+        else:
+            self.render()
+        if self.preferences is not None:
+            self.preferences.setValue("language", self.locale_id)
+            self.preferences.sync()
+
     def toolbar(self):
         w = box(gap=11, margins=(20,0,20,0), name="bar")
         w.setFixedHeight(66)
@@ -108,17 +144,26 @@ class Window(QMainWindow):
         line = divider(True)
         line.setFixedHeight(25)
         bar.addWidget(line)
-        self.folder = button("打开项目", self.open_folder, "folder", tip="选择项目目录  Ctrl+O")
-        self.folder.setMaximumWidth(260)
+        self.folder = self.bind(button("", self.open_folder, "folder"), "打开项目")
+        self.bind(self.folder, "选择项目目录  Ctrl+O", "setToolTip")
+        self.folder.setMaximumWidth(198)
         bar.addWidget(self.folder)
         self.release = label("",12,MUTED,500)
         bar.addWidget(self.release)
         bar.addStretch()
         bar.addWidget(glyph("lock",15))
-        bar.addWidget(label("只读模式",13,MUTED))
-        bar.addSpacing(9)
-        bar.addWidget(button("重新加载", self.refresh, "sync", "outline", "从磁盘重读  F5"))
-        bar.addWidget(button("检查资源", self.validate, "check", "primary"))
+        bar.addWidget(self.bind(label("",13,MUTED), "只读模式"))
+        self.language = QComboBox()
+        for key, title in LANGUAGES.items():
+            self.language.addItem(title, key)
+        self.language.setCurrentIndex(self.language.findData(self.locale_id))
+        self.language.currentIndexChanged.connect(self.switch_language)
+        self.language.setAccessibleName("界面语言 / Language")
+        self.language.setFixedHeight(34)
+        bar.addWidget(self.language)
+        reload_btn = self.bind(button("", self.refresh, "sync", "outline"), "重新加载")
+        bar.addWidget(self.bind(reload_btn, "从磁盘重读  F5", "setToolTip"))
+        bar.addWidget(self.bind(button("", self.validate, "check", "primary"), "检查资源"))
         return w
 
     def sidebar(self):
@@ -127,19 +172,19 @@ class Window(QMainWindow):
         col = pane.layout()
         header = box(True, 13, (7,19,7,10))
         title = box(gap=9)
-        title.layout().addWidget(label("角色目录",17,INK,650))
+        title.layout().addWidget(self.bind(label("",17,INK,650), "角色目录"))
         self.count = chip("0", "#edf2f6", MUTED)
         title.layout().addWidget(self.count)
         title.layout().addStretch()
         header.layout().addWidget(title)
         self.search = QLineEdit()
-        self.search.setPlaceholderText("搜索名称、ID 或来源")
+        self.bind(self.search, "搜索名称、ID 或来源", "setPlaceholderText")
         self.search.addAction(icon("search"), QLineEdit.ActionPosition.LeadingPosition)
         self.search.setClearButtonEnabled(True)
         self.search.setFixedHeight(36)
         self.search.textChanged.connect(self.filter_list)
         header.layout().addWidget(self.search)
-        self.filters, self.filter = tabs(["全部", "基础款", "变体"], self.filter_list)
+        self.filters, self.filter = tabs(["全部", "基础款", "变体"], self.filter_list, self.bind)
         header.layout().addWidget(self.filters)
         col.addWidget(header)
         self.list = QListWidget()
@@ -148,7 +193,7 @@ class Window(QMainWindow):
         self.list.setSpacing(2)
         self.list.currentItemChanged.connect(self.select)
         col.addWidget(self.list,1)
-        self.no_results = label("没有匹配的角色",14,MUTED)
+        self.no_results = self.bind(label("",14,MUTED), "没有匹配的角色")
         self.no_results.setAlignment(CENTER)
         col.addWidget(self.no_results,1)
         self.no_results.hide()
@@ -157,20 +202,22 @@ class Window(QMainWindow):
     def workspace(self):
         pane = box(True, name="preview")
         header = box(gap=8, margins=(23,18,21,13))
-        self.title = label("选择角色",23,INK,700)
+        self.title = self.bind(label("",23,INK,700), "选择角色")
         self.title.setMinimumWidth(0)
+        self.title.setWordWrap(True)
         header.layout().addWidget(self.title)
-        self.kind = chip("基础款")
+        self.kind = chip("")
+        self.kind.hide()
         header.layout().addWidget(self.kind)
         header.layout().addStretch()
-        self.views, self.view = tabs(["模型投影","原始贴图"], self.render)
+        self.views, self.view = tabs(["模型投影","原始贴图"], self.render, self.bind)
         self.views.setFixedWidth(186)
         header.layout().addWidget(self.views)
         pane.layout().addWidget(header)
         self.canvas = Canvas()
         pane.layout().addWidget(self.canvas,1)
         tools = box(gap=4,margins=(19,9,20,17))
-        self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.render)
+        self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.render, self.bind)
         self.angles.setFixedWidth(224)
         tools.layout().addWidget(self.angles)
         self.slots = QComboBox()
@@ -184,7 +231,7 @@ class Window(QMainWindow):
         for name, tip, fn in [("minus","缩小",lambda: self.canvas.magnify(.8)),
                               ("plus","放大",lambda: self.canvas.magnify(1.25)),
                               ("fit","适应窗口 · 双击复位",self.canvas.reset)]:
-            b = button("",fn,name,"outline",tip)
+            b = self.bind(button("",fn,name,"outline"), tip, "setToolTip")
             b.setFixedSize(34,34)
             tools.layout().addWidget(b)
         pane.layout().addWidget(tools)
@@ -196,7 +243,7 @@ class Window(QMainWindow):
     def inspector(self):
         panel = box(True, margins=(19,18,19,0), name="bar")
         panel.setFixedWidth(315)
-        self.sections, self.section = tabs(["角色属性","资源文件"], self.details)
+        self.sections, self.section = tabs(["角色属性","资源文件"], self.details, self.bind)
         panel.layout().addWidget(self.sections)
         self.scroll = QScrollArea()
         self.scroll.setWidgetResizable(True)
@@ -207,7 +254,8 @@ class Window(QMainWindow):
     def status(self):
         w = box(gap=8, margins=(18,0,18,0), name="bar")
         w.setFixedHeight(37)
-        self.health = label("尚未加载",12,TEAL,500)
+        self.health_state = msg("尚未加载")
+        self.health = label(self.t(self.health_state),12,TEAL,500)
         self.loc = stretch_text(label("",12,MUTED))
         self.target = label("",12,MUTED)
         self.branch = label("",12,MUTED)
@@ -230,11 +278,11 @@ class Window(QMainWindow):
         text.setReadOnly(True)
         text.setPlainText(content)
         layout.addWidget(text)
-        layout.addWidget(button("关闭",d.close,kind="primary"),0,Qt.AlignmentFlag.AlignRight)
+        layout.addWidget(button(self.t("关闭"),d.close,kind="primary"),0,Qt.AlignmentFlag.AlignRight)
         d.show()
 
     def open_folder(self):
-        root = QFileDialog.getExistingDirectory(self, "选择 BAPP 项目根目录",
+        root = QFileDialog.getExistingDirectory(self, self.t("选择 BAPP 项目根目录"),
                     str(self.project.root if self.project else ROOT))
         if root:
             self.open_project(root)
@@ -246,9 +294,13 @@ class Window(QMainWindow):
         try:
             loaded = project.load(root)
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
-            note = "当前仍显示上次读取的快照。" if self.project else "请重新选择项目根目录。"
-            self.message("未能载入项目", f"{note}\n\n{root}\n\n{exc}")
-            self.health.setText("读取失败 · 未更新")
+            note = self.t("当前仍显示上次读取的快照。") if self.project else self.t("请重新选择项目根目录。")
+            reason = diagnostic(exc)
+            if isinstance(reason, Message):
+                reason = self.t(reason)
+            self.message(self.t("未能载入项目"), f"{note}\n\n{root}\n\n{reason}")
+            self.health_state = msg("读取失败 · 未更新")
+            self.health.setText(self.t(self.health_state))
             self.health.setStyleSheet(f"color:{BAD};font-size:12px;")
             return False
         same = self.project and loaded.root == self.project.root
@@ -266,17 +318,22 @@ class Window(QMainWindow):
             self.search.blockSignals(False)
             for group in (self.filter, self.angle, self.view, self.section):
                 group.button(0).setChecked(True)
-        self.folder.setText(loaded.root.name + "   ▾")
-        self.folder.setToolTip(f"{loaded.root}\n切换项目  Ctrl+O")
-        self.release.setText(loaded.version)
-        self.target.setText(loaded.target + "     ")
-        self.branch.setText(loaded.git)
-        self.branch.setToolTip(loaded.git)
-        self.loc.setText("   " + str(loaded.root))
-        self.loc.setToolTip(str(loaded.root))
+        self.project_labels()
         self.set_health()
         self.filter_list(prefer=previous)
         return True
+
+    def project_labels(self):
+        loaded = self.project
+        self.folder.setText(loaded.root.name + "   ▾")
+        self.folder.setToolTip(str(loaded.root) + "\n" + self.t("切换项目  Ctrl+O"))
+        self.release.setText(self.t(loaded.version) if isinstance(loaded.version, Message) else loaded.version)
+        self.target.setText(loaded.target + "     ")
+        branch = self.t(loaded.git) if isinstance(loaded.git, Message) else loaded.git
+        self.branch.setText(branch)
+        self.branch.setToolTip(branch)
+        self.loc.setText("   " + str(loaded.root))
+        self.loc.setToolTip(str(loaded.root))
 
     def watch_project(self):
         old = self.watcher.files() + self.watcher.directories()
@@ -295,35 +352,38 @@ class Window(QMainWindow):
             self.watcher.addPaths(paths)
 
     def changed(self, _):
-        self.health.setText("●  文件已变化 · 按 F5 重新加载")
+        self.health_state = msg("●  文件已变化 · 按 F5 重新加载")
+        self.health.setText(self.t(self.health_state))
         self.health.setStyleSheet(f"color:{BAD};font-size:12px;")
 
     def set_health(self):
         count = len(self.project.issues) + sum(len(x.issues) for x in self.project.dolls.values())
         self.health.setStyleSheet(f"color:{BAD if count else TEAL};font-size:12px;")
-        self.health.setText(f"●  {count} 项待检查" if count else "●  资源索引正常")
+        self.health_state = msg("●  {} 项待检查", count) if count else msg("●  资源索引正常")
+        self.health.setText(self.t(self.health_state))
 
     def validate(self):
         if not self.refresh():
             return
         dolls = self.project.dolls
         files = {p for d in dolls.values() for p in d.textures.values()}
-        issues = list(self.project.issues)
+        issues = [self.t(i) for i in self.project.issues]
         for d in dolls.values():
             for file in set(d.textures.values()):
                 if file.exists():
                     try:
                         texture(file)
                     except ValueError as exc:
-                        d.issues.append(str(exc))
-            issues.extend(f"{d.id} · {i}" for i in d.issues)
+                        d.issues.append(diagnostic(exc))
+            issues.extend(f"{d.id} · {self.t(i)}" for i in d.issues)
         self.set_health()
         self.details()
-        self.message("资源检查 · " + (f"{len(issues)} 项异常" if issues else "未发现异常"),
-            f"{len(dolls)} 款角色   /   {sum(bool(d.parent) for d in dolls.values())} 个变体"
-            f"   /   {len(files)} 张贴图\n\n"
-            + ("\n".join(issues) if issues else "已核对目录、四语名称、标签、模型与纹理引用，并解码 PNG。")
-            + "\n\n仅基础资源检查，不包含游戏注册表、语音包、构建或客户端视觉验收。")
+        result = self.t("{} 项异常", len(issues)) if issues else self.t("未发现异常")
+        stats = self.t("{} 款角色   /   {} 个变体   /   {} 张贴图", len(dolls),
+                       sum(bool(d.parent) for d in dolls.values()), len(files))
+        report = "\n".join(issues) or self.t("已核对目录、四语名称、标签、模型与纹理引用，并解码 PNG。")
+        scope = self.t("仅基础资源检查，不包含游戏注册表、语音包、构建或客户端视觉验收。")
+        self.message(self.t("资源检查 · {}", result), "\n\n".join([stats, report, scope]))
 
     def toggle(self, key):
         self.collapsed.symmetric_difference_update({key})
@@ -371,7 +431,7 @@ class Window(QMainWindow):
             row.layout().addWidget(thumb)
             titles = box(True,1)
             titles.layout().addStretch()
-            titles.layout().addWidget(stretch_text(label(doll.title,14,INK,600)))
+            titles.layout().addWidget(stretch_text(label(doll.title(self.locale_id),14,INK,600)))
             titles.layout().addWidget(stretch_text(label(doll.id,12,MUTED,mono=True)))
             titles.layout().addStretch()
             row.layout().addWidget(titles,1)
@@ -379,10 +439,10 @@ class Window(QMainWindow):
                 row.layout().addWidget(glyph("alert",16,BAD))
             if doll.children and tree:
                 arrow = "right" if doll.id in self.collapsed else "down"
-                b = button("", lambda _, key=doll.id:self.toggle(key), arrow, "small", "展开 / 折叠变体")
+                b = button("", lambda _, key=doll.id:self.toggle(key), arrow, "small", self.t("展开 / 折叠变体"))
                 b.setFixedSize(28,28)
                 row.layout().addWidget(b)
-            row.setToolTip(f"{doll.title} · {doll.id}")
+            row.setToolTip(f"{doll.title(self.locale_id)} · {doll.id}")
             self.list.setItemWidget(item,row)
         self.count.setText(str(total))
         self.list.blockSignals(False)
@@ -409,10 +469,10 @@ class Window(QMainWindow):
 
     def select(self, item, *_):
         self.current = d = self.project.dolls[item.data(Qt.ItemDataRole.UserRole)] if item else None
-        self.title.setText(d.title if d else "选择角色")
-        self.title.setToolTip(d.title if d else "")
+        self.title.setText(d.title(self.locale_id) if d else self.t("选择角色"))
+        self.title.setToolTip(d.title(self.locale_id) if d else "")
         self.kind.setVisible(bool(d))
-        self.kind.setText("变体" if d and d.parent else "基础款")
+        self.kind.setText(self.t("变体款" if d and d.parent else "基础款"))
         self.slots.blockSignals(True)
         self.slots.clear()
         clear(self.stats.layout())
@@ -428,7 +488,7 @@ class Window(QMainWindow):
                 block = box(True,2,(14,0,4,0))
                 top = box(gap=6)
                 top.layout().addWidget(glyph(symbol,15))
-                top.layout().addWidget(label(title,12,MUTED))
+                top.layout().addWidget(label(self.t(title),12,MUTED))
                 top.layout().addStretch()
                 block.layout().addWidget(top)
                 block.layout().addWidget(label(f"{value:,}",21,INK,650))
@@ -443,11 +503,12 @@ class Window(QMainWindow):
         self.angles.setVisible(model)
         self.slots.setVisible(not model)
         if not d:
-            self.canvas.present(None,model)
+            self.canvas.present(None,model,self.t("未选择角色"))
+            self.canvas.setToolTip("")
         elif model:
             image, note = projection_or_error(d, 780, ANGLES[self.angle.checkedId()])
-            self.canvas.present(image,True,note)
-            self.canvas.setToolTip("静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位")
+            self.canvas.present(image,True,self.t(note))
+            self.canvas.setToolTip(self.t("静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位"))
         else:
             try:
                 path = d.textures[self.slots.currentData()]
@@ -455,7 +516,8 @@ class Window(QMainWindow):
                 self.canvas.present(image,False)
                 self.canvas.setToolTip(f"{path.name} · {image.width()} × {image.height()} px")
             except (ValueError, KeyError) as exc:
-                self.canvas.present(None,False,f"贴图不可用：{exc}")
+                self.canvas.present(None,False,self.t("贴图不可用：{}", diagnostic(exc)))
+                self.canvas.setToolTip("")
 
     def details(self, *_):
         pane = box(True,9,(1,17,6,16))
@@ -468,13 +530,13 @@ class Window(QMainWindow):
         def heading(title,symbol):
             row = box(gap=7)
             row.layout().addWidget(glyph(symbol,17,TEAL))
-            row.layout().addWidget(label(title,14,INK,650))
+            row.layout().addWidget(label(self.t(title),14,INK,650))
             row.layout().addStretch()
             col.addWidget(row)
 
         def field(key, value, copy=False, mono=False):
             row = box(gap=4)
-            tag = label(key,13,MUTED)
+            tag = label(self.t(key),13,MUTED)
             tag.setFixedWidth(70)
             row.layout().addWidget(tag)
             txt = label(value or "—",13,INK,500,mono)
@@ -484,7 +546,7 @@ class Window(QMainWindow):
             txt.setToolTip(value)
             row.layout().addWidget(stretch_text(txt),1)
             if copy:
-                row.layout().addWidget(copy_btn(value))
+                row.layout().addWidget(copy_btn(value, self.locale_id))
             col.addWidget(row)
 
         def separate():
@@ -494,12 +556,12 @@ class Window(QMainWindow):
 
         if d.issues:
             for note in d.issues:
-                warn = label(note,12,BAD)
+                warn = label(self.t(note),12,BAD)
                 warn.setWordWrap(True)
                 col.addWidget(warn)
         if self.section.checkedId() == 1:
             heading("角色资源","folder")
-            col.addWidget(label("相对于 src/main/resources · 点击复制完整路径",11,MUTED))
+            col.addWidget(label(self.t("相对于 src/main/resources · 点击复制完整路径"),11,MUTED))
             paths = d.files + [f"bapp/{x}.json" for x in ("plushies","colors","buffs","materials")]
             paths += [f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS]
             paths += [f"data/{project.NS}/tags/item/plushies.json"]
@@ -508,7 +570,7 @@ class Window(QMainWindow):
                 row = box(True,2,(9,7,9,8),name="tile")
                 top = box()
                 top.layout().addWidget(stretch_text(label(path.name,13,INK,600)),1)
-                top.layout().addWidget(copy_btn(str(path)))
+                top.layout().addWidget(copy_btn(str(path), self.locale_id))
                 row.layout().addWidget(top)
                 row.layout().addWidget(stretch_text(label(name.rsplit("/",1)[0].removeprefix(
                     project.ASSETS+"/"),11,MUTED)))
@@ -520,7 +582,7 @@ class Window(QMainWindow):
         field("角色 ID",d.id,True,True)
         field("模型来源",d.source,mono=True)
         color = box(gap=7)
-        color.layout().addWidget(label("主题色",13,MUTED))
+        color.layout().addWidget(label(self.t("主题色"),13,MUTED))
         color.layout().addSpacing(28)
         swatch = QFrame()
         swatch.setFixedSize(18,18)
@@ -528,10 +590,12 @@ class Window(QMainWindow):
         color.layout().addWidget(swatch)
         color.layout().addWidget(label("#"+d.color.upper() if d.color else "—",13,INK,500,True))
         color.layout().addStretch()
-        color.layout().addWidget(copy_btn("#"+d.color))
+        color.layout().addWidget(copy_btn("#"+d.color, self.locale_id))
         col.addWidget(color)
         effect = d.effect.removeprefix("minecraft:")
-        field("推荐强化", EFFECTS.get(effect, effect)+"  I" if effect else "—")
+        effect_name = (effect.replace("_", " ").title() if self.locale_id == "en_us"
+                       else EFFECTS.get(effect, effect))
+        field("推荐强化", effect_name+"  I" if effect else "—")
         separate()
         heading("多语言名称","lang")
         for key, text in zip(project.LANGS, ["简体中文","English","日本語","한국어"]):
@@ -553,7 +617,7 @@ class Window(QMainWindow):
             heading("继承自基础款" if d.parent else "关联变体","link")
             for key in related:
                 target = self.project.dolls[key]
-                col.addWidget(button(target.title,lambda _,key=key:self.jump(key),"child","link"))
+                col.addWidget(button(target.title(self.locale_id),lambda _,key=key:self.jump(key),"child","link"))
         col.addStretch()
 
     def show_texture(self, slot):
@@ -563,6 +627,7 @@ class Window(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
-    window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT)
+    settings = QSettings(str(ROOT / ".local/bapp-studio/preferences.ini"), QSettings.Format.IniFormat)
+    window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT, settings)
     window.show()
     sys.exit(app.exec())
