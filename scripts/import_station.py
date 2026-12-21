@@ -17,4 +17,15 @@ for key, original in model['textures'].items():
 block = {k:model[k] for k in ('textures','elements','display')}
 block['render_type'] = 'minecraft:cutout'
 (assets/'models/block/sewing_station.json').write_text(json.dumps(block,separators=(',',':'))+'\n','utf8')
+# Keep the artist's saved geometry and item display intact. Shift every world-space pivot with its cube.
+for cube in block['elements']:
+    for key in ('from','to'):
+        cube[key][1]-=8
+    if 'rotation' in cube:
+        cube['rotation']['origin'][1]-=8
+(assets/'models/block/sewing_station_lowered.json').write_text(json.dumps(block,separators=(',',':'))+'\n','utf8')
+variants={f'facing={face},lowered={str(low).lower()}':dict(
+    model='blue_archive_plushies_plus:block/sewing_station'+('_lowered' if low else ''),y=i*90)
+    for i,face in enumerate(('south','west','north','east')) for low in (False,True)}
+(assets/'blockstates/sewing_station.json').write_text(json.dumps({'variants':variants},indent=2)+'\n','utf8')
 print(len(block['elements']),block['textures'])

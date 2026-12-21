@@ -1,0 +1,6 @@
+{
+  "parent": "minecraft:item/generated",
+  "textures": {
+    "layer0": "blue_archive_plushies_plus:item/pose_pin"
+  }
+}

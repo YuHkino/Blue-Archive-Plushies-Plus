@@ -1,19 +1,35 @@
 {
   "variants": {
-    "facing=south": {
+    "facing=south,lowered=false": {
       "model": "blue_archive_plushies_plus:block/sewing_station",
       "y": 0
     },
-    "facing=west": {
+    "facing=south,lowered=true": {
+      "model": "blue_archive_plushies_plus:block/sewing_station_lowered",
+      "y": 0
+    },
+    "facing=west,lowered=false": {
       "model": "blue_archive_plushies_plus:block/sewing_station",
       "y": 90
     },
-    "facing=north": {
+    "facing=west,lowered=true": {
+      "model": "blue_archive_plushies_plus:block/sewing_station_lowered",
+      "y": 90
+    },
+    "facing=north,lowered=false": {
       "model": "blue_archive_plushies_plus:block/sewing_station",
       "y": 180
     },
-    "facing=east": {
+    "facing=north,lowered=true": {
+      "model": "blue_archive_plushies_plus:block/sewing_station_lowered",
+      "y": 180
+    },
+    "facing=east,lowered=false": {
       "model": "blue_archive_plushies_plus:block/sewing_station",
+      "y": 270
+    },
+    "facing=east,lowered=true": {
+      "model": "blue_archive_plushies_plus:block/sewing_station_lowered",
       "y": 270
     }
   }
