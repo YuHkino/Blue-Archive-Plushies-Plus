@@ -1,0 +1,28 @@
+# 本体架构与代码导航
+
+[入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
+
+## 当前实现（dev.21）
+
+[build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。
+
+| 边界 | 实现与职责 |
+|---|---|
+| [common](../common/src/main/java/dev/bapp/core) | `Squeeze` 手持形变、`Press` 放置压弹、`Dance` 节拍采样、`Bond` 羁绊计算、`FeedbackPolicy` 语音与粒子策略、`FrameBatch` 帧内批次。保持无 Minecraft / 加载器依赖。 |
+| [平台入口](../neoforge/src/main/java/dev/bapp) | `Bapp` 注册物品、方块、菜单、事件、网络及配置。`PlushItem/Block/Entity` 处理手持、放置与收回；`Music` 把原版事件转成共享时钟。 |
+| 制作、强化 | `Patterns` 管纸样和收集；`SewingStation/Menu` 管交互、工作槽和扣料；`SewingRecipes` 描述展示配方；`HeldBuffs` 和 `Rescue` 分别管理增益与救援。JEI 只是可选查看器。 |
+| 陪伴与平板 | `CompanionEvents/Companions` 统计与进度；`CompanionLedger/ServiceDesk` 存档、寄存、返还；`HandbookItem/HandbookRoster` 快照与筛选；`TabletAction` 处理玩家意图。 |
+| [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`HandbookScreen/SewingScreen` 与 `client/jei` 管界面。专服路径别强行加载客户端类。 |
+| [Mixin](../neoforge/src/main/java/dev/bapp/mixin) | 手部装备动画、透明层提交、旧物品迁移。移植时逐个核对注入位置、执行侧与回归测试。 |
+| [资源](../src/main/resources) 与 [脚本](../scripts) | 源配置、成品资源、导入和验证分开；常规构建使用已提交成品，无需用户原包或 Studio。 |
+
+## 修改时沿数据流检查
+
+- 放置按压：`PressInput → PressPacket → PlushEntity → Press → PlushRenderer`。服务端验证持有者及超时，客户端采样。按压与音乐为独立临时时钟，不能把各自放置时刻当节拍零点。锁姿角度是持久状态。
+- 身份与存储：款式用注册 ID，单只用物品 `CUSTOM_DATA` 中的 `:serial` UUID，持有人用 `:holder`（均加 Mod ID 前缀）。玩家纸样/收集、个人羁绊和娃娃累计经历分开。主世界 SavedData `blue_archive_plushies_plus_companions` 持久化台账和服务台；备份须连同玩家与世界数据。别用显示名或款式替代实例编号。
+- 邮件：平板取得个人快照，客户端只发意图，服务端核查玩家、物品、收件人和票据。寄存原件与掉落位置线索不同；签收/退回/撤回防重放。不能仅凭实体消失自动复制物品，也不能向无关玩家暴露留言或位置。
+- 声音：服务器向互动者发 `Cue`，客户端按资源包与冷却选择音频。无录音时动画和救援仍工作。不要把音频当游戏判定条件。
+
+## 演进方向（不是现有模块）
+
+新增纯计算放 common，注册、事件、存储、网络、渲染和版本差异留在适配边界。基础注册与摆放、缝纫、交互、动画、羁绊、强化、救援、名册、播放、读取与验证应尽量不依赖具体 IP。名单、模型贴图、语音、专属配方、学院、界面风格及特殊玩法属于主题。保留主题入口的真实命名空间，不把它传播到通用算法。只在实际需求出现时抽取共用代码。

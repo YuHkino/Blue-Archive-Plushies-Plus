@@ -1,5 +1,20 @@
 # Development
 
+Start with [AGENTS.md](../AGENTS.md) and [development status](DEVELOPMENT_STATUS.md). See [architecture](ARCHITECTURE.md), [resource interfaces](RESOURCE_CONTRACT.md) and [compatibility](COMPATIBILITY.md) before changing a boundary. The examples target dev.21; select the exact JAR matching `mod_version` when the version changes. Run automated checks only unless the user explicitly authorizes a client run.
+
+## Git 与并行开发
+
+- `main` 保存验收基线，`develop` 集成日常工作。需要隔离时从最新已核实的开发基线建短期分支（Codex 默认 `codex/<主题>`）。先看 `git worktree list`，每个任务使用自己的路径和分支；并行任务不共用未提交文件。不得清理不明或 detached 工作树。
+- 重要节点及时核对 `git diff`、未跟踪文件和暂存差异；在授权范围内分组提交，避免只创建分支而实际没有快照。通过提交号交接规范；另一任务自行审核引入，不在本体任务替它操作。跨工作树同步不等于自动推送。
+- 合并主线前核对用户验收、兼容风险和测试记录；按授权合并、标记实际版本和清理已合入分支。删除或迁移前分别备份 Git 历史与整个工作区，验证可读；Git bundle 不含未提交或忽略文件。
+
+## 代码与验收
+
+- 保持改动局部，沿用相邻类命名和目录，不夹带批量格式化。使用稳定标识引用资源，玩家文本用翻译键；不要依赖本机绝对路径。重要修复补回归测试，记录未验证场景。
+- 算法改动覆盖极值和时序；交互、网络、存档改动在隔离 GameTest 覆盖权限、重复请求、物品守恒、持久化与旧数据。客户端效果列人工检查清单交用户。资源改动核对输入、生成物、四语、无录音回退和成品 JAR。文档改动核对相对链接、版本及差异。
+
+## Build and test
+
 Use JDK 21 and the checked-in Gradle wrapper. The first run needs network access. On Windows run
 
 ```powershell
@@ -15,7 +30,7 @@ The JEI API is compile-only. For the optional integration test, put the matching
 - Stable character IDs live in `src/main/resources/bapp/plushies.json`. Preserve these across releases and reuse them for future optional voice packs. Never rename a registry ID without a world migration.
 - To extend the original pack import, add a mapping and all four short name translations, then run `python scripts/import_plush.py pack.zip classic-hoshino.zip`. Pass both ZIPs after the JAR to scripts/verify.py for the optional geometry and display comparison. Normal builds use checked-in assets and require no original ZIP.
 - Music listens for server game events and sends transient clock changes through block entity updates. Keep new music sources in the platform layer and feed their timing into the shared Dance sampler. No audio assets or microphone access are needed.
-- An empty-hand hold on a placed plush uses a transient server-owned `Press` clock: a monotone eased 6-tick compression to 0.73, a plateau for as long as the hold lasts, and a 9-tick eased release. It preserves volume, never turns, and is never saved. `PlushRenderer` multiplies its scale with the independent music sampler. `PressInput` on the client watches use-key state, aimed block and invalidation, then sends fresh/keep/release intents through `PressPacket`. The server enforces one holder, a heartbeat timeout, and emits `Cue("chat")` only when a new hold is accepted. Repeated vanilla use packets and heartbeats do not replay voice.
+- A placed plush requires a free main hand. The server owns a transient `Press` clock. `Press.squash` samples `Squeeze.Kind.PRESS` (0.56 s to 66% height, held until release, damped spring up to 1.46 s). `PlushRenderer` combines it with the independent dance sampler. `PressInput` sends fresh/keep/release intents through `PressPacket`. The server enforces one holder and a heartbeat timeout; only a new accepted hold emits the chat cue.
 - Theme colors live in `bapp/colors.json`. Voice packs provide `assets/blue_archive_plushies_plus/voices/<doll>.json` with arrays named `chat`, `hold`, `release` and `rescue`. Entries are sound event paths within the mod namespace. Define each event in sounds.json and provide matching OGG Vorbis files. Each outfit can override its own manifest.
 - `src/main/resources/bapp/buffs.json` defines recommendations, the selectable effect list and variant links. Keep client and server ordering identical. The current screen supports 14 unique effects. See [the handoff](handoffs/2026-12-20-dev12-sewing-buff-upgrades.md) before extending it.
 - Declare special faces in `src/main/resources/bapp/materials.json` by model ID and texture slot. For example, `"translucent": ["#2", "#3"]` moves those faces into `models/block/layers/<id>/translucent.json` on import. Keep the remaining faces on the cutout body. Reimport and run `python -B scripts/test_materials.py` plus the JAR verifier with both original ZIPs. New models with these materials require no Java changes. For a new pass type, extend the importer validation, verifier and the client pass enum and rendering switch together.
