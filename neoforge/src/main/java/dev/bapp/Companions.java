@@ -1,6 +1,7 @@
 package dev.bapp;
 
 import dev.bapp.core.Bond;
+import dev.bapp.core.Memories;
 import java.util.*;
 import java.time.*;
 import net.minecraft.core.component.DataComponents;
@@ -161,6 +162,14 @@ public final class Companions {
         if(p.isFallFlying()) remember(p,r,"flight",10);
         if(p.isInPowderSnow && role(stack).equals("koyuki-ice")) remember(p,r,"snow",15);
     }
+    // Keep new dates outside the visible memory list until localized presentation is approved.
+    static void adventure(Player p,ItemStack stack,String key) {
+        if(p.isSpectator() || !(p.level() instanceof ServerLevel) || !ServiceDesk.permitted(p,stack)) return;
+        acquire(p,stack);
+        if(id(stack)==null) return;
+        var dates=child(records(p).getCompound(id(stack).toString()),"adventures");
+        if(!dates.contains(key)) dates.putLong(key,day(p));
+    }
     static int level(Player p,ItemStack stack) {
         return Bond.level(records(p).getCompound(String.valueOf(id(stack))).getInt("bond"));
     }
@@ -220,6 +229,7 @@ public final class Companions {
                 .thenComparing(Comparator.comparingLong((String k)->query.score(all.getCompound(k))).reversed())
                 .thenComparing(k->k)).toList();
         int index=HandbookItem.index(requested,matches.size());
+        long today=day(p);
         var rows=matches.stream()
             .skip(index/64*64).limit(64).map(k->{
                 var r=all.getCompound(k).copy();
@@ -227,6 +237,8 @@ public final class Companions {
                 r.putString("serial",k.substring(0,Math.min(8,k.length())));
                 r.putString("fullSerial",k);
                 r.putBoolean("carried",held.contains(k));
+                var milestones=Memories.anniversaries(r.getCompound("memories").getLong("met"),today);
+                if(!milestones.isEmpty()) r.putIntArray("anniversaries",milestones);
                 var total=ledger.view(k).copy();
                 var gifts=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
                 total.putInt("giftCount",gifts.size());

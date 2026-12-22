@@ -63,7 +63,7 @@ public final class Bapp {
         events.addListener(CompanionEvents::craft);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::drops);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::bed);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::dragon);
+        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::boss);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::tame);
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);

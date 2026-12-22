@@ -37,6 +37,10 @@ public final class CompanionEvents {
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
         CompanionLedger.get(level).deliver(p);
+        if(level.dimension()==net.minecraft.world.level.Level.END && level.hasChunkAt(p.blockPosition())
+                && level.structureManager().getStructureWithPieceAt(p.blockPosition(),
+                    entry->entry.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY)).isValid())
+            equipped(p,s->Companions.adventure(p,s,"end_city"));
         var inventory=p.getInventory();
         var seen=new HashSet<UUID>();
         var active=new HashSet<UUID>();
@@ -106,7 +110,10 @@ public final class CompanionEvents {
                 e.getLevel().dimensionType().bedWorks() && e.getLevel().getBlockState(e.getPos()).is(net.minecraft.tags.BlockTags.BEDS))
             equipped(e.getEntity(),s->{ if(Companions.role(s).startsWith("hoshino")) Companions.event(e.getEntity(),s,"nap"); });
     }
-    static void dragon(LivingDeathEvent e) {
+    public static void boss(LivingDeathEvent e) {
+        if(!e.isCanceled() && e.getEntity() instanceof net.minecraft.world.entity.boss.wither.WitherBoss
+                && e.getSource().getEntity() instanceof Player killer && killer.isAlive())
+            equipped(killer,s->Companions.adventure(killer,s,"wither"));
         if(!e.isCanceled() && e.getEntity() instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon dragon)
             for(Player p:dragon.level().players()) if(p.distanceToSqr(dragon)<128*128 && p.isAlive())
                 equipped(p,s->Companions.event(p,s,"dragon"));

@@ -2,6 +2,7 @@ package dev.bapp.test;
 
 import dev.bapp.*;
 import dev.bapp.core.Bond;
+import dev.bapp.core.Memories;
 import java.util.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
@@ -16,6 +17,36 @@ import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
 @PrefixGameTestTemplate(false)
 public final class CompanionTests {
     private static ItemStack doll() { return new ItemStack(Bapp.PLUSHIES.get("hina").get()); }
+
+    @GameTest(template="empty")
+    public static void personalMilestones(GameTestHelper h) {
+        h.assertTrue(Memories.anniversaries(0,200).isEmpty() && Memories.anniversaries(10,9).isEmpty()
+                && Memories.anniversaries(10,15).isEmpty() && Memories.anniversaries(10,16).equals(List.of(7))
+                && Memories.anniversaries(10,39).equals(List.of(7,30))
+                && Memories.anniversaries(10,109).equals(List.of(7,30,100)),"anniversary boundaries");
+        h.assertTrue(Memories.group("reunion")==Memories.Group.GIFT && Memories.group("end_city")==Memories.Group.ADVENTURE
+                && Memories.group("future")==Memories.Group.OTHER,"memory categories");
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var s=doll();
+        p.getInventory().setItem(0,s);
+        var before=Companions.snapshot(p).getFirst();
+        var boss=new net.minecraft.world.entity.boss.wither.WitherBoss(net.minecraft.world.entity.EntityType.WITHER,h.getLevel());
+        var event=new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(boss,p.damageSources().playerAttack(p));
+        event.setCanceled(true);
+        CompanionEvents.boss(event);
+        h.assertTrue(!Companions.snapshot(p).getFirst().contains("adventures"),"canceled boss");
+        event.setCanceled(false);
+        CompanionEvents.boss(event);
+        CompanionEvents.boss(event);
+        var after=Companions.snapshot(p).getFirst();
+        h.assertTrue(after.getCompound("adventures").getLong("wither")>0 && after.getCompound("adventures").size()==1
+                && before.getInt("bond")==after.getInt("bond") && before.getCompound("memories").equals(after.getCompound("memories")),
+                "boss history changed rewards");
+        var next=h.makeMockPlayer(GameType.SURVIVAL);
+        Companions.acquire(next,p.getInventory().removeItemNoUpdate(0));
+        h.assertTrue(!Companions.snapshot(next).getFirst().contains("adventures"),"shared personal adventure");
+        h.succeed();
+    }
 
     @GameTest(template="empty")
     public static void partnerQuery(GameTestHelper h) {
