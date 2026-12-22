@@ -1,0 +1,53 @@
+{
+  "action": {
+    "version": 1,
+    "action": {
+      "id": "turn",
+      "targets": ["rio"],
+      "clip": {
+        "seconds": 2,
+        "parts": [],
+        "root": {
+          "pivot": {"x": 8, "y": 8, "z": 8},
+          "position": [],
+          "scale": [],
+          "rotation": [{"time": 0, "value": {"x": 0, "y": 30, "z": 0}}]
+        }
+      }
+    }
+  },
+  "index": {"version": 1, "files": ["turn"]},
+  "cases": [
+    {"name":"default_playback", "scope":"action", "accept":true},
+    {"name":"music_loop", "scope":"action", "accept":true, "path":["action","playback"], "value":"MUSIC_LOOP"},
+    {"name":"unknown_extension", "scope":"action", "accept":true, "path":["extension"], "value":{"studio":"preserve"}},
+    {"name":"wildcard_root", "scope":"action", "accept":true, "path":["action","targets"], "value":["*"]},
+    {"name":"duplicate_key", "scope":"action", "accept":false, "duplicate":true},
+    {"name":"fractional_version", "scope":"action", "accept":false, "path":["version"], "value":1.5},
+    {"name":"decimal_version", "scope":"action", "accept":false, "path":["version"], "value":1.0},
+    {"name":"string_version", "scope":"action", "accept":false, "path":["version"], "value":"1"},
+    {"name":"duplicate_targets", "scope":"action", "accept":false, "path":["action","targets"], "value":["rio","rio"]},
+    {"name":"unknown_target", "scope":"action", "accept":false, "path":["action","targets"], "value":["missing"]},
+    {"name":"empty_targets", "scope":"action", "accept":false, "path":["action","targets"], "value":[]},
+    {"name":"mixed_wildcard", "scope":"action", "accept":false, "path":["action","targets"], "value":["*","rio"]},
+    {"name":"null_playback", "scope":"action", "accept":false, "path":["action","playback"], "value":null},
+    {"name":"missing_axis", "scope":"action", "accept":false, "path":["action","clip","root","pivot","z"], "remove":true},
+    {"name":"boolean_axis", "scope":"action", "accept":false, "path":["action","clip","root","pivot","x"], "value":true},
+    {"name":"string_axis", "scope":"action", "accept":false, "path":["action","clip","root","pivot","x"], "value":"8"},
+    {"name":"large_axis", "scope":"action", "accept":false, "path":["action","clip","root","pivot","x"], "value":4097},
+    {"name":"boolean_duration", "scope":"action", "accept":false, "path":["action","clip","seconds"], "value":true},
+    {"name":"long_duration", "scope":"action", "accept":false, "path":["action","clip","seconds"], "value":121},
+    {"name":"boolean_time", "scope":"action", "accept":false, "path":["action","clip","root","rotation",0,"time"], "value":true},
+    {"name":"negative_scale", "scope":"action", "accept":false, "path":["action","clip","root","scale"], "value":[{"time":0,"value":{"x":-1,"y":1,"z":1}}]},
+    {"name":"position_object", "scope":"action", "accept":false, "path":["action","clip","root","position"], "value":{}},
+    {"name":"rotation_string", "scope":"action", "accept":false, "path":["action","clip","root","rotation"], "value":""},
+    {"name":"scale_object", "scope":"action", "accept":false, "path":["action","clip","root","scale"], "value":{}},
+    {"name":"default_capacity", "scope":"index", "accept":true},
+    {"name":"capacity_12", "scope":"index", "accept":true, "path":["capacity"], "value":12},
+    {"name":"capacity_13", "scope":"index", "accept":false, "path":["capacity"], "value":13},
+    {"name":"boolean_capacity", "scope":"index", "accept":false, "path":["capacity"], "value":true},
+    {"name":"duplicate_files", "scope":"index", "accept":false, "path":["files"], "value":["turn","turn"]},
+    {"name":"reserved_file", "scope":"index", "accept":false, "path":["files"], "value":["default"]},
+    {"name":"duplicate_index_key", "scope":"index", "accept":false, "duplicate":true}
+  ]
+}

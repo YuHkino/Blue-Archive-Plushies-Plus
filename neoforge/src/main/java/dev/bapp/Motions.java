@@ -44,16 +44,16 @@ public final class Motions {
     }
     private static Catalogue load() {
         try {
-            var index=JsonParser.parseString(new String(resource("bapp/motions.json"),StandardCharsets.UTF_8)).getAsJsonObject();
+            var index=MotionDraft.parse(new StringReader(new String(resource("bapp/motions.json"),StandardCharsets.UTF_8)));
+            MotionDraft.capacity(index);
             String prefix="bapp/";
             if(System.getProperty("bapp.testWithJei")!=null && index.getAsJsonArray("files").isEmpty()
                     && Bapp.class.getResource("/bapp/test/motions.json")!=null) {
                 prefix="bapp/test/";
-                index=JsonParser.parseString(new String(resource(prefix+"motions.json"),StandardCharsets.UTF_8)).getAsJsonObject();
+                index=MotionDraft.parse(new StringReader(new String(resource(prefix+"motions.json"),StandardCharsets.UTF_8)));
             }
-            int capacity=index.has("capacity")?Integer.parseInt(index.get("capacity").toString()):MusicWheel.DEFAULT_CAPACITY;
-            if(!index.get("version").toString().equals("1") || capacity<2 || capacity>12)
-                throw new IllegalArgumentException("Invalid motion catalogue");
+            int capacity=MotionDraft.capacity(index);
+            var materials=JsonParser.parseString(new String(resource("bapp/materials.json"),StandardCharsets.UTF_8)).getAsJsonObject();
             var sizes=new HashMap<String,Integer>();
             var hashes=new HashMap<String,String>();
             for(String id:Bapp.PLUSHIES.keySet()) {
@@ -69,12 +69,14 @@ public final class Motions {
                 var raw=resource(prefix+"motions/"+name+".json");
                 String json=new String(raw,StandardCharsets.UTF_8);
                 if(raw.length>262144) throw new IllegalArgumentException("Motion too large");
-                var action=MotionDraft.read(new StringReader(json),sizes);
+                var document=MotionDraft.parse(new StringReader(json));
+                var action=MotionDraft.read(document,sizes);
                 var models=new HashMap<String,String>();
-                var bindings=JsonParser.parseString(json).getAsJsonObject().getAsJsonObject("models");
+                var bindings=document.getAsJsonObject("models");
                 if(bindings!=null) bindings.entrySet().forEach(e->models.put(e.getKey(),e.getValue().getAsString()));
                 if(action.clip().hasParts()) for(String target:action.targets())
-                    if(!Objects.equals(hashes.get(target),models.get(target)))
+                    if(materials.has(target) && materials.getAsJsonObject(target).size()!=0
+                            || !Objects.equals(hashes.get(target),models.get(target)))
                         throw new IllegalArgumentException("Motion model binding mismatch "+target);
                 if(!name.equals(action.id()) || entries.putIfAbsent(name,new Entry(action,models))!=null)
                     throw new IllegalArgumentException("Duplicate or mismatched motion "+name);

@@ -2,7 +2,7 @@
 
 先读 [当前状态](../DEVELOPMENT_STATUS.md)。这里保留当时证据，文件同日时按版本和 Git 先后判断，不按文件名猜新旧。
 
-- 最近的功能交接为 [dev.22 资源扩展与接手续作](2026-12-22-dev22-resources.md)，检查点标签 `v0.3.0-alpha.1-dev.22`。此前为 [dev.15 交互与定姿](2026-12-20-dev15-interactions.md)。dev.16–21 没有逐版报告，以状态页、[变更日志](../RESOURCE_CHANGELOG.md)和 `git log --oneline cd5b94c..9ab330c` 为准。
+- 最新：[dev.26.1 整改与 Studio 交接](2026-12-22-dev261.md)。此前为 [dev.22 资源扩展与接手续作](2026-12-22-dev22-resources.md)，检查点标签 `v0.3.0-alpha.1-dev.22`。此前为 [dev.15 交互与定姿](2026-12-20-dev15-interactions.md)。dev.16–21 没有逐版报告，以状态页、[变更日志](../RESOURCE_CHANGELOG.md)和 `git log --oneline cd5b94c..9ab330c` 为准。
 - 历史：[dev.14 主线](2026-12-20-dev14-main.md)、[旧收藏册](2026-12-20-dev14-handbook.md)、[JEI](2026-12-20-dev13-jei.md)、[缝纫与升级](2026-12-20-dev12-sewing-buff-upgrades.md)、[Iris 提交时机](2026-12-20-iris-translucent-ice-flush-timing.md)、[测试包隔离](2026-12-20-test-build-isolation.md)。
 - 旧分支建议不再适用。长期保留 main 与 develop，按任务隔离短期分支/工作树，版本以经核实的标签保存。dev.15、dev.18 未形成独立快照；不要伪造。Studio 分支独立管理，另见 [入口](../../AGENTS.md)。
 

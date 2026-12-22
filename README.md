@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.25`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.26.2`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.25` 开发测试版，尚待客户端验收。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.26.2` 开发测试版，已通过自动回归，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -56,7 +56,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 ### 我的伙伴与回忆
 
-右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。翻页或滚动鼠标切换娃娃，拖动预览可旋转模型。**陪伴档案** 会并排显示你与它的经历和它的累计经历，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。把鼠标移到回忆上可查看条件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
+右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。搜索名称、昵称或编号，并按最近、羁绊、陪伴时间或相遇时间排序；可筛选当前携带或曾经赠送的伙伴。**陪伴档案** 会显示双方经历、完整编号及可复制入口，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
 
 | 陪伴方式 | 每分钟羁绊 |
 | --- | ---: |
@@ -76,6 +76,8 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 3. **失物与邮件** 可签收、退回或在签收前撤回，操作前留一个背包空位。收件箱最多同时等待签收 24 件。签收后保留制作信息、充能、升级和编号，双方各自保留羁绊。**我的伙伴 → 赠送记录** 展示最近 8 条与自己有关的赠送留言。回到曾经的持有人身边还会解锁重逢回忆。
 
 **掉落保护**　有持有人记录的娃娃抵御火焰、岩浆、爆炸和仙人掌。正常到期后在 **失物与邮件** 免费领取。掉入虚空或满级伙伴死亡保护触发时自动返还，离线或背包满时暂存。位置仅供最后一次发现时参考。主动销毁或第三方强删无法保证恢复。升级前请备份整个世界，包括 `data` 和 `playerdata`。
+
+**调试布章**　默认关闭。仅在测试服开启 `enableBondTools`，`bondToolsRequireOp` 默认要求权限等级 2；关闭权限检查会允许持有工具的生存玩家修改羁绊。
 
 **服务器**　`bindOwner` 默认关闭，允许自由交换。开启后限制其他玩家直接拾取、使用、锁定、取回和破坏已绑定娃娃，正式赠送仍可转交。它无法代替领地保护或阻止所有外部管道搬运。可用 `keepMaxBond` 控制满级死亡保护，`autoReturnExpired` 可改为到期自动返还。清理工具支持物品标签时，可将 `#blue_archive_plushies_plus:plushies` 加入白名单。
 
@@ -110,7 +112,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.25` test build, pending client acceptance. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.26.2` test build. Automated regression checks passed, and client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -143,7 +145,7 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 
 ### Companions and memories
 
-Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Scroll to switch plushies or drag the model to rotate it. **Profile** compares your time together with lifetime totals. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64, prioritizing carried ones. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Search by name or serial, sort by recency, bond, time together or first meeting, and filter carried or previously gifted companions. **Profile** shows personal and lifetime history with a copyable full serial. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
 
 | Where the plush is | Bond per minute |
 | --- | ---: |
@@ -163,6 +165,8 @@ Existing handbooks keep their item ID and open the SCHALE tablet. Press Esc to r
 3. Open **Mail & returns** to claim, decline or withdraw an unclaimed gift. Leave a free inventory slot. Each recipient can have up to 24 incoming gifts. Serial, upgrades and maker survive transfers. Each player's bond stays personal. **My companions → Gifts** shows the eight latest exchanges you participated in. Reuniting with a companion unlocks a memory.
 
 **Drop protection** covers fire, lava, explosions and cactus damage. Collect expired drops with a known holder for free in **Mail & returns**. Void rescues and level 5 death protection use automatic delivery. Delivery waits for inventory space and login. Locations are last sightings. Recovery after deliberate destruction or forced removal is not guaranteed. Back up the world including `data` and `playerdata` before upgrading.
+
+**Bond testing patches** are disabled by default. On a test server, enable `enableBondTools`. Keep `bondToolsRequireOp` on to require permission level 2; disabling this check allows survival players holding the tools to change bond.
 
 **Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
 
@@ -202,10 +206,21 @@ Buffs and guards apply only while the plush is **held**; placing it, wearing it,
 /give @s blue_archive_plushies_plus:plush_handbook
 /give @s blue_archive_plushies_plus:gift_box
 /give @s blue_archive_plushies_plus:pose_pin
+/give @s blue_archive_plushies_plus:bond_test_plus
+/give @s blue_archive_plushies_plus:bond_test_minus
+/give @s blue_archive_plushies_plus:action_controller
 /give @s blue_archive_plushies_plus:hoshino
 ```
 
 </details>
+
+红心与心碎蓝心布章为无配方的羁绊测试道具，可从创造栏或指令取得。主手持布章、副手持一只娃娃，对空右击增加或减少 1 点羁绊，潜行右击调整 100 点，可重复使用。会真实改变该玩家与这只娃娃的羁绊，建议在测试世界操作。
+
+The red-heart and broken-blue-heart patches are reusable bond testing tools with no recipes, available through creative inventory or commands. Hold a patch in the main hand and one plush in the offhand. Right-click in the air to add or remove 1 bond point, or sneak to adjust 100 points. These tools change the player's actual bond with that plush, so use a test world.
+
+主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建仅含默认舞蹈。遥香和莉音的单次专属动作仅在本地审核包提供，选择后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。挂件仍无配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
+
+Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance only. In the local review build, Haruka and Rio each have a one-shot action that starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm still has no recipe. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
 
 <details>
 <summary><strong>客户端设置 / Client settings</strong></summary>

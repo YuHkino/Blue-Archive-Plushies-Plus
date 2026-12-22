@@ -1,0 +1,6 @@
+// Use with --project-cache-dir .local/validation/current/<profile>/cache.
+gradle.beforeProject { project ->
+    def profile = project.providers.gradleProperty('validationProfile').getOrElse('public')
+    if (!(profile in ['public', 'private'])) throw new GradleException('Expected public or private validationProfile')
+    project.layout.buildDirectory.set(project.layout.projectDirectory.dir('.local/validation/current/' + profile + '/build'))
+}

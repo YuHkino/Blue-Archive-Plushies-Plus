@@ -2,7 +2,7 @@
 
 [入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
 
-## 当前实现（dev.22 工作区）
+## 当前实现（dev.26.2 工作区）
 
 [build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。
 
@@ -21,8 +21,9 @@
 - 放置按压：`PressInput → PressPacket → PlushEntity → Press → PlushRenderer`。服务端验证持有者及超时，客户端采样。按压与音乐为独立临时时钟，不能把各自放置时刻当节拍零点。锁姿角度是持久状态。
 - 身份与存储：款式用注册 ID，单只用物品 `CUSTOM_DATA` 中的 `:serial` UUID，持有人用 `:holder`（均加 Mod ID 前缀）。玩家纸样/收集、个人羁绊和娃娃累计经历分开。主世界 SavedData `blue_archive_plushies_plus_companions` 持久化台账和服务台；备份须连同玩家与世界数据。别用显示名或款式替代实例编号。
 - 邮件：平板取得个人快照，客户端只发意图，服务端核查玩家、物品、收件人和票据。寄存原件与掉落位置线索不同；签收/退回/撤回防重放。不能仅凭实体消失自动复制物品，也不能向无关玩家暴露留言或位置。
-- 分页与价格更新采用服务端快照。伙伴/邮件分别每批最多 64/128 条，游标带总数，越界请求夹取。成本重载生成新快照，菜单绑定打开时的快照，旧菜单拒绝操作；客户端与 JEI 接收同步后的价格。两者均不改变存档结构。
+- 分页与价格更新采用服务端快照。伙伴/邮件分别每批最多 64/128 条，游标带总数，越界请求夹取。首次打开及变更后返回完整快照；伙伴和邮件翻页仅返回对应部分，客户端合并。PartnerPage 管筛选和请求序号；TabletAction 每五刻最多处理一次最新查询，角色提示用同版注册顺序下的整数索引。成本重载生成新快照，菜单绑定打开时的快照，旧菜单拒绝操作；客户端与 JEI 接收同步后的价格。两者均不改变存档结构。
 - 声音：服务器向互动者发 `Cue`，客户端按资源包与冷却选择音频。无录音时动画和救援仍工作。不要把音频当游戏判定条件。
+- 动作轮盘 `ActionController → ActionWheel → PlushEntity → PlushRenderer/MotionModels`。Motions 读取同版类路径动作目录，MotionDraft 校验轨道，MusicWheel 管适用款式与选区，MotionClip 管采样。服务端票据绑定原目标并复查权限，只持久化选择，临时单次开始刻不落盘。客户端按原模型元素显式烘焙部件，不从 BakedQuad 顺序推断，实际资源模型不匹配时回退。接口与 Studio 边界见[资源约定](RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
 
 ## 演进方向（不是现有模块）
 

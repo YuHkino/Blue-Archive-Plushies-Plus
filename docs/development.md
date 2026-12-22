@@ -1,6 +1,6 @@
 # Development
 
-Start with [AGENTS.md](../AGENTS.md) and [development status](DEVELOPMENT_STATUS.md). See [architecture](ARCHITECTURE.md), [resource interfaces](RESOURCE_CONTRACT.md) and [compatibility](COMPATIBILITY.md) before changing a boundary. The examples target dev.22. Select the exact JAR matching `mod_version` when the version changes. Run automated checks only unless the user explicitly authorizes a client run.
+Start with [AGENTS.md](../AGENTS.md) and [development status](DEVELOPMENT_STATUS.md). See [architecture](ARCHITECTURE.md), [resource interfaces](RESOURCE_CONTRACT.md) and [compatibility](COMPATIBILITY.md) before changing a boundary. The verification wrapper reads `mod_version` and fails on missing, ambiguous or mixed-profile artifacts. Run automated checks only unless the user explicitly authorizes a client run.
 
 ## Git 与并行开发
 
@@ -13,20 +13,43 @@ Start with [AGENTS.md](../AGENTS.md) and [development status](DEVELOPMENT_STATUS
 - 保持改动局部，沿用相邻类命名和目录，不夹带批量格式化。使用稳定标识引用资源，玩家文本用翻译键；不要依赖本机绝对路径。重要修复补回归测试，记录未验证场景。
 - 算法改动覆盖极值和时序；交互、网络、存档改动在隔离 GameTest 覆盖权限、重复请求、物品守恒、持久化与旧数据。客户端效果列人工检查清单交用户。资源改动核对输入、生成物、四语、无录音回退和成品 JAR。文档改动核对相对链接、版本及差异。
 
+## Build profiles
+
+Public builds need no motion or voice sources. Synthetic `bapp/test` clips are used for GameTest when the public catalogue is empty and excluded from JARs. For authorized private testing, mirror `bapp/motions.json` and `bapp/motions/*.json` under the ignored `.local/private-motions/` directory. Use `-PprivateMotions`, `verify_current.py --private-motions` and `BAPP_PRIVATE_MOTIONS=1` for `test_motion.py`. A private build without recordings still contains private actions. Public distribution requires a separate rights review.
+
 ## Build and test
 
-Use JDK 21 and the checked-in Gradle wrapper. The first run needs network access. On Windows run
+Use JDK 21 and the checked-in Gradle wrapper. Reuse the existing dependency cache. Set JAVA_HOME to the local JDK 21 and GRADLE_USER_HOME to the existing cache path when needed. The first setup needs network access. On Windows the following commands isolate output without starting a client.
 
 ```powershell
-.\gradlew.bat build runGameTestServer
-Get-ChildItem build/libs/*dev.22.jar | ForEach-Object { python -B scripts/verify.py $_.FullName }
+.\gradlew.bat --offline --project-cache-dir .local/validation/current/public/cache --init-script scripts/validation.init.gradle -PvalidationProfile=public build runGameTestServer
+python -B scripts/verify_current.py --build-dir .local/validation/current/public/build
+python -B scripts/test_verify_current.py
+python -B scripts/test_motion.py
+python -B scripts/test_motion_validation.py
+python -B scripts/test_hud_notice.py
+python -B scripts/test_action_wheel_render.py
 python -B scripts/test_materials.py
 python -B scripts/test_resources.py
+python -B scripts/test_tablet_input.py
+python -B scripts/test_tool_items.py
 ```
 
-On Linux or macOS use `./gradlew build runGameTestServer` and `python3 scripts/verify.py build/libs/*dev.22.jar`. The Python 3.9+ check inspects the packaged assets. GameTests cover server behavior and motion math. Camera angles, shading and clipping need a separate visual check. Resource tests use temporary fixtures. ZIP comparison cases need the two optional source ZIPs. The voice packaging test uses FFmpeg when available and falls back to a local OGG sample under `voices/review_ja` for the packaging path. It skips only when neither input is present.
+On Linux or macOS use `./gradlew` and `python3` with the same arguments. Omit `--offline` only when dependency setup is needed. For private validation change both profile paths to private, use `-PvalidationProfile=private -PprivateMotions`, and add `--private-motions` to verification. The Python 3.9+ check inspects packaged assets. Camera angles, shading and clipping need a separate visual check. Resource tests use temporary fixtures. ZIP comparisons need the optional source ZIPs. Voice tests use FFmpeg when available and a local OGG fallback otherwise. They skip only when neither input is present.
 
-The JEI API is compile-only. For the optional integration test, put the matching NeoForge JEI and Mezz Config jars under `build/gametest-jei/mods/`, then run `./gradlew runGameTestServer -PtestWithJei`. Verify the test count in the log. The normal test run uses a separate directory without JEI.
+`test_tablet_input.py` uses the local JDK to compile and execute the tablet's actual key and character handlers with widget doubles in a temporary directory. It covers focused input, rebound inventory keys, Enter, Escape and page navigation. It does not launch Minecraft or test GLFW events, input methods or widget rendering.
+
+`test_tool_items.py` checks the reviewed tool geometry, UVs, display settings, embedded PNGs, four locales and absence of survival data sources. The JAR verifier repeats those checks. `test_motion.py` extracts the renderer's actual transform and checks sampled poses plus mixed-axis composition using JOML and a matrix-only PoseStack double. Default synthetic clips produce 768 samples. The private source clips produce 1125. This checks arithmetic without GPU frames or the real PoseStack normal matrix. Tests reuse JOML and Gson from GRADLE_USER_HOME, defaulting to `.gradle-home`, and require JDK 21. `test_motion_validation.py` runs 31 shared acceptance cases against the actual Java and Python readers. HUD tests cover bursts, coalescing, logout and anniversary retry. Wheel tests check actual render ordering with doubles.
+
+`ActionControllerTests` exercises role filtering, offhand selection, placed playback without music, persistence versus transient start ticks, pin priority, range, ownership, codecs, stale offers, replacement targets and offer expiry. The classpath motion catalogue is validated at startup on a dedicated server too. Both sides must use the same mod build. Studio import/export and real network latency need separate validation. See the [motion contract](RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口).
+
+The JEI API is compile-only. For integration tests put matching JEI and Mezz Config jars under the selected build directory's `gametest-jei/mods/`, then repeat the isolated Gradle command with `-PtestWithJei`. Verify the count and mod list in the log. The ordinary run uses a separate game directory without JEI.
+
+## 本地验证目录生命周期
+
+常用验证输出集中在 `.local/validation/current/public` 和 `private`，各自使用独立 Gradle 项目缓存与 GameTest 世界。依赖缓存继续复用。重跑前若需保留旧证据，将日志、测试摘要、版本和必要包体归档，不反复复制源码及整套依赖。临时 Java 测试由 TemporaryDirectory 在结束时回收。
+
+清理时区分源码、私人素材、备份、用户存档与可再生构建。先列明目标并核对没有其他任务使用，保留必要证据和可恢复归档后再处理。拒绝访问、不明用途目录和其他工作树保持原状，报告范围限制。测试包按版本保留，公开与本地私有动作分别标识。压缩归档可能仍含私有数据，不能上传。
 
 For catalogue expansion regression, run `python -B scripts/expansion_fixture.py independent`, `family`, or `pages` from the repository. Each invocation prints a new isolated project under `.local/`, copies the existing JEI test jars, and adds test-only entries plus a material override. Run the same build, both GameTest modes, and JAR verifier in that project. On Windows, set `GRADLE_USER_HOME` to the repository's absolute `.gradle-home` path before changing directories to reuse the local dependency cache. These fixtures are disposable test inputs and must stay out of distributable packages.
 

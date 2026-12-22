@@ -95,6 +95,8 @@ final class ActionWheelScreen extends Screen {
         }
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial) {
+        // The base screen applies background blur, so run it before drawing the wheel.
+        super.render(g,mouseX,mouseY,partial);
         g.fill(0,0,width,height,0xd90d1b30);
         g.drawCenteredString(font,title,cx,12,TEXT);
         g.drawCenteredString(font,text(offer.placed()?"placed":"offhand"),cx,26,0xff9ab7cf);
@@ -113,7 +115,6 @@ final class ActionWheelScreen extends Screen {
                 :!enabled(hovered)?text("incompatible"):text(hovered.oneShot()?"once":"loop");
         g.drawCenteredString(font,status,cx,height-31,BLUE);
         g.drawCenteredString(font,text("controls"),cx,height-17,0xffbedcef);
-        super.render(g,mouseX,mouseY,partial);
     }
     private void confirm(int index) {
         if(index<0) return;

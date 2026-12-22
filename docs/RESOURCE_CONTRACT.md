@@ -1,8 +1,8 @@
-# Mod 侧资源接口现状（dev.22）
+# Mod 侧资源接口现状（dev.26.2 工作区）
 
 [入口](../AGENTS.md) · [变更记录](RESOURCE_CHANGELOG.md) · [平台矩阵](COMPATIBILITY.md)
 
-本文描述基于 `f7f3ec7` 的 dev.22 工作区接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展。新增 `bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio 尚未完成往返验证，不能据此宣称工具兼容。Mod 版本、网络协议号和原版 pack_format 分别维护。
+本文描述基于 `8939960` 的 dev.26.2 未提交工作区接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio 尚未完成往返验证，不能据此宣称工具兼容。Mod 版本、网络协议号和原版 pack_format 分别维护。
 
 以下以 [src/main/resources](../src/main/resources) 为根，NS = `blue_archive_plushies_plus`，A = `assets/<NS>`，D = `data/<NS>`。`id` 指款式路径，不是单只娃娃 UUID。JSON 使用 UTF-8。
 
@@ -53,12 +53,42 @@
 }
 ```
 
-每份成本恰为两个材料项，分别且只能指定 item 或 tag，count 为 1–64 整数。overrides 的键必须是已注册款式，值结构同 default。按完整款式 ID 匹配，不自动继承基础款成本。未知字段、重复键、未知物品、空标签与 AIR 均拒绝。每项最多解析 1024 个候选，覆盖最多 1000 款、覆盖候选总数最多 100000。重叠标签通过统一分配计划扣除，不能重复计算同一物品。
+每份成本恰为两个材料项，分别且只能指定 item 或 tag，count 为 1–64 整数。overrides 的键必须是已注册款式，值结构同 default。按完整款式 ID 匹配，不自动继承基础款成本。未知字段、重复键、未知物品、空标签、AIR 和任何 PlushItem 均拒绝；材料标签只要含一只娃娃就整项拒绝。离线工具仅能检查直接 ID 与本体 plushies 标签，其他标签以服务端解析为准。每项最多解析 1024 个候选，覆盖最多 1000 款、覆盖候选总数最多 100000。重叠标签通过统一分配计划扣除，不能重复计算同一物品。
 
 服务端启动读取，缺文件保留羊毛×2、线×4。非法启动配置阻止启动，运行中非法重载保留上一份快照并记日志。有效数据重载发布新快照、关闭旧价格菜单并同步客户端与 JEI。客户端价格只用于展示，制作与过期请求始终由服务端校验。强化、充能和纸样成本不在此表内。
 
 ## 校验与兼容边界
 
+动作资源另见下节，与既有角色资源结构版本分别维护。
+
 [resource_rules.py](../scripts/resource_rules.py) 提供 `validate(read)`，read 接受资源根相对路径，返回 bytes 或 None。仅解析数据，不执行被选项目脚本。它检查结构、家族覆盖、保留 ID、效果顺序、主题色、标签与成本语法。实际物品/标签存在性由游戏注册表校验，成品语言、模型及几何由 [verify.py](../scripts/verify.py) 检查。正反样例见 [test_resources.py](../scripts/test_resources.py)。
 
-[dev21.json](../scripts/compat/dev21.json) 固定保护已发布的 34 个 ID 和效果顺序。禁止新增款式占用工作站、纸样、礼盒、胸针和平板 ID。目录最多 1000 款。本轮没有 ID 退役、改名或存档迁移器。平板伙伴/邮件按 64/128 条分批请求，服务端保留完整记录。完整兼容性与回退注意事项见 [接口变更](RESOURCE_CHANGELOG.md)。
+[dev21.json](../scripts/compat/dev21.json) 固定保护已发布的 34 个 ID 和效果顺序。禁止新增款式占用工作站、纸样、礼盒、胸针和平板 ID，以及 `bond_test_plus`、`bond_test_minus`、`action_controller` 工具 ID。目录最多 1000 款。本轮没有 ID 退役、改名或存档迁移器。平板伙伴/邮件按 64/128 条分批请求，服务端保留完整记录。完整兼容性与回退注意事项见 [接口变更](RESOURCE_CHANGELOG.md)。
+
+## 动作轮盘与 Studio 导出入口
+
+`dev.26-motion.1` 接通独立版本 1 的动作目录，保持 `resource_schema=1`。这是供 Studio 后续接入的本体接口，尚未完成 Studio 往返联调。读取类路径中的导出文件，客户端与服务端使用同一份 Mod 构建。普通资源包或数据包目前不能热增动作，新增或修改动作后重新打包并重启。既有美术资源包仍可使用，部件动作遇到不匹配模型时停用并回退普通舞蹈，日志每个动作和款式仅记一次，资源重载后重新检查。
+
+目录文件为 `bapp/motions.json`，例如 `{"version":1,"capacity":8,"files":["sakurono_haruka","sakurono_rio"]}`。files 按顺序列出 `bapp/motions/<id>.json`，最多 256 个。capacity 为 2–12 的整数，默认 8，只改变环上选择数。超出时最后一格打开单层滚动列表，不限制总动作数为八个。`default` 是全款共享的内置音乐舞蹈，不列入 files。
+
+每份动作顶层包含 `version=1`、`action` 和部件动作必需的 `models`。[遥香](../src/main/resources/bapp/test/motions/sakurono_haruka.json)、[莉音](../src/main/resources/bapp/test/motions/sakurono_rio.json)仅为独立合成测试样例，不是原动作，不进入成品。公开目录 files 为空。action 的字段如下。
+
+| 字段 | 约定 |
+|---|---|
+| id | 与文件名一致的稳定 ID，1–128 个小写字母、数字、下划线或连字符，不能占用 default。 |
+| targets | 非空款式 ID 数组，按完整 ID 匹配，不扩展家族。仅无 parts 的整模动作可用单独的 `"*"`。 |
+| playback | `ONCE` 或 `MUSIC_LOOP`，省略为 ONCE。单次独立服务端开始刻，循环使用既有音乐源开始刻与自身时长取模。 |
+| clip | `seconds` 为有限正数且不超过 120，`root` 为整模轨道，`parts` 为部件轨道数组，可为空。 |
+| parts 项 | `first` 与 `end` 为从零开始、左闭右开的模型 elements 下标，按序不重叠且不得越界，`track` 为该部件轨道。最多 1024 段。 |
+
+轨道均含三轴 `pivot` 与 `position`、`rotation`、`scale` 数组。关键帧为 `{"time":秒数,"value":{"x":数值,"y":数值,"z":数值}}`，时间非负、严格递增且不超过时长。总帧数最多 10000，文件不超过 256 KiB（UTF-8 字节），各轴绝对值不超过 4096。位移和枢轴使用模型单位，16 单位为一个方块。旋转单位为度，XYZ Euler，列向量矩阵为 `Rz * Ry * Rx`。缩放必须为正。空通道或首帧之前使用单位变换，末帧之后保持末帧，内部线性插值。每层变换为 `T(pivot + position) * Rz * Ry * Rx * S * T(-pivot)`，先部件后整模，再应用摆放朝向、半砖偏移与按压。不会叠加默认舞蹈的旋转和回弹。
+
+models 形如 `{"haruka":"64 位小写 SHA-256"}`，值为当前 `A/models/block/<target>.json` UTF-8 字节仅将 CRLF 转为 LF 后的 SHA-256（不删除末尾换行，不调整排版或键序）。每个带部件动作的目标都必须有相符指纹。除上述换行等价情形外，模型内容或排版变化后，需复核部件映射再重导指纹。客户端检查实际资源包模型，避免同数量重排造成错绑。部件动作当前支持单层原版 elements 模型，不支持父级继承几何、自定义模型加载器或额外透明层。整模动作继续使用现有完整渲染路径与材质层。不得为了绑定通过而自动覆盖模型。
+
+[提取脚本](../scripts/preview_motion.py) 只向标准输出导出 JSON，不修改源或导入贴图、替换模型、根组外附件。要求单个 free 格式 once 动画，同名目标根组，几何数量、顺序和整体偏移匹配，没有非零绑定旋转，每条部件路径最多一层动画子组，部件区间连续，插值为 linear。复杂动画需先评估，不能静默丢失层级或插值。Studio 后续应保留动作稳定 ID、未知字段、目录顺序和四语 `<NS>.motion.action.<id>`，在模型变更时要求重新核对绑定。通用根动作和音乐循环文件可按上述接口独立导出。
+
+动作选择仅以 `CUSTOM_DATA` 的 `<NS>:action` 字符串随原物品保存，选择 default 时移除该键，未知或不适用动作回退默认并保留原始物品数据。服务端仅同步公开选择与临时开始刻，不发送完整物品或私人伙伴记录。放置、重载和重启均不自动开始单次动作，胸针定姿会中断单次动作。副手入口只保存设置。轮盘请求绑定 600 游戏刻（正常约 30 秒）有效的服务端票据，确认时重新检查主手控制器、目标原件、距离、建造权限和绑定权限。客户端只有展示权。
+
+成品使用 `scripts/motion_resources.py` 校验，`scripts/test_motion.py` 覆盖样例、模型重排、非法区间和采样变换。Studio 联调还需验证导入、保留未知字段、修改、重导出、重新构建和客户端播放，不能将本体测试等同于 Studio 兼容性验收。
+
+dev.26.2 对已声明格式补齐严格检查。目录和动作 JSON 拒绝重复键，version、capacity 及部件下标必须为整数类型，不接受字符串、布尔值或小数表示。targets 不可重复，所有向量必须显式提供 x/y/z，数值字段不接受字符串或布尔值，轨道通道必须为数组。目录和动作 JSON 嵌套最多 64 层。未知扩展字段继续可读，工具往返时应保留。合法现有动作无需迁移，曾依赖缺轴默认值或类型转换的异常文件需修正源后重新导出。共享正反例见 [motion_validation.json](../src/main/resources/bapp/test/motion_validation.json)，运行 [test_motion_validation.py](../scripts/test_motion_validation.py) 同时验证实际 Java 和 Python 读取器。

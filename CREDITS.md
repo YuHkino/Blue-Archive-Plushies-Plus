@@ -3,3 +3,7 @@
 
 Respect the original pack terms. Do not sell the assets or claim authorship. Blue Archive and its characters belong to their respective owners. This is an unofficial fan mod.
 
+The public build excludes private motion exports. The independently generated displacement fixtures under `bapp/test` share test IDs only and are not packaged.
+
+The local `sakurono_haruka` and `sakurono_rio` motion tracks were extracted from the two Blockbench files supplied by the project owner for local integration. Their IDs retain the source names. This does not establish authorship or redistribution rights. Original source models, textures and external accessories were not imported with these tracks. Confirm the motion rights before any public distribution.
+

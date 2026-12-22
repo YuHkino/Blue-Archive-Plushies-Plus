@@ -4,6 +4,8 @@ import dev.bapp.Bapp;
 import dev.bapp.CompanionNotice;
 import java.util.ArrayDeque;
 import java.util.LinkedHashSet;
+import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.Set;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -15,8 +17,10 @@ final class HudNotice {
     private record Notice(Component title,Component detail,boolean card,long duration) {}
     private static final ArrayDeque<Notice> QUEUED=new ArrayDeque<>();
     private static final Set<String> ANNOUNCED=new LinkedHashSet<>();
+    private static final Map<String,CompanionNotice> PENDING_BOND=new LinkedHashMap<>();
     private static Notice active;
     private static long started;
+    private static long session;
 
     private HudNotice() {}
 
@@ -24,14 +28,28 @@ final class HudNotice {
         active=null;
         QUEUED.clear();
         ANNOUNCED.clear();
+        PENDING_BOND.clear();
+        session++;
     }
 
     static void receive(CompanionNotice notice) {
+        long receivedSession=session;
         Minecraft.getInstance().execute(() -> {
-            Component name=displayName(notice.role());
-            enqueue(new Notice(Component.translatable(Bapp.ID+".notice.bond",notice.level()),
-                    name,false,4200));
+            if(receivedSession!=session) return;
+            // Coalesce a burst for one design while keeping other designs in arrival order.
+            PENDING_BOND.merge(notice.role(),notice,(old,next)->old.level()>next.level()?old:next);
+            flushPending();
         });
+    }
+
+    private static void flushPending() {
+        while(!PENDING_BOND.isEmpty() && (active==null || QUEUED.size()<4)) {
+            var first=PENDING_BOND.entrySet().iterator();
+            var notice=first.next().getValue();
+            first.remove();
+            enqueue(new Notice(Component.translatable(Bapp.ID+".notice.bond",notice.level()),
+                    displayName(notice.role()),false,4200));
+        }
     }
 
     static void anniversary(String role,String serial,int day) {
@@ -57,11 +75,13 @@ final class HudNotice {
     }
 
     static void render(RenderGuiEvent.Post event) {
+        flushPending();
         if(active==null) return;
         long now=net.minecraft.Util.getMillis();
         if(now-started>=active.duration()) {
             active=QUEUED.pollFirst();
             started=now;
+            flushPending();
             if(active==null) return;
         }
         Minecraft mc=Minecraft.getInstance();
