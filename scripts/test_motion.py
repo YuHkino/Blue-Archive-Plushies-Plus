@@ -82,13 +82,14 @@ public class MotionTransformCheck {
 '''
 
 
-MOTIONS = ROOT / '.local/private-motions' if os.getenv('BAPP_PRIVATE_MOTIONS') == '1' else RESOURCES / 'bapp/test'
+MOTIONS = (ROOT / '.local/private-motions/bapp' if os.getenv('BAPP_PRIVATE_MOTIONS') == '1'
+           else RESOURCES / ('bapp/test' if os.getenv('BAPP_SYNTHETIC_MOTIONS') == '1' else 'bapp'))
 
 
 class MotionTests(unittest.TestCase):
     def read(self, path):
         if path.startswith('bapp/motions'):
-            return (MOTIONS / (path if MOTIONS.name != 'test' else path[5:])).read_bytes()
+            return (MOTIONS / path[5:]).read_bytes()
         return (RESOURCES / path).read_bytes()
 
     def test_checkout_eol(self):
@@ -149,7 +150,7 @@ class MotionTests(unittest.TestCase):
             subprocess.run([tool('javac'), '--release', '21', '-encoding', 'UTF-8', '-cp', classpath,
                             '-d', folder, str(core/'MotionClip.java'), str(core/'Dance.java'), str(path)], check=True)
             subprocess.run([tool('java'), '-cp', folder + os.pathsep + classpath,
-                            'MotionTransformCheck', str(MOTIONS if MOTIONS.name=='test' else MOTIONS/'bapp')], check=True)
+                            'MotionTransformCheck', str(MOTIONS)], check=True)
 
 
 if __name__ == '__main__':

@@ -42,7 +42,8 @@ tasks.named('processResources') {
     if (providers.gradleProperty('privateMotions').isPresent()) {
         def local = file('.local/private-motions')
         if (!new File(local, 'bapp/motions.json').isFile()) throw new GradleException('Missing local motion catalogue')
-        exclude { it.file == file('src/main/resources/bapp/motions.json') }
+        exclude { it.file == file('src/main/resources/bapp/motions.json')
+                || it.file.parentFile == file('src/main/resources/bapp/motions') }
         from(local) { include 'bapp/motions.json', 'bapp/motions/*.json' }
     }
     inputs.property 'mod_version', project.version

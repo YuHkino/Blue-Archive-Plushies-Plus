@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.26.2`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.26.3`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.26.2` 开发测试版，已通过自动回归，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.26.3` 开发测试版。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -112,7 +112,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.26.2` test build. Automated regression checks passed, and client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.26.3` test build. The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -218,9 +218,9 @@ Buffs and guards apply only while the plush is **held**; placing it, wearing it,
 
 The red-heart and broken-blue-heart patches are reusable bond testing tools with no recipes, available through creative inventory or commands. Hold a patch in the main hand and one plush in the offhand. Right-click in the air to add or remove 1 bond point, or sneak to adjust 100 points. These tools change the player's actual bond with that plush, so use a test world.
 
-主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建仅含默认舞蹈。遥香和莉音的单次专属动作仅在本地审核包提供，选择后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。挂件仍无配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
+主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建包含默认舞蹈，以及遥香和莉音各自的单次专属动作。选择单次动作后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。挂件仍无配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
 
-Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance only. In the local review build, Haruka and Rio each have a one-shot action that starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm still has no recipe. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
+Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance and a one-shot action for each of Haruka and Rio. A one-shot action starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm still has no recipe. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
 
 <details>
 <summary><strong>客户端设置 / Client settings</strong></summary>

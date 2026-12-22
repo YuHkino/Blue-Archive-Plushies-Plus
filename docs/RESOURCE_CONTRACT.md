@@ -1,8 +1,8 @@
-# Mod 侧资源接口现状（dev.26.2 工作区）
+# Mod 侧资源接口现状（dev.26.3）
 
 [入口](../AGENTS.md) · [变更记录](RESOURCE_CHANGELOG.md) · [平台矩阵](COMPATIBILITY.md)
 
-本文描述基于 `8939960` 的 dev.26.2 未提交工作区接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio 尚未完成往返验证，不能据此宣称工具兼容。Mod 版本、网络协议号和原版 pack_format 分别维护。
+本文描述基于 dev.26.2 `c3b5eef` 的 dev.26.3 接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展，并确认遥香、莉音两套开发者动作可以分发。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio 尚未完成往返验证，不能据此宣称工具兼容。Mod 版本、网络协议号和原版 pack_format 分别维护。
 
 以下以 [src/main/resources](../src/main/resources) 为根，NS = `blue_archive_plushies_plus`，A = `assets/<NS>`，D = `data/<NS>`。`id` 指款式路径，不是单只娃娃 UUID。JSON 使用 UTF-8。
 
@@ -71,7 +71,7 @@
 
 目录文件为 `bapp/motions.json`，例如 `{"version":1,"capacity":8,"files":["sakurono_haruka","sakurono_rio"]}`。files 按顺序列出 `bapp/motions/<id>.json`，最多 256 个。capacity 为 2–12 的整数，默认 8，只改变环上选择数。超出时最后一格打开单层滚动列表，不限制总动作数为八个。`default` 是全款共享的内置音乐舞蹈，不列入 files。
 
-每份动作顶层包含 `version=1`、`action` 和部件动作必需的 `models`。[遥香](../src/main/resources/bapp/test/motions/sakurono_haruka.json)、[莉音](../src/main/resources/bapp/test/motions/sakurono_rio.json)仅为独立合成测试样例，不是原动作，不进入成品。公开目录 files 为空。action 的字段如下。
+每份动作顶层包含 `version=1`、`action` 和部件动作必需的 `models`。默认目录包含已获分发许可的[遥香](../src/main/resources/bapp/motions/sakurono_haruka.json)和[莉音](../src/main/resources/bapp/motions/sakurono_rio.json)真实轨道。`bapp/test/motions` 仍保留同 ID 的独立合成测试样例，不进入成品。新增动作不需要原始 bbmodel、外部附件或录音。action 的字段如下。
 
 | 字段 | 约定 |
 |---|---|

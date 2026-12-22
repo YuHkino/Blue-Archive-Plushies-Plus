@@ -41,5 +41,12 @@ class CurrentBuildTests(unittest.TestCase):
         self.assertNotEqual(result.returncode,0)
         self.assertIn('Wrong motion catalogue',result.stderr)
 
+    def test_missing_default_actions(self):
+        with ZipFile(self.build/'libs'/f'a-{self.version}.jar','w') as z:
+            z.writestr('bapp/motions.json',json.dumps(dict(version=1,capacity=8,files=[])))
+        result=self.run_verifier()
+        self.assertNotEqual(result.returncode,0)
+        self.assertIn('Wrong motion catalogue',result.stderr)
+
 
 if __name__=='__main__': unittest.main()

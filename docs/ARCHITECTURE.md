@@ -2,7 +2,7 @@
 
 [入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
 
-## 当前实现（dev.26.2 工作区）
+## 当前实现（dev.26.3）
 
 [build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。
 
