@@ -4,6 +4,19 @@
 
 BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies Plus. This local beta lets you edit characters, import models and textures, and review changes before writing them to a BAPP project. You do not need to start Minecraft to edit resources.
 
+## Get an editable checkout
+
+The branch ships source, not the local EXE. GitHub ZIP downloads lack Git history and open read-only. For a fresh checkout, open PowerShell in a parent directory with free space on D: and clone into a new folder. Do not overwrite an existing worktree.
+
+~~~powershell
+git clone --branch feature/bapp-studio https://github.com/YuHkino/Blue-Archive-Plushies-Plus.git BAPP-Studio
+Set-Location BAPP-Studio
+git branch --track main origin/main
+git branch --track develop origin/develop
+~~~
+
+The last two commands create local history references for deletion checks without switching branches. Do not repeat them in an existing checkout. Follow [Run from source](#run-from-source), then double-click [BAPP-Studio.bat](BAPP-Studio.bat).
+
 ## Start Studio and switch to English
 
 1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.2/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).

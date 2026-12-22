@@ -7,7 +7,7 @@
 | 项目 | 核实结果 |
 |---|---|
 | Studio 分支与工作目录 | feature/bapp-studio 的 D 盘独立树根（相对路径 .）。实际绝对路径见本机忽略文件 .local/bapp-studio/WORKSPACE.md 和 git worktree list，以 git rev-parse --show-toplevel 再核对。会话默认路径不可信。 |
-| Git 基线 | Phase 0 为 5486bd5，beta.1 代码 2ccd28b，英文说明 f1f9337。beta.2 与本页同批提交，按下方命令查 SHA。 |
+| Git 基线 | Phase 0 为 5486bd5，beta.1 代码 2ccd28b，英文说明 f1f9337，beta.2 为 a4dbb2a。[本体修改建议](MOD_CHANGE_REQUESTS.md)待评审，未更改本体。 |
 | Mod 审计目标 | [gradle.properties](../../gradle.properties) 的 0.3.0-alpha.1-dev.21，源码 9ab330c（功能 4528c1e，资源 e14da21、c754325）。这不是固定适配版本。 |
 | 目标环境 | Minecraft Java 1.21.1、NeoForge 21.1.268、JDK 21。已完成无 JEI 基线、独立新款与额外变体的隔离联测，结果见下。其他目标未适配。 |
 | 资源格式 | 现有无版本清单格式；仅本机 Studio 树 feature/bapp-studio 和已识别布局开放有限写入。无共享 Schema、跨版本转换或自动迁移。 |

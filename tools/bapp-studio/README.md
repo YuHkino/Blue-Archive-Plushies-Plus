@@ -4,6 +4,19 @@
 
 维护者本地测试版，简体中文 / English。开发现场请先读 [入口](AGENTS.md) 与 [状态](../../docs/bapp-studio/DEVELOPMENT_STATUS.md)。
 
+## 从远端获取可编辑副本
+
+分支提供源码，不含本机 EXE。GitHub 的 ZIP 不含 Git 历史，只能浏览。首次安装请在 D 盘空闲位置打开 PowerShell，使用 Git 完整克隆到新目录，不要覆盖已有工作树：
+
+~~~powershell
+git clone --branch feature/bapp-studio https://github.com/YuHkino/Blue-Archive-Plushies-Plus.git BAPP-Studio
+Set-Location BAPP-Studio
+git branch --track main origin/main
+git branch --track develop origin/develop
+~~~
+
+最后两行仅在新克隆中为删除保护建立本地历史引用，不切换分支。已克隆过请勿重复执行。继续按[首次准备环境](#首次准备环境)安装，再双击 [BAPP-Studio.bat](BAPP-Studio.bat)。
+
 ## 快速上手
 
 1. 本机直接运行工作树下 .local/bapp-studio/0.1.0-beta.2/BAPP-Studio/BAPP-Studio.exe，保留相邻 _internal 目录。也可双击源码启动器。不要运行临时打包目录里的中间版本。
