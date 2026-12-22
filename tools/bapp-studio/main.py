@@ -396,6 +396,13 @@ class Window(QMainWindow):
         files.update(base/f"bapp/{k}.json" for k in ("plushies","materials","colors","buffs"))
         files.update(base/f"bapp/{k}.json" for k in ("format","effects","schools","speakers","motions"))
         files.update({base/f"data/{project.NS}/sewing.json", base/"models/plush_sources.json"})
+        files.update(base/f"bapp/motions/{name}.json" for name in self.project.motions.get("files", []))
+        for row in self.project.sources.values():
+            if isinstance(row, dict):
+                for key in ("model", "textures"):
+                    value = row.get(key)
+                    if isinstance(value, str):
+                        files.add(base/"models/sources"/value)
         files.update(base/f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS)
         files.update(base/path for d in self.project.dolls.values() for path in d.files)
         files.update({path.parent for path in files if path.parent.is_relative_to(base)})
@@ -412,7 +419,10 @@ class Window(QMainWindow):
         count = len(self.project.issues) + sum(len(x.issues) for x in self.project.dolls.values())
         color = ("#ffb78f" if count else "#76e3d6") if self.dark else (BAD if count else TEAL)
         self.health.setStyleSheet(f"color:{color};font-size:12px;")
-        self.health_state = msg("●  {} 项待检查", count) if count else msg("●  资源索引正常")
+        if self.project.read_only_reason is not None:
+            self.health_state = msg("●  只读：{}", self.project.read_only_reason)
+        else:
+            self.health_state = msg("●  {} 项待检查", count) if count else msg("●  资源索引正常")
         self.health.setText(self.t(self.health_state))
 
     def validate(self):
@@ -435,7 +445,15 @@ class Window(QMainWindow):
         stats = self.t("{} 款角色   /   {} 个变体   /   {} 张贴图", len(dolls),
                        sum(bool(d.parent) for d in dolls.values()), len(files))
         report = "\n".join(issues) or self.t("已核对目录、四语名称、标签、模型与纹理引用，并解码 PNG。")
-        scope = self.t("仅基础资源检查，不包含游戏注册表、语音包、构建或客户端视觉验收。")
+        scope = self.t("已读取资源规范、清单和角色核心资源；仍不包含游戏注册表、语音包、构建或客户端视觉验收。")
+        if self.project.schema == 1:
+            scope += "\n" + self.bi(
+                f"dev.26.3 清单：效果 {len(self.project.effects)} 项，学院 {len(self.project.schools)} 项，"
+                f"说话人 {len(self.project.speakers)} 项，动作 {len(self.project.motions.get('files', []))} 项，"
+                f"缝纫覆盖 {len(self.project.sewing.get('overrides', {}))} 项。",
+                f"dev.26.3 manifests: {len(self.project.effects)} effects, {len(self.project.schools)} schools, "
+                f"{len(self.project.speakers)} speakers, {len(self.project.motions.get('files', []))} motions, "
+                f"{len(self.project.sewing.get('overrides', {}))} sewing overrides.")
         referenced = {p.resolve() for p in files}
         folder = self.project.resources/project.ASSETS
         unused = [str(p.relative_to(folder)) for p in (folder/"textures/block/plush").rglob("*.png")
@@ -629,6 +647,14 @@ class Window(QMainWindow):
             paths = d.files + [f"bapp/{x}.json" for x in ("plushies","colors","buffs","materials")]
             paths += [f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS]
             paths += [f"data/{project.NS}/tags/item/plushies.json"]
+            if self.project.schema == 1:
+                paths += ["bapp/format.json", "bapp/effects.json", "bapp/schools.json",
+                          "bapp/speakers.json", f"data/{project.NS}/sewing.json"]
+                if self.project.sources:
+                    paths.append("models/plush_sources.json")
+                if self.project.motions:
+                    paths.append("bapp/motions.json")
+                    paths.extend(f"bapp/motions/{name}.json" for name in self.project.motions.get("files", []))
             for name in paths:
                 path = self.project.resources / name
                 row = box(True,2,(9,7,9,8),name="tile")
@@ -645,6 +671,8 @@ class Window(QMainWindow):
         heading("基础信息","sliders")
         field("角色 ID",d.id,True,True)
         field("模型来源",d.source,mono=True)
+        if self.project.sources.get(d.id):
+            field("来源类型",self.project.sources[d.id].get("type","unknown"),mono=True)
         color = box(gap=7)
         color.layout().addWidget(label(self.t("主题色"),13,MUTED))
         color.layout().addSpacing(28)
