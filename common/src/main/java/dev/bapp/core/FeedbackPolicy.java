@@ -6,6 +6,40 @@ public final class FeedbackPolicy {
     private final Map<List<String>,Deque<String>> bags = new HashMap<>();
     private final Map<List<String>,String> previous = new HashMap<>();
     private long next;
+    private String lastClip;
+    private final Map<String,Long> cooldowns=new HashMap<>();
+
+    /** One candidate per companion and scene. The caller supplies only playable events. */
+    public record Candidate(String scene,boolean preferred,int priority,int delay,List<String> clips) {
+        public Candidate {
+            if(delay<0 || scene.isBlank()) throw new IllegalArgumentException("Invalid voice candidate");
+            clips=clips.stream().distinct().toList();
+        }
+        boolean rescue() { return scene.equals("rescue"); }
+    }
+    public record Choice(Candidate candidate,String clip) {}
+
+    public Optional<Choice> choose(long tick,boolean playing,List<Candidate> candidates) {
+        Candidate best=null;
+        for(var c:candidates) {
+            if(c.clips.isEmpty() || !allow(tick,playing,c.rescue())) continue;
+            if(!c.rescue() && tick<cooldowns.getOrDefault(c.scene,0L)) continue;
+            if(best==null || PRIORITY.compare(c,best)>0) best=c;
+        }
+        if(best==null) return Optional.empty();
+        String clip=take(best.clips);
+        if(best.clips.size()>1 && clip.equals(lastClip)) clip=take(best.clips);
+        return Optional.of(new Choice(best,clip));
+    }
+    private static final Comparator<Candidate> PRIORITY=Comparator.comparing(Candidate::rescue)
+            .thenComparingInt(Candidate::priority).thenComparing(Candidate::preferred);
+
+    public void started(long ticks,Choice choice) {
+        var c=choice.candidate;
+        started(ticks,c.rescue());
+        lastClip=choice.clip;
+        if(c.delay>0) cooldowns.put(c.scene,ticks+c.delay);
+    }
 
     public static boolean particle(long ticks, int delay, int count) {
         return delay > 0 && ticks % delay == 0 && count < 12;

@@ -88,15 +88,15 @@ final class Feedback {
         String key = cue.doll()+"/"+cue.action();
         var bank = pools.get(key);
         if (!VOICES.get() || bank == null || VOLUME.get() == 0) return;
-        for (int i=0;i<bank.size();i++) {
-            String clip = policy.take(bank);
-            var id = ResourceLocation.fromNamespaceAndPath(Bapp.ID,clip);
-            if (sounds.getSoundEvent(id)==null) continue;
+        var available=bank.stream().filter(clip->
+                sounds.getSoundEvent(ResourceLocation.fromNamespaceAndPath(Bapp.ID,clip))!=null).toList();
+        var candidate=new FeedbackPolicy.Candidate(cue.action(),false,0,0,available);
+        policy.choose(ticks,false,List.of(candidate)).ifPresent(choice->{
+            var id = ResourceLocation.fromNamespaceAndPath(Bapp.ID,choice.clip());
             playing = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id),1f,VOLUME.get().floatValue());
             sounds.play(playing);
-            policy.started(ticks,rescue);
-            break;
-        }
+            policy.started(ticks,choice);
+        });
     }
 
     static void observe(PlushEntity entity) {

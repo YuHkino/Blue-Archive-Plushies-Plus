@@ -64,6 +64,30 @@ public final class PlushTests {
     }
 
     @GameTest(template="empty")
+    public static void voiceArbitration(GameTestHelper h) {
+        var policy=new FeedbackPolicy();
+        var missing=new FeedbackPolicy.Candidate("rain",true,4,50,java.util.List.of());
+        var rain=new FeedbackPolicy.Candidate("rain",false,1,100,java.util.List.of("a"));
+        var favorite=new FeedbackPolicy.Candidate("rain",true,1,100,java.util.List.of("b"));
+        var danger=new FeedbackPolicy.Candidate("danger",false,2,100,java.util.List.of("b","b","c"));
+        var rescue=new FeedbackPolicy.Candidate("rescue",false,0,0,java.util.List.of("save"));
+        h.assertTrue(policy.choose(0,false,java.util.List.of(missing)).isEmpty(),"missing scene fallback");
+        var first=policy.choose(0,false,java.util.List.of(missing,rain,favorite)).orElseThrow();
+        h.assertTrue(first.clip().equals("b"),"preferred speaker");
+        policy.started(0,first);
+        h.assertTrue(policy.choose(23,false,java.util.List.of(danger)).isEmpty()
+                && policy.choose(24,false,java.util.List.of(rain)).isEmpty(),"scene and global delays");
+        var second=policy.choose(24,false,java.util.List.of(danger)).orElseThrow();
+        h.assertTrue(second.clip().equals("c"),"overlapping pools repeated clip");
+        policy.started(24,second);
+        h.assertTrue(policy.choose(25,true,java.util.List.of(favorite,rescue)).orElseThrow().clip().equals("save")
+                && policy.choose(100,false,java.util.List.of(favorite)).isPresent()
+                && policy.choose(124,false,java.util.List.of(favorite,danger)).orElseThrow().candidate()==danger,
+                "rescue interrupt and independent cooldown");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void feedback(GameTestHelper h) {
         var policy = new FeedbackPolicy();
         var pool = java.util.List.of("a","b","c","d");
