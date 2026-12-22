@@ -121,7 +121,9 @@ class Window(QMainWindow):
 
     @property
     def effects(self):
-        return {"minecraft:"+key:self.bi(value,key.replace("_"," ").title()) for key,value in EFFECTS.items()}
+        values = self.project.effects if self.project and self.project.effects else ["minecraft:"+key for key in EFFECTS]
+        return {key:self.bi(EFFECTS.get(key.removeprefix("minecraft:"), key.removeprefix("minecraft:").replace("_"," ").title()),
+                           key.removeprefix("minecraft:").replace("_"," ").title()) for key in values}
 
     def t(self, source, *args):
         return translate(self.locale_id, source, *args)
@@ -324,6 +326,13 @@ class Window(QMainWindow):
                         and not any((ROOT/".local/bapp-studio/backups").glob("*/pending")))
             baseline = storage.snapshot(ROOT) if writable else None
             loaded = project.load(root)
+            # Schema 1 projects remain read-only until every new manifest has a
+            # round-trip adapter. Legacy beta projects keep their existing gate.
+            if loaded.schema == 1 and "dev26-writable" not in loaded.capabilities:
+                writable = False
+                baseline = None
+                if loaded.read_only_reason is None:
+                    loaded.read_only_reason = msg("dev.26.3 资源适配不完整，只读浏览")
             if writable and (loaded.issues or any(d.issues or d.effect not in self.effects
                                                  for d in loaded.dolls.values())
                              or storage.snapshot(ROOT) != baseline):
@@ -366,7 +375,9 @@ class Window(QMainWindow):
         self.new_btn.setEnabled(self.baseline is not None)
         self.folder.setText(loaded.root.name + "   ▾")
         self.folder.setToolTip(str(loaded.root) + "\n" + self.t("切换项目  Ctrl+O"))
-        self.release.setText(self.t(loaded.version) if isinstance(loaded.version, Message) else loaded.version)
+        version = self.t(loaded.version) if isinstance(loaded.version, Message) else loaded.version
+        schema = "legacy" if loaded.schema is None else f"resource schema {loaded.schema}"
+        self.release.setText(f"{version}  ·  {schema}")
         self.target.setText(loaded.target + "     ")
         branch = self.t(loaded.git) if isinstance(loaded.git, Message) else loaded.git
         self.branch.setText(branch)
@@ -383,6 +394,8 @@ class Window(QMainWindow):
         files = {root/"gradle.properties", root/"build.gradle", base/"META-INF/neoforge.mods.toml",
                  base/f"data/{project.NS}/tags/item/plushies.json"}
         files.update(base/f"bapp/{k}.json" for k in ("plushies","materials","colors","buffs"))
+        files.update(base/f"bapp/{k}.json" for k in ("format","effects","schools","speakers","motions"))
+        files.update({base/f"data/{project.NS}/sewing.json", base/"models/plush_sources.json"})
         files.update(base/f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS)
         files.update(base/path for d in self.project.dolls.values() for path in d.files)
         files.update({path.parent for path in files if path.parent.is_relative_to(base)})

@@ -181,6 +181,19 @@ class BrowserTest(unittest.TestCase):
             catalogue.write_text(bad, encoding="utf8")
             with self.assertRaises(ProjectError):
                 load(root)
+
+    def test_schema_one_project_is_read_only(self):
+        root = self.fixture()
+        manifest = root / "src/main/resources/bapp/format.json"
+        manifest.write_text('{"resource_schema":1}\n', encoding="utf8")
+        p = load(root)
+        self.assertEqual(p.schema, 1)
+        self.assertIn("schema1", p.capabilities)
+        self.assertIsNotNone(p.read_only_reason)
+        w = self.window(root)
+        self.assertIsNone(w.baseline)
+        self.assertFalse(w.new_btn.isEnabled())
+        self.assertIn("resource schema 1", w.release.text())
         (root/"build.gradle").write_text("different target",encoding="utf8")
         with self.assertRaisesRegex(ProjectError,"目标"):
             load(root)

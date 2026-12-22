@@ -53,6 +53,17 @@ def obj(root, name):
         raise ProjectError(msg("{}：{}", name, diagnostic(exc))) from exc
 
 
+def optional_obj(root, name):
+    """Read an optional manifest without turning an absent legacy file into an error."""
+    try:
+        return obj(root, name), True
+    except ProjectError as exc:
+        path = inside(root, name)
+        if not path.exists():
+            return {}, False
+        raise exc
+
+
 def branch(root):
     """Read HEAD in a normal checkout or a linked worktree; never execute project code."""
     try:
@@ -117,6 +128,17 @@ class Project:
     git: str | Message
     dolls: dict = field(default_factory=dict)
     issues: list = field(default_factory=list)
+    schema: int | None = None
+    motion_schema: int | None = None
+    manifests: dict = field(default_factory=dict)
+    capabilities: set = field(default_factory=set)
+    read_only_reason: Message | None = None
+    effects: list = field(default_factory=list)
+    schools: dict = field(default_factory=dict)
+    speakers: dict = field(default_factory=dict)
+    sewing: dict = field(default_factory=dict)
+    sources: dict = field(default_factory=dict)
+    motions: dict = field(default_factory=dict)
 
     @property
     def resources(self):
@@ -147,6 +169,123 @@ def identify(root):
         raise ProjectError(msg("未知或未核验的 Minecraft / NeoForge 目标，不能按当前布局浏览"))
     return Project(root, version[1] if version else msg("未知版本"),
                    f"Minecraft {mc[1]}   /   NeoForge {neo[1]}", branch(root))
+
+
+def load_manifests(project):
+    base = project.resources
+    format_data, has_format = optional_obj(base, "bapp/format.json")
+    project.manifests["format"] = format_data
+    if has_format:
+        schema = format_data.get("resource_schema")
+        if type(schema) is not int or schema < 1:
+            project.issues.append(msg("bapp/format.json 的 resource_schema 无效"))
+            project.read_only_reason = msg("资源规范版本无效，只读保护")
+        else:
+            project.schema = schema
+            if schema != 1:
+                project.issues.append(msg("不支持的资源规范版本：{}", schema))
+                project.read_only_reason = msg("资源规范版本未支持，只读保护")
+    else:
+        project.schema = None
+
+    def manifest(name, kind=dict):
+        value, present = optional_obj(base, name)
+        project.manifests[name] = value if present else None
+        if present and not isinstance(value, kind):
+            project.issues.append(msg("{} 的顶层类型无效", name))
+            project.read_only_reason = msg("资源清单结构无效，只读保护")
+        return value if present and isinstance(value, kind) else {}
+
+    effects = manifest("bapp/effects.json", list)
+    if effects:
+        if any(not isinstance(x, str) or not re.fullmatch(r"minecraft:[a-z0-9_]+", x) for x in effects):
+            project.issues.append(msg("bapp/effects.json 含无效效果 ID"))
+            project.read_only_reason = msg("效果清单无效，只读保护")
+        elif len(set(effects)) != len(effects):
+            project.issues.append(msg("bapp/effects.json 含重复效果 ID"))
+            project.read_only_reason = msg("效果清单重复，只读保护")
+        else:
+            project.effects = effects
+
+    project.schools = manifest("bapp/schools.json")
+    if project.schools and any(not isinstance(k, str) or not isinstance(v, str)
+                               or v not in {"abydos", "gehenna", "millennium", "arius", "other"}
+                               for k, v in project.schools.items()):
+        project.issues.append(msg("bapp/schools.json 含无效学院映射"))
+        project.read_only_reason = msg("学院清单无效，只读保护")
+
+    project.speakers = manifest("bapp/speakers.json")
+    if project.speakers and any(not isinstance(k, str) or not isinstance(v, str)
+                                or not k or not v for k, v in project.speakers.items()):
+        project.issues.append(msg("bapp/speakers.json 含无效说话人映射"))
+        project.read_only_reason = msg("说话人清单无效，只读保护")
+
+    project.sewing = manifest(f"data/{NS}/sewing.json")
+    if project.sewing:
+        if project.sewing.get("version") != 1 or not isinstance(project.sewing.get("default"), list):
+            project.issues.append(msg("缝纫材料清单版本或 default 无效"))
+            project.read_only_reason = msg("缝纫材料清单无效，只读保护")
+        overrides = project.sewing.get("overrides", {})
+        if not isinstance(overrides, dict):
+            project.issues.append(msg("缝纫材料 overrides 必须是对象"))
+            project.read_only_reason = msg("缝纫材料清单无效，只读保护")
+
+    project.sources = manifest("models/plush_sources.json")
+    if project.sources and any(not isinstance(k, str) or not isinstance(v, dict)
+                               for k, v in project.sources.items()):
+        project.issues.append(msg("models/plush_sources.json 含无效来源"))
+        project.read_only_reason = msg("模型来源清单无效，只读保护")
+    for key, row in project.sources.items():
+        if not isinstance(row, dict) or set(row) != {"type", "model", "textures"}:
+            project.issues.append(msg("模型来源 {} 的字段不完整", key))
+            project.read_only_reason = msg("模型来源清单无效，只读保护")
+            continue
+        if row["type"] != "local_model":
+            project.issues.append(msg("模型来源 {} 的类型不支持", key))
+            project.read_only_reason = msg("模型来源类型未支持，只读保护")
+        for field, suffix in (("model", ".json"), ("textures", "")):
+            value = row[field]
+            if (not isinstance(value, str) or not value or value.startswith(("/", "\\"))
+                    or "\\" in value or ".." in value.split("/")
+                    or not all(part not in ("", ".") for part in value.split("/"))
+                    or (suffix and not value.endswith(suffix))):
+                project.issues.append(msg("模型来源 {} 的 {} 路径无效", key, field))
+                project.read_only_reason = msg("模型来源路径无效，只读保护")
+
+    motions, has_motions = optional_obj(base, "bapp/motions.json")
+    project.manifests["bapp/motions.json"] = motions if has_motions else None
+    if has_motions:
+        version = motions.get("version")
+        files = motions.get("files")
+        if version != 1 or not isinstance(files, list) or len(set(files)) != len(files):
+            project.issues.append(msg("bapp/motions.json 版本或 files 无效"))
+            project.read_only_reason = msg("动作清单无效，只读保护")
+        else:
+            project.motion_schema = version
+            project.motions = motions
+            for filename in files:
+                if (not isinstance(filename, str) or not re.fullmatch(r"[a-z0-9_-]+", filename)
+                        or not inside(base, f"bapp/motions/{filename}.json").is_file()):
+                    project.issues.append(msg("动作文件不存在或名称无效：{}", filename))
+                    project.read_only_reason = msg("动作资源不完整，只读保护")
+                    continue
+                action = obj(base, f"bapp/motions/{filename}.json")
+                if action.get("version") != 1 or not isinstance(action.get("action"), dict):
+                    project.issues.append(msg("动作文件格式无效：{}", filename))
+                    project.read_only_reason = msg("动作资源格式无效，只读保护")
+
+    if project.schema == 1:
+        project.capabilities.update({"schema1", "effects", "schools", "speakers", "sewing", "sources", "motions"})
+        required = {"format", "bapp/effects.json", "bapp/schools.json",
+                    "bapp/speakers.json", f"data/{NS}/sewing.json"}
+        if any(project.manifests.get(name) is None for name in required):
+            project.issues.append(msg("dev.26.3 缺少必要资源清单"))
+            project.read_only_reason = msg("资源清单不完整，只读保护")
+        if project.read_only_reason is None:
+            project.capabilities.update({"dev26-readable", "dev26-writable"})
+    else:
+        project.capabilities.add("legacy")
+    return project
 
 
 def load_model(project, doll, rules):
@@ -208,6 +347,7 @@ def load_model(project, doll, rules):
 def load(root):
     project = identify(root)
     base = inside(project.root, "src/main/resources")
+    load_manifests(project)
     catalogue, colors, buffs, materials = (
         obj(base, f"bapp/{key}.json") for key in ("plushies", "colors", "buffs", "materials"))
     if not catalogue or any(not ID.fullmatch(k) for k in catalogue):
@@ -230,6 +370,30 @@ def load(root):
             if child not in catalogue or child in parents or child in buffs:
                 raise ProjectError(msg("buffs.json 变体重复、嵌套或不存在：{}", child))
             parents[child] = key
+    if project.schema == 1:
+        for key in project.schools:
+            if key not in buffs or key not in catalogue:
+                project.issues.append(msg("schools.json 引用了未知基础款：{}", key))
+                project.read_only_reason = msg("学院清单引用无效，只读保护")
+        for key in project.speakers:
+            if key not in catalogue:
+                project.issues.append(msg("speakers.json 引用了未知角色：{}", key))
+                project.read_only_reason = msg("说话人清单引用无效，只读保护")
+        for key in project.sewing.get("overrides", {}):
+            if key not in catalogue:
+                project.issues.append(msg("sewing.json 引用了未知角色：{}", key))
+                project.read_only_reason = msg("缝纫清单引用无效，只读保护")
+        for row in (project.sewing.get("default", []),
+                    *project.sewing.get("overrides", {}).values()):
+            if not isinstance(row, list) or len(row) != 2:
+                project.issues.append(msg("缝纫材料必须包含两个材料项"))
+                project.read_only_reason = msg("缝纫清单结构无效，只读保护")
+                continue
+            for item in row:
+                if (not isinstance(item, dict) or set(item) not in ({"item", "count"}, {"tag", "count"})
+                        or type(item.get("count")) is not int or not 1 <= item["count"] <= 64):
+                    project.issues.append(msg("缝纫材料项无效"))
+                    project.read_only_reason = msg("缝纫清单结构无效，只读保护")
     if set(materials) - set(catalogue):
         project.issues.append(msg("materials.json 引用了目录外的款式"))
     for key, source in catalogue.items():
