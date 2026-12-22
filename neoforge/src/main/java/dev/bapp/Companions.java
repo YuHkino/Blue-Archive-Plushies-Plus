@@ -90,7 +90,20 @@ public final class Companions {
         int old=r.getInt("bond"), next=Bond.add(old,units);
         if(old==next) return;
         r.putInt("bond",next);
+        int oldLevel=Bond.level(old),newLevel=Bond.level(next);
+        if(oldLevel<newLevel && p instanceof ServerPlayer server)
+            for(int level=oldLevel+1;level<=newLevel;level++)
+                CompanionNotice.send(server,r.getString("role"),level);
         if(next==Bond.MAX) remember(p,r,"close",0);
+    }
+    /** Test tools use the same level notifications and one-time milestones as natural gains. */
+    static int adjustTestBond(Player p,ItemStack stack,int points) {
+        if (!BondTester.allowed(p) || !(p.level() instanceof ServerLevel) || p.isSpectator() || stack.getCount()!=1
+                || !(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) return -1;
+        acquire(p,stack);
+        var r=record(p,stack);
+        gain(p,r,Math.clamp((long)points*Bond.UNIT,-Bond.MAX,Bond.MAX));
+        return r.getInt("bond");
     }
     private static void remember(Player p,CompoundTag r,String key,int points) {
         var memories=child(r,"memories");

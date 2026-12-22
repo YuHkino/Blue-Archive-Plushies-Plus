@@ -2,6 +2,7 @@ package dev.bapp.client;
 import dev.bapp.CostSync;
 
 import dev.bapp.Bapp;
+import dev.bapp.CompanionNotice;
 import dev.bapp.HandbookItem;
 import dev.bapp.PlushItem;
 import dev.bapp.core.Squeeze;
@@ -32,19 +33,33 @@ public final class ClientSetup {
     public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
         Feedback.init(container);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-            (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> CostSync.disconnect());
+            (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+                CostSync.disconnect();
+                HudNotice.clear();
+                ACTIVE.clear();
+            });
         bus.addListener(AccentParticle::register);
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
         HandbookItem.Progress.receive = HandbookScreen::open;
+        CompanionNotice.receive = HudNotice::receive;
+        dev.bapp.ActionWheel.receive = packet -> {
+            var mc=Minecraft.getInstance();
+            if(mc.screen==null && mc.player!=null && mc.player.isAlive()
+                    && mc.player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get()))
+                mc.setScreen(new ActionWheelScreen(packet));
+        };
         bus.addListener((net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) ->
                 e.register(Bapp.SEWING.get(),SewingScreen::new));
         bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
                 e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)Feedback::reload));
+        bus.addListener((net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
+                e.registerReloadListener((net.minecraft.server.packs.resources.ResourceManagerReloadListener)manager -> MotionModels.reload()));
         bus.addListener(ClientSetup::items);
         bus.addListener(PlushMaterials::register);
         bus.addListener(ClientSetup::blocks);
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
+        NeoForge.EVENT_BUS.addListener(HudNotice::render);
     }
     static void items(RegisterClientExtensionsEvent event) {
         var extension = new IClientItemExtensions() {

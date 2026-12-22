@@ -84,7 +84,9 @@ public final class ExpansionTests {
             CostSync.CODEC.encode(buf,packet);
             h.assertTrue(packet.equals(CostSync.CODEC.decode(buf)) && !buf.isReadable(),"cost sync");
         } finally { buf.release(); }
-        for(String bad:List.of(CUSTOM.replace("hoshino","missing"),CUSTOM.replace("minecraft:wool","minecraft:air"),
+        for(String bad:List.of(CUSTOM.replace("hoshino","missing"),
+                CUSTOM.replace("minecraft:white_wool",Bapp.ID+":hoshino"),
+                CUSTOM.replace("minecraft:wool",Bapp.ID+":plushies"),CUSTOM.replace("minecraft:wool","minecraft:air"),
                 CUSTOM.replace("minecraft:string","minecraft:unknown"),CUSTOM.replace(":4}",":0}"),
                 CUSTOM.replace(":2}",":65}"),CUSTOM.replace(":1,",":2,"),
                 CUSTOM.replace("\"version\":1","\"version\":1,\"version\":1"))) {
@@ -137,6 +139,10 @@ public final class ExpansionTests {
         h.assertTrue(Progress.snapshot(stranger,Progress.Reply.MAIL,128).desk().isEmpty(),"mail privacy");
         var page=Progress.snapshot(p,Progress.Reply.MAIL,Integer.MAX_VALUE);
         h.assertTrue(page.cursor().mail()==128 && page.desk().size()==1,"last page");
+        var partners=Progress.snapshot(p,Progress.Reply.PARTNERS,64);
+        h.assertTrue(partners.desk().isEmpty() && page.companions().isEmpty()
+                && page.mergePage(partners).companions().equals(partners.companions())
+                && partners.mergePage(page).desk().equals(page.desk()),"partial snapshot merge");
         var rows=new ArrayList<>(ServiceDesk.of(p).snapshot(p));
         rows.addAll(page.desk());
         h.assertTrue(rows.size()==129 && rows.stream().allMatch(r->serials.remove(r.getString("id"))) && serials.isEmpty(),"desk overlap");

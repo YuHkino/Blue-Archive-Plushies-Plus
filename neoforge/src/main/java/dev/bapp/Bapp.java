@@ -17,6 +17,7 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod(Bapp.ID)
 public final class Bapp {
+    public static final int MAX_ID_LENGTH=128, MAX_DESIGNS=1000;
     public static final String ID = "blue_archive_plushies_plus";
     private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES=
             DeferredRegister.create(Registries.PARTICLE_TYPE,ID);
@@ -33,6 +34,9 @@ public final class Bapp {
     public static final Supplier<Item> GIFT = ITEMS.register("gift_box", () -> new Item(new Item.Properties()));
     public static final Supplier<Item> PIN = ITEMS.register("pose_pin", PosePin::new);
     public static final Supplier<Item> HANDBOOK = ITEMS.register("plush_handbook", HandbookItem::new);
+    public static final Supplier<Item> BOND_PLUS = ITEMS.register("bond_test_plus", () -> new BondTester(true));
+    public static final Supplier<Item> BOND_MINUS = ITEMS.register("bond_test_minus", () -> new BondTester(false));
+    public static final Supplier<Item> ACTION_CONTROLLER = ITEMS.register("action_controller", ActionController::new);
     public static final Supplier<net.minecraft.world.inventory.MenuType<SewingMenu>> SEWING = MENUS.register("sewing_station",
             () -> new net.minecraft.world.inventory.MenuType<>(SewingMenu::new, net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES = DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
@@ -68,10 +72,12 @@ public final class Bapp {
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);
+        bus.addListener(CompanionNotice::register);
         bus.addListener(RescueBurst::register);
         PARTICLES.register(bus);
         bus.addListener(HandbookItem.Progress::register);
         bus.addListener(PressPacket::register);
+        bus.addListener(ActionWheel::register);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             JsonParser.parseReader(reader).getAsJsonObject().entrySet().forEach(
@@ -89,6 +95,7 @@ public final class Bapp {
             throw new IllegalStateException("Unreadable plush catalogue", e);
         }
         HeldBuffs.load();
+        Motions.catalogue();
         events.addListener(HeldBuffs::tick);
         events.addListener(HeldBuffs::external);
         TABS.register("plushies", () -> CreativeModeTab.builder()
@@ -100,6 +107,11 @@ public final class Bapp {
                 out.accept(HANDBOOK.get());
                 out.accept(PIN.get());
                 out.accept(GIFT.get());
+                if (params.hasPermissions() && CompanionEvents.SPEC.isLoaded() && CompanionEvents.DEBUG_BOND.get()) {
+                    out.accept(BOND_PLUS.get());
+                    out.accept(BOND_MINUS.get());
+                }
+                out.accept(ACTION_CONTROLLER.get());
                 PLUSHIES.values().forEach(item -> out.accept(item.get()));
             })
             .build());

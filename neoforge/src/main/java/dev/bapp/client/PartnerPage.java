@@ -2,7 +2,6 @@ package dev.bapp.client;
 
 import dev.bapp.*;
 import dev.bapp.HandbookItem.Progress.Reply;
-import dev.bapp.HandbookRoster.Filter;
 import dev.bapp.core.Bond;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -11,10 +10,54 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import static dev.bapp.client.HandbookScreen.*;
 
+/** Compact list-and-profile view. Filtering and ordering are evaluated before server pagination. */
 final class PartnerPage {
+    private static final int ROW_Y=54, ROW_H=23, ROWS=7;
     private final HandbookScreen ui;
     PartnerPage(HandbookScreen ui) { this.ui=ui; }
 
+    private static int sequence;
+    private int pending;
+    private Companions.Order order=Companions.Order.RECENT;
+    private boolean carried,sent;
+    private String submitted="";
+
+    private List<Integer> roleHints(String text) {
+        String q=text.strip().toLowerCase(Locale.ROOT);
+        if(q.isEmpty()) return List.of();
+        var matches=new ArrayList<Integer>();
+        int index=0;
+        for(String id:Bapp.PLUSHIES.keySet()) {
+            if(id.contains(q) || ui.name(id).getString().toLowerCase(Locale.ROOT).contains(q)) matches.add(index);
+            index++;
+        }
+        return matches;
+    }
+    void request(int page) {
+        if(page==0) submitted=ui.partnerSearch.getValue();
+        pending=++sequence;
+        new TabletAction.PartnerQuery(submitted,roleHints(submitted),order.ordinal(),
+                carried,sent,page,pending).submit();
+    }
+    boolean accepts(int request) { return pending!=0 && pending==request; }
+    void restore(PartnerPage previous) {
+        order=previous.order;
+        carried=previous.carried;
+        sent=previous.sent;
+        submitted=previous.submitted;
+    }
+    private void milestone(net.minecraft.nbt.CompoundTag r) {
+        int[] days=r.getIntArray("anniversaries");
+        if(days.length>0) HudNotice.anniversary(r.getString("role"),r.getString("fullSerial"),days[days.length-1]);
+    }
+    private int visibleStart(int size) {
+        int start=ui.partnerListStart;
+        if(ui.partnerIndex<start) start=ui.partnerIndex;
+        if(ui.partnerIndex>=start+ROWS) start=ui.partnerIndex-ROWS+1;
+        start=Math.clamp(start,0,Math.max(0,size-ROWS));
+        ui.partnerListStart=start;
+        return start;
+    }
     private String metric(net.minecraft.nbt.CompoundTag tag,String key) {
         long v=tag.getLong(key);
         return switch(key) {
@@ -23,104 +66,152 @@ final class PartnerPage {
             default -> Long.toString(v);
         };
     }
-    void companionPage(GuiGraphics g) {
-        var list=ui.progress.companions();
-        g.fill(0,0,W,H,INK);
-        g.fill(0,26,W,230,0xffe5f3fc);
-        g.fill(9,34,157,222,WHITE);
-        g.fill(164,34,363,222,WHITE);
-        ui.label(g,tr("partners"),9,9,99,WHITE);
-        ui.cardButton(g,110,5,57,tr("letters"),ui.stamps);
-        ui.cardButton(g,171,5,90,tr("profile"),!ui.history && !ui.stamps);
-        ui.cardButton(g,266,5,90,tr("history"),ui.history);
-        ui.cardButton(g,9,235,104,tr("back"),false);
-        ui.label(g,tr("guide"),119,239,245,0xffa9e7ff);
-        if(list.isEmpty()) {
-            g.fill(9,34,363,222,WHITE);
-            ui.label(g,tr("none"),20,118,332,INK);
-            return;
+    private void list(GuiGraphics g,List<net.minecraft.nbt.CompoundTag> rows) {
+        g.fill(9,52,158,222,0xffcfe8f7);
+        int start=visibleStart(rows.size());
+        for(int visible=0;visible<ROWS && start+visible<rows.size();visible++) {
+            int index=start+visible,y=ROW_Y+visible*ROW_H;
+            var row=rows.get(index);
+            String role=row.getString("role");
+            Component name=row.contains("name")?literal(row.getString("name")):ui.name(role);
+            boolean active=index==ui.partnerIndex;
+            g.fill(11,y,156,y+21,active?0xffb1f0ee:ui.hit(11,y,145,21)?0xffd8effe:WHITE);
+            if(row.getBoolean("carried")) g.fill(14,y+8,18,y+12,0xff18b7b9);
+            ui.label(g,name,21,y+3,98,INK);
+            ui.label(g,literal("Lv."+Bond.level(row.getInt("bond"))),118,y+5,34,BLUE);
         }
-        var r=list.get(ui.partnerIndex);
-        var total=r.getCompound("total");
-        String role=r.getString("role");
-        if(ui.dolls.containsKey(role)) {
-            ui.label(g,r.contains("name") ? literal(r.getString("name")) : ui.name(role),14,43,138,INK);
-            ui.doll(g,role,83,101,85,ui.yaw);
-        }
-        ui.label(g,literal("#"+r.getString("serial")),15,149,136,BLUE);
-        int u=r.getInt("bond"),max=Bond.next(u);
-        ui.label(g,tr("bond").copy().append("  Lv."+Bond.level(u)+"   "+u/Bond.UNIT+" / "+max),14,165,138,INK);
-        g.fill(18,179,148,183,0xffd9edff);
-        g.fill(18,179,18+130*u/(Bond.UNIT*max),183,0xff18c5ca);
-        ui.cardButton(g,16,195,26,literal("<"),false);
-        ui.cardButton(g,124,195,26,literal(">"),false);
-        ui.label(g,literal((ui.progress.cursor().partner()/64*64+ui.partnerIndex+1)+" / "+ui.progress.cursor().partners()),43,199,80,INK);
-        int rank=Bond.level(u);
-        g.fill(16,56,48,70,rank==5?0xffffd270:0xffc9efff);
-        ui.label(g,literal(rank==5?"★ 5":"Lv."+rank),17,59,30,INK);
-        if(ui.hit(16,56,32,14) || ui.hit(14,163,138,21)) ui.tip=tr("rank"+rank);
-        if(ui.stamps) {
-            var letters=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
-            if(letters.isEmpty()) { ui.label(g,tr("noMail"),169,111,188,BLUE); return; }
-            ui.memoryPage=Math.floorMod(ui.memoryPage,letters.size());
-            var letter=letters.getCompound(ui.memoryPage);
-            g.fill(172,46,354,51,RIBBON[letter.getInt("color")&3]);
-            ui.label(g,literal(letter.getString("fromName")+" > "+letter.getString("toName")),173,63,180,INK);
-            ui.label(g,tr("day",letter.getLong("day")),173,81,180,BLUE);
-            ui.paragraph(g,literal(letter.getString("note")),178,103,166,75);
-            ui.cardButton(g,172,195,26,literal("<"),false);
-            ui.cardButton(g,329,195,26,literal(">"),false);
-            ui.label(g,literal((ui.memoryPage+1)+" / "+letters.size()),202,199,123,INK);
-            return;
-        }
-        if(ui.history) {
-            var mem=r.getCompound("memories");
-            var keys=mem.getAllKeys().stream().sorted(Comparator.comparingLong(mem::getLong)
-                    .reversed().thenComparing(Comparator.naturalOrder())).toList();
-            int pages=Math.max(1,(keys.size()+7)/8);
-            ui.memoryPage=Math.floorMod(ui.memoryPage,pages);
-            for(int i=0;i<8 && ui.memoryPage*8+i<keys.size();i++) {
-                String key=keys.get(ui.memoryPage*8+i);
-                int y=40+i*19;
-                boolean hover=ui.hit(168,y,191,17);
-                g.fill(168,y,359,y+17,hover ? 0xffb1f5f6 : 0xffedf6ff);
-                ui.label(g,tr("day",mem.getLong(key)),170,y+4,66,BLUE);
-                ui.label(g,Component.translatable(Bapp.ID+".memory."+key),238,y+4,117,INK);
-                if(hover) ui.tip=Component.translatable(Bapp.ID+".memory."+key+".desc");
-            }
-            ui.cardButton(g,172,195,26,literal("<"),false);
-            ui.cardButton(g,329,195,26,literal(">"),false);
-            ui.label(g,literal((ui.memoryPage+1)+" / "+pages),202,199,123,INK);
-            return;
-        }
-        int y=42;
-        for(String k:List.of("maker","date","worlds")) {
-            ui.label(g,tr(k),168,y,67,BLUE);
-            ui.label(g,literal(k.equals("worlds") ? ""+total.getInt("dimensions") :
-                    total.contains(k) ? total.getString(k) : "—"),237,y,119,INK);
-            y+=17;
-        }
-        g.fill(168,95,359,112,0xffdaf5fa);
-        ui.label(g,tr("mine"),230,99,63,BLUE);
-        ui.label(g,tr("total"),294,99,63,BLUE);
-        y=119;
-        for(String k:List.of("time","meters","hug","music","rescue")) {
-            ui.label(g,tr(k.equals("music")?"sessions":k),168,y,60,BLUE);
-            ui.label(g,literal(metric(r,k)),230,y,63,INK);
-            ui.label(g,literal(metric(total,k)),294,y,63,INK);
-            y+=20;
+        if(rows.isEmpty()) ui.label(g,tr("none"),14,120,139,BLUE);
+        if(rows.size()>ROWS) {
+            g.fill(154,ROW_Y,157,ROW_Y+ROWS*ROW_H,0xffd3e7f4);
+            int thumb=Math.max(16,ROWS*ROW_H*ROWS/rows.size());
+            int travel=ROWS*ROW_H-thumb;
+            int top=ROW_Y+travel*start/Math.max(1,rows.size()-ROWS);
+            g.fill(154,top,157,top+thumb,0xff4ca6c1);
         }
     }
-    boolean partnerClick() {
+    private void profile(GuiGraphics g,net.minecraft.nbt.CompoundTag r) {
+        var total=r.getCompound("total");
+        String role=r.getString("role");
+        g.fill(164,52,363,222,WHITE);
+        Component name=r.contains("name")?literal(r.getString("name")):ui.name(role);
+        ui.label(g,name,170,57,187,INK);
+        ui.doll(g,role,264,89,52,ui.yaw);
+        int bond=r.getInt("bond"),level=Bond.level(bond),next=Bond.next(bond);
+        g.fill(337,72,357,87,level==5?0xffffd270:0xffc9efff);
+        ui.label(g,literal(""+level),338,75,18,INK);
+        ui.label(g,tr("bond").copy().append("  Lv."+level+"   "+bond/Bond.UNIT+" / "+next),168,116,190,INK);
+        g.fill(170,130,357,134,0xffd9edff);
+        g.fill(170,130,170+187*bond/(Bond.UNIT*next),134,0xff18c5ca);
+        String serial=r.getString("fullSerial");
+        ui.label(g,literal("#"+r.getString("serial")),168,140,102,BLUE);
+        ui.cardButton(g,291,137,65,tr("copySerial"),ui.hit(291,137,65,17));
+        ui.label(g,tr("maker"),168,158,56,BLUE);
+        ui.label(g,literal(total.contains("maker")?total.getString("maker"):"—"),225,158,132,INK);
+        ui.label(g,tr("date"),168,174,56,BLUE);
+        ui.label(g,literal(total.contains("date")?total.getString("date"):"—"),225,174,132,INK);
+        ui.label(g,tr("time"),168,190,56,BLUE);
+        ui.label(g,literal(metric(r,"time")),225,190,132,INK);
+        int[] anniversaries=r.getIntArray("anniversaries");
+        if(anniversaries.length>0) {
+            int day=anniversaries[anniversaries.length-1];
+            g.fill(168,202,359,218,0xffdff6f3);
+            ui.label(g,tr("anniversary",day),170,205,186,INK);
+        } else {
+            ui.label(g,tr("worlds").copy().append("  "+total.getInt("dimensions")),168,205,188,BLUE);
+        }
+        if(ui.hit(291,137,65,17)) ui.tip=literal(serial);
+    }
+    private void history(GuiGraphics g,net.minecraft.nbt.CompoundTag r) {
+        var mem=r.getCompound("memories");
+        var keys=mem.getAllKeys().stream().sorted(Comparator.comparingLong(mem::getLong)
+                .reversed().thenComparing(Comparator.naturalOrder())).toList();
+        int pages=Math.max(1,(keys.size()+7)/8);
+        ui.memoryPage=Math.floorMod(ui.memoryPage,pages);
+        for(int i=0;i<8 && ui.memoryPage*8+i<keys.size();i++) {
+            String key=keys.get(ui.memoryPage*8+i);
+            int y=57+i*18;
+            boolean hover=ui.hit(168,y,191,16);
+            g.fill(168,y,359,y+16,hover?0xffb1f5f6:0xffedf6ff);
+            ui.label(g,tr("day",mem.getLong(key)),170,y+3,66,BLUE);
+            ui.label(g,Component.translatable(Bapp.ID+".memory."+key),238,y+3,117,INK);
+            if(hover) ui.tip=Component.translatable(Bapp.ID+".memory."+key+".desc");
+        }
+        ui.cardButton(g,168,204,26,literal("‹"),false);
+        ui.label(g,literal((ui.memoryPage+1)+" / "+pages),201,208,120,INK);
+        ui.cardButton(g,329,204,26,literal("›"),false);
+    }
+    private void gifts(GuiGraphics g,net.minecraft.nbt.CompoundTag r) {
+        var letters=r.getCompound("total").getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        if(letters.isEmpty()) { ui.label(g,tr("noMail"),168,118,190,BLUE); return; }
+        ui.memoryPage=Math.floorMod(ui.memoryPage,letters.size());
+        var letter=letters.getCompound(ui.memoryPage);
+        g.fill(172,62,354,67,RIBBON[letter.getInt("color")&3]);
+        ui.label(g,literal(letter.getString("fromName")+" > "+letter.getString("toName")),173,77,180,INK);
+        ui.label(g,tr("day",letter.getLong("day")),173,98,180,BLUE);
+        ui.paragraph(g,literal(letter.getString("note")),178,119,166,65);
+        ui.cardButton(g,168,204,26,literal("‹"),false);
+        ui.label(g,literal((ui.memoryPage+1)+" / "+letters.size()),201,208,120,INK);
+        ui.cardButton(g,329,204,26,literal("›"),false);
+    }
+    void companionPage(GuiGraphics g,float partial) {
+        var rows=ui.progress.companions();
+        g.fill(0,0,W,H,INK);
+        g.fill(0,26,W,230,0xffe5f3fc);
+        ui.label(g,tr("partners"),9,9,96,WHITE);
+        ui.cardButton(g,110,5,57,tr("letters"),ui.stamps);
+        ui.cardButton(g,171,5,90,tr("profile"),!ui.history&&!ui.stamps);
+        ui.cardButton(g,266,5,90,tr("history"),ui.history);
+        ui.partnerSearch.render(g,ui.mx,ui.my,partial);
+        ui.cardButton(g,122,34,30,tr("searchGo"),false);
+        ui.cardButton(g,155,34,74,tr("order."+order.name().toLowerCase(Locale.ROOT)),false);
+        ui.cardButton(g,232,34,63,tr("carriedOnly"),carried);
+        ui.cardButton(g,298,34,65,tr("sentOnly"),sent);
+        list(g,rows);
+        if(rows.isEmpty()) {
+            g.fill(164,52,363,222,WHITE);
+            ui.label(g,tr("none"),170,117,187,BLUE);
+        } else {
+            ui.partnerIndex=Math.clamp(ui.partnerIndex,0,rows.size()-1);
+            var row=rows.get(ui.partnerIndex);
+            if(ui.stamps) gifts(g,row);
+            else if(ui.history) history(g,row);
+            else profile(g,row);
+        }
+        ui.cardButton(g,9,235,104,tr("back"),false);
+        if(!rows.isEmpty()) {
+            int absolute=ui.progress.cursor().partner()/64*64+ui.partnerIndex+1;
+            ui.cardButton(g,168,235,26,literal("‹"),false);
+            ui.label(g,literal(absolute+" / "+ui.progress.cursor().partners()),197,239,128,WHITE);
+            ui.cardButton(g,335,235,26,literal("›"),false);
+        }
+    }
+    boolean partnerClick(int button) {
+        if(button!=0) return true;
+        ui.partnerSearch.setFocused(ui.hit(9,34,111,17));
         if(ui.hit(9,235,104,17)) ui.partners=false;
         else if(ui.hit(110,5,57,17)) { ui.stamps=true; ui.history=false; ui.memoryPage=0; }
         else if(ui.hit(171,5,90,17)) { ui.stamps=false; ui.history=false; }
         else if(ui.hit(266,5,90,17)) { ui.stamps=false; ui.history=true; ui.memoryPage=0; }
-        else if(ui.hit(16,195,26,17)) ui.changePartner(-1);
-        else if(ui.hit(124,195,26,17)) ui.changePartner(1);
-        else if((ui.history || ui.stamps) && ui.hit(172,195,26,17)) ui.memoryPage--;
-        else if((ui.history || ui.stamps) && ui.hit(329,195,26,17)) ui.memoryPage++;
-        else ui.dragging=ui.hit(14,55,138,93);
+        else if(ui.hit(122,34,30,17)) request(0);
+        else if(ui.hit(155,34,74,17)) {
+            order=Companions.Order.values()[(order.ordinal()+1)%Companions.Order.values().length];
+            request(0);
+        } else if(ui.hit(232,34,63,17)) { carried=!carried; request(0); }
+        else if(ui.hit(298,34,65,17)) { sent=!sent; request(0); }
+        else if(ui.hit(9,34,111,17)) { ui.partnerSearch.setFocused(true); ui.partnerSearch.mouseClicked(ui.mx,ui.my,button); }
+        else if(ui.hit(9,ROW_Y,148,ROWS*ROW_H) && !ui.progress.companions().isEmpty()) {
+            int row=ui.partnerListStart+(ui.my-ROW_Y)/ROW_H;
+            if(row<ui.progress.companions().size()) {
+                ui.partnerIndex=row;
+                if(!ui.history && !ui.stamps) milestone(ui.progress.companions().get(row));
+            }
+        } else if(ui.hit(168,204,26,17) && (ui.history||ui.stamps)) ui.memoryPage--;
+        else if(ui.hit(329,204,26,17) && (ui.history||ui.stamps)) ui.memoryPage++;
+        else if(ui.hit(168,235,26,17)) ui.changePartner(-1);
+        else if(ui.hit(335,235,26,17)) ui.changePartner(1);
+        else if(ui.hit(291,137,65,17) && !ui.progress.companions().isEmpty())
+            Minecraft.getInstance().keyboardHandler.setClipboard(ui.progress.companions().get(ui.partnerIndex).getString("fullSerial"));
+        else if(ui.hit(164,52,199,170) && !ui.history && !ui.stamps) ui.dragging=ui.hit(225,62,80,58);
         return true;
     }
 }

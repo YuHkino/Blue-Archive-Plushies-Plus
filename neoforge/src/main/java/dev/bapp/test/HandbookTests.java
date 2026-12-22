@@ -31,6 +31,23 @@ public final class HandbookTests {
     }
 
     @GameTest(template="empty")
+    public static void partnerQueryAndNoticeCodecs(GameTestHelper h) {
+        var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess());
+        var query=new TabletAction.PartnerQuery("Hina",java.util.stream.IntStream.range(0,Bapp.MAX_DESIGNS).boxed().toList(),
+                Companions.Order.TIME.ordinal(),true,false,64,17);
+        var notice=new CompanionNotice("a".repeat(128),3);
+        try {
+            TabletAction.PartnerQuery.CODEC.encode(buffer,query);
+            h.assertTrue(buffer.readableBytes()<4096,"oversized role hints");
+            CompanionNotice.CODEC.encode(buffer,notice);
+            h.assertTrue(query.equals(TabletAction.PartnerQuery.CODEC.decode(buffer))
+                    && notice.equals(CompanionNotice.CODEC.decode(buffer))
+                    && buffer.readableBytes()==0,"partner payload codec");
+        } finally { buffer.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void handbookHistory(GameTestHelper h) {
         var player=h.makeMockPlayer(GameType.SURVIVAL);
         var old=h.makeMockPlayer(GameType.SURVIVAL);
@@ -63,6 +80,52 @@ public final class HandbookTests {
             h.assertTrue(progress.equals(Progress.CODEC.decode(buffer)) &&
                     before.equals(Progress.CODEC.decode(buffer)) && buffer.readableBytes()==0,"snapshot codec");
         } finally { buffer.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void handbookUnknownPartners(GameTestHelper h) {
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var partners=new net.minecraft.nbt.CompoundTag();
+        for(String role:List.of("retired-partner",""," ")) {
+            var row=new net.minecraft.nbt.CompoundTag();
+            if(!role.isEmpty()) row.putString("role",role);
+            row.putInt("bond",123);
+            row.putLong("time",456);
+            partners.put(UUID.randomUUID().toString(),row);
+            var name=HandbookRoster.name(role,null);
+            h.assertTrue(role.isBlank() ? name.equals(net.minecraft.network.chat.Component.translatable(
+                    Bapp.ID+".album.unknownPartner")) : name.getString().equals(role),"unknown partner label");
+            h.assertTrue(name.equals(HandbookRoster.name(role,ItemStack.EMPTY)),"empty preview fallback");
+        }
+        h.assertTrue(HandbookRoster.name(null,null).equals(HandbookRoster.name("",null)),"null role label");
+        var data=new net.minecraft.nbt.CompoundTag();
+        data.put("partners",partners);
+        var kept=new net.minecraft.nbt.CompoundTag();
+        kept.put(Bapp.ID+":patterns",data);
+        player.getPersistentData().put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG,kept);
+        var before=partners.copy();
+        var progress=Progress.snapshot(player);
+        h.assertTrue(progress.companions().size()==3 && progress.cursor().partners()==3,"keep historical partners");
+        var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            Progress.CODEC.encode(buffer,progress);
+            var decoded=Progress.CODEC.decode(buffer);
+            h.assertTrue(decoded.equals(progress) && buffer.readableBytes()==0,"unknown partner snapshot codec");
+            for(var row:decoded.companions()) {
+                h.assertTrue(!HandbookRoster.name(row.getString("role"),null).getString().isBlank()
+                        && row.getInt("bond")==123 && row.getLong("time")==456,"historical partner display data");
+            }
+        } finally { buffer.release(); }
+        h.assertTrue(partners.equals(before),"display must preserve stored records");
+        for(var item:Bapp.PLUSHIES.entrySet()) {
+            var stack=new ItemStack(item.getValue().get());
+            String full=stack.getHoverName().getString();
+            String suffix=net.minecraft.network.chat.Component.translatable(Bapp.ID+".album.suffix").getString();
+            String expected=!suffix.isBlank() && full.endsWith(suffix)
+                    ? full.substring(0,full.length()-suffix.length()).strip() : full;
+            h.assertTrue(HandbookRoster.name(item.getKey(),stack).getString().equals(expected),"known partner name");
+        }
         h.succeed();
     }
 

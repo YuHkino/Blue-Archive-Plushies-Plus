@@ -8,10 +8,15 @@ import sys
 import zipfile
 from resource_rules import validate, sources, original as source_model
 from collections import Counter
+from tool_resources import validate_tools, validate_tool_sources
+from motion_resources import validate_motions
 from plush_model_repairs import (
     FROZEN_KOYUKI, ICE_SHELL_FACE_FLIPS, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
     MOTORS_LABEL_Z, repair_model,
 )
+
+if not __debug__:
+    raise RuntimeError("Run verification without Python -O")
 
 ns = 'blue_archive_plushies_plus'
 root = f'assets/{ns}/'
@@ -73,6 +78,14 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.read(f'data/{ns}/loot_table/blocks/sewing_station.json')
     machine=read('models/block/sewing_station')
     models=Path(__file__).resolve().parents[1]/'models'
+    validate_tools(jar.read,models)
+    validate_tool_sources(jar.read,jar.namelist())
+    validate_motions(jar.read)
+    if any(p.startswith(('bapp/test/', 'dev/bapp/test/')) for p in jar.namelist()):
+        raise ValueError('Test fixture in distributable')
+    for cls in ('Motions','ActionWheel','client/ActionWheelScreen','client/MotionModels'):
+        assert jar.read('dev/bapp/'+cls+'.class')
+    assert jar.read('dev/bapp/BondTester.class') and jar.read('dev/bapp/ActionController.class')
     for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
         assert jar.read('dev/bapp/'+cls+'.class')
     book=read('models/item/plush_handbook')

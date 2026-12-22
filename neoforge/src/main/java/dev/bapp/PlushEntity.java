@@ -23,6 +23,23 @@ public final class PlushEntity extends BlockEntity {
     private long pressSeen;
     public Dance clock() { return clock; }
     public Press press() { return press; }
+    private String action = dev.bapp.core.MusicWheel.DEFAULT;
+    private long actionStart = Long.MIN_VALUE;
+    public String action() { return action; }
+    public long actionStart() { return actionStart; }
+    public String target() { return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath(); }
+
+    boolean selectAction(String id,long tick) {
+        var next=Motions.catalogue().wheel().resolve(target(),id);
+        if(!next.id().equals(id)) return false;
+        if(stored.isEmpty()) stored=takeCopy();
+        Motions.select(stored,id);
+        action=id;
+        actionStart=next.oneShot() && !pinned()?tick:Long.MIN_VALUE;
+        setChanged();
+        sync();
+        return true;
+    }
 
     /** One holder owns the press. Vanilla's repeated use packets only refresh that same hold. */
     public boolean startPress(Player player, long tick) {
@@ -108,8 +125,20 @@ public final class PlushEntity extends BlockEntity {
     boolean togglePin(long tick) {
         if (stored.isEmpty()) stored=takeCopy();
         pinStart=tick;
-        pinHeight=pinned() ? 1 : clock.sample(tick,0).height();
-        pinnedYaw=pinned() ? null : Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(clock.sample(tick,0).degrees())));
+        var pose=clock.sample(tick,0);
+        float degrees=pose.degrees();
+        pinHeight=pinned()?1:pose.height();
+        var selected=Motions.catalogue().wheel().resolve(target(),action);
+        if(!pinned() && selected.clip()!=null && (!selected.oneShot() || actionStart!=Long.MIN_VALUE)) {
+            var time=selected.time(clock,actionStart,tick,0);
+            if(time.isPresent()) {
+                // Custom clips replace the music pose; preserve root yaw, not the hidden dance clock.
+                degrees=(float)selected.clip().root().sample(time.getAsDouble()).rotation().y();
+                pinHeight=1;
+            }
+        }
+        pinnedYaw=pinned()?null:Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
+        actionStart=Long.MIN_VALUE;
         net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,stored,tag -> {
             if (pinned()) tag.putFloat(PosePin.ANGLE,pinnedYaw);
             else tag.remove(PosePin.ANGLE);
@@ -142,11 +171,19 @@ public final class PlushEntity extends BlockEntity {
         tag.putLong("stop", clock.stop());
         tag.putLong("holdStart", press.start());
         tag.putLong("holdStop", press.stop());
+        tag.putString("action",action);
+        tag.putLong("actionStart",actionStart);
         return tag;
     }
     private ItemStack stored = ItemStack.EMPTY;
     public PlushEntity(BlockPos pos, BlockState state) { super(Bapp.TYPE.get(), pos, state); }
-    void store(ItemStack stack) { stored = stack.copyWithCount(1); readPin(); setChanged(); sync(); }
+    void store(ItemStack stack) {
+        stored = stack.copyWithCount(1);
+        readPin();
+        action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
+        actionStart=Long.MIN_VALUE;
+        setChanged(); sync();
+    }
     ItemStack takeCopy() {
         return stored.is(getBlockState().getBlock().asItem()) ? stored.copyWithCount(1)
                 : new ItemStack(getBlockState().getBlock());
@@ -166,6 +203,12 @@ public final class PlushEntity extends BlockEntity {
         if (tag.contains("plush")) {
             stored = ItemStack.parseOptional(registries, tag.getCompound("plush"));
             readPin();
-        } else pinnedYaw=tag.contains("pin") ? Float.valueOf(tag.getFloat("pin")) : null;
+            action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
+            actionStart=Long.MIN_VALUE;
+        } else {
+            pinnedYaw=tag.contains("pin") ? Float.valueOf(tag.getFloat("pin")) : null;
+            action=tag.getString("action");
+            actionStart=tag.contains("actionStart")?tag.getLong("actionStart"):Long.MIN_VALUE;
+        }
     }
 }

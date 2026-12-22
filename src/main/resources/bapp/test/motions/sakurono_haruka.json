@@ -1,0 +1,76 @@
+{
+  "version": 1,
+  "action": {
+    "id": "sakurono_haruka",
+    "targets": [
+      "haruka"
+    ],
+    "playback": "ONCE",
+    "clip": {
+      "seconds": 12,
+      "root": {
+        "pivot": {
+          "x": 8,
+          "y": 8,
+          "z": 8
+        },
+        "position": [
+          {
+            "time": 0,
+            "value": {
+              "x": 0,
+              "y": 0,
+              "z": 0
+            }
+          },
+          {
+            "time": 1,
+            "value": {
+              "x": 0,
+              "y": 0.125,
+              "z": 0
+            }
+          }
+        ],
+        "rotation": [],
+        "scale": []
+      },
+      "parts": [
+        {
+          "first": 0,
+          "end": 1,
+          "track": {
+            "pivot": {
+              "x": 8,
+              "y": 8,
+              "z": 8
+            },
+            "position": [
+              {
+                "time": 0,
+                "value": {
+                  "x": 0,
+                  "y": 0,
+                  "z": 0
+                }
+              },
+              {
+                "time": 1,
+                "value": {
+                  "x": 0,
+                  "y": 0.125,
+                  "z": 0
+                }
+              }
+            ],
+            "rotation": [],
+            "scale": []
+          }
+        }
+      ]
+    }
+  },
+  "models": {
+    "haruka": "e144b96cc5ccf92b2b7974ab64cebc10af4c4253063c1cdab255fa971966a072"
+  }
+}

@@ -47,7 +47,7 @@ public record CostSync(long revision,Book book) implements CustomPacketPayload {
             int entries=0;
             for(var cost:next.overrides().values())
                 entries+=cost.first().options().size()+cost.second().options().size();
-            if(entries>100000 || next.overrides().size()>1000)
+            if(entries>100000 || next.overrides().size()>Bapp.MAX_DESIGNS)
                 throw new IllegalArgumentException("Sewing override payload too large");
             server=candidate;
         } catch(Exception e) {
@@ -86,7 +86,7 @@ public record CostSync(long revision,Book book) implements CustomPacketPayload {
         writeCost(b,data.book.standard());
         b.writeVarInt(data.book.overrides().size());
         data.book.overrides().forEach((id,cost)->{
-            b.writeUtf(id,128);
+            b.writeUtf(id,Bapp.MAX_ID_LENGTH);
             writeCost(b,cost);
         });
     },b->{
@@ -94,9 +94,9 @@ public record CostSync(long revision,Book book) implements CustomPacketPayload {
         var standard=readCost(b);
         var map=new LinkedHashMap<String,Cost>();
         int count=b.readVarInt();
-        if(count<0 || count>1000) throw new IllegalArgumentException("Override count");
+        if(count<0 || count>Bapp.MAX_DESIGNS) throw new IllegalArgumentException("Override count");
         for(int i=0;i<count;i++) {
-            var id=b.readUtf(128);
+            var id=b.readUtf(Bapp.MAX_ID_LENGTH);
             if(!Bapp.PLUSHIES.containsKey(id) || map.put(id,readCost(b))!=null)
                 throw new IllegalArgumentException("Invalid override "+id);
         }

@@ -16,7 +16,7 @@ public final class SewingCosts {
         public Need {
             options=List.copyOf(options);
             if(count<1 || count>64 || options.isEmpty() || options.size()>1024 ||
-                    options.contains(Items.AIR) || new HashSet<>(options).size()!=options.size())
+                    options.contains(Items.AIR) || options.stream().anyMatch(PlushItem.class::isInstance) || new HashSet<>(options).size()!=options.size())
                 throw new IllegalArgumentException("Invalid sewing ingredient");
         }
         public List<ItemStack> icons() {

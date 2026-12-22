@@ -26,6 +26,10 @@ final class HandbookScreen extends Screen {
     boolean dragging, help;
     Component tip;
     private net.minecraft.client.gui.components.EditBox search;
+    net.minecraft.client.gui.components.EditBox partnerSearch;
+    String partnerQuery="";
+    private int totalPartners;
+    int partnerListStart;
     final Set<String> favorites=new LinkedHashSet<>(Feedback.FAVORITES.get());
 
     private final MailPage mailPage=new MailPage(this);
@@ -82,12 +86,13 @@ final class HandbookScreen extends Screen {
             }
         }
         label(g,tr("patterns",progress.learned().size(),roster.total()),8,238,165,WHITE);
-        label(g,tr("partners").copy().append("  "+progress.cursor().partners()),182,238,180,0xff94edff);
+        label(g,tr("partners").copy().append("  "+totalPartners),182,238,180,0xff94edff);
     }
     private void goHome() {
         home=true;
         partners=desk=composing=history=stamps=confirm=false;
         search.setFocused(false);
+        partnerSearch.setFocused(false);
         target.setFocused(false);
         note.setFocused(false);
         opened=net.minecraft.Util.getMillis();
@@ -127,19 +132,29 @@ final class HandbookScreen extends Screen {
         }
         // A delayed reply must not reopen the tablet or replace another mod's screen.
         if(!(mc.screen instanceof HandbookScreen old)) return;
+        data=data.mergePage(old.progress);
         if(data.reply()==Reply.PARTNERS) {
-            if(!old.partners) return;
+            if(!old.partners || !old.partnerPage.accepts(data.cursor().request())) return;
             var next=new HandbookScreen(data);
             next.home=false;
             next.partners=true;
             next.history=old.history;
             next.stamps=old.stamps;
             next.partnerIndex=data.cursor().partner()%64;
+            next.partnerListStart=Math.max(0,next.partnerIndex-3);
+            next.partnerPage.restore(old.partnerPage);
+            next.totalPartners=old.totalPartners;
+            next.partnerQuery=old.partnerSearch.getValue();
             mc.setScreen(next);
             return;
         }
         if(!old.desk || (data.reply()==Reply.MAIL && old.composing)) return;
         var screen=new HandbookScreen(data);
+        if(data.reply()==Reply.MAIL) {
+            screen.partnerPage.restore(old.partnerPage);
+            screen.totalPartners=old.totalPartners;
+            screen.partnerQuery=old.partnerSearch.getValue();
+        }
         screen.home=false;
         screen.desk=true;
         screen.rowIndex=data.reply()==Reply.MAIL ? data.cursor().mail()%128 : Math.min(old.rowIndex,Math.max(0,data.desk().size()-1));
@@ -164,11 +179,14 @@ final class HandbookScreen extends Screen {
     void changePartner(int step) {
         var cursor=progress.cursor();
         if(cursor.partners()==0) return;
-        int next=Math.floorMod(cursor.partner()/64*64+partnerIndex+step,cursor.partners());
+        int next=Math.clamp(cursor.partner()/64*64+partnerIndex+step,0,cursor.partners()-1);
+        if(next==cursor.partner()/64*64+partnerIndex) return;
         if(next/64==cursor.partner()/64) partnerIndex=next%64;
-        else new TabletAction("partners","","","",next).submit();
+        else partnerPage.request(next);
         memoryPage=0;
         yaw=0;
+        if(partnerIndex<partnerListStart || partnerIndex>=partnerListStart+7)
+            partnerListStart=Math.max(0,partnerIndex-3);
     }
     void cardButton(GuiGraphics g,int x,int y,int w,Component text,boolean active) {
         g.fill(x,y,x+w,y+17,active ? 0xff63e5eb : hit(x,y,w,17) ? BLUE : 0xff305477);
@@ -197,6 +215,7 @@ final class HandbookScreen extends Screen {
     HandbookScreen(HandbookItem.Progress data) {
         super(Bapp.HANDBOOK.get().getDescription());
         progress=data;
+        totalPartners=data.cursor().partners();
         roster=new HandbookRoster(data);
         Bapp.PLUSHIES.forEach((id,item) -> dolls.put(id,new ItemStack(item.get())));
     }
@@ -220,6 +239,12 @@ final class HandbookScreen extends Screen {
         search.setMaxLength(48);
         search.setValue(old);
         search.setResponder(query -> refine(roster.school()));
+        String previousPartner=partnerSearch==null?partnerQuery:partnerSearch.getValue();
+        partnerSearch=new net.minecraft.client.gui.components.EditBox(font,9,34,111,17,tr("partnerSearch"));
+        partnerSearch.setHint(tr("partnerSearch"));
+        partnerSearch.setMaxLength(48);
+        partnerSearch.setValue(previousPartner);
+        partnerQuery=previousPartner;
         refine(roster.school());
     }
 
@@ -229,9 +254,7 @@ final class HandbookScreen extends Screen {
     }
     static Component literal(String value) { return Component.literal(value); }
     Component name(String id) {
-        String full=dolls.get(id).getHoverName().getString();
-        String suffix=tr("suffix").getString();
-        return literal(!suffix.isBlank() && full.endsWith(suffix) ? full.substring(0,full.length()-suffix.length()).strip() : full);
+        return HandbookRoster.name(id,dolls.get(id));
     }
     private void mouse(double x,double y) {
         mx=(int)Math.floor((x-left)/scale);
@@ -265,6 +288,8 @@ final class HandbookScreen extends Screen {
     }
 
     void doll(GuiGraphics g,String id,int cx,int cy,float size,float angle) {
+        var stack=dolls.get(id);
+        if(stack==null || stack.isEmpty()) return;
         var pose=g.pose();
         pose.pushPose();
         // GuiGraphics draws at z=150. Rotate around the model center, not the screen origin.
@@ -272,7 +297,7 @@ final class HandbookScreen extends Screen {
         if (angle!=0) pose.mulPose(Axis.YP.rotationDegrees(angle));
         pose.scale(size/16,size/16,size/16);
         pose.translate(0,0,-150);
-        g.renderItem(dolls.get(id),-8,-8);
+        g.renderItem(stack,-8,-8);
         pose.popPose();
     }
 
@@ -288,7 +313,7 @@ final class HandbookScreen extends Screen {
         if(home || partners || desk) {
             if(home) homePage(g);
             else if(desk) mailPage.deskPage(g,partial);
-            else partnerPage.companionPage(g);
+            else partnerPage.companionPage(g,partial);
             g.pose().popPose();
             if(tip!=null) g.renderTooltip(font,font.split(tip,Math.min(200,width/2)),x,y);
             return;
@@ -337,7 +362,7 @@ final class HandbookScreen extends Screen {
         if(home) return launch(button);
         if(button==0 && hit(144,H,84,7)) { goHome(); return true; }
         if(desk) return mailPage.deskClick(button);
-        if(partners) return button==0 && partnerPage.partnerClick();
+        if(partners) return partnerPage.partnerClick(button);
         if(button==0 && hit(198,5,81,17)) {
             search.setFocused(false);
             desk=true;
@@ -421,6 +446,7 @@ final class HandbookScreen extends Screen {
     }
     @Override public boolean charTyped(char c,int mods) {
         if(desk && composing) return target.charTyped(c,mods) || note.charTyped(c,mods);
+        if(partners) return partnerSearch.isFocused() && partnerSearch.charTyped(c,mods);
         return search.isFocused() && search.charTyped(c,mods);
     }
     @Override public boolean keyPressed(int key,int scan,int mods) {
@@ -432,6 +458,12 @@ final class HandbookScreen extends Screen {
         }
         if(desk && (key==GLFW.GLFW_KEY_LEFT || key==GLFW.GLFW_KEY_RIGHT)) {
             mailPage.deskTurn(key==GLFW.GLFW_KEY_LEFT ? -1 : 1);
+            return true;
+        }
+        if(partners && partnerSearch.isFocused()) {
+            if(key==GLFW.GLFW_KEY_ESCAPE) { partnerSearch.setFocused(false); return true; }
+            if(key==GLFW.GLFW_KEY_ENTER) { partnerSearch.setFocused(false); partnerPage.request(0); return true; }
+            partnerSearch.keyPressed(key,scan,mods);
             return true;
         }
         if(partners && key==GLFW.GLFW_KEY_ESCAPE) { goHome(); return true; }

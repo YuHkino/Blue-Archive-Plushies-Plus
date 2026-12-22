@@ -1,8 +1,10 @@
 package dev.bapp;
 
 import java.util.List;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.ItemStack;
 
-/** Read-only navigation shared by the screen and headless tests. */
+/** Read-only navigation and display data shared by the screen and headless tests. */
 public final class HandbookRoster {
     public enum Filter { ALL, OWNED, MISSING, VARIANT, FAVORITES }
     public static final int PAGE=12;
@@ -17,6 +19,15 @@ public final class HandbookRoster {
     private School school=School.ANY;
     public School school() { return school; }
     private static final java.util.Map<String,School> SCHOOLS=loadSchools();
+    /** Historical records can outlive a catalogue entry. Keep their IDs visible without inventing a replacement. */
+    public static Component name(String id,ItemStack stack) {
+        if(stack==null || stack.isEmpty()) return id==null || id.isBlank()
+                ? Component.translatable(Bapp.ID+".album.unknownPartner") : Component.literal(id);
+        String full=stack.getHoverName().getString();
+        String suffix=Component.translatable(Bapp.ID+".album.suffix").getString();
+        return Component.literal(!suffix.isBlank() && full.endsWith(suffix)
+                ? full.substring(0,full.length()-suffix.length()).strip() : full);
+    }
     private static java.util.Map<String,School> loadSchools() {
         try(var input=HandbookRoster.class.getResourceAsStream("/bapp/schools.json")) {
             if(input==null) return null;

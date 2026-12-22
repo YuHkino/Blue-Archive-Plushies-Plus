@@ -19,6 +19,10 @@ public final class CompanionEvents {
             .define("keepMaxBond",true);
     public static final ModConfigSpec.BooleanValue BIND=BUILDER.comment("Restrict dropped plush pickup, use and removal to the holder. Formal gifts transfer ownership.").define("bindOwner",false);
     public static final ModConfigSpec.BooleanValue AUTO=BUILDER.comment("Automatically deliver expired drops instead of storing them at the desk").define("autoReturnExpired",false);
+    public static final ModConfigSpec.BooleanValue DEBUG_BOND=BUILDER.comment("Enable bond test patches. Disabled by default.")
+            .define("enableBondTools",false);
+    public static final ModConfigSpec.BooleanValue DEBUG_OP=BUILDER.comment("Require permission level 2 for bond test patches.")
+            .define("bondToolsRequireOp",true);
     static final ModConfigSpec SPEC=BUILDER.build();
     private record Sample(Vec3 position,String world,long tick,Set<UUID> active) {}
     private static final Map<Player,Sample> samples=new WeakHashMap<>();
@@ -34,6 +38,7 @@ public final class CompanionEvents {
             if(stack.getItem() instanceof PlushItem) action.accept(stack);
     }
     public static void tick(PlayerTickEvent.Post e) {
+        if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer server) TabletAction.poll(server);
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
         CompanionLedger.get(level).deliver(p);

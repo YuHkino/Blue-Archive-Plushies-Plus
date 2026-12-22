@@ -38,12 +38,23 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         long tick = entity.getLevel().getGameTime();
-        var pose = Feedback.DANCE.get() ? entity.dancePose(tick, partial) : dev.bapp.core.Dance.REST;
+        var action=Motions.catalogue().wheel().resolve(entity.target(),entity.action());
+        var time=action.clip()!=null && Feedback.DANCE.get() && !entity.pinned()
+                && (!action.oneShot() || entity.actionStart()!=Long.MIN_VALUE)
+                && MotionModels.compatible(entity.target(),action)
+                ? action.time(entity.clock(),entity.actionStart(),tick,partial) : java.util.OptionalDouble.empty();
+        var pose = time.isPresent() ? dev.bapp.core.Dance.REST
+                : Feedback.DANCE.get() ? entity.dancePose(tick, partial) : dev.bapp.core.Dance.REST;
         var press = entity.press().squash(tick, partial);
         poses.mulPose(Axis.YP.rotationDegrees(entity.yaw(Feedback.SPIN.get() ? pose.degrees() : 0)));
         poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
         poses.translate(-.5,0,-.5);
-        draw(state,poses,buffers,light,overlay,0,null);
+        if(time.isPresent()) {
+            MotionModels.transform(poses,action.clip().root().sample(time.getAsDouble()));
+            if(action.clip().hasParts()) MotionModels.draw(entity.target(),action,time.getAsDouble(),poses,
+                    buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),light,overlay);
+            else draw(state,poses,buffers,light,overlay,0,null);
+        } else draw(state,poses,buffers,light,overlay,0,null);
         poses.popPose();
     }
 

@@ -27,18 +27,18 @@ public final class HandbookItem extends Item {
 
     static int index(int requested,int size) { return Math.clamp(requested,0,Math.max(0,size-1)); }
     public record Page(List<net.minecraft.nbt.CompoundTag> rows,int index,int total) {}
-    public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages) {
+    public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages,int request) {
         static final StreamCodec<RegistryFriendlyByteBuf,Cursor> CODEC=StreamCodec.composite(
             ByteBufCodecs.idMapper(i -> Progress.Reply.values()[i],Progress.Reply::ordinal),Cursor::reply,
             ByteBufCodecs.VAR_INT,Cursor::partner,ByteBufCodecs.VAR_INT,Cursor::partners,
-            ByteBufCodecs.VAR_INT,Cursor::mail,ByteBufCodecs.VAR_INT,Cursor::messages,Cursor::new);
+            ByteBufCodecs.VAR_INT,Cursor::mail,ByteBufCodecs.VAR_INT,Cursor::messages,ByteBufCodecs.VAR_INT,Cursor::request,Cursor::new);
     }
     /** One bounded snapshot for the opener. Books contain no player data. */
     public record Progress(List<String> collected,List<String> learned,List<net.minecraft.nbt.CompoundTag> companions,
                            List<net.minecraft.nbt.CompoundTag> desk,String offhand,Cursor cursor) implements CustomPacketPayload {
         public enum Reply { OPEN, REFRESH, DONE, FAILED, PARTNERS, MAIL }
         public Reply reply() { return cursor.reply(); }
-        public Progress(List<String> collected,List<String> learned) { this(collected,learned,List.of(),List.of(),"",new Cursor(Reply.OPEN,0,0,0,0)); }
+        public Progress(List<String> collected,List<String> learned) { this(collected,learned,List.of(),List.of(),"",new Cursor(Reply.OPEN,0,0,0,0,0)); }
         private static final Type<Progress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"handbook"));
         public static final StreamCodec<RegistryFriendlyByteBuf,Progress> CODEC=StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(4096)),Progress::collected,
@@ -51,7 +51,7 @@ public final class HandbookItem extends Item {
         public static Consumer<Progress> receive=ignored -> {};
         public Type<Progress> type() { return TYPE; }
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("5").playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
+            event.registrar("6").playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
         }
         public static Progress snapshot(Player player) {
             return snapshot(player,Reply.OPEN);
@@ -60,13 +60,32 @@ public final class HandbookItem extends Item {
             return snapshot(player,reply,0);
         }
         public static Progress snapshot(Player player,Reply reply,int requested) {
-            var ids=Bapp.PLUSHIES.keySet();
-            var companions=Companions.page(player,reply==Reply.PARTNERS?requested:0);
+            return snapshot(player,reply,requested,Companions.Query.DEFAULT);
+        }
+        public static Progress snapshot(Player player,Reply reply,int requested,Companions.Query query) {
+            if(reply==Reply.PARTNERS) return partners(player,requested,query,0);
             var desk=ServiceDesk.of(player).page(player,reply==Reply.MAIL?requested:0);
+            if(reply==Reply.MAIL) return new Progress(List.of(),List.of(),List.of(),desk.rows(),"",
+                    new Cursor(reply,0,0,desk.index(),desk.total(),0));
+            var ids=Bapp.PLUSHIES.keySet();
+            var companions=Companions.page(player,0);
             return new Progress(ids.stream().filter(id -> Patterns.collected(player,id)).toList(),
                     ids.stream().filter(id -> Patterns.known(player,id)).toList(),companions.rows(),
                     desk.rows(),java.util.Objects.toString(Companions.id(player.getOffhandItem()),""),
-                    new Cursor(reply,companions.index(),companions.total(),desk.index(),desk.total()));
+                    new Cursor(reply,companions.index(),companions.total(),desk.index(),desk.total(),0));
+        }
+        static Progress partners(Player player,int requested,Companions.Query query,int request) {
+            var page=Companions.query(player,requested,query);
+            return new Progress(List.of(),List.of(),page.rows(),List.of(),"",
+                    new Cursor(Reply.PARTNERS,page.index(),page.total(),0,0,request));
+        }
+        public Progress mergePage(Progress old) {
+            if(reply()!=Reply.MAIL && reply()!=Reply.PARTNERS) return this;
+            boolean partners=reply()==Reply.PARTNERS;
+            var a=partners?this:old;
+            var b=partners?old:this;
+            return new Progress(old.collected,old.learned,a.companions,b.desk,old.offhand,
+                    new Cursor(reply(),a.cursor.partner,a.cursor.partners,b.cursor.mail,b.cursor.messages,cursor.request));
         }
     }
 }

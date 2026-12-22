@@ -18,17 +18,64 @@ public record TabletAction(String action,String ticket,String target,String mess
         ByteBufCodecs.stringUtf8(16),TabletAction::target,ByteBufCodecs.stringUtf8(80),TabletAction::message,
         ByteBufCodecs.VAR_INT,TabletAction::color,TabletAction::new);
     private static final Map<ServerPlayer,Integer> last=new WeakHashMap<>();
+
+    // The server keeps only the newest query between polls. Mail actions have a separate budget.
+    private static final Map<ServerPlayer,PartnerQuery> pending=new WeakHashMap<>();
+    public record PartnerQuery(String text,List<Integer> roles,int order,boolean carried,boolean sent,int page,int request)
+            implements CustomPacketPayload {
+        private static final Type<PartnerQuery> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"partner_query"));
+        private static final StreamCodec<RegistryFriendlyByteBuf,List<Integer>> HINTS=
+                ByteBufCodecs.VAR_INT.apply(ByteBufCodecs.list(Bapp.MAX_DESIGNS)).cast();
+        public static final StreamCodec<RegistryFriendlyByteBuf,PartnerQuery> CODEC=StreamCodec.of((b,q)->{
+            b.writeUtf(q.text,48);
+            HINTS.encode(b,q.roles);
+            b.writeVarInt(q.order);
+            b.writeBoolean(q.carried);
+            b.writeBoolean(q.sent);
+            b.writeVarInt(q.page);
+            b.writeVarInt(q.request);
+        },b->new PartnerQuery(b.readUtf(48),HINTS.decode(b),b.readVarInt(),b.readBoolean(),
+                b.readBoolean(),b.readVarInt(),b.readVarInt()));
+        @Override public Type<PartnerQuery> type() { return TYPE; }
+        public void submit() { PacketDistributor.sendToServer(this); }
+        private void apply(ServerPlayer player) {
+            if(!canRead(player)) return;
+            var ids=List.copyOf(Bapp.PLUSHIES.keySet());
+            var safeRoles=roles.stream().filter(i->i>=0 && i<ids.size()).map(ids::get)
+                    .collect(java.util.stream.Collectors.toSet());
+            var orders=Companions.Order.values();
+            var query=new Companions.Query(net.minecraft.util.StringUtil.filterText(text),safeRoles,
+                    orders[Math.floorMod(order,orders.length)],carried,sent);
+            PacketDistributor.sendToPlayer(player,HandbookItem.Progress.partners(player,page,query,request));
+        }
+    }
+    private static boolean canRead(ServerPlayer p) {
+        return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.HANDBOOK.get());
+    }
+    static void poll(ServerPlayer p) {
+        if(p.tickCount%5!=0 || pending.isEmpty()) return;
+        var query=pending.remove(p);
+        if(query!=null) query.apply(p);
+    }
+
+    private static boolean allowed(ServerPlayer p) {
+        if(!canRead(p)
+                || p.tickCount-last.getOrDefault(p,-10)<5) return false;
+        last.put(p,p.tickCount);
+        return true;
+    }
     public Type<TabletAction> type() { return TYPE; }
     public void submit() { PacketDistributor.sendToServer(this); }
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("5").playToServer(TYPE,CODEC,(a,ctx)->{
+        event.registrar("6").playToServer(TYPE,CODEC,(a,ctx)->{
             if(ctx.player() instanceof ServerPlayer p) a.apply(p);
+        });
+        event.registrar("6").playToServer(PartnerQuery.TYPE,PartnerQuery.CODEC,(query,ctx)->{
+            if(ctx.player() instanceof ServerPlayer p && canRead(p)) pending.put(p,query);
         });
     }
     private void apply(ServerPlayer p) {
-        if(!p.isAlive() || p.isSpectator() || !p.isHolding(Bapp.HANDBOOK.get())
-                || p.tickCount-last.getOrDefault(p,-10)<5) return;
-        last.put(p,p.tickCount);
+        if(!allowed(p)) return;
         if(action.equals("partners") || action.equals("mail")) {
             PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,
                     action.equals("partners")?Reply.PARTNERS:Reply.MAIL,color));

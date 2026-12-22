@@ -23,3 +23,7 @@
 **/__pycache__/
 **/*.log
 **/.DS_Store
+/models/*.zip
+/models/sewing_station_noise.png
+/models/*.bak
+/models/*.bbmodel.backup

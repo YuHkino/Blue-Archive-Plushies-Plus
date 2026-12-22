@@ -45,6 +45,8 @@ class Rules(unittest.TestCase):
             (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(count=True)),
             (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(count=65)),
             (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(item='minecraft:stone')),
+            (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(tag=NS+':plushies')),
+            (f'data/{NS}/sewing.json',lambda d:d['default'][1].update(item=NS+':hoshino')),
             ('bapp/effects.json',lambda d:d.pop())]
         for path,change in samples:
             with self.subTest(path=path):

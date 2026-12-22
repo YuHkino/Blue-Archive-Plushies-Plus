@@ -6,7 +6,8 @@ from pathlib import Path
 NS = 'blue_archive_plushies_plus'
 BASELINE = Path(__file__).parent / 'compat/dev21.json'
 SCHOOLS = {'abydos','gehenna','millennium','arius','other'}
-RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','plush_handbook'}
+RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','plush_handbook',
+            'bond_test_plus','bond_test_minus','action_controller'}
 
 def require(condition, field):
     if not condition:
@@ -92,6 +93,8 @@ def validate(read, *, repair_tag=False):
                         and 1<=need['count']<=64, 'sewing.ingredient')
                 item=need.get('item',need.get('tag'))
                 require(isinstance(item,str) and re.fullmatch('[a-z0-9_.-]+:[a-z0-9_/.-]+',item),'sewing.ingredient')
+                require(not ('item' in need and item.startswith(NS+':') and item.split(':',1)[1] in ids)
+                        and not ('tag' in need and item==NS+':plushies'), 'sewing: protected plush')
     return ids
 
 def safe(root, path):

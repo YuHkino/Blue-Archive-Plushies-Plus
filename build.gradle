@@ -39,12 +39,18 @@ neoForge {
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 tasks.named('processResources') {
+    if (providers.gradleProperty('privateMotions').isPresent()) {
+        def local = file('.local/private-motions')
+        if (!new File(local, 'bapp/motions.json').isFile()) throw new GradleException('Missing local motion catalogue')
+        exclude { it.file == file('src/main/resources/bapp/motions.json') }
+        from(local) { include 'bapp/motions.json', 'bapp/motions/*.json' }
+    }
     inputs.property 'mod_version', project.version
     filesMatching('META-INF/neoforge.mods.toml') {
         expand 'version': project.version
     }
 }
 tasks.jar {
-    exclude 'dev/bapp/test/**', 'data/blue_archive_plushies_plus/structure/empty.nbt'
+    exclude 'bapp/test/**', 'dev/bapp/test/**', 'data/blue_archive_plushies_plus/structure/empty.nbt'
     from 'CREDITS.md'
 }
