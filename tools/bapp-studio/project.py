@@ -45,7 +45,7 @@ def read(root, name):
 
 def obj(root, name):
     try:
-        value = json.loads(read(root, name), object_pairs_hook=unique)
+        value = json_value(root, name)
         if not isinstance(value, dict):
             raise ValueError(msg("需要 JSON 对象"))
         return value
@@ -53,15 +53,21 @@ def obj(root, name):
         raise ProjectError(msg("{}：{}", name, diagnostic(exc))) from exc
 
 
+def json_value(root, name):
+    return json.loads(read(root, name), object_pairs_hook=unique)
+
+
 def optional_obj(root, name):
     """Read an optional manifest without turning an absent legacy file into an error."""
     try:
-        return obj(root, name), True
+        return json_value(root, name), True
     except ProjectError as exc:
         path = inside(root, name)
         if not path.exists():
             return {}, False
         raise exc
+    except (ValueError, RecursionError) as exc:
+        raise ProjectError(msg("{}：{}", name, diagnostic(exc))) from exc
 
 
 def branch(root):
@@ -394,6 +400,13 @@ def load(root):
                         or type(item.get("count")) is not int or not 1 <= item["count"] <= 64):
                     project.issues.append(msg("缝纫材料项无效"))
                     project.read_only_reason = msg("缝纫清单结构无效，只读保护")
+        for key, row in project.sources.items():
+            model = row.get("model") if isinstance(row, dict) else None
+            textures = row.get("textures") if isinstance(row, dict) else None
+            for relative in (f"models/sources/{model}", f"models/sources/{textures}"):
+                if isinstance(relative, str) and not inside(project.resources, relative).exists():
+                    project.issues.append(msg("本地模型来源缺少文件：{}", relative))
+                    project.read_only_reason = msg("本地模型来源不完整，只读保护")
     if set(materials) - set(catalogue):
         project.issues.append(msg("materials.json 引用了目录外的款式"))
     for key, source in catalogue.items():

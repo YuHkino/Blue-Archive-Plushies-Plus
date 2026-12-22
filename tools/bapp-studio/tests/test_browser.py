@@ -194,6 +194,21 @@ class BrowserTest(unittest.TestCase):
         self.assertIsNone(w.baseline)
         self.assertFalse(w.new_btn.isEnabled())
         self.assertIn("resource schema 1", w.release.text())
+
+    def test_schema_one_project_with_manifests_is_validated(self):
+        root = self.fixture()
+        base = root / "src/main/resources"
+        (base / "bapp/format.json").write_text('{"resource_schema":1}\n', encoding="utf8")
+        (base / "bapp/effects.json").write_text('["minecraft:resistance"]\n', encoding="utf8")
+        (base / "bapp/schools.json").write_text('{}\n', encoding="utf8")
+        (base / "bapp/speakers.json").write_text('{}\n', encoding="utf8")
+        (base / "data/blue_archive_plushies_plus").mkdir(parents=True, exist_ok=True)
+        (base / "data/blue_archive_plushies_plus/sewing.json").write_text(
+            '{"version":1,"default":[{"tag":"minecraft:wool","count":2},'
+            '{"item":"minecraft:string","count":4}],"overrides":{}}\n', encoding="utf8")
+        p = load(root)
+        self.assertIn("dev26-writable", p.capabilities)
+        self.assertFalse(p.issues)
         (root/"build.gradle").write_text("different target",encoding="utf8")
         with self.assertRaisesRegex(ProjectError,"目标"):
             load(root)
