@@ -73,9 +73,12 @@ public final class Companions {
         var r=child(records(p),id(stack).toString());
         r.putString("role",role(stack));
         r.putLong("seen",p.level().getGameTime());
+        syncName(r,stack);
+        return r;
+    }
+    private static void syncName(CompoundTag r,ItemStack stack) {
         if(stack.has(DataComponents.CUSTOM_NAME)) r.putString("name",stack.getHoverName().getString(48));
         else r.remove("name");
-        return r;
     }
     static void award(Player p,String key) {
         if (!(p instanceof ServerPlayer sp) || sp.connection==null) return;
@@ -165,24 +168,66 @@ public final class Companions {
         return page(p,0).rows();
     }
     static HandbookItem.Page page(Player p,int requested) {
+        return query(p,requested,Query.DEFAULT);
+    }
+    public enum Order { RECENT, BOND, TIME, MET }
+    /** Localized names can be resolved to role IDs by the client. Never trust a client-supplied owner. */
+    public record Query(String text,Set<String> roles,Order order,boolean carried,boolean sent) {
+        public static final Query DEFAULT=new Query("",Set.of(),Order.RECENT,false,false);
+        public Query {
+            text=text.strip().toLowerCase(Locale.ROOT);
+            roles=Set.copyOf(roles);
+            Objects.requireNonNull(order);
+        }
+        private boolean matches(String id,CompoundTag row) {
+            return text.isEmpty() || id.contains(text) || row.getString("role").contains(text)
+                    || roles.contains(row.getString("role")) || row.getString("name").toLowerCase(Locale.ROOT).contains(text);
+        }
+        private long score(CompoundTag row) {
+            return switch(order) {
+                case RECENT -> row.getLong("seen");
+                case BOND -> row.getInt("bond");
+                case TIME -> row.getLong("time");
+                case MET -> row.getCompound("memories").getLong("met");
+            };
+        }
+    }
+    private static boolean sentBy(CompoundTag total,String owner) {
+        var gifts=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
+        for(int i=0;i<gifts.size();i++) if(owner.equals(gifts.getCompound(i).getString("owner"))) return true;
+        return false;
+    }
+    public static HandbookItem.Page query(Player p,int requested,Query query) {
         var all=records(p);
+        var ledger=ledger(p);
         var held=new HashSet<String>();
         for(int i=0;i<p.getInventory().getContainerSize();i++) {
             var stack=p.getInventory().getItem(i);
-            if(stack.getItem() instanceof PlushItem) {
+            if(stack.getItem() instanceof PlushItem && ServiceDesk.permitted(p,stack)) {
                 acquire(p,stack);
-                held.add(String.valueOf(id(stack)));
+                String key=String.valueOf(id(stack));
+                if(all.contains(key) && p.getUUID().equals(holder(stack))) {
+                    held.add(key);
+                    syncName(all.getCompound(key),stack);
+                }
             }
         }
-        int index=HandbookItem.index(requested,all.size());
-        var rows=all.getAllKeys().stream().sorted(Comparator
-            .comparing((String k)->!held.contains(k))
-            .thenComparing(k->-all.getCompound(k).getLong("seen")).thenComparing(k->k))
+        var matches=all.getAllKeys().stream()
+            .filter(k->!query.carried || held.contains(k))
+            .filter(k->query.matches(k,all.getCompound(k)))
+            .filter(k->!query.sent || sentBy(ledger.view(k),p.getStringUUID()))
+            .sorted(Comparator.comparing((String k)->query.order==Order.RECENT && !held.contains(k))
+                .thenComparing(Comparator.comparingLong((String k)->query.score(all.getCompound(k))).reversed())
+                .thenComparing(k->k)).toList();
+        int index=HandbookItem.index(requested,matches.size());
+        var rows=matches.stream()
             .skip(index/64*64).limit(64).map(k->{
                 var r=all.getCompound(k).copy();
                 r.remove("worlds");
-                r.putString("serial",k.substring(0,8));
-                var total=ledger(p).view(k).copy();
+                r.putString("serial",k.substring(0,Math.min(8,k.length())));
+                r.putString("fullSerial",k);
+                r.putBoolean("carried",held.contains(k));
+                var total=ledger.view(k).copy();
                 var gifts=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
                 total.putInt("giftCount",gifts.size());
                 var recent=new net.minecraft.nbt.ListTag();
@@ -200,6 +245,6 @@ public final class Companions {
                 r.put("total",total);
                 return r;
             }).toList();
-        return new HandbookItem.Page(rows,index,all.size());
+        return new HandbookItem.Page(rows,index,matches.size());
     }
 }

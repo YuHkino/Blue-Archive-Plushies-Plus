@@ -18,6 +18,35 @@ public final class CompanionTests {
     private static ItemStack doll() { return new ItemStack(Bapp.PLUSHIES.get("hina").get()); }
 
     @GameTest(template="empty")
+    public static void partnerQuery(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var special=doll();
+        Companions.second(p,special,Bond.Mode.HELD,1);
+        for(int i=0;i<70;i++) Companions.acquire(p,doll());
+        p.getInventory().setItem(10,special);
+        var name=net.minecraft.core.component.DataComponents.CUSTOM_NAME;
+        special.set(name,net.minecraft.network.chat.Component.literal("Hina 夜"));
+        String id=Companions.id(special).toString();
+        var filter=new Companions.Query(" HINA 夜 ",Set.of(),Companions.Order.RECENT,true,false);
+        var result=Companions.query(p,100,filter);
+        h.assertTrue(result.total()==1 && result.index()==0 && result.rows().getFirst().getBoolean("carried")
+                && id.equals(result.rows().getFirst().getString("fullSerial")),"renamed carried plush");
+        special.remove(name);
+        h.assertTrue(Companions.query(p,0,filter).total()==0,"removed name persisted");
+        var byId=new Companions.Query(id.toUpperCase(Locale.ROOT),Set.of(),Companions.Order.MET,false,false);
+        h.assertTrue(Companions.query(p,0,byId).total()==1,"UUID search");
+        for(var order:List.of(Companions.Order.TIME,Companions.Order.BOND)) {
+            var q=new Companions.Query("日奈",Set.of("hina"),order,false,false);
+            var first=Companions.query(p,0,q);
+            var last=Companions.query(p,64,q);
+            h.assertTrue(first.total()==71 && first.rows().size()==64 && last.rows().size()==7
+                    && id.equals(first.rows().getFirst().getString("fullSerial"))
+                    && Collections.disjoint(first.rows(),last.rows()),"global order "+order);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void companionship(GameTestHelper h) {
         var a=h.makeMockPlayer(GameType.SURVIVAL);
         var b=h.makeMockPlayer(GameType.SURVIVAL);

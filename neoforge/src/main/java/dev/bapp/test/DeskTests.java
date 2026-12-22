@@ -40,6 +40,8 @@ public final class DeskTests {
         h.assertTrue(desk.send(a,b,"先生，お元気で！",2,id) && a.getOffhandItem().isEmpty()
                 && a.getInventory().getItem(7).getCount()==1,"escrow");
         String ticket=desk.snapshot(b).getFirst().getString("ticket");
+        var sent=new Companions.Query("",Set.of(),Companions.Order.RECENT,false,true);
+        h.assertTrue(Companions.query(a,0,sent).total()==0,"pending gift counted");
         h.assertTrue(!desk.handle(c,ticket,"claim") && desk.snapshot(c).isEmpty(),"other player");
         var progress=HandbookItem.Progress.snapshot(b,HandbookItem.Progress.Reply.FAILED);
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess());
@@ -51,6 +53,8 @@ public final class DeskTests {
         h.assertTrue(new CompanionLedger(saved).desk.snapshot(b).equals(desk.snapshot(b)),"mail lost on restart");
         h.assertTrue(desk.handle(b,ticket,"claim") && !desk.handle(a,ticket,"claim") && !desk.handle(b,ticket,"claim"),"claim twice");
         var received=b.getMainHandItem();
+        h.assertTrue(Companions.query(a,0,sent).total()==1 && Companions.query(b,0,sent).total()==0
+                && Companions.query(c,0,sent).total()==0,"outgoing gift privacy");
         var record=Companions.snapshot(b).getFirst();
         h.assertTrue(Rescue.charged(received) && serial(received).equals(id) && record.getCompound("memories").contains("gift")
                 && !record.contains("hug") && record.getCompound("total").getInt("giftCount")==1,"lost data");

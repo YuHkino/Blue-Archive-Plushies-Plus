@@ -26,7 +26,7 @@ public final class HandbookItem extends Item {
     }
 
     static int index(int requested,int size) { return Math.clamp(requested,0,Math.max(0,size-1)); }
-    record Page(List<net.minecraft.nbt.CompoundTag> rows,int index,int total) {}
+    public record Page(List<net.minecraft.nbt.CompoundTag> rows,int index,int total) {}
     public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages) {
         static final StreamCodec<RegistryFriendlyByteBuf,Cursor> CODEC=StreamCodec.composite(
             ByteBufCodecs.idMapper(i -> Progress.Reply.values()[i],Progress.Reply::ordinal),Cursor::reply,
