@@ -16,7 +16,24 @@ public final class HandbookRoster {
     public enum School { ANY, ABYDOS, GEHENNA, MILLENNIUM, ARIUS, OTHER }
     private School school=School.ANY;
     public School school() { return school; }
+    private static final java.util.Map<String,School> SCHOOLS=loadSchools();
+    private static java.util.Map<String,School> loadSchools() {
+        try(var input=HandbookRoster.class.getResourceAsStream("/bapp/schools.json")) {
+            if(input==null) return null;
+            var data=com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(input,
+                    java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            var map=new java.util.HashMap<String,School>();
+            data.entrySet().forEach(e->{
+                var school=School.valueOf(e.getValue().getAsString().toUpperCase(java.util.Locale.ROOT));
+                if(school==School.ANY || !Bapp.PLUSHIES.containsKey(e.getKey()) || HeldBuffs.variants().containsKey(e.getKey()))
+                    throw new IllegalArgumentException("Invalid school assignment: "+e);
+                map.put(e.getKey(),school);
+            });
+            return java.util.Map.copyOf(map);
+        } catch(java.io.IOException e) { throw new IllegalStateException(e); }
+    }
     public School academy(String id) {
+        if(SCHOOLS!=null) return SCHOOLS.getOrDefault(base(id),School.OTHER);
         return switch(base(id)) {
             case "shiroko","hoshino","serika","nonomi","ayane" -> School.ABYDOS;
             case "hina","mutsuki","haruka","kayoko","aru","ako","chinatsu","iori" -> School.GEHENNA;

@@ -1,0 +1,126 @@
+"""Schema 1 build checks. Data only: never execute modules from a selected project."""
+import json
+import re
+from pathlib import Path
+
+NS = 'blue_archive_plushies_plus'
+BASELINE = Path(__file__).parent / 'compat/dev21.json'
+SCHOOLS = {'abydos','gehenna','millennium','arius','other'}
+RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','plush_handbook'}
+
+def require(condition, field):
+    if not condition:
+        raise ValueError(field)
+
+def decode(data):
+    def unique(pairs):
+        result = {}
+        for k, v in pairs:
+            require(k not in result, 'duplicate JSON key: ' + k)
+            result[k] = v
+        return result
+    return json.loads(data, object_pairs_hook=unique)
+
+def validate(read, *, repair_tag=False):
+    """read(relative path) returns bytes or None. Missing format means legacy layout."""
+    def load(name, fallback=None):
+        raw = read('bapp/'+name+'.json')
+        return decode(raw) if raw is not None else fallback
+    has_format = read('bapp/format.json') is not None
+    fmt = load('format')
+    if has_format:
+        require(isinstance(fmt,dict) and type(fmt.get('resource_schema')) is int
+                and fmt['resource_schema']==1, 'format.resource_schema')
+    ids, buffs, colors = load('plushies'), load('buffs'), load('colors')
+    required = decode(BASELINE.read_bytes())
+    for data in [ids,buffs,colors,load('materials')]:
+        require(isinstance(data,dict), 'required bapp tables')
+    require(set(required['ids']) <= ids.keys(), 'retired dev.21 ID')
+    require(len(ids)<=1000, 'menu action range')
+    require(not RESERVED.intersection(ids), 'reserved registry ID')
+    require(ids.keys()==colors.keys(), 'colors coverage')
+    for k, source in ids.items():
+        require(re.fullmatch('[a-z0-9_-]{1,128}',k) and isinstance(source,str)
+                and re.fullmatch('[a-z0-9_-]+(?:/[a-z0-9_-]+)*',source), 'plushies.'+k)
+        require(isinstance(colors[k],str) and re.fullmatch('[a-fA-F0-9]{6}',colors[k]), 'colors.'+k)
+    covered = set(buffs)
+    for key, row in buffs.items():
+        require(isinstance(row,dict) and row.get('effect') in required['effects'] and type(row.get('amplifier')) is int
+                and row['amplifier']==0, 'buffs.'+key)
+        variants=row.get('variants',[])
+        require(isinstance(variants,list), 'variants.'+key)
+        for x in variants:
+            require(isinstance(x,str) and x not in covered and x in ids,'invalid family: '+str(x))
+            covered.add(x)
+    require(covered==ids.keys(), 'family coverage')
+    effects = load('effects')
+    if has_format:
+        require(read('bapp/effects.json') is not None, 'effects required for schema 1')
+    if read('bapp/effects.json') is None:
+        effects = list(dict.fromkeys(row['effect'] for row in buffs.values()))
+    require(effects==required['effects'], 'effects: preserve dev.21 order and capacity')
+    schools, speakers = load('schools',{}), load('speakers',{})
+    require(isinstance(schools,dict), 'schools: expected object')
+    require(isinstance(speakers,dict), 'speakers: expected object')
+    for k, school in schools.items():
+        require(k in buffs and isinstance(school,str) and school in SCHOOLS, 'schools.'+k)
+    for k, speaker in speakers.items():
+        require(k in ids and isinstance(speaker,str) and re.fullmatch('[a-z0-9_]+',speaker), 'speakers.'+k)
+    for k, row in load('materials').items():
+        require(k in ids and isinstance(row,dict) and set(row)=={'translucent'}, 'materials.'+k)
+        slots=row['translucent']
+        require(isinstance(slots,list) and slots and all(isinstance(s,str) and s.startswith('#') for s in slots)
+                and len(slots)==len(set(slots)), 'materials.'+k+'.translucent')
+    raw_tag=read(f'data/{NS}/tags/item/plushies.json')
+    tag=decode(raw_tag) if raw_tag is not None else None
+    require(isinstance(tag,dict) and isinstance(tag.get('values'),list)
+            and all(isinstance(x,str) for x in tag['values']), 'tags/item/plushies.values')
+    tag=tag['values']
+    allowed={NS+':'+k for k in ids}
+    require(len(tag)==len(set(tag)) and set(tag)<=allowed and (repair_tag or set(tag)==allowed),
+            'tags/item/plushies: duplicate, extra or missing IDs')
+    raw_costs=read(f'data/{NS}/sewing.json')
+    if raw_costs is not None:
+        costs=decode(raw_costs)
+        require(isinstance(costs,dict) and set(costs)=={'version','default','overrides'} and type(costs['version']) is int
+                and costs['version']==1,'sewing.version')
+        require(isinstance(costs['overrides'],dict) and costs['overrides'].keys()<=ids.keys(),'sewing.overrides')
+        for spec in [costs['default'],*costs['overrides'].values()]:
+            require(isinstance(spec,list) and len(spec)==2,'sewing.ingredients')
+            for need in spec:
+                require(isinstance(need,dict) and set(need) in ({'item','count'},{'tag','count'}) and type(need['count']) is int
+                        and 1<=need['count']<=64, 'sewing.ingredient')
+                item=need.get('item',need.get('tag'))
+                require(isinstance(item,str) and re.fullmatch('[a-z0-9_.-]+:[a-z0-9_/.-]+',item),'sewing.ingredient')
+    return ids
+
+def safe(root, path):
+    require(isinstance(path,str) and re.fullmatch(r'[a-zA-Z0-9_./-]+',path)
+            and all(p not in ('','.','..') for p in path.split('/')), 'unsafe path '+str(path))
+    target=(root/path).resolve()
+    require(target.is_relative_to(root.resolve()), 'outside source root')
+    return target
+
+def sources(root, ids):
+    file=safe(root,'models/plush_sources.json')
+    mapping=decode(file.read_bytes()) if file.exists() else {}
+    require(isinstance(mapping,dict) and mapping.keys()<=ids.keys(), 'plush_sources IDs')
+    for key,row in mapping.items():
+        require(isinstance(row,dict) and set(row)=={'type','model','textures'} and row['type']=='local_model','source '+key)
+    return mapping
+
+def original(main,classic,root,mapping,name,source):
+    if name in mapping:
+        row=mapping[name]
+        base=safe(root,'models/sources')
+        model=safe(base,row['model'])
+        textures=safe(base,row['textures'])
+        require(model.suffix=='.json' and model.is_file(), 'missing source: '+name)
+        return decode(model.read_bytes()), lambda path: safe(textures,path+'.png').read_bytes()
+    old=source.startswith('classic/')
+    archive=classic if old else main
+    path=source.removeprefix('classic/') if old else 'totem_of_undying/'+source
+    model=decode(archive.read('assets/minecraft/models/item/'+path+'.json'))
+    if source=='hakari_atsuko':
+        model['textures']['particle']=model['textures']['3']
+    return model, lambda texture: archive.read('assets/minecraft/textures/'+texture+'.png')

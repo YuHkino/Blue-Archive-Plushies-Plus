@@ -77,11 +77,24 @@ public final class HandbookTests {
         }
         h.assertTrue(seen.equals(Bapp.PLUSHIES.keySet()),"incomplete catalogue");
         roster.filter(Filter.OWNED);
-        h.assertTrue(roster.cards().equals(List.of("hoshino")) && roster.related().size()==2,"family");
+        var catalogue=ExpectedCatalogue.read();
+        h.assertTrue(roster.cards().equals(List.of("hoshino")) && roster.related().equals(catalogue.family("hoshino"))
+                && roster.related().containsAll(List.of("hoshino-classic","hoshino-wandering")),"family");
         roster.filter(Filter.MISSING);
         h.assertTrue(!roster.cards().contains("hoshino"),"owned filter");
         roster.filter(Filter.VARIANT);
-        h.assertTrue(new HashSet<>(roster.cards()).equals(HeldBuffs.variants().keySet()),"variant filter");
+        var variants=new ArrayList<String>();
+        for(int page=0; page<roster.pages();page++) {
+            variants.addAll(roster.cards());
+            roster.turn(1);
+        }
+        h.assertTrue(variants.equals(catalogue.ids().stream().filter(catalogue.parents()::containsKey).toList())
+                && catalogue.parents().equals(HeldBuffs.variants()),"variant filter");
+        for(String id:catalogue.ids()) {
+            roster.jump(id);
+            h.assertTrue(roster.related().equals(catalogue.family(id)),"family mismatch "+id);
+            h.assertTrue(roster.academy(id)==roster.academy(roster.base(id)),"school mismatch "+id);
+        }
         for (var pair:HeldBuffs.variants().entrySet()) {
             roster.jump(pair.getKey());
             h.assertTrue(roster.related().contains(pair.getValue()),"missing base");

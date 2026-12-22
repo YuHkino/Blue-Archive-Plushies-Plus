@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import zipfile
+from resource_rules import validate, sources, original as source_model
 from collections import Counter
 from plush_model_repairs import (
     FROZEN_KOYUKI, ICE_SHELL_FACE_FLIPS, ICE_SHELL_OVERLAYS, MOTORS, MOTORS_DECAL_INDEX,
@@ -40,6 +41,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     version = re.search(r'(?m)^version="([^"]+)"$', metadata).group(1)
     assert '${' not in version and f'-{version}' in os.path.basename(sys.argv[1]), (version, sys.argv[1])
     catalogue = json.loads(jar.read('bapp/plushies.json'))
+    validate(lambda path: jar.read(path) if path in jar.NameToInfo else None)
     rules = json.loads(jar.read('bapp/materials.json'))
     assert rules.keys() <= catalogue.keys()
     expected = {root+f'models/block/layers/{name}/{kind}.json'
@@ -177,7 +179,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         for key in 'suffix help count patterns record all owned missing variant empty drag learned locked normal dance repeat learn cost related station paper music'.split():
             value=labels[ns+'.album.'+key]
             assert value.strip() and value.count('%s')=={'count':2,'patterns':2,'dance':1,'related':1}.get(key,0),(locale,key)
-        for key in 'sew upgrade charge once standard choice guardian cursor clear choose insert charged active'.split():
+        for key in 'sew upgrade charge once standard choice guardian cursor clear choose insert charged active stale'.split():
             value = labels[ns+'.viewer.'+key]
             assert value.strip() and value.count('%s') == int(key == 'choice'), (locale,key)
         assert labels['block.'+ns+'.sewing_station'] and labels['item.'+ns+'.blank_pattern']
@@ -234,13 +236,15 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
 
     # Optional original ZIP for checking a fresh import without redistributing it.
     if len(sys.argv) > 2:
+        repo=Path(__file__).resolve().parents[1]
+        mapping=sources(repo,catalogue)
         with zipfile.ZipFile(sys.argv[2]) as main, zipfile.ZipFile(sys.argv[3]) as classic:
             for name, source in catalogue.items():
-                old = source.startswith('classic/')
-                original = classic if old else main
-                model_path = source.removeprefix('classic/') if old else 'totem_of_undying/'+source
-                path = 'assets/minecraft/models/item/' + model_path + '.json'
-                raw = json.loads(original.read(path))
+                raw, texture=source_model(main,classic,repo,mapping,name,source)
+                baked=read('models/block/'+name)
+                for slot,location in raw['textures'].items():
+                    dest=baked['textures'][slot].split(':')[1]
+                    assert jar.read(root+'textures/'+dest+'.png')==texture(location.removeprefix('minecraft:')), (name,slot)
                 display = read('models/item/'+name)['display']
                 assert all(display[k] == v for k, v in raw['display'].items()), name
                 repair_model(name, raw)

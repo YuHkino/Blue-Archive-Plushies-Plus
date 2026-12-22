@@ -1,0 +1,223 @@
+"""Dev.22 shared acceptance samples. No writes to project assets."""
+import json
+import shutil
+import subprocess
+import tempfile
+import unittest
+import zipfile
+from pathlib import Path
+from import_plush import ROOT, ASSETS, TAG, plan, commit
+from resource_rules import decode, validate, safe, original, NS
+import voice_pack
+from voice_pack import resolve
+
+class Rules(unittest.TestCase):
+    def setUp(self):
+        self.base=ROOT/'src/main/resources'
+        self.table={}
+        for path in list((self.base/'bapp').glob('*.json'))+[self.base/TAG,self.base/f'data/{NS}/sewing.json']:
+            self.table[path.relative_to(self.base).as_posix()]=decode(path.read_bytes())
+
+    def check(self):
+        return validate(lambda p: json.dumps(self.table[p]) if p in self.table else None)
+
+    def test_current_and_legacy(self):
+        self.check()
+        for name in ('schools','effects','format','speakers'):
+            del self.table['bapp/'+name+'.json']
+        self.check()
+
+    def test_reject_invalid(self):
+        samples=[
+            ('bapp/format.json',lambda d:d.update(resource_schema=99)),
+            ('bapp/plushies.json',lambda d:d.pop('hoshino')),
+            ('bapp/colors.json',lambda d:d.pop('rio')),
+            (TAG,lambda d:d['values'].append(d['values'][0])),
+            (TAG,lambda d:d['values'].pop()),
+            ('bapp/schools.json',lambda d:d.update(hina='any')),
+            ('bapp/buffs.json',lambda d:d['hina'].pop('amplifier')),
+            ('bapp/buffs.json',lambda d:d['hina'].update(variants=['hoshino-wandering'])),
+            ('bapp/buffs.json',lambda d:d['hina'].update(variants=['hina'])),
+            ('bapp/buffs.json',lambda d:d['hina'].update(variants=['missing'])),
+            ('bapp/materials.json',lambda d:d.update(hina={'glow':['#1']})),
+            (f'data/{NS}/sewing.json',lambda d:d.update(version=2)),
+            (f'data/{NS}/sewing.json',lambda d:d['overrides'].update(missing=d['default'])),
+            (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(count=True)),
+            (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(count=65)),
+            (f'data/{NS}/sewing.json',lambda d:d['default'][0].update(item='minecraft:stone')),
+            ('bapp/effects.json',lambda d:d.pop())]
+        for path,change in samples:
+            with self.subTest(path=path):
+                self.setUp()
+                change(self.table[path])
+                with self.assertRaises(ValueError):
+                    self.check()
+        with self.assertRaises(ValueError):
+            decode('{"id":1,"id":2}')
+
+    def test_last_recommendation(self):
+        self.table['bapp/buffs.json']['hiyori']['effect']='minecraft:speed'
+        self.check()
+        self.assertIn('minecraft:slow_falling',self.table['bapp/effects.json'])
+
+    def test_malformed_types(self):
+        for path,value in (
+            ('bapp/format.json',None), ('bapp/effects.json',None),
+            ('bapp/schools.json',[]), ('bapp/speakers.json',None),
+            ('bapp/schools.json',{'hina':[]}), ('bapp/speakers.json',{'hina':3}),
+            ('bapp/buffs.json',{'hoshino':None}),
+            ('bapp/materials.json',{'koyuki-ice':None}),
+            ('bapp/materials.json',{'koyuki-ice':{'translucent':[[]]}}),
+            (TAG,{'values':[{}]}), (TAG,None),
+            (f'data/{NS}/sewing.json',None),
+            (f'data/{NS}/sewing.json',{'version':1,'default':[None,None],'overrides':{}}),
+            (f'data/{NS}/sewing.json',{'version':1,'default':[
+                {'item':3,'count':1},{'item':'minecraft:string','count':1}],'overrides':{}})):
+            with self.subTest(path=path,value=value):
+                self.setUp()
+                self.table[path]=value
+                with self.assertRaises(ValueError):
+                    self.check()
+
+    def test_reserved_id(self):
+        self.table['bapp/plushies.json']['sewing_station']='local/model'
+        self.table['bapp/colors.json']['sewing_station']='ffffff'
+        with self.assertRaisesRegex(ValueError,'reserved registry ID'):
+            self.check()
+
+    def test_speakers(self):
+        pools={'new':{'chat':['c']},'mapped':{'rescue':['r']},'base':{'chat':['b'],'hold':['h']}}
+        self.assertEqual(resolve('new',pools,{'new':'mapped'},{'new':'base'}),
+                         {'chat':['c'],'hold':['h'],'rescue':['r']})
+        self.assertEqual(resolve('base-name',pools,{},{}),{})
+        self.assertEqual(resolve('base-name',pools,None,{}),pools['base'])
+
+    def test_paths(self):
+        for bad in ('../x','/x','C:/x','a/../model.json','a\\..\\b','./x'):
+            with self.assertRaises(ValueError):
+                safe(ROOT,bad)
+
+    def test_voice_pack_end_to_end(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            actor=root/'speaker'
+            actor.mkdir()
+            sample=next((ROOT/'voices').glob('review_ja/*/*.ogg'),None)
+            ffmpeg=shutil.which('ffmpeg')
+            used_fixture=False
+            if ffmpeg:
+                result=subprocess.run([ffmpeg,'-v','error','-f','lavfi','-i','sine=frequency=330:duration=0.5',
+                                       '-ac','1','-ar','24000','-c:a','libvorbis',str(actor/'tone.ogg')])
+                if result.returncode:
+                    if sample is None:
+                        self.fail('FFmpeg failed and no local OGG fixture is available')
+                    shutil.copyfile(sample,actor/'tone.ogg')
+                    used_fixture=True
+            elif sample is not None:
+                shutil.copyfile(sample,actor/'tone.ogg')
+                used_fixture=True
+            else:
+                self.skipTest('FFmpeg or a local OGG fixture is required for voice packaging')
+            if used_fixture:
+                print('Using local OGG fixture because FFmpeg encoding is unavailable')
+            pools={}
+            for key in ('chat','hold','release','rescue'):
+                shutil.copyfile(actor/'tone.ogg',actor/(key+'.ogg'))
+                pools[key]=['speaker/'+key+'.ogg']
+            spec=root/'selection.json'
+            spec.write_text(json.dumps({'speaker':pools}))
+            base=root/(voice_pack.jar_prefix+'test.jar')
+            with zipfile.ZipFile(base,'w') as z:
+                z.writestr('bapp/plushies.json','{"x":"a","y":"b"}')
+                z.writestr('bapp/buffs.json','{"x":{"variants":["y"]}}')
+                z.writestr('bapp/speakers.json','{"x":"speaker"}')
+            old=voice_pack.root
+            try:
+                voice_pack.root=root
+                voice_pack.build(base,spec)
+            finally:
+                voice_pack.root=old
+            with zipfile.ZipFile(next(root.rglob('*local-ja.jar'))) as z:
+                for name in ('x','y'):
+                    manifest=decode(z.read(ASSETS+'voices/'+name+'.json'))
+                    self.assertEqual(set(manifest),set(pools))
+
+    def test_interrupted_commit(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            dest=root/'src/main/resources'
+            dest.mkdir(parents=True)
+            (dest/'a').write_bytes(b'old')
+            with self.assertRaises(ValueError):
+                commit(root,{'a':(b'old',b'new'),'b':(b'stale',b'x')})
+            self.assertEqual((dest/'a').read_bytes(),b'old')
+            self.assertFalse((dest/'b').exists())
+
+    def test_mixed_sources(self):
+        archive=next(ROOT.glob('*Blue Archive*zip'),None)
+        classic=next(ROOT.glob('*BA Takanashi*zip'),None)
+        if not archive or not classic:
+            self.skipTest('optional local source ZIPs not present')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            dest=root/'src/main/resources'
+            shutil.copytree(self.base,dest)
+            src=root/'models/sources'
+            src.mkdir(parents=True)
+            name='shiroko'
+            with zipfile.ZipFile(archive) as z:
+                model=decode(z.read('assets/minecraft/models/item/totem_of_undying/sunaookami_shiroko.json'))
+                for loc in model['textures'].values():
+                    rel=loc.removeprefix('minecraft:')+'.png'
+                    image=safe(src,'textures/'+rel)
+                    image.parent.mkdir(parents=True,exist_ok=True)
+                    image.write_bytes(z.read('assets/minecraft/textures/'+rel))
+            (src/'model.json').write_text(json.dumps(model))
+            (root/'models/plush_sources.json').write_text(json.dumps({name:
+                {'type':'local_model','model':'model.json','textures':'textures'}}))
+            labels=dest/ASSETS/'lang/zh_cn.json'
+            data=decode(labels.read_bytes())
+            data['block.'+NS+'.shiroko']='custom'
+            labels.write_text(json.dumps(data))
+            tag=decode((dest/TAG).read_bytes())
+            tag['values'].pop()
+            (dest/TAG).write_text(json.dumps(tag))
+            changes=plan(root,archive,classic)
+            self.assertEqual(set(changes),{TAG})
+            commit(root,changes)
+            self.assertFalse(plan(root,archive,classic))
+            before=labels.read_bytes()
+            image.write_bytes(image.read_bytes()+b'collision')
+            with self.assertRaises(ValueError):
+                plan(root,archive,classic)
+            image.unlink()
+            with self.assertRaises(FileNotFoundError):
+                plan(root,archive,classic)
+            self.assertEqual(labels.read_bytes(),before)
+
+    def test_all_local_without_archives(self):
+        archive=next(ROOT.glob('*Blue Archive*zip'),None)
+        classic=next(ROOT.glob('*BA Takanashi*zip'),None)
+        if not archive or not classic:
+            self.skipTest('optional local source ZIPs not present')
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            shutil.copytree(self.base,root/'src/main/resources')
+            mapping={}
+            with zipfile.ZipFile(archive) as main, zipfile.ZipFile(classic) as old:
+                for name,source in self.table['bapp/plushies.json'].items():
+                    model,texture=original(main,old,root,{},name,source)
+                    folder=root/'models/sources'/name
+                    folder.mkdir(parents=True)
+                    (folder/'model.json').write_text(json.dumps(model))
+                    for loc in model['textures'].values():
+                        rel=loc.removeprefix('minecraft:')
+                        dest=safe(folder,'textures/'+rel+'.png')
+                        dest.parent.mkdir(parents=True,exist_ok=True)
+                        dest.write_bytes(texture(rel))
+                    mapping[name]={'type':'local_model','model':name+'/model.json','textures':name+'/textures'}
+            (root/'models/plush_sources.json').write_text(json.dumps(mapping))
+            self.assertFalse(plan(root,None,None))
+
+if __name__=='__main__':
+    unittest.main()

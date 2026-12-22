@@ -35,6 +35,12 @@ record SewingCategory(RecipeType<Entry> type,IDrawable icon) implements IRecipeC
             var input=layout.addInputSlot(10,7).setStandardSlotBackground().addItemStacks(entry.inputs());
             layout.createFocusLink(input,output);
         }
+        if(kind==Kind.SEW) {
+            var cost=entry.cost();
+            layout.addInputSlot(37,7).setStandardSlotBackground().addItemStacks(cost.first().icons());
+            layout.addInputSlot(64,7).setStandardSlotBackground().addItemStacks(cost.second().icons());
+            return;
+        }
         layout.addInputSlot(kind==Kind.CHARGE ? 54 : 37,7).setStandardSlotBackground().addItemStacks(kind.materials());
         if (kind.stringCount>0)
             layout.addInputSlot(64,7).setStandardSlotBackground().addItemStack(new ItemStack(Items.STRING,kind.stringCount));

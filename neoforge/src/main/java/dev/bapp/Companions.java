@@ -162,6 +162,9 @@ public final class Companions {
         return Bond.level(records(p).getCompound(String.valueOf(id(stack))).getInt("bond"));
     }
     public static List<CompoundTag> snapshot(Player p) {
+        return page(p,0).rows();
+    }
+    static HandbookItem.Page page(Player p,int requested) {
         var all=records(p);
         var held=new HashSet<String>();
         for(int i=0;i<p.getInventory().getContainerSize();i++) {
@@ -171,10 +174,11 @@ public final class Companions {
                 held.add(String.valueOf(id(stack)));
             }
         }
-        return all.getAllKeys().stream().sorted(Comparator
+        int index=HandbookItem.index(requested,all.size());
+        var rows=all.getAllKeys().stream().sorted(Comparator
             .comparing((String k)->!held.contains(k))
             .thenComparing(k->-all.getCompound(k).getLong("seen")).thenComparing(k->k))
-            .limit(64).map(k->{
+            .skip(index/64*64).limit(64).map(k->{
                 var r=all.getCompound(k).copy();
                 r.remove("worlds");
                 r.putString("serial",k.substring(0,8));
@@ -196,5 +200,6 @@ public final class Companions {
                 r.put("total",total);
                 return r;
             }).toList();
+        return new HandbookItem.Page(rows,index,all.size());
     }
 }

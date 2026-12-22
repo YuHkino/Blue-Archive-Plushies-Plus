@@ -17,6 +17,9 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     private final ItemStack shard=new ItemStack(Items.AMETHYST_SHARD), string=new ItemStack(Items.STRING);
     private void ingredient(GuiGraphics g,ItemStack icon,int need,int x,int mx,int my) {
         int have=menu.materialCount(icon.getItem());
+        ingredient(g,icon,need,have,x,mx,my);
+    }
+    private void ingredient(GuiGraphics g,ItemStack icon,int need,int have,int x,int mx,int my) {
         boolean enough=have>=need;
         g.fill(x,107,x+55,129,enough ? 0xffd7f8ee : 0xffffe2dd);
         g.renderItem(icon,x+3,110);
@@ -24,6 +27,16 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         if (hit(x,107,55,22,mx,my)) tooltip=tr("count",icon.getHoverName(),have,need);
     }
 
+    static Component costLabel(SewingCosts.Cost cost,long ticks) {
+        var text=Component.empty();
+        for(var need:cost.needs()) {
+            if(!text.getSiblings().isEmpty()) text.append(" + ");
+            text.append(need.sample(ticks).getHoverName()).append(" ×"+need.count());
+            int n=need.options().size();
+            if(n>1) text.append(" ("+(Math.floorMod(ticks/24,n)+1)+"/"+n+")");
+        }
+        return text;
+    }
     private void click() {
         minecraft.getSoundManager().play(net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
                 net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,1.2f));
@@ -154,7 +167,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         text(g,label,80,92,182,INK);
         Component cost;
         if (editing) cost=tr(HeldBuffs.unlocked(doll)?"freeSwitch":"upgradeCost");
-        else if (menu.known(design)) cost=tr("craftCost");
+        else if (menu.known(design)) cost=costLabel(menu.cost(design),minecraft.player.tickCount);
         else if (menu.special(design)) {
             String base=HeldBuffs.variants().get(menu.designs.get(design));
             cost=tr("dance",Bapp.PLUSHIES.get(base).get().getDescription());
@@ -165,12 +178,21 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             var recipe=SewingRecipes.Kind.UPGRADE;
             ingredient(g,shard,recipe.materialCount,81,mx,my);
             ingredient(g,string,recipe.stringCount,140,mx,my);
+        } else if (!editing && menu.known(design) && !minecraft.player.isCreative()) {
+            var recipe=menu.cost(design);
+            int x=81;
+            for(var need:recipe.needs()) {
+                int have=minecraft.player.getInventory().items.stream().filter(s->!s.isEmpty() && need.options().contains(s.getItem()))
+                    .mapToInt(ItemStack::getCount).sum();
+                ingredient(g,need.sample(minecraft.player.tickCount),need.count(),have,x,mx,my);
+                x+=59;
+            }
         } else {
             text(g,cost,80,114,119,INK);
             if (hit(80,106,119,24,mx,my)) tooltip=cost;
         }
         if (hit(202,110,60,17,mx,my)) tooltip=cost;
-        boolean paid = menu.canPay(editing ? SewingMenu.INSTALL : menu.known(design) ? SewingMenu.MAKE : SewingMenu.LEARN);
+        boolean paid = menu.canPay(editing ? SewingMenu.INSTALL : menu.known(design) ? SewingMenu.MAKE+design : SewingMenu.LEARN);
         String actionLabel = editing ? (canApply()?(purchase?"unlock":"apply"):"applied") :
                 (menu.known(design)?"make":menu.special(design)?"special":"learn");
         button(g,202,110,60,tr(canApply() && !paid ? "short" : actionLabel),canApply() && paid,mx,my);

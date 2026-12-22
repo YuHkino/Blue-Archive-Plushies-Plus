@@ -68,7 +68,10 @@ public final class SewingTests {
     public static void viewerTransfer(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var menu=open(h,p);
-        var make=SewingRecipes.Kind.SEW.entries().getLast();
+        var make=SewingRecipes.Kind.SEW.entries(menu.priceBook()).getLast();
+        var beforeSync=SewingRecipes.Kind.SEW.entries().getLast();
+        if (!make.cost().equals(beforeSync.cost()))
+            h.assertTrue("stale".equals(beforeSync.plan(menu).error()),"old viewer price accepted");
         var upgrade=SewingRecipes.Kind.UPGRADE.entries().getLast();
         var charge=SewingRecipes.Kind.CHARGE.entries().getFirst();
         h.assertTrue(make.plan(menu).design()==menu.designs.size()-1,"page two");

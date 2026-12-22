@@ -1,6 +1,7 @@
 package dev.bapp.client.jei;
 
 import dev.bapp.Bapp;
+import dev.bapp.CostSync;
 import dev.bapp.SewingRecipes.*;
 import dev.bapp.client.SewingScreen;
 import java.util.*;
@@ -14,6 +15,8 @@ import net.minecraft.world.item.*;
 @JeiPlugin
 public final class PlushJeiPlugin implements IModPlugin {
     private final Map<Kind,RecipeType<Entry>> types=new EnumMap<>(Kind.class);
+    private List<Entry> registered=List.of();
+    private final Set<Entry> indexed=new HashSet<>();
 
     public PlushJeiPlugin() {
         for (var kind:Kind.values())
@@ -37,7 +40,33 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
-        types.forEach((kind,type) -> registration.addRecipes(type,kind.entries()));
+        registered=Kind.SEW.entries();
+        indexed.clear();
+        indexed.addAll(registered);
+        types.forEach((kind,type) -> registration.addRecipes(type,kind==Kind.SEW?registered:kind.entries()));
+    }
+
+    @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        CostSync.refreshViewer=()->{
+            var manager=runtime.getRecipeManager();
+            var type=types.get(Kind.SEW);
+            var next=Kind.SEW.entries();
+            if(next.equals(registered)) return;
+            var old=new HashSet<>(registered);
+            var changed=next.stream().filter(entry->!old.contains(entry)).toList();
+            old.removeAll(next);
+            manager.hideRecipes(type,old);
+            manager.unhideRecipes(type,changed.stream().filter(indexed::contains).toList());
+            var fresh=changed.stream().filter(indexed::add).toList();
+            if(!fresh.isEmpty()) manager.addRecipes(type,fresh);
+            registered=next;
+        };
+        CostSync.refreshViewer.run();
+    }
+
+    @Override public void onRuntimeUnavailable() {
+        CostSync.refreshViewer=()->{};
+        indexed.clear();
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {

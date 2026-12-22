@@ -1,4 +1,5 @@
 package dev.bapp.client;
+import dev.bapp.CostSync;
 
 import dev.bapp.Bapp;
 import dev.bapp.HandbookItem;
@@ -30,6 +31,8 @@ public final class ClientSetup {
 
     public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
         Feedback.init(container);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
+            (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> CostSync.disconnect());
         bus.addListener(AccentParticle::register);
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));

@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "default": [
+    {"tag": "minecraft:wool", "count": 2},
+    {"item": "minecraft:string", "count": 4}
+  ],
+  "overrides": {}
+}

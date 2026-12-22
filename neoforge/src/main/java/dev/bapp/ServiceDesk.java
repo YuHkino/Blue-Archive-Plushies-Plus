@@ -221,6 +221,9 @@ public final class ServiceDesk {
         return true;
     }
     public List<CompoundTag> snapshot(Player p) {
+        return page(p,0).rows();
+    }
+    HandbookItem.Page page(Player p,int requested) {
         var list=new ArrayList<CompoundTag>();
         for(String id:rows.getAllKeys()) {
             var r=rows.getCompound(id);
@@ -235,7 +238,8 @@ public final class ServiceDesk {
         }
         list.sort(Comparator.comparingInt((CompoundTag t)->t.contains("ticket") ? 0 : 1)
                 .thenComparing(t->-t.getLong("day")).thenComparing(t->t.getString("id")));
-        return list.stream().limit(128).toList();
+        int index=HandbookItem.index(requested,list.size());
+        return new HandbookItem.Page(list.stream().skip(index/128*128).limit(128).toList(),index,list.size());
     }
     public static void commands(RegisterCommandsEvent event) {
         event.getDispatcher().register(Commands.literal("bapp").requires(s->s.hasPermission(3))

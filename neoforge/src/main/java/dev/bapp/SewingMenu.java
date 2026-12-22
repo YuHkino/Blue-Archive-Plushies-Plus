@@ -20,6 +20,12 @@ public final class SewingMenu extends AbstractContainerMenu {
     private final SimpleContainerData flags = new SimpleContainerData(designs.size());
     private final ContainerLevelAccess access;
     private final Player owner;
+    private final CostSync prices;
+    public boolean currentPrices() { return prices==null || prices==CostSync.current(); }
+    public SewingCosts.Book priceBook() { return prices==null?CostSync.clientBook():prices.book(); }
+    public SewingCosts.Cost cost(int index) {
+        return priceBook().forId(designs.get(index));
+    }
     // Local UI state only. Never used for server authorization or material payment.
     private SewingRecipes.Selection preview;
     public void preview(SewingRecipes.Selection selection) { preview=selection; }
@@ -35,6 +41,7 @@ public final class SewingMenu extends AbstractContainerMenu {
         super(Bapp.SEWING.get(),id);
         this.access = access;
         owner = inv.player;
+        prices=owner.level().isClientSide?null:CostSync.current();
         addSlot(new Slot(work,0,WORK_X,WORK_Y) {
             @Override public boolean mayPlace(ItemStack stack) { return stack.getItem() instanceof PlushItem; }
             @Override public int getMaxStackSize() { return 1; }
@@ -82,7 +89,7 @@ public final class SewingMenu extends AbstractContainerMenu {
     }
 
     @Override public boolean clickMenuButton(Player player,int action) {
-        if (player.level().isClientSide || access==ContainerLevelAccess.NULL || !stillValid(player)
+        if (!currentPrices() || player.level().isClientSide || access==ContainerLevelAccess.NULL || !stillValid(player)
                 || !player.isAlive() || player.isSpectator() || !getCarried().isEmpty()) return false;
         if (!perform(action)) return false;
         owner.getInventory().setChanged();
@@ -109,7 +116,8 @@ public final class SewingMenu extends AbstractContainerMenu {
                 if (!pay(0,Bapp.PATTERN.get(),1)) return false;
                 Patterns.learn(owner,id);
             } else {
-                if (!available || !materials(Kind.SEW,true)) return false;
+                if (!available) return false;
+                if (!owner.isCreative() && !cost(index).pay(owner.getInventory().items,true)) return missing();
                 work.setItem(0,new ItemStack(Bapp.PLUSHIES.get(id).get()));
                 Companions.sewn(owner,doll());
             }
@@ -157,7 +165,7 @@ public final class SewingMenu extends AbstractContainerMenu {
     public boolean canPay(int action) {
         if (action==CHARGE) return materials(Kind.CHARGE,false);
         if (action>=INSTALL) return HeldBuffs.unlocked(doll()) || materials(Kind.UPGRADE,false);
-        if (action>=MAKE) return materials(Kind.SEW,false);
+        if (action>=MAKE) return action-MAKE<designs.size() && (owner.isCreative() || cost(action-MAKE).pay(owner.getInventory().items,false));
         return materials(0,Bapp.PATTERN.get(),1,false);
     }
 

@@ -21,7 +21,7 @@ public record TabletAction(String action,String ticket,String target,String mess
     public Type<TabletAction> type() { return TYPE; }
     public void submit() { PacketDistributor.sendToServer(this); }
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("4").playToServer(TYPE,CODEC,(a,ctx)->{
+        event.registrar("5").playToServer(TYPE,CODEC,(a,ctx)->{
             if(ctx.player() instanceof ServerPlayer p) a.apply(p);
         });
     }
@@ -29,6 +29,11 @@ public record TabletAction(String action,String ticket,String target,String mess
         if(!p.isAlive() || p.isSpectator() || !p.isHolding(Bapp.HANDBOOK.get())
                 || p.tickCount-last.getOrDefault(p,-10)<5) return;
         last.put(p,p.tickCount);
+        if(action.equals("partners") || action.equals("mail")) {
+            PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,
+                    action.equals("partners")?Reply.PARTNERS:Reply.MAIL,color));
+            return;
+        }
         var desk=ServiceDesk.of(p);
         boolean ok;
         if(action.equals("send")) {

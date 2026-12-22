@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.21`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.22`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.21` 开发测试版。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.22` 开发测试版，尚待客户端验收。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -37,7 +37,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 1. **制作电子缝纫机**　在工作台左上和中左各放 1 个铁锭，右中放 1 份红石粉，底行放 3 块木板（可混用）。放下后右击打开。
 2. **解锁纸样**　保持工作槽为空，选择一款普通娃娃并点击“解锁纸样”。每款普通纸样都需要 1 张空白纸样，用 1 张纸和 1 根线无序合成。解锁后可反复缝制。
-3. **缝制**　在主背包和快捷栏里准备 2 块羊毛（任意颜色，可混用）和 4 根线，点击“缝制”。成品会进入工作槽：取走它可以继续缝制；留在槽内，就可以继续加增益或充能。关闭界面时，成品会退回背包，放不下则掉落在附近。
+3. **缝制**　默认在主背包和快捷栏里准备 2 块羊毛（任意颜色，可混用）和 4 根线，点击“缝制”。服务器可按款式调整材料，以界面显示为准。成品进入工作槽，取走后可以继续缝制，留在槽内可加增益或充能。关闭界面时，成品会退回背包，放不下则掉落在附近。
 
 ### 和娃娃互动
 
@@ -56,7 +56,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 ### 我的伙伴与回忆
 
-右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。翻页或滚动鼠标切换娃娃，拖动预览可旋转模型。**陪伴档案** 会并排显示你与它的经历和它的累计经历，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。把鼠标移到回忆上可查看条件。优先展示背包里的娃娃，单次最多显示 64 只。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
+右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。翻页或滚动鼠标切换娃娃，拖动预览可旋转模型。**陪伴档案** 会并排显示你与它的经历和它的累计经历，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。把鼠标移到回忆上可查看条件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
 
 | 陪伴方式 | 每分钟羁绊 |
 | --- | ---: |
@@ -110,7 +110,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.21` test build. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.22` test build, pending client acceptance. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -124,7 +124,7 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 
 1. **Craft a sewing station.** Place two iron ingots in the top-left and middle-left slots, one redstone dust in the middle-right slot, and three planks along the bottom row (any mix of wood types works). Place the station and right-click it.
 2. **Learn a pattern.** Leave the work slot empty, choose a standard design, and select **Learn**. Every standard design, including your first, needs one blank pattern, crafted shapelessly from one paper and one string. Learned patterns are reusable.
-3. **Sew.** Keep two wool of any colors (mixed colors are fine) and four string in your main inventory or hotbar, then select **Sew**. The finished plush appears in the work slot: take it out to sew another, or leave it there to add a buff or a charge. If you close the screen, the plush returns to your inventory or drops nearby if it does not fit.
+3. **Sew.** By default, keep two wool of any colors (mixed colors are fine) and four string in your main inventory or hotbar, then select **Sew**. Servers can customize materials per design, so check the displayed cost. Take the finished plush out of the work slot to sew another, or leave it there to add a buff or a charge. If you close the screen, the plush returns to your inventory or drops nearby if it does not fit.
 
 ### Playing with your plushies
 
@@ -143,7 +143,7 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 
 ### Companions and memories
 
-Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Scroll to switch plushies or drag the model to rotate it. **Profile** compares your time together with lifetime totals. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet shows up to 64 recent companions, prioritizing carried ones. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Scroll to switch plushies or drag the model to rotate it. **Profile** compares your time together with lifetime totals. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64, prioritizing carried ones. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
 
 | Where the plush is | Bond per minute |
 | --- | ---: |

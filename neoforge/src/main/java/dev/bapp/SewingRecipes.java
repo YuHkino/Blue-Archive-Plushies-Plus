@@ -32,15 +32,21 @@ public final class SewingRecipes {
                     .map(stack -> stack.copyWithCount(materialCount)).toList();
         }
         public List<Entry> entries() {
+            return entries(this==SEW?CostSync.clientBook():null);
+        }
+        public List<Entry> entries(SewingCosts.Book prices) {
             return switch(this) {
-                case SEW -> Bapp.PLUSHIES.keySet().stream().map(id -> new Entry(this,id,null)).toList();
+                case SEW -> Bapp.PLUSHIES.keySet().stream().map(id -> new Entry(this,id,null,prices.forId(id))).toList();
                 case UPGRADE -> HeldBuffs.choices().stream().map(buff -> new Entry(this,null,buff)).toList();
                 case CHARGE -> List.of(new Entry(this,null,null));
             };
         }
     }
 
-    public record Entry(Kind kind,String design,HeldBuffs.Buff buff) {
+    public record Entry(Kind kind,String design,HeldBuffs.Buff buff,SewingCosts.Cost cost) {
+        public Entry(Kind kind,String design,HeldBuffs.Buff buff) {
+            this(kind,design,buff,kind==Kind.SEW?CostSync.clientBook().forId(design):null);
+        }
         public ResourceLocation id() {
             String path=switch(kind) {
                 case SEW -> design;
@@ -78,6 +84,7 @@ public final class SewingRecipes {
             if (!menu.getCarried().isEmpty()) return Selection.error("cursor");
             if (kind==Kind.SEW) {
                 if (!menu.doll().isEmpty()) return Selection.error("clear");
+                if (!cost.equals(menu.cost(menu.designs.indexOf(design)))) return Selection.error("stale");
                 return new Selection(-1,menu.designs.indexOf(design),-1,null);
             }
             int slot=-1;

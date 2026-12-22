@@ -25,11 +25,20 @@ public final class HandbookItem extends Item {
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
     }
 
-    /** One read-only snapshot for the opener. Books contain no player data. */
+    static int index(int requested,int size) { return Math.clamp(requested,0,Math.max(0,size-1)); }
+    record Page(List<net.minecraft.nbt.CompoundTag> rows,int index,int total) {}
+    public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages) {
+        static final StreamCodec<RegistryFriendlyByteBuf,Cursor> CODEC=StreamCodec.composite(
+            ByteBufCodecs.idMapper(i -> Progress.Reply.values()[i],Progress.Reply::ordinal),Cursor::reply,
+            ByteBufCodecs.VAR_INT,Cursor::partner,ByteBufCodecs.VAR_INT,Cursor::partners,
+            ByteBufCodecs.VAR_INT,Cursor::mail,ByteBufCodecs.VAR_INT,Cursor::messages,Cursor::new);
+    }
+    /** One bounded snapshot for the opener. Books contain no player data. */
     public record Progress(List<String> collected,List<String> learned,List<net.minecraft.nbt.CompoundTag> companions,
-                           List<net.minecraft.nbt.CompoundTag> desk,String offhand,Reply reply) implements CustomPacketPayload {
-        public enum Reply { OPEN, REFRESH, DONE, FAILED }
-        public Progress(List<String> collected,List<String> learned) { this(collected,learned,List.of(),List.of(),"",Reply.OPEN); }
+                           List<net.minecraft.nbt.CompoundTag> desk,String offhand,Cursor cursor) implements CustomPacketPayload {
+        public enum Reply { OPEN, REFRESH, DONE, FAILED, PARTNERS, MAIL }
+        public Reply reply() { return cursor.reply(); }
+        public Progress(List<String> collected,List<String> learned) { this(collected,learned,List.of(),List.of(),"",new Cursor(Reply.OPEN,0,0,0,0)); }
         private static final Type<Progress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"handbook"));
         public static final StreamCodec<RegistryFriendlyByteBuf,Progress> CODEC=StreamCodec.composite(
             ByteBufCodecs.STRING_UTF8.apply(ByteBufCodecs.list(4096)),Progress::collected,
@@ -37,22 +46,27 @@ public final class HandbookItem extends Item {
             ByteBufCodecs.COMPOUND_TAG.apply(ByteBufCodecs.list(64)),Progress::companions,
             ByteBufCodecs.COMPOUND_TAG.apply(ByteBufCodecs.list(128)),Progress::desk,
             ByteBufCodecs.stringUtf8(36),Progress::offhand,
-            ByteBufCodecs.idMapper(i -> Reply.values()[i],Reply::ordinal),Progress::reply,
+            Cursor.CODEC,Progress::cursor,
             Progress::new);
         public static Consumer<Progress> receive=ignored -> {};
         public Type<Progress> type() { return TYPE; }
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("4").playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
+            event.registrar("5").playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
         }
         public static Progress snapshot(Player player) {
             return snapshot(player,Reply.OPEN);
         }
         public static Progress snapshot(Player player,Reply reply) {
+            return snapshot(player,reply,0);
+        }
+        public static Progress snapshot(Player player,Reply reply,int requested) {
             var ids=Bapp.PLUSHIES.keySet();
-            var companions=Companions.snapshot(player);
+            var companions=Companions.page(player,reply==Reply.PARTNERS?requested:0);
+            var desk=ServiceDesk.of(player).page(player,reply==Reply.MAIL?requested:0);
             return new Progress(ids.stream().filter(id -> Patterns.collected(player,id)).toList(),
-                    ids.stream().filter(id -> Patterns.known(player,id)).toList(),companions,
-                    ServiceDesk.of(player).snapshot(player),java.util.Objects.toString(Companions.id(player.getOffhandItem()),""),reply);
+                    ids.stream().filter(id -> Patterns.known(player,id)).toList(),companions.rows(),
+                    desk.rows(),java.util.Objects.toString(Companions.id(player.getOffhandItem()),""),
+                    new Cursor(reply,companions.index(),companions.total(),desk.index(),desk.total()));
         }
     }
 }

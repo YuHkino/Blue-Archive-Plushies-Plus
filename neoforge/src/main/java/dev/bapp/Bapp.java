@@ -55,6 +55,10 @@ public final class Bapp {
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::breaking);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::expire);
         bus.addListener(TabletAction::register);
+        bus.addListener(CostSync::register);
+        events.addListener(CostSync::start);
+        events.addListener(CostSync::stop);
+        events.addListener(CostSync::sync);
         events.addListener(CompanionEvents::trade);
         events.addListener(CompanionEvents::craft);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::drops);

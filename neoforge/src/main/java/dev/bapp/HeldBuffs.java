@@ -58,6 +58,20 @@ public final class HeldBuffs {
 
     static void load() {
         Map<String, Buff> loaded = new LinkedHashMap<>();
+        try (var stream=HeldBuffs.class.getResourceAsStream("/bapp/effects.json")) {
+            if(stream!=null) {
+                var effects=JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8)).getAsJsonArray();
+                for(var element:effects) {
+                    var key=ResourceLocation.parse(element.getAsString());
+                    var effect=BuiltInRegistries.MOB_EFFECT.getHolder(key).orElseThrow();
+                    if(!key.getNamespace().equals("minecraft") || !effect.value().isBeneficial()
+                            || ALLOWED.putIfAbsent(key.toString(),new Buff(effect,0))!=null)
+                        throw new IllegalStateException("Invalid or duplicate effect "+key);
+                }
+                if(ALLOWED.isEmpty()) throw new IllegalStateException("Empty effect catalogue");
+            }
+        } catch(IOException ex) { throw new IllegalStateException(ex); }
+        boolean legacy=ALLOWED.isEmpty();
         try (var stream = Objects.requireNonNull(HeldBuffs.class.getResourceAsStream("/bapp/buffs.json"), "Missing buff catalogue");
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
@@ -78,7 +92,9 @@ public final class HeldBuffs {
                     throw new IllegalStateException("Buff amplifier for " + base + " must be zero for an allowed vanilla benefit");
                 }
                 Buff buff = new Buff(effect, amplifier);
-                ALLOWED.putIfAbsent(id.toString(),buff);
+                if(legacy) ALLOWED.putIfAbsent(id.toString(),buff);
+                else if(!ALLOWED.containsKey(id.toString())) throw new IllegalStateException("Unlisted recommendation "+id);
+                if(ALLOWED.size()>14) throw new IllegalStateException("Sewing UI supports 14 effects");
                 if (loaded.put(base, buff) != null) throw new IllegalStateException("Duplicate buff entry for plush: " + base);
                 if (!row.has("variants")) continue;
                 if (!row.get("variants").isJsonArray()) {

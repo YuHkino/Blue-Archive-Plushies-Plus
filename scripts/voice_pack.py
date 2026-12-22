@@ -12,8 +12,18 @@ ns = 'blue_archive_plushies_plus'
 assets = 'assets/'+ns+'/'
 variant = {'beena':'hina'}
 jar_prefix = 'BlueArchivePlushiesPlus-neoforge-1.21.1-'
-def speaker(name):
-    return variant.get(name, name.split('-')[0])
+def resolve(name, pools, speakers, parents):
+    if speakers is None:
+        return pools.get(variant.get(name,name.split('-')[0]))
+    base=parents.get(name)
+    order=[name,speakers.get(name),base,speakers.get(base)]
+    result={}
+    for key in ('chat','hold','release','rescue'):
+        for actor in order:
+            if pools.get(actor,{}).get(key):
+                result[key]=pools[actor][key]
+                break
+    return result
 
 def test_build_dir(base):
     version = base.stem[len(jar_prefix):] if base.stem.startswith(jar_prefix) else ''
@@ -31,7 +41,7 @@ def build(base, selection):
     counts = Counter()
     sounds, files, pools = {}, {}, {}
     for actor, groups in selected.items():
-        assert set(groups)=={'chat','hold','release','rescue'}
+        assert groups and set(groups)<={'chat','hold','release','rescue'}
         pools[actor] = {}
         for category, recordings in groups.items():
             assert recordings
@@ -54,11 +64,16 @@ def build(base, selection):
             pools[actor][category] = keys
     with zipfile.ZipFile(base) as jar:
         catalogue = json.loads(jar.read('bapp/plushies.json'))
+        speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
+        parents={v:k for k,row in json.loads(jar.read('bapp/buffs.json')).items() for v in row.get('variants',[])}
+        if speakers is None:
+            assert all(len(g)==4 for g in pools.values()), 'legacy voice selections require four pools'
     for doll in catalogue:
-        if speaker(doll) not in pools:
+        resolved=resolve(doll,pools,speakers,parents)
+        if not resolved:
             print('No recordings for', doll)
             continue
-        files[assets+'voices/'+doll+'.json'] = json.dumps(pools[speaker(doll)]).encode()
+        files[assets+'voices/'+doll+'.json'] = json.dumps(resolved).encode()
     files[assets+'sounds.json'] = json.dumps(sounds,separators=(',',':')).encode()
     pack = output/(base.stem+'-voices-ja.zip')
     local = output/(base.stem+'-local-ja.jar')

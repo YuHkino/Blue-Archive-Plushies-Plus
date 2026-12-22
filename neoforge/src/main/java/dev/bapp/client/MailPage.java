@@ -1,0 +1,130 @@
+package dev.bapp.client;
+
+import dev.bapp.*;
+import dev.bapp.HandbookItem.Progress.Reply;
+import dev.bapp.HandbookRoster.Filter;
+import dev.bapp.core.Bond;
+import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.item.*;
+import static dev.bapp.client.HandbookScreen.*;
+
+final class MailPage {
+    private final HandbookScreen ui;
+    MailPage(HandbookScreen ui) { this.ui=ui; }
+
+    void deskPage(GuiGraphics g,float partial) {
+        var rows=ui.progress.desk();
+        g.fill(0,0,W,H,INK);
+        g.fill(0,26,W,230,0xffe2f3fc);
+        ui.label(g,literal("S C H A L E   /   03"),8,9,98,WHITE);
+        ui.cardButton(g,111,5,100,tr("office"),!ui.composing);
+        ui.cardButton(g,216,5,98,tr("compose"),ui.composing);
+        ui.cardButton(g,319,5,45,tr("refresh"),false);
+        ui.cardButton(g,9,235,98,tr("back"),false);
+        boolean recent=net.minecraft.Util.getMillis()-ui.opened<5000;
+        if(recent && (ui.progress.reply()==Reply.FAILED || ui.progress.reply()==Reply.DONE)) {
+            boolean failed=ui.progress.reply()==Reply.FAILED;
+            ui.label(g,tr(failed?"failed":"done"),113,239,251,failed?0xffffb497:0xff75f4db);
+        } else ui.label(g,tr(ui.composing?"wrapHint":"deskHint"),113,239,251,WHITE);
+        g.fill(8,34,137,222,WHITE);
+        g.fill(143,34,364,222,WHITE);
+        if(ui.composing) {
+            var plush=Minecraft.getInstance().player.getOffhandItem();
+            if(plush.getItem() instanceof PlushItem) {
+                String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plush.getItem()).getPath();
+                ui.doll(g,id,72,105,88,0);
+                ui.label(g,plush.getHoverName(),12,161,121,INK);
+            } else {
+                ui.paragraph(g,tr("prepare"),18,79,109,80);
+            }
+            g.fill(16,190,129,196,RIBBON[ui.color]);
+            ui.label(g,tr("recipient"),152,45,202,BLUE);
+            ui.target.render(g,ui.mx,ui.my,partial);
+            ui.label(g,tr("message"),152,85,202,BLUE);
+            ui.note.render(g,ui.mx,ui.my,partial);
+            for(int i=0;i<4;i++) {
+                int x=156+50*i;
+                g.fill(x,131,x+44,148,i==ui.color ? INK : 0xffe3f2fb);
+                g.fill(x+2,133,x+42,146,RIBBON[i]);
+            }
+            ui.label(g,tr("boxCost"),151,158,205,INK);
+            ui.cardButton(g,161,188,184,ui.confirm ? tr("confirm",ui.target.getValue()) : tr("send"),true);
+            return;
+        }
+        if(rows.isEmpty()) {
+            g.fill(8,34,364,222,WHITE);
+            ui.label(g,tr("noMail"),22,118,328,BLUE);
+            return;
+        }
+        var r=rows.get(ui.rowIndex);
+        var state=r.getString("state");
+        String role=r.getString("role");
+        if(ui.dolls.containsKey(role)) {
+            ui.doll(g,role,72,99,83,0);
+            ui.label(g,ui.name(role),13,150,119,INK);
+        }
+        ui.cardButton(g,14,192,25,literal("<"),false);
+        ui.cardButton(g,105,192,25,literal(">"),false);
+        ui.label(g,literal((ui.progress.cursor().mail()/128*128+ui.rowIndex+1)+" / "+ui.progress.cursor().messages()),40,196,64,INK);
+        g.fill(151,41,356,62,r.contains("color")?RIBBON[r.getInt("color")&3]:0xff9eeefe);
+        ui.label(g,tr("status."+state),154,47,199,INK);
+        ui.label(g,tr("day",r.getLong("day")),151,72,205,BLUE);
+        if(r.contains("fromName")) {
+            ui.label(g,literal(r.getString("fromName")+"  >  "+r.getString("toName")),152,92,203,INK);
+            ui.paragraph(g,literal(r.getString("note")),155,111,196,65);
+        } else {
+            ui.label(g,literal(r.getString("world")),151,93,205,INK);
+            ui.label(g,literal(r.getString("pos")),151,109,205,INK);
+            ui.label(g,literal(r.getString("id")),151,133,205,BLUE);
+            ui.cardButton(g,157,154,193,tr("copyId"),false);
+        }
+        if(r.contains("ticket")) {
+            boolean inbox=state.equals("inbox");
+            ui.cardButton(g,157,190,inbox?93:193,tr(state.equals("gift")?"withdraw":"claim"),true);
+            if(inbox) ui.cardButton(g,255,190,95,tr("decline"),false);
+        }
+    }
+    void deskTurn(int step) {
+        var cursor=ui.progress.cursor();
+        if(ui.composing || cursor.messages()==0) return;
+        int next=Math.floorMod(cursor.mail()/128*128+ui.rowIndex+step,cursor.messages());
+        if(next/128==cursor.mail()/128) ui.rowIndex=next%128;
+        else new TabletAction("mail","","","",next).submit();
+    }
+    boolean deskClick(int button) {
+        ui.target.setFocused(false);
+        ui.note.setFocused(false);
+        boolean ready=ui.confirm;
+        ui.confirm=false;
+        if(ui.hit(9,235,98,17)) { ui.desk=false; ui.composing=false; }
+        else if(ui.hit(111,5,100,17)) ui.composing=false;
+        else if(ui.hit(216,5,98,17)) ui.composing=true;
+        else if(ui.hit(319,5,45,17)) new TabletAction("refresh","","","",0).submit();
+        else if(ui.composing) {
+            for(var field:List.of(ui.target,ui.note)) if(field.isMouseOver(ui.mx,ui.my)) {
+                field.setFocused(true);
+                field.mouseClicked(ui.mx,ui.my,button);
+                return true;
+            }
+            for(int i=0;i<4;i++) if(ui.hit(156+50*i,131,44,17)) ui.color=i;
+            if(button==0 && ui.hit(161,188,184,17) && !ui.progress.offhand().isEmpty() && !ui.target.getValue().isBlank()) {
+                if(!ready) ui.confirm=true;
+                else new TabletAction("send",ui.progress.offhand(),ui.target.getValue().strip(),ui.note.getValue(),ui.color).submit();
+            }
+        } else if(!ui.progress.desk().isEmpty() && button==0) {
+            var r=ui.progress.desk().get(ui.rowIndex);
+            if(ui.hit(14,192,25,17)) deskTurn(-1);
+            else if(ui.hit(105,192,25,17)) deskTurn(1);
+            else if(!r.contains("fromName") && ui.hit(157,154,193,17)) Minecraft.getInstance().keyboardHandler.setClipboard(r.getString("id"));
+            else if(r.contains("ticket")) {
+                boolean incoming=r.getString("state").equals("inbox");
+                if(ui.hit(157,190,incoming?93:193,17)) new TabletAction("claim",r.getString("ticket"),"","",0).submit();
+                else if(incoming && ui.hit(255,190,95,17)) new TabletAction("decline",r.getString("ticket"),"","",0).submit();
+            }
+        }
+        return true;
+    }
+}
