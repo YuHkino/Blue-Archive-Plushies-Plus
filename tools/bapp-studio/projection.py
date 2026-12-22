@@ -26,7 +26,7 @@ def texture(path):
     return image
 
 
-def vertices(element, yaw, pitch):
+def vertices(element, yaw, pitch, transform=None):
     rotation = element.get("rotation", {})
     angle = radians(rotation.get("angle", 0))
     pivot = rotation.get("origin", (0, 0, 0))
@@ -41,6 +41,9 @@ def vertices(element, yaw, pitch):
         if angle:
             a, b = v[i] - pivot[i], v[j] - pivot[j]
             v[i], v[j] = pivot[i] + a*c - b*s, pivot[j] + a*s + b*c
+        if transform is not None:
+            from motion import transform_point
+            v = transform_point(v, transform)
         x, y, z = v
         depth = -x*sin(yaw) - z*cos(yaw)
         points.append((z*sin(yaw) - x*cos(yaw), depth*sin(pitch) - y*cos(pitch),
@@ -48,11 +51,11 @@ def vertices(element, yaw, pitch):
     return points
 
 
-def project(doll, size=640, angle=22, tilt=12):
+def project(doll, size=640, angle=22, tilt=12, transform=None):
     faces = []
     for elements in doll.layers.values():
         for element in elements:
-            points = vertices(element, radians(angle), radians(tilt))
+            points = vertices(element, radians(angle), radians(tilt), transform)
             for side, face in element["faces"].items():
                 quad = [points[n] for n in CORNERS[side]]
                 a, b, _, d = quad

@@ -13,6 +13,7 @@ from PySide6.QtWidgets import (
 import project
 import editor
 import storage
+import motion
 from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from projection import project as draw, texture
@@ -93,6 +94,10 @@ class Window(QMainWindow):
         self.collapsed = set()
         self.timer = QTimer(self)
         self.timer.timeout.connect(self.next_thumb)
+        self.motion_timer = QTimer(self)
+        self.motion_timer.setInterval(33)
+        self.motion_timer.timeout.connect(self.advance_motion)
+        self.motion_time = 0.0
         main = box(True)
         self.setCentralWidget(main)
         main.layout().addWidget(self.toolbar())
@@ -234,8 +239,8 @@ class Window(QMainWindow):
         self.kind.hide()
         header.layout().addWidget(self.kind)
         header.layout().addStretch()
-        self.views, self.view = tabs(["模型投影","原始贴图"], self.render, self.bind)
-        self.views.setFixedWidth(186)
+        self.views, self.view = tabs(["三维模型","模型投影","原始贴图"], self.render, self.bind)
+        self.views.setFixedWidth(260)
         header.layout().addWidget(self.views)
         pane.layout().addWidget(header)
         self.canvas = Canvas()
@@ -251,6 +256,17 @@ class Window(QMainWindow):
         self.slots.currentIndexChanged.connect(self.render)
         tools.layout().addWidget(self.slots)
         self.slots.hide()
+        self.motion_select = QComboBox()
+        self.motion_select.setMinimumWidth(150)
+        self.motion_select.setMaximumWidth(230)
+        self.motion_select.setFixedHeight(33)
+        self.motion_select.currentIndexChanged.connect(self.reset_motion)
+        self.motion_select.hide()
+        tools.layout().addWidget(self.motion_select)
+        self.motion_button = self.bind(button("", self.toggle_motion, kind="outline"), "播放动作")
+        self.motion_button.setFixedHeight(33)
+        self.motion_button.hide()
+        tools.layout().addWidget(self.motion_button)
         tools.layout().addStretch()
         for name, tip, fn in [("minus","缩小",lambda: self.canvas.magnify(.8)),
                               ("plus","放大",lambda: self.canvas.magnify(1.25)),
@@ -559,6 +575,7 @@ class Window(QMainWindow):
         self.slots.clear()
         clear(self.stats.layout())
         if d:
+            self.populate_motions(d)
             for slot, path in d.textures.items():
                 self.slots.addItem(f"#{slot}   {path.name}", slot)
             values = [("cube","模型元素",d.elements),("face","模型面",d.faces),
@@ -581,13 +598,23 @@ class Window(QMainWindow):
 
     def render(self, *_):
         d = self.current
-        model = self.view.checkedId() == 0
-        self.angles.setVisible(model)
-        self.slots.setVisible(not model)
+        mode = self.view.checkedId()
+        model = mode in (0, 1)
+        self.angles.setVisible(mode == 1)
+        self.slots.setVisible(mode == 2)
+        self.motion_select.setVisible(mode == 0 and self.motion_select.count() > 0)
+        self.motion_button.setVisible(mode == 0 and self.motion_select.count() > 0)
         if not d:
             self.canvas.present(None,model,self.t("未选择角色"))
             self.canvas.setToolTip("")
-        elif model:
+        elif mode == 0:
+            action = self.selected_motion()
+            transform = motion.root_transform(action, self.motion_time) if action else None
+            self.canvas.present_model(d, lambda doll, size, yaw, pitch:
+                                      draw(doll, size, yaw, pitch, transform),
+                                      self.t("Minecraft JSON 三维模型预览 · 拖动旋转，滚轮缩放，双击复位"))
+            self.canvas.setToolTip(self.t("三维模型预览 · 拖动旋转，滚轮缩放，双击复位"))
+        elif mode == 1:
             image, note = projection_or_error(d, 780, ANGLES[self.angle.checkedId()])
             self.canvas.present(image,True,self.t(note))
             self.canvas.setToolTip(self.t("静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位"))
@@ -600,6 +627,40 @@ class Window(QMainWindow):
             except (ValueError, KeyError) as exc:
                 self.canvas.present(None,False,self.t("贴图不可用：{}", diagnostic(exc)))
                 self.canvas.setToolTip("")
+
+    def populate_motions(self, doll):
+        self.motion_select.blockSignals(True)
+        self.motion_select.clear()
+        for key, action in self.project.motion_actions.items():
+            if doll.id in action.get("targets", []) or "*" in action.get("targets", []):
+                self.motion_select.addItem(key, key)
+        self.motion_select.blockSignals(False)
+        self.motion_select.setToolTip(self.t("动作预览为近似根轨道，不代表游戏内最终渲染"))
+
+    def selected_motion(self):
+        key = self.motion_select.currentData()
+        return self.project.motion_actions.get(key) if key else None
+
+    def reset_motion(self, *_):
+        self.motion_time = 0.0
+        self.render()
+
+    def toggle_motion(self):
+        if self.motion_timer.isActive():
+            self.motion_timer.stop()
+            self.motion_button.setText(self.t("播放动作"))
+        else:
+            self.motion_timer.start()
+            self.motion_button.setText(self.t("停止动作"))
+
+    def advance_motion(self):
+        action = self.selected_motion()
+        seconds = (action or {}).get("clip", {}).get("seconds", 0)
+        if seconds <= 0:
+            self.motion_timer.stop()
+            return
+        self.motion_time = (self.motion_time + self.motion_timer.interval() / 1000) % seconds
+        self.canvas.update()
 
     def details(self, *_):
         pane = box(True,9,(1,17,6,16))
@@ -714,7 +775,7 @@ class Window(QMainWindow):
 
     def show_texture(self, slot):
         self.slots.setCurrentIndex(self.slots.findData(slot))
-        self.view.button(1).click()
+        self.view.button(2).click()
 
 
 if __name__ == "__main__":

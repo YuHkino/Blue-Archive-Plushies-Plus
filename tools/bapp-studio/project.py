@@ -145,6 +145,7 @@ class Project:
     sewing: dict = field(default_factory=dict)
     sources: dict = field(default_factory=dict)
     motions: dict = field(default_factory=dict)
+    motion_actions: dict = field(default_factory=dict)
 
     @property
     def resources(self):
@@ -279,6 +280,8 @@ def load_manifests(project):
                 if action.get("version") != 1 or not isinstance(action.get("action"), dict):
                     project.issues.append(msg("动作文件格式无效：{}", filename))
                     project.read_only_reason = msg("动作资源格式无效，只读保护")
+                else:
+                    project.motion_actions[filename] = action["action"]
 
     if project.schema == 1:
         project.capabilities.update({"schema1", "effects", "schools", "speakers", "sewing", "sources", "motions"})

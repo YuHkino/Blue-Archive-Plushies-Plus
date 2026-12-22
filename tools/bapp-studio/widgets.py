@@ -128,16 +128,32 @@ class Canvas(QWidget):
         self.pan = QPoint()
         self.anchor = None
         self.note = ""
+        self.model = None
+        self.model_renderer = None
+        self.yaw = 22.0
+        self.pitch = 12.0
+        self.model_anchor = None
         self.setMinimumSize(240, 160)
         self.setCursor(Qt.CursorShape.OpenHandCursor)
 
     def present(self, image, is_model, note=""):
+        self.model = None
         self.image, self.is_model, self.note = image, is_model, note
+        self.reset()
+
+    def present_model(self, model, renderer, note=""):
+        self.model = model
+        self.model_renderer = renderer
+        self.image = None
+        self.is_model = True
+        self.note = note
         self.reset()
 
     def reset(self):
         self.pan = QPoint()
         self.zoom = 1.
+        self.yaw = 22.0
+        self.pitch = 12.0
         self.update()
 
     def magnify(self, factor):
@@ -148,15 +164,27 @@ class Canvas(QWidget):
         self.magnify(1.15 if event.angleDelta().y() > 0 else 1/1.15)
 
     def mousePressEvent(self, event):
+        if self.model is not None:
+            self.model_anchor = (event.position().toPoint(), self.yaw, self.pitch)
+            self.setCursor(Qt.CursorShape.ClosedHandCursor)
+            return
         self.anchor = event.position().toPoint() - self.pan
         self.setCursor(Qt.CursorShape.ClosedHandCursor)
 
     def mouseMoveEvent(self, event):
+        if self.model_anchor is not None:
+            origin, yaw, pitch = self.model_anchor
+            delta = event.position().toPoint() - origin
+            self.yaw = yaw + delta.x() * 0.65
+            self.pitch = max(-80.0, min(80.0, pitch + delta.y() * 0.45))
+            self.update()
+            return
         if self.anchor is not None:
             self.pan = event.position().toPoint() - self.anchor
             self.update()
 
     def mouseReleaseEvent(self, event):
+        self.model_anchor = None
         self.anchor = None
         self.setCursor(Qt.CursorShape.OpenHandCursor)
 
@@ -165,6 +193,13 @@ class Canvas(QWidget):
 
     def paintEvent(self, _):
         w, h = self.width(), self.height()
+        if self.model is not None and self.model_renderer is not None:
+            try:
+                size = max(240, min(900, min(w, h)))
+                self.image = self.model_renderer(self.model, size, self.yaw, self.pitch)
+            except Exception as exc:
+                self.image = None
+                self.note = str(exc)
         with QPainter(self) as p:
             night = self.window().property("night")
             p.fillRect(self.rect(), QColor("#172333" if night else "#f1f6fa"))

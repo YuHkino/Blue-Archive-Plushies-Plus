@@ -21,7 +21,8 @@ EN = {
     "没有匹配的角色": "No matching characters",
     "选择角色": "Select a character",
     "未选择角色": "No character selected",
-    "模型投影": "Model",
+    "三维模型": "3D model",
+    "模型投影": "Model projection",
     "原始贴图": "Texture",
     "斜视": "Angle",
     "正面": "Front",
@@ -58,8 +59,17 @@ EN = {
     "材质层": "Layers",
     "静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位":
         "Static orthographic projection · Not an in-game render\nScroll to zoom, drag to pan, double-click to reset",
+    "三维模型预览 · 拖动旋转，滚轮缩放，双击复位":
+        "3D model preview · Drag to rotate, scroll to zoom, double-click to reset",
+    "Minecraft JSON 三维模型预览 · 拖动旋转，滚轮缩放，双击复位":
+        "Minecraft JSON 3D model preview · Drag to rotate, scroll to zoom, double-click to reset",
     "贴图不可用：{}": "Texture unavailable: {}",
     "无法投影：{}": "Projection unavailable: {}",
+    "无动作": "No action",
+    "播放动作": "Play action",
+    "停止动作": "Stop action",
+    "动作预览为近似根轨道，不代表游戏内最终渲染":
+        "Action preview approximates the root track and is not the final in-game render",
     "角色资源": "Character assets",
     "相对于 src/main/resources · 点击复制完整路径": "Relative to src/main/resources · Copy full path",
     "基础信息": "Overview",
