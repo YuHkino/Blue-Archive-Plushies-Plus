@@ -202,6 +202,12 @@ class Canvas(QWidget):
 
 
 STYLE = """
+QTableWidget, QSpinBox, QMenu {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:6px;}
+QSpinBox {padding:5px 8px;min-width:70px;}
+QHeaderView::section {background:#f1f6fa;color:#465c73;font-weight:600;padding:8px;border:0;}
+QTableWidget::item {padding:4px 6px;}
+QTableWidget::item:selected,QTableWidget::item:selected:!active {background:#d6f4ee;color:#00645e;}
+QSplitter::handle {background:#e1e8ef;}
 QLabel[tone="#627589"] {color:#627589;}
 QLabel[tone="#007f7a"] {color:#007f7a;}
 QLabel[tone="#bc5a30"],QLabel[tone="#c45a33"] {color:#bc5a30;}

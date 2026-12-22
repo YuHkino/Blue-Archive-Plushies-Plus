@@ -7,6 +7,7 @@ import subprocess
 from PySide6.QtCore import QProcess, QProcessEnvironment
 from PySide6.QtWidgets import QMenu, QDialog, QPlainTextEdit, QVBoxLayout, QMessageBox
 import editor
+from history_ui import History
 from widgets import STYLE
 from project import branch
 from storage import check, safe
@@ -23,7 +24,9 @@ def theme(w, toggle=False):
         QLabel[tone="#007f7a"] {color:#76e3d6;}
         QLabel[tone="#bc5a30"],QLabel[tone="#c45a33"] {color:#ffb78f;}
         QMainWindow,QDialog,QFrame#bar,QScrollArea,QScrollArea > QWidget > QWidget,QListWidget,
-        QMenu,QTableWidget,QHeaderView::section {background:#192738; color:#e2ebf5;alternate-background-color:#21334a;}
+        QMenu,QTableWidget,QHeaderView::section,QSpinBox {background:#192738; color:#e2ebf5;alternate-background-color:#21334a;border-color:#394c64;}
+        QHeaderView::section,QSplitter::handle {background:#273b50;}
+        QTableWidget::item:selected,QTableWidget::item:selected:!active {background:#225059;color:#cefff9;}
         QFrame#preview,QFrame#tile,QFrame#tabs,QLineEdit,QComboBox,QPlainTextEdit,
         QComboBox QAbstractItemView {background:#101e30;color:#e2ebf5;border-color:#394c64;}
         QPushButton,QPushButton#outline,QPushButton#seg,QPushButton#link {color:#e0edf5;border-color:#435470;}
@@ -63,7 +66,8 @@ def actions(w):
 
     add(t("复制为新款","Duplicate character"),lambda:editor.Editor(w,"copy").exec(),available and bool(w.current))
     add(t("批量维护","Batch editor"),lambda:editor.Batch(w).exec(),available)
-    add(t("从备份恢复","Restore backup"),lambda:editor.recover(w),available)
+    add(t("删除角色…","Delete character…"),lambda:editor.delete_character(w,w.current.id),available and bool(w.current))
+    add(t("历史记录与恢复","History and restore"),lambda:History(w).exec(),available)
     menu.addSeparator()
     add(t("语音工作室 · 本地","Voice studio · local"),voice,available and bool(w.current))
     add(t("缝纫配方","Sewing recipes"),lambda:recipes(w),available)

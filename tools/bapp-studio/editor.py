@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QColor
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit, QComboBox, QPlainTextEdit,
-    QFileDialog, QMessageBox, QColorDialog, QTableWidget, QTableWidgetItem, QScrollArea,
+    QFileDialog, QMessageBox, QColorDialog, QTableWidget, QTableWidgetItem, QScrollArea, QMenu,
 )
 import author
 from project import LANGS, obj, ASSETS, NS, branch
@@ -15,12 +15,26 @@ from storage import check, restore
 
 def confirm(w, plan, image=None):
     t = w.bi
+    if plan.removed:
+        plan.verify_removal()
     d = QDialog(w)
     d.setWindowTitle(t("确认文件变更", "Confirm file changes"))
     d.resize(860, 620)
     layout = QVBoxLayout(d)
     layout.setContentsMargins(22,20,22,20)
     layout.addWidget(label(t("检查差异", "Review changes")+f"  ·  {len(plan.delta)}",20,weight=650))
+    if plan.source:
+        layout.addWidget(label(t("恢复来源：","Restore from: ")+plan.source,13,MUTED))
+    if plan.removed:
+        ids = ", ".join(plan.removed)
+        warning = label(t("删除注册 ID 会影响旧存档。仅确认从未发布、无需迁移的角色。删除前备份将自动锁定。",
+                          "Removing registry IDs can break existing saves. Only remove unpublished characters that need no migration. Backup will be locked."),13,"#bc5a30",600)
+        warning.setWordWrap(True)
+        layout.addWidget(warning)
+        summary = t("移除：","Remove: ")+ids+"\n"+t("保留的共享或来源不明贴图：","Shared or unowned textures kept: ")+(", ".join(plan.kept) or "—")
+        details = label(summary,13)
+        details.setWordWrap(True)
+        layout.addWidget(details)
     body = QHBoxLayout()
     if image:
         thumb = label()
@@ -41,9 +55,16 @@ def confirm(w, plan, image=None):
     save = button(t("确认保存","Confirm save") if not count else
                   t("确认删除并保存","Confirm deletions and save"),d.accept,kind="primary")
     save.setAutoDefault(False)
+    if plan.removed:
+        typed = QLineEdit()
+        typed.setPlaceholderText(t("输入以下完整 ID 确认：","Type the exact ID(s) to confirm: ")+ids)
+        save.setEnabled(False)
+        typed.textChanged.connect(lambda value:save.setEnabled(value==ids))
+        layout.addWidget(typed)
     actions.addWidget(save)
     layout.addLayout(actions)
     if d.exec():
+        check(not plan.removed or typed.text()==ids,t("ID 不匹配","ID mismatch"))
         check(branch(plan.root) == "feature/bapp-studio", t("工作分支变化，停止保存","Branch changed; save stopped"))
         backup = plan.commit()
         w.refresh()
@@ -184,7 +205,19 @@ class Editor(DraftDialog):
             form.addRow(warning)
         pane.layout().addStretch()
         self.footer()
+        if mode=="edit":
+            remove = button(t("删除角色…","Delete character…"),self.delete_current,kind="outline")
+            remove.setAutoDefault(False)
+            remove.setStyleSheet("color:#db6743;")
+            self.col.itemAt(self.col.count()-1).layout().insertWidget(1,remove)
         self.dirty = False
+
+    def delete_current(self):
+        if self.dirty:
+            self.error.setText(self.t("请先保存或放弃当前草稿，再进行删除。","Save or discard the draft before deleting."))
+            return
+        if delete_character(self.w,self.doll.id):
+            self.accept()
 
     def advanced(self):
         t = self.t
@@ -322,13 +355,34 @@ class Batch(DraftDialog):
         return changed
 
 
-def recover(w):
-    folder = w.project.root / ".local/bapp-studio/backups"
-    path = QFileDialog.getExistingDirectory(w,w.bi("选择备份时间目录","Select timestamped backup"),str(folder))
-    if path:
-        plan = restore(w.project.root,Path(path))
-        if plan:
-            confirm(w,plan)
+def delete_character(w,key):
+    import removal
+    try:
+        check(w.baseline is not None,w.bi("只读项目","Read-only project"))
+        plan = removal.prepare(w.project.root,w.baseline,key)
+        return confirm(w,plan)
+    except Exception as exc:
+        QMessageBox.warning(w,w.bi("无法删除角色","Cannot delete character"),f"{key}\n{exc}")
+        return False
+
+
+def character_menu(w,point):
+    item = w.list.itemAt(point)
+    if not item or w.baseline is None:
+        return
+    key = item.data(Qt.ItemDataRole.UserRole)
+    w.list.setCurrentItem(item)
+    menu = QMenu(w)
+    edit = menu.addAction(w.bi("编辑角色","Edit character"))
+    duplicate = menu.addAction(w.bi("复制为新款","Duplicate character"))
+    menu.addSeparator()
+    remove = menu.addAction(w.bi("删除角色…","Delete character…"))
+    chosen = menu.exec(w.list.viewport().mapToGlobal(point))
+    if chosen == remove:
+        delete_character(w,key)
+    elif chosen in (edit,duplicate):
+        Editor(w,"edit" if chosen==edit else "copy").exec()
+    menu.deleteLater()
 
 
 def interrupted(w,root):

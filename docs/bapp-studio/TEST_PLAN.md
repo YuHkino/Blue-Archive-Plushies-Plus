@@ -1,5 +1,11 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 0.1.0-beta.2 实测（2026-12-22）
+
+- Studio unittest 25/25，原材质 3/3。新增 7 项覆盖受保护 ID、基础款与变体、Java 与语音引用、共享及先存同名贴图、删除并恢复、恢复再撤销、键级冲突、旧格式与清理保护、双语 UI 和输入 ID 确认。旧版运行目录只读核对，清理及锁定测试仅用临时数据。
+- D 盘 .dev-cache/joint-beta2 临时副本没有 Git 元数据，测试把 Studio 实际本地 Git 核验出的保护集合注入副本。新增独立测试款并生成半透明层，删除后确认锁定；恢复后所有资源字节与添加后相同，再撤销恢复。最终目录回到 34 款，无多余文件。JDK 21、Minecraft 1.21.1、NeoForge 21.1.268，Gradle build runGameTestServer 39/39，scripts/verify.py 对该 JAR 验证通过。未执行含 JEI 或游戏视觉验收，不覆盖早前的花名册固定数量限制。
+- Windows 目录包自检：移除 Python 环境路径，QT_QPA_PLATFORM=offscreen，BAPP-Studio.exe --smoke-test 退出 0。另查历史窗口中英文及深浅主题，在隔离副本打开确认框后取消，实测角色未被移除。未做干净机安装或真实存档迁移。
+
 ## 本机 Beta 实测（2026-12-21）
 
 - Studio unittest 18/18，scripts/test_materials.py 3/3。覆盖浏览、隔离编辑、组合复制和表格、名称和显示变换、输入拒绝、导入分层、计划确定性、原字节恢复、外改、注入中途失败、模拟中断与未知嵌套键；合成静音 WAV 经 FFmpeg 与原语音模块生成并核对四池、变体、ZIP 和本地 JAR。未试听真人录音。

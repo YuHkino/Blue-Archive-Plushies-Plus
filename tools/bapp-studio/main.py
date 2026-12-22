@@ -21,7 +21,7 @@ from widgets import (
     STYLE, INK, MUTED, TEAL, CENTER,
 )
 
-VERSION = "0.1.0-beta.1"
+VERSION = "0.1.0-beta.2"
 ROOT = Path(__file__).resolve().parents[2]
 if getattr(sys, "frozen", False):
     exe = Path(sys.executable).resolve()
@@ -208,6 +208,8 @@ class Window(QMainWindow):
         header.layout().addWidget(self.filters)
         col.addWidget(header)
         self.list = QListWidget()
+        self.list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+        self.list.customContextMenuRequested.connect(lambda point:editor.character_menu(self,point))
         self.list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.list.setVerticalScrollMode(QAbstractItemView.ScrollMode.ScrollPerPixel)
         self.list.setSpacing(2)
@@ -683,10 +685,12 @@ if __name__ == "__main__":
         app.processEvents()
         if not window.current or window.baseline is None:
             sys.exit(2)
-        dialogs = [editor.Editor(window,"edit"),editor.Editor(window,"new"),editor.Batch(window),Voice(window)]
+        from history_ui import History
+        import removal
+        dialogs = [editor.Editor(window,"edit"),editor.Editor(window,"new"),editor.Batch(window),Voice(window),History(window)]
         window.language.setCurrentIndex(1)
         theme(window,True)
-        sys.exit(0 if not window.grab().isNull() and len(dialogs)==4 else 3)
+        sys.exit(0 if not window.grab().isNull() and len(dialogs)==5 else 3)
     settings = QSettings(str(ROOT / ".local/bapp-studio/preferences.ini"), QSettings.Format.IniFormat)
     window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT, settings)
     window.show()

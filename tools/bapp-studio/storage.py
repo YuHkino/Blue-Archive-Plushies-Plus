@@ -1,5 +1,6 @@
 """Resource snapshots and compare-before-replace transactions. No writes to an opened external tree."""
 import difflib
+import gzip
 import hashlib
 import json
 import os
@@ -97,6 +98,28 @@ class Plan:
                 safe(root, name)
                 self.delta[name] = old, new
         check(self.delta, "没有变化 / No changes")
+        self.source = ""
+        self.kept = []
+        self.roles = []
+        self.removed = []
+        self.added = []
+        catalogue = PREFIX[0]+"bapp/plushies.json"
+        if catalogue in self.delta:
+            old, new = (json.loads(data.decode("utf-8-sig")) for data in self.delta[catalogue])
+            self.removed = sorted(old.keys()-new.keys())
+            self.added = sorted(new.keys()-old.keys())
+            self.roles = self.removed + self.added
+
+    def verify_removal(self):
+        if self.removed:
+            from removal import guard
+            remaining = self.baseline.copy()
+            for name, (_, data) in self.delta.items():
+                if data is None:
+                    remaining.pop(name)
+                else:
+                    remaining[name] = data
+            guard(self.root,self.removed,remaining,[k for k,v in self.delta.items() if v[1] is None])
 
     def diff(self):
         lines = [str(self.root), ""]
@@ -127,6 +150,8 @@ class Plan:
         check(lock.tryLock(0), "其他保存正在进行 / Save in progress")
         try:
             check(snapshot(root) == self.baseline, "外部修改，请重新加载 / External changes: reload")
+            if self.removed and (root/".git").exists():
+                self.verify_removal()
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f")
             backup = folder / (stamp + "-" + uuid.uuid4().hex[:6])
             backup.mkdir()
@@ -138,6 +163,11 @@ class Plan:
                     dest.write_bytes(old)
                 manifest[name] = [digest(old), digest(new)]
             (backup / "plan.json").write_text(json.dumps(manifest), "utf8")
+            from journal import describe
+            (backup/"record.json").write_text(json.dumps(describe(self),ensure_ascii=False),"utf8")
+            (backup/"changes.gz").write_bytes(gzip.compress(self.diff().encode(),compresslevel=3))
+            if self.removed:
+                (backup/"locked").touch()
             pending = backup / "pending"
             pending.touch()
             done = []
@@ -159,6 +189,7 @@ class Plan:
                     except Exception:
                         failed.append(name)
                 if not failed:
+                    (backup/"rolled-back").touch()
                     pending.unlink(missing_ok=True)
                 raise RuntimeError(f"{exc}\nBackup: {backup}\nRollback conflicts: {failed}") from exc
             return backup
@@ -188,7 +219,9 @@ def restore(root, backup):
         return None
     with Sandbox(root, after) as stage:
         validate(stage)
-    return Plan(root, baseline, after)
+    plan = Plan(root, baseline, after)
+    plan.source = backup.name
+    return plan
 
 
 class Sandbox:

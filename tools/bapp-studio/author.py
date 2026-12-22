@@ -40,7 +40,14 @@ def update(base, name, changes):
                 match = re.search(re.escape(encode(key)) + r'\s*:\s*', raw)
             check(match, name)
             _, stop = json.JSONDecoder().raw_decode(raw, match.end())
-            raw = raw[:match.end()] + encode(value) + raw[stop:]
+            replacement = encode(value)
+            original = raw[match.end():stop]
+            if name==TAG and key=="values" and "\n" in original and value:
+                # Preserve multiline item tags when adding or removing a single design.
+                lead = re.match(r"\[\s*",original).group()
+                tail = re.search(r"\s*\]$",original).group()
+                replacement = lead + (","+lead[1:]).join(map(encode,value)) + tail
+            raw = raw[:match.end()] + replacement + raw[stop:]
         else:
             add.append(encode(key) + ": " + encode(value))
         current[key] = value
@@ -270,4 +277,6 @@ def prepare(root, baseline, rows, effects, preview=None):
                     preview(d)
         finally:
             texture.cache_clear()
-        return Plan(root, baseline, snapshot(stage))
+        plan = Plan(root, baseline, snapshot(stage))
+        plan.roles = [row["id"] for row in rows]
+        return plan

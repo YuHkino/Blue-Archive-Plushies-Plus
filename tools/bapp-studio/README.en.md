@@ -1,4 +1,4 @@
-# BAPP Studio · 0.1.0-beta.1
+# BAPP Studio · 0.1.0-beta.2
 
 [简体中文](README.md) | **English**
 
@@ -6,7 +6,7 @@ BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies P
 
 ## Start Studio and switch to English
 
-1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.1/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
+1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.2/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
 2. The first launch uses Simplified Chinese. Open the **简体中文** menu at the top right and select **English**. To change the theme, open **Tools → Dark theme** or **Light theme**.
 3. Check the project path and branch in the status bar before editing. Back up important files and avoid editing the same resources in other applications.
 
@@ -58,7 +58,23 @@ Enter a unique ID using lowercase letters, digits, underscores, or hyphens. Chec
 3. Check **Files to delete**. Removing translucent slots can remove a layer file. Restoring a backup from before an import can delete files created by that import. Choose **Confirm save** or **Confirm deletions and save** only if the changes are correct.
 4. Press **F5** and verify the saved character. If Studio reports a conflict, preserve your draft details and compare the external changes before reloading. Do not force an overwrite.
 
-To undo a saved change, choose **Tools → Restore backup** and select the timestamped folder under `.local/bapp-studio/backups/`. Review the reverse changes and confirm. Each backup includes the original affected files and `plan.json`. Restoring also creates a backup.
+## Delete an unpublished character
+
+1. Discard an unsaved draft. For a saved character, right-click the list entry and select **Delete character…**. You can also use **Tools** or the edit dialog. Save or discard pending edits first.
+2. Only remove IDs that have **never shipped and are not needed by existing worlds**. Git must be on your PATH. Studio checks catalogue history on local main, develop, tags, and remote-tracking refs. It blocks known IDs and refuses deletion if it cannot verify the history. The current 34 designs are protected. No network check is made. Local history cannot account for every private build or saved world.
+3. A base with variants cannot be deleted. Review its variants first and reassign them separately if appropriate. Removing a variant detaches it from its base. Detected references in project voice manifests, other resources or source code block deletion. The scan cannot detect every dynamic reference. Studio does not edit Java, worlds, or local recordings.
+4. Review the configuration, translations, item tag, models and textures. Studio removes only design-specific PNGs recorded as newly created, with matching content and no detected remaining references. Shared textures, textures with sidecar metadata, and files of uncertain origin stay in place. Type the exact registry ID and choose **Confirm deletions and save**. The backup is locked by default. Restoring a backup that removes IDs also requires verification and exact ID confirmation.
+5. Press **F5**, run **Check assets**, and rebuild and test. To undo deletion, select the **Delete** record and choose **Restore operation…**. Locking prevents cleanup, not restoration.
+
+## History and restore
+
+Open **Tools → History and restore**. Records are sorted newest first and show the action, characters, file count, size, and status. Select a row to see the original diff or choose **Open folder**. Studio reads beta.1 folders as **Legacy** without rewriting them. Legacy records have originals and hashes only; preview their reverse diff before confirming.
+
+- **Restore operation…** reverses the files affected by one save. It is not a whole-project snapshot. Studio blocks a full restore if those files have changed since. Review the reverse diff and confirm. Studio backs up the current files first and links the new **Restore** record to its source. Restore that new record to undo the restoration. Canceling or making no changes creates no backup.
+- **Restore names and colors…** is available for eligible beta.2 changes that did not alter the catalogue. Choose one ID to reverse only the short names, full item names, and color changed in that operation. Later edits to other characters remain intact. If the selected fields changed again, Studio stops. This does not restore models, variants, or buffs.
+- **Clean selected** permanently removes the selected backups, not project resources. Use Ctrl or Shift to select multiple rows. **Keep newest** defaults to 100. **Select older** selects only normal records beyond that cutoff. Studio warns at 1 GiB and never deletes automatically. Unlock protected records explicitly before cleanup. Pending, invalid, and rolled-back records cannot be cleaned here. Removing import history may prevent future verification of texture ownership.
+
+Backups live in `.local/bapp-studio/backups/` and include the original affected files and `plan.json`.
 
 Studio replaces files individually and attempts to roll back a failed save. The entire operation is not a single atomic filesystem transaction. If Studio exits unexpectedly, reopen the default project and review any pending recovery prompt. If a backup is damaged, another tool changed the files, or recovery fails, stop editing and compare the backup, manifest, current files, and Git history.
 
@@ -120,7 +136,7 @@ Use the isolated environment above. Choose a fresh output directory if the examp
 ~~~powershell
 $env:PYINSTALLER_CONFIG_DIR = "$PWD\.dev-cache\pyinstaller"
 .\.venv\Scripts\python.exe -B -m pip install PyInstaller==6.22.3
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.1 --workpath .dev-cache/freeze --specpath .dev-cache tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.2 --workpath .dev-cache/freeze --specpath .dev-cache tools/bapp-studio/main.py
 ~~~
 
 This local folder package is not an installer. It includes Python, Qt, and two reviewed script modules, but not the Mod assets, project checkout, FFmpeg, or JDK. Rebuild the package after changing the bundled scripts.
