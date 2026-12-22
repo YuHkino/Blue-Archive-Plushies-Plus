@@ -32,6 +32,29 @@ class AuthorTest(unittest.TestCase):
     def plan(self,*rows):
         return author.prepare(self.root,self.before,rows or [self.row],EFFECTS)
 
+    def make_schema_one(self):
+        base = self.root / "src/main/resources"
+        (base / "bapp/format.json").write_text('{"resource_schema":1}\n', encoding="utf8")
+        (base / "bapp/effects.json").write_text(json.dumps(sorted(EFFECTS))+'\n', encoding="utf8")
+        (base / "bapp/schools.json").write_text('{}\n', encoding="utf8")
+        (base / "bapp/speakers.json").write_text('{}\n', encoding="utf8")
+        (base / "data/blue_archive_plushies_plus").mkdir(parents=True, exist_ok=True)
+        (base / "data/blue_archive_plushies_plus/sewing.json").write_text(
+            '{"version":1,"default":[{"tag":"minecraft:wool","count":2},'
+            '{"item":"minecraft:string","count":4}],"overrides":{}}\n', encoding="utf8")
+        self.p = load(self.root)
+        self.before = storage.snapshot(self.root)
+
+    def test_schema_one_write_preserves_new_manifests(self):
+        self.make_schema_one()
+        self.row = author.draft(self.p, self.d)
+        self.row.update(en_us="Schema 1", color="123456")
+        plan = self.plan()
+        self.assertNotIn("src/main/resources/bapp/format.json", plan.delta)
+        self.assertNotIn("src/main/resources/data/blue_archive_plushies_plus/sewing.json", plan.delta)
+        plan.commit()
+        self.assertEqual(load(self.root).schema, 1)
+
     def test_change_undo(self):
         self.row.update(zh_cn="修改测试",color="012345")
         plan = self.plan()
