@@ -50,5 +50,3 @@ def vertices(element, yaw, pitch, transform=None, part_transform=None):
         points.append((z*sin(yaw) - x*cos(yaw), depth*sin(pitch) - y*cos(pitch),
                        depth*cos(pitch) + y*sin(pitch)))
     return points
-
-

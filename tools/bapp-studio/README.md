@@ -1,5 +1,7 @@
 # BAPP Studio · 0.1.0-beta.2
 
+当前本机更新标识为 `0.1.0-beta.2+dev26.3.1`，目录包位于 `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`。启动旁边的 `Open-dev26.3.bat` 可直接打开干净的 dev.26.3 测试克隆，再从只读菜单授权。该克隆使用专用 `studio-test/dev26.3-preview` 分支，未修改原 Mod 工作目录。保留旧目录包供回退。含 JEI 与游戏内视觉验收仍待完成，因此未提升为 beta.3。
+
 **简体中文** | [English](README.en.md)
 
 维护者本地测试版，简体中文 / English。开发现场请先读 [入口](AGENTS.md) 与 [状态](../../docs/bapp-studio/DEVELOPMENT_STATUS.md)。
@@ -19,13 +21,13 @@ git branch --track develop origin/develop
 
 ## 快速上手
 
-1. 本机直接运行工作树下 .local/bapp-studio/0.1.0-beta.2/BAPP-Studio/BAPP-Studio.exe，保留相邻 _internal 目录。也可双击源码启动器。不要运行临时打包目录里的中间版本。
+1. 本机运行上述最新目录包中的 BAPP-Studio.exe，保留相邻 _internal 目录。也可双击源码启动器。不要运行临时打包目录里的中间版本。
 2. 确认底部项目路径、分支。自身 feature/bapp-studio 通过检查后可编辑。外部项目默认只读，D 盘独立 Git 测试克隆在专用分支可通过「只读 → 授权本次隔离编辑…」开启。核对路径、HEAD、版本和备份位置，输入目录名并勾选。main、master、develop 及其他共享工作树拒绝授权。切换项目、分支、HEAD 或外部资源变化后重新授权。无 Git、未知规范或资源异常保持只读。
 3. 右下角「编辑角色」可修改现有四语短名、RGB、推荐强化和纹理槽材质。基础款选择推荐效果，现有变体只能换基础款。已有 ID 不能改。物品全名按默认规则联动，原有自定义全名保留。高级属性可单独覆盖全名和已有 display 上下文的旋转、平移、缩放三分量，输入空格分隔的 XYZ。可能与原包不同，需游戏内复查。
 4. 「新增角色」选含 elements 的 Minecraft JSON，PNG 放同目录或按纹理相对路径放置。也可选原 ZIP，填 totem_of_undying/ 之后的路径，不含 .json，独立包用 classic/ 前缀。填小写 ID、来源、四语名称、颜色和推荐，选择基础款则生成变体。点击「读取模型纹理槽」，核对缩略图和引用，为使用中的槽位选择「裁切」或「半透明」。必须保留至少一个裁切面。工作台可复制已有款式（共享原贴图，不覆盖贴图）或批量维护（表格内修改四语及颜色，追加多个 JSON 后填写新行）。只使用有权使用的素材。
 5. 「验证并预览差异」在临时树生成，查看文件清单、文本差异及单款投影，返回可继续编辑；输入框支持 Ctrl+Z。确认后才写资源。留意删除数：取消半透明会移除对应层，恢复新增操作也会删除新增文件。确认后 F5 复查。差异按行显示，长 JSON 按结构展开，二进制显示摘要。
 6. 打开「工作台 → 历史记录与恢复」，选中一条记录，点击「恢复此操作…」，核对反向差异并确认。恢复前也会自动备份，方便撤销这次恢复。
-7. 工作台还可切换主题、查看 Git 与只读配方、手动运行可信本地 Gradle 和 GameTest。需要 JDK 21 和首次联网。构建在本 Studio 树运行，缓存位于 .dev-cache，结束前不要关闭日志窗口。此入口不安装 JEI、不启动游戏客户端、不上传文件。
+7. 工作台还可切换主题、查看 Git 与只读配方、手动运行可信本地 Gradle 和 GameTest。需要 JDK 21 和首次联网。构建目标是当前已授权项目，仍会另行确认脚本执行，缓存位于目标的 .dev-cache。结束前不要关闭日志窗口。此入口不安装 JEI、不启动游戏客户端、不上传文件。schema 1 的语音编辑尚未完成回退适配，暂不开放。
 
 **兼容边界**：不要对含独立 JSON 的项目直接重跑旧双 ZIP 全量导入器。请自行保留原始 JSON 和贴图，现有脚本不能还原这些输入。模型不支持任意父模型、原始 bbmodel 或游戏光影。单独显示变换修改不回写原始包。新增款式会影响固定计数测试；特别是为星野增加第三个变体，当前 handbookNavigation 的 family 断言会失败。JeiProbe 仍预期 34 款。请在目标版本完成游戏与 JEI 联测再考虑发布。
 
@@ -111,7 +113,7 @@ $env:QT_QPA_PLATFORM = "windows"
 .\.venv\Scripts\python.exe -B tools/bapp-studio/tests/check_viewport_gl.py -v
 ~~~
 
-本次预览修复的本机目录包放在 `.local/bapp-studio/preview-fix/BAPP-Studio/`，保留旧 beta.2 包供回退。代码版本仍为 beta.2，dev.26.3 的联合构建验收尚未完成，不提前标记 beta.3。
+此前预览修复包位于 `.local/bapp-studio/preview-fix/BAPP-Studio/`，保留供回退。最新包和验收边界见本文开头。
 
 ## Windows 目录包
 

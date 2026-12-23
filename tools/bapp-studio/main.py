@@ -357,6 +357,9 @@ class Window(QMainWindow):
             root = Path(root).resolve()
             if self.project and self.project.root != root:
                 access.revoke(self.project.root)
+                self.baseline = None
+                self.edit_btn.setEnabled(False)
+                self.new_btn.setEnabled(False)
             writable = (Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio"
                         and not any((ROOT/".local/bapp-studio/backups").glob("*/pending")))
             baseline = storage.snapshot(root)

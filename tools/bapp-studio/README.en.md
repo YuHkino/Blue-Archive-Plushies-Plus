@@ -1,5 +1,7 @@
 # BAPP Studio · 0.1.0-beta.2
 
+The current local build is `0.1.0-beta.2+dev26.3.1`, located in `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`. The adjacent `Open-dev26.3.bat` opens the clean dev.26.3 test clone on `studio-test/dev26.3-preview`. Use the read-only menu to authorize editing. The original Mod checkout remains untouched. Older packages are retained. JEI integration and in-game visual acceptance remain pending, so this build has not been promoted to beta.3.
+
 [简体中文](README.md) | **English**
 
 BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies Plus. This local beta lets you edit characters, import models and textures, and review changes before writing them to a BAPP project. You do not need to start Minecraft to edit resources.
@@ -42,7 +44,7 @@ Studio's own `feature/bapp-studio` checkout is editable after validation. Extern
 
 The 3D view uses per-pixel depth testing, cutout transparency, nearest-neighbor textures and double-sided thin geometry. Translucent faces use sorted alpha blending. Intersecting translucent faces, coplanar surfaces, and lighting can still differ from Minecraft. It does not simulate `display` transforms, Iris shaders, or the built-in game dance. If OpenGL is unavailable, Studio shows an error. Original textures, editing, validation and safe saving remain available, while review images may be absent. The old software projection renderer has been removed. Element counts include all generated layers. The slot count excludes `particle`.
 
-The local preview-fix directory build is in `.local/bapp-studio/preview-fix/BAPP-Studio/`. The old beta.2 build remains available for rollback. The application version remains beta.2 until the outstanding dev.26.3 integration checks are complete.
+The earlier `.local/bapp-studio/preview-fix/BAPP-Studio/` build is retained for rollback. See the opening note for the current package and acceptance limits.
 
 Graphics regression tests need the Windows graphics driver. Run them separately from the offscreen unit suite. Optional `--project PATH` selects an isolated project and `--evidence DIR` saves local screenshots.
 

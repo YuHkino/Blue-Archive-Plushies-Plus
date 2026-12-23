@@ -71,3 +71,60 @@ class AccessTest(unittest.TestCase):
         (folder/'plush_sources.json').write_text('{"unexpected":{}}', encoding='utf8')
         with self.assertRaisesRegex(ValueError, 'expired'):
             access.require(self.root)
+
+    def test_concurrent_unrelated_edit_is_not_absorbed_by_grant(self):
+        access.grant(self.root, ROOT, self.before)
+        atomic = storage.atomic
+        changed = self.root/'gradle.properties'
+        def external(path, old, new):
+            atomic(path,old,new)
+            changed.write_bytes(self.before['gradle.properties']+b'\n# concurrent\n')
+        with patch('storage.atomic', side_effect=external), self.assertRaisesRegex(RuntimeError,'External changes during save'):
+            self.plan.commit()
+        colors = 'src/main/resources/bapp/colors.json'
+        self.assertEqual((self.root/colors).read_bytes(),self.before[colors])
+        self.assertTrue(changed.read_bytes().endswith(b'# concurrent\n'))
+        with self.assertRaises(ValueError):
+            access.require(self.root)
+
+    def test_authorization_dialog_and_project_switch(self):
+        from main import QApplication, Window
+        from PySide6.QtCore import QTimer
+        from PySide6.QtWidgets import QCheckBox, QLineEdit, QPushButton
+        app = QApplication.instance() or QApplication([])
+        w = Window(self.root)
+        self.addCleanup(w.close)
+        self.assertIsNone(w.baseline)
+        seen = []
+        def consent():
+            dialog = app.activeModalWidget()
+            typed = dialog.findChild(QLineEdit)
+            checkbox = dialog.findChild(QCheckBox)
+            save = dialog.findChild(QPushButton,'primary')
+            seen.append(save.isEnabled())
+            typed.setText(self.root.name)
+            seen.append(save.isEnabled())
+            checkbox.setChecked(True)
+            seen.append(save.isEnabled())
+            save.click()
+        QTimer.singleShot(50,consent)
+        access.authorize(w)
+        self.assertEqual(seen,[False,False,True])
+        self.assertEqual(w.baseline,self.before)
+        self.assertTrue(w.new_btn.isEnabled())
+        w.open_project(ROOT)
+        with self.assertRaisesRegex(ValueError,'Authorize'):
+            access.require(self.root)
+
+        w.open_project(self.root)
+        def changed_identity():
+            dialog = app.activeModalWidget()
+            dialog.findChild(QLineEdit).setText(self.root.name)
+            dialog.findChild(QCheckBox).setChecked(True)
+            access.git(self.root,'switch','-c','studio-test/during-confirmation')
+            dialog.accept()
+        QTimer.singleShot(50,changed_identity)
+        with self.assertRaisesRegex(ValueError,'during confirmation'):
+            access.authorize(w)
+        with self.assertRaisesRegex(ValueError,'Authorize'):
+            access.require(self.root)

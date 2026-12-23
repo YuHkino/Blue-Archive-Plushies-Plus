@@ -105,9 +105,8 @@ def recipes(w):
 
 
 def git_status(w):
-    result = subprocess.run(["git","--no-optional-locks","status","-sb"],cwd=w.project.root,
-                            capture_output=True,timeout=10,creationflags=subprocess.CREATE_NO_WINDOW)
-    w.message("Git",(result.stdout+result.stderr).decode("utf8","replace"))
+    from access import git
+    w.message('Git',git(w.project.root,'status','-sb'))
 
 
 def build(w, tests):

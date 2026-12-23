@@ -9,6 +9,7 @@ _grants = {}
 
 def git(root, *args):
     env = {k: v for k, v in os.environ.items() if not k.upper().startswith('GIT_')}
+    env.update(GIT_NO_LAZY_FETCH='1',GIT_TERMINAL_PROMPT='0')
     result = subprocess.run(['git', '--no-optional-locks', '-c',
                              'safe.directory='+root.as_posix(), '-c', 'core.fsmonitor=false',
                              '-C', str(root), *args], env=env, capture_output=True,
@@ -86,11 +87,14 @@ def require(root, plan=None):
     return value
 
 
-def advance(root):
+def advance(root, expected):
     from storage import snapshot
     value = _grants.get(Path(root).resolve())
     if value:
-        value.baseline = snapshot(value.root)
+        if eligible(value.root,value.home) != value.who or snapshot(value.root) != expected:
+            revoke(root)
+            raise ValueError('保存时发生外部变化 / External changes during save')
+        value.baseline = expected
 
 
 def authorize(w):
@@ -126,6 +130,8 @@ def authorize(w):
     layout.addWidget(save)
     layout.addWidget(button(w.bi('取消', 'Cancel'), dialog.reject))
     if dialog.exec() and typed.text() == root.name and consent.isChecked():
+        if eligible(root,w.home_root) != who:
+            raise ValueError('确认期间 Git 身份已变化 / Git identity changed during confirmation')
         pending = any((root/'.local/bapp-studio/backups').glob('*/pending'))
         grant(root, w.home_root, baseline, recovery=pending)
         try:

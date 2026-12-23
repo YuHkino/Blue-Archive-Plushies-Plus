@@ -17,19 +17,19 @@ PREFIX = RESOURCE.as_posix() + "/"
 def protected_ids(root):
     """Never use the Mod version or a list of hard-coded IDs as evidence of publication."""
     def git(*args):
-        proc = subprocess.run(["git", "--no-optional-locks", "--no-replace-objects", *args],
-                              cwd=root, capture_output=True, timeout=15,
-                              creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
-        check(proc.returncode == 0, "Git 历史无法核验 / Cannot verify Git history")
-        return proc.stdout.decode("utf8").strip()
+        from access import git as trusted_git
+        return trusted_git(root, '--no-replace-objects', *args)
 
-    check(branch(root) == "feature/bapp-studio" and
-          Path(git("rev-parse", "--show-toplevel")).resolve() == root and
+    from access import require
+    require(root)
+    check(Path(git("rev-parse", "--show-toplevel")).resolve() == root and
           git("rev-parse","--is-shallow-repository") == "false",
-          "需要完整的 Studio 工作树 / Full Studio checkout required")
+          "需要完整的授权 Git 副本 / Full authorized Git checkout required")
     file = PREFIX + CAT
-    commits = git("rev-list","--full-history","refs/heads/main","refs/heads/develop",
-                  "--tags","--remotes","--",file).splitlines()
+    refs = git('for-each-ref', '--format=%(refname)', 'refs/heads/main', 'refs/heads/develop',
+               'refs/tags', 'refs/remotes').splitlines()
+    check(refs, '缺少发行基线 / No release baseline')
+    commits = git("rev-list","--full-history",*refs,"--",file).splitlines()
     ids = set()
     for commit in commits:
         if git("ls-tree",commit,"--",file):

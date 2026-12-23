@@ -192,8 +192,15 @@ class Plan:
                 for name, (_, new) in self.delta.items():
                     path = safe(root, name)
                     check((path.read_bytes() if path.exists() else None) == new, name)
+                expected = self.baseline.copy()
+                for name, (_, data) in self.delta.items():
+                    if data is None:
+                        expected.pop(name)
+                    else:
+                        expected[name] = data
+                check(snapshot(root) == expected, '保存时发生外部变化 / External changes during save')
+                access.advance(root, expected)
                 pending.unlink()
-                access.advance(root)
             except Exception as exc:
                 failed = []
                 for name in reversed(done):

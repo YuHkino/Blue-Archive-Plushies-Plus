@@ -1,5 +1,7 @@
 # BAPP Studio · 角色参数与资源依赖
 
+当前增量已支持 dev.26.3 schema 1 的基础资源受控往返，实测见 [测试计划](TEST_PLAN.md)。原始来源清单为仓库根 `models/plush_sources.json`，其 `models/sources/` 输入与原始模型一并进入冲突快照。来源清单和输入只读，不能随成品保存一起重写。通用快照包含这些输入，不将它们误放到 `src/main/resources/models/`。未知字段由局部修改保留，未知语义或规范进入只读。
+
 Phase 0 / 9ab330c。下面的“必需”指形成可维护、可验证的完整项目，不等于 Java 在每处都会拒绝缺项。表格是审计快照，应用必须重新读取文件，不得导入本文作为第二套数据库。 本页仅为 Studio 视角的适配分析。共享 docs/RESOURCE_CONTRACT.md 及其变更记录由 Mod 维护者负责；接收情况见 [接口台账](RESOURCE_CHANGELOG.md)。
 
 ## 0. 接口版本与适用范围
