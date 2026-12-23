@@ -60,7 +60,7 @@ public class TabletInputCheck extends BaseScreen {
     static class PartnerPage { int requests; void request(int page) { requests++; } }
     static class MailPage { int turns; void deskTurn(int step) { turns+=step; } }
     boolean home,desk,composing,partners,help,closed;
-    int turns,partnerTurns,deleteMode;
+    int turns,partnerTurns,deleteMode,adoptionMode;
     String deleteTicket="";
     Field search=new Field(),partnerSearch=new Field(),target=new Field(),note=new Field();
     Minecraft minecraft=new Minecraft();
@@ -116,6 +116,13 @@ public class TabletInputCheck extends BaseScreen {
                 screen.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);
                 check(screen.deleteMode==0 && !screen.partnerSearch.isFocused(),
                         "Escape must close deletion confirmation without leaving the tablet");
+                screen.adoptionMode=1;
+                screen.partnerSearch.setFocused(true);
+                check(screen.charTyped('x',0) && screen.partnerSearch.text.equals(beforeDialog),
+                        "adoption dialog must block background typing");
+                screen.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);
+                check(screen.adoptionMode==0 && !screen.partnerSearch.isFocused(),
+                        "Escape must close adoption confirmation without leaving the tablet");
             }
             case "directory" -> {
                 var screen=new TabletInputCheck();

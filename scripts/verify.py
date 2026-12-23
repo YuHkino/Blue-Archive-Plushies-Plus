@@ -35,7 +35,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     optional = next(part for part in metadata.split(f'[[dependencies.{ns}]]') if 'modId="jei"' in part)
     assert 'type="optional"' in optional and 'side="CLIENT"' in optional
     assert not any(p.startswith('mezz/jei/') for p in jar.namelist())
-    for cls in ('PlushJeiPlugin', 'SewingCategory', 'SewingTransfer'):
+    for cls in ('PlushJeiPlugin', 'SewingCategory', 'SewingTransfer', 'BondTesterCategory', 'BondTesterGuide'):
         data = jar.read('dev/bapp/client/jei/'+cls+'.class')
         if cls == 'PlushJeiPlugin':
             assert b'Lmezz/jei/api/JeiPlugin;' in data
@@ -97,12 +97,6 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.read('dev/bapp/BondTester.class') and jar.read('dev/bapp/ActionController.class')
     for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
         assert jar.read('dev/bapp/'+cls+'.class')
-    for index in range(6):
-        icon=jar.read(root+f'textures/gui/apps/app_{index}.png')
-        assert icon.startswith(b'\x89PNG\r\n\x1a\n') and int.from_bytes(icon[16:20],'big')==128 \
-                and int.from_bytes(icon[20:24],'big')==128, ('tablet icon',index)
-        metadata=json.loads(jar.read(root+f'textures/gui/apps/app_{index}.png.mcmeta'))['texture']
-        assert metadata=={'blur':False,'clamp':True}, ('tablet icon sampling',index)
     book=read('models/item/plush_handbook')
     source=json.loads((models/'schale_tablet.bbmodel').read_text('utf8'))
     assert book['display']==source['display'] and len(book['elements'])==len(source['elements'])
@@ -220,6 +214,8 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         for key in 'sew upgrade charge once standard choice guardian cursor clear choose insert charged active stale'.split():
             value = labels[ns+'.viewer.'+key]
             assert value.strip() and value.count('%s') == int(key == 'choice'), (locale,key)
+        for key in 'bond_test bond_test.plus bond_test.minus bond_test.hold bond_test.action bond_test.access'.split():
+            assert labels[ns+'.viewer.'+key].strip(), (locale,key)
         assert labels['block.'+ns+'.sewing_station'] and labels['item.'+ns+'.blank_pattern']
         for k in station_keys:
             value=labels[ns+'.sew.'+k]

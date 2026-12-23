@@ -61,14 +61,15 @@ public final class CompanionEvents {
             var stack=inventory.getItem(i);
             if(!(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) continue;
             Companions.acquire(p,stack);
-            if(!seen.add(Companions.id(stack))) Companions.separate(p,stack);
+            UUID serial=Companions.id(stack);
+            if(serial==null || !p.getUUID().equals(Companions.holder(stack)) || !Companions.registered(p,serial)) continue;
+            if(!seen.add(serial)) Companions.separate(p,stack);
             Bond.Mode mode=stack==p.getItemBySlot(EquipmentSlot.HEAD) ? Bond.Mode.WORN :
                     stack==p.getMainHandItem() || stack==p.getOffhandItem() ? Bond.Mode.HELD :
                     i<9 ? Bond.Mode.HOTBAR : null;
             if(mode==null) continue;
-            UUID id=Companions.id(stack);
-            active.add(id);
-            Companions.second(p,stack,mode,last!=null && last.active.contains(id) ? distance : 0);
+            active.add(serial);
+            Companions.second(p,stack,mode,last!=null && last.active.contains(serial) ? distance : 0);
         }
     }
     public static void nearby(ServerLevel level,PlushEntity doll,ItemStack stack) {

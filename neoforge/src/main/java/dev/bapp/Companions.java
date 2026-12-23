@@ -27,6 +27,25 @@ public final class Companions {
     }
     public static UUID id(ItemStack stack) { return read(stack,ID); }
     static UUID holder(ItemStack stack) { return read(stack,HOLDER); }
+    static long generation(ItemStack stack) {
+        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        return tag.contains(GENERATION,net.minecraft.nbt.Tag.TAG_LONG) ? tag.getLong(GENERATION) : 0;
+    }
+    static boolean current(ItemStack stack,ServerLevel level) {
+        UUID serial=id(stack);
+        return serial==null || generation(stack)==CompanionLedger.get(level).generation(serial.toString());
+    }
+    static void setGeneration(ItemStack stack,long generation) {
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> {
+            if(generation==0) tag.remove(GENERATION);
+            else tag.putLong(GENERATION,generation);
+        });
+    }
+    static boolean discardIfStale(ItemStack stack,ServerLevel level) {
+        if(stack.isEmpty() || current(stack,level)) return false;
+        stack.setCount(0);
+        return true;
+    }
     static boolean dormant(Player p,ItemStack stack) {
         var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
         return tag.hasUUID(ERASED) && p.getUUID().equals(tag.getUUID(ERASED));
@@ -171,6 +190,7 @@ public final class Companions {
         if (!BondTester.allowed(p) || !(p.level() instanceof ServerLevel) || p.isSpectator() || stack.getCount()!=1
                 || !(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) return -1;
         acquire(p,stack);
+        if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return -1;
         var r=record(p,stack);
         gain(p,r,Math.clamp((long)points*Bond.UNIT,-Bond.MAX,Bond.MAX));
         return r.getInt("bond");
@@ -188,8 +208,8 @@ public final class Companions {
     }
     public static void event(Player p,ItemStack stack,String key) {
         if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem) || dormant(p,stack)) return;
-        if (id(stack)==null) acquire(p,stack);
-        if(id(stack)==null) return;
+        acquire(p,stack);
+        if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return;
         var r=record(p,stack);
         if (!key.equals("met")) remember(p,r,"met",0);
         long now=p.level().getGameTime();
@@ -215,7 +235,8 @@ public final class Companions {
     }
     public static void second(Player p,ItemStack stack,Bond.Mode mode,double distance) {
         acquire(p,stack);
-        if (p.level().isClientSide || id(stack)==null || p.isSpectator() || !ServiceDesk.permitted(p,stack)) return;
+        if (p.level().isClientSide || !p.getUUID().equals(holder(stack)) || !registered(p,id(stack))
+                || p.isSpectator() || !ServiceDesk.permitted(p,stack)) return;
         var r=record(p,stack);
         long now=p.level().getGameTime();
         if(r.contains("second") && now-r.getLong("second")<20) return;
@@ -249,7 +270,7 @@ public final class Companions {
     static void adventure(Player p,ItemStack stack,String key) {
         if(p.isSpectator() || !(p.level() instanceof ServerLevel) || !ServiceDesk.permitted(p,stack)) return;
         acquire(p,stack);
-        if(id(stack)==null) return;
+        if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return;
         var dates=child(records(p).getCompound(id(stack).toString()),"adventures");
         if(!dates.contains(key)) dates.putLong(key,day(p));
     }

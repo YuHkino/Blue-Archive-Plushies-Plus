@@ -69,6 +69,11 @@ public final class PlushEntity extends BlockEntity {
     /** Stop if the holder lets go, shifts, switches away, leaves, or the heartbeat goes silent. */
     public boolean allowed(Player p) { return ServiceDesk.permitted(p,stored); }
     void companionTick(ServerLevel server) {
+        if(!stored.isEmpty() && Companions.discardIfStale(stored,server)) {
+            server.setBlock(worldPosition,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
+                    net.minecraft.world.level.block.Block.UPDATE_ALL);
+            return;
+        }
         if(!stored.isEmpty()) CompanionEvents.nearby(server,this,stored);
     }
 

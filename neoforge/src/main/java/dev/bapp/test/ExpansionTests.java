@@ -106,7 +106,7 @@ public final class ExpansionTests {
         var first=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
         for(int n=1;n<=1000;n++) {
             var stack=n==1 ? first : new ItemStack(first.getItem());
-            Companions.acquire(p,stack);
+            Companions.adopt(p,stack);
             var id=Companions.id(stack);
             if(n<=129) {
                 serials.add(id.toString());

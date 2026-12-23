@@ -46,6 +46,5 @@ class Tools(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises((AssertionError, KeyError)):
                 validate_tools(lambda p: data if p == path else self.read(p), ROOT / 'models')
 
-
 if __name__ == '__main__':
     unittest.main()

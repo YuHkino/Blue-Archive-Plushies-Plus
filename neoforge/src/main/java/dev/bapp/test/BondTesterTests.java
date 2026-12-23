@@ -30,6 +30,7 @@ public final class BondTesterTests {
             CompanionEvents.DEBUG_OP.set(false);
             var p=h.makeMockPlayer(GameType.SURVIVAL);
             var s=doll();
+            Companions.adopt(p,s);
             p.setItemInHand(InteractionHand.OFF_HAND,s);
             var plus=Bapp.BOND_PLUS.get();
             var minus=Bapp.BOND_MINUS.get();
@@ -70,8 +71,9 @@ public final class BondTesterTests {
             p.setItemInHand(InteractionHand.OFF_HAND,s);
             h.assertTrue(!use(p,plus,false) && Companions.id(s)==null,"stacked plush");
             s.setCount(1);
+            Companions.adopt(p,s);
             var other=doll();
-            Companions.acquire(p,other);
+            Companions.adopt(p,other);
             h.assertTrue(use(p,plus,false),"creative use");
             var rows=Companions.snapshot(p);
             h.assertTrue(rows.size()==2 && rows.stream().allMatch(r->r.getInt("bond")==
@@ -85,6 +87,7 @@ public final class BondTesterTests {
                 h.assertTrue(!use(q,plus,true) && Companions.snapshot(q).isEmpty()
                         && ItemStack.matches(s,q.getOffhandItem()),"bound ownership");
                 bind.set(false);
+                h.assertTrue(Companions.adopt(q,q.getOffhandItem()),"explicit second-player enrollment");
                 h.assertTrue(use(q,plus,true) && Companions.snapshot(q).getFirst().getInt("bond")==100*Bond.UNIT
                         && Companions.snapshot(p).equals(rows),"player isolation");
             } finally {

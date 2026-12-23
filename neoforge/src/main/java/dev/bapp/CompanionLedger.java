@@ -11,7 +11,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /** One overworld ledger across dimensions. Only detached drops go into the return queue. */
 public final class CompanionLedger extends SavedData {
-    private final CompoundTag totals, pending, retired;
+    private final CompoundTag totals, pending, retired, generations;
     public final ServiceDesk desk;
     public CompanionLedger() { this(new CompoundTag()); }
     public CompanionLedger(CompoundTag root) {
@@ -19,6 +19,7 @@ public final class CompanionLedger extends SavedData {
         totals=root.getCompound("totals");
         pending=root.getCompound("pending");
         retired=root.getCompound("retired");
+        generations=root.getCompound("generations");
     }
     public static CompanionLedger get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
@@ -29,6 +30,7 @@ public final class CompanionLedger extends SavedData {
         root.put("totals",totals.copy());
         root.put("pending",pending.copy());
         root.put("retired",retired.copy());
+        root.put("generations",generations.copy());
         return root;
     }
     CompoundTag edit(String id) {
@@ -38,6 +40,15 @@ public final class CompanionLedger extends SavedData {
     CompoundTag view(String id) { return totals.getCompound(id); }
     public boolean retired(String id) { return retired.getBoolean(id); }
     void retire(String id) { retired.putBoolean(id,true); setDirty(); }
+    long generation(String id) { return Math.max(0,generations.getLong(id)); }
+    long nextGeneration(String id,long snapshotGeneration) {
+        long current=Math.max(generation(id),Math.max(0,snapshotGeneration));
+        if(current==Long.MAX_VALUE) return -1;
+        long next=current+1;
+        generations.putLong(id,next);
+        setDirty();
+        return next;
+    }
     void eraseWorldRecord(String id) { totals.remove(id); desk.eraseSerial(id); setDirty(); }
     void erasePending(String id,net.minecraft.core.RegistryAccess registries) {
         for(String owner:new ArrayList<>(pending.getAllKeys())) {

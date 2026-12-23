@@ -19,8 +19,10 @@ public final class ActionControllerTests {
     private static PlushEntity placed(GameTestHelper h,String id,net.minecraft.world.entity.player.Player p) {
         var pos=h.absolutePos(new BlockPos(1,1,1));
         var item=Bapp.PLUSHIES.get(id).get();
+        var stack=doll(id);
+        Companions.adopt(p,stack);
         h.getLevel().setBlockAndUpdate(pos,item.getBlock().defaultBlockState());
-        item.getBlock().setPlacedBy(h.getLevel(),pos,item.getBlock().defaultBlockState(),p,doll(id));
+        item.getBlock().setPlacedBy(h.getLevel(),pos,item.getBlock().defaultBlockState(),p,stack);
         p.setPos(pos.getCenter().add(0,0,1));
         p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.ACTION_CONTROLLER.get()));
         return (PlushEntity)h.getLevel().getBlockEntity(pos);

@@ -56,6 +56,8 @@ public final class HandbookTests {
         player.getInventory().tick();
         player.getInventory().tick();
         player.getInventory().removeItemNoUpdate(7);
+        h.assertTrue(Progress.snapshot(player).collected().isEmpty(),"pickup automatically enrolled a gift");
+        Companions.adopt(player,gift);
         var progress=Progress.snapshot(player);
         h.assertTrue(progress.collected().equals(List.of("koyuki-ice")) && progress.learned().isEmpty()
                ,"gift must count once and not grant a pattern");

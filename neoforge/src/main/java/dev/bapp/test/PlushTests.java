@@ -269,7 +269,7 @@ public final class PlushTests {
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
                 HeldBuffs.migrate(stack,new net.minecraft.nbt.CompoundTag());
                 h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
-                Companions.acquire(player,stack);
+                Companions.adopt(player,stack);
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
                 player.setItemInHand(InteractionHand.MAIN_HAND,stack);
@@ -590,6 +590,7 @@ public final class PlushTests {
             CompanionEvents.DEBUG_OP.set(false);
             var growing=h.makeMockPlayer(GameType.SURVIVAL);
             var growingDoll=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+            Companions.adopt(growing,growingDoll);
             HeldBuffs.migrate(growingDoll,new net.minecraft.nbt.CompoundTag());
             growing.setItemInHand(InteractionHand.OFF_HAND,growingDoll);
             for (int i=0;i<4;i++) {

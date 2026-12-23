@@ -24,10 +24,11 @@ public final class CompanionTests {
         var other=h.makeMockPlayer(GameType.SURVIVAL);
         var a=doll();
         var b=doll();
-        Companions.acquire(other,a);
+        Companions.adopt(p,a);
         Companions.second(p,a,Bond.Mode.HELD,1);
         Companions.event(p,a,"hug");
-        Companions.acquire(p,b);
+        Companions.adopt(other,a);
+        Companions.adopt(p,b);
         var serial=Companions.id(a);
         var original=a.copy();
         var foreign=Companions.snapshot(other);
@@ -43,13 +44,15 @@ public final class CompanionTests {
         Companions.acquire(p,a);
         h.assertTrue(Companions.snapshot(p).size()==1,"in-inventory record immediately returned");
         Companions.reactivate(p,a);
-        Companions.acquire(p,a);
+        Companions.adopt(p,a);
         h.assertTrue(Companions.query(p,0,new Companions.Query(Companions.shortId(serial),Set.of(),
                 Companions.Order.RECENT,false,false)).total()==1,"short serial search");
         var fresh=Companions.query(p,0,new Companions.Query(serial.toString(),Set.of(),Companions.Order.RECENT,false,false))
                 .rows().getFirst();
-        h.assertTrue(fresh.getInt("bond")==0 && !fresh.contains("time") && !fresh.getCompound("memories").contains("hug")
-                && fresh.getCompound("total").getLong("hug")==1,"personal reset with shared history");
+        h.assertTrue(fresh.getInt("bond")==0,"personal bond was not cleared");
+        h.assertTrue(!fresh.contains("time"),"personal time was not cleared");
+        h.assertTrue(!fresh.getCompound("memories").contains("hug"),"personal memory was not cleared");
+        h.assertTrue(fresh.getCompound("total").getLong("hug")==1,"shared history was not retained");
         h.succeed();
     }
 
@@ -58,8 +61,10 @@ public final class CompanionTests {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var s=doll();
         p.getInventory().setItem(0,s);
-        Companions.acquire(p,s);
+        Companions.adopt(p,s);
         UUID id=Companions.id(s);
+        h.assertTrue(!Companions.retired(p,id) && !Companions.retired(p,null),
+                "active plush and missing serial should not be retired");
         String serial=id.toString();
         var oldFrame=new net.minecraft.world.entity.decoration.ItemFrame(h.getLevel(),new net.minecraft.core.BlockPos(3,2,1),
                 net.minecraft.core.Direction.NORTH);
@@ -83,6 +88,14 @@ public final class CompanionTests {
     }
 
     @GameTest(template="empty")
+    public static void retiredLookupIsServerSafe(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        h.assertTrue(!Companions.retired(p,java.util.UUID.randomUUID()) && !Companions.retired(p,null),
+                "unknown and missing serials should safely report active");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void personalMilestones(GameTestHelper h) {
         h.assertTrue(Memories.anniversaries(0,200).isEmpty() && Memories.anniversaries(10,9).isEmpty()
                 && Memories.anniversaries(10,15).isEmpty() && Memories.anniversaries(10,16).equals(List.of(7))
@@ -92,6 +105,7 @@ public final class CompanionTests {
                 && Memories.group("future")==Memories.Group.OTHER,"memory categories");
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var s=doll();
+        Companions.adopt(p,s);
         p.getInventory().setItem(0,s);
         var before=Companions.snapshot(p).getFirst();
         var boss=new net.minecraft.world.entity.boss.wither.WitherBoss(net.minecraft.world.entity.EntityType.WITHER,h.getLevel());
@@ -107,7 +121,7 @@ public final class CompanionTests {
                 && before.getInt("bond")==after.getInt("bond") && before.getCompound("memories").equals(after.getCompound("memories")),
                 "boss history changed rewards");
         var next=h.makeMockPlayer(GameType.SURVIVAL);
-        Companions.acquire(next,p.getInventory().removeItemNoUpdate(0));
+        Companions.adopt(next,p.getInventory().removeItemNoUpdate(0));
         h.assertTrue(!Companions.snapshot(next).getFirst().contains("adventures"),"shared personal adventure");
         h.succeed();
     }
@@ -116,8 +130,9 @@ public final class CompanionTests {
     public static void partnerQuery(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var special=doll();
+        Companions.adopt(p,special);
         Companions.second(p,special,Bond.Mode.HELD,1);
-        for(int i=0;i<70;i++) Companions.acquire(p,doll());
+        for(int i=0;i<70;i++) Companions.adopt(p,doll());
         p.getInventory().setItem(10,special);
         var name=net.minecraft.core.component.DataComponents.CUSTOM_NAME;
         special.set(name,net.minecraft.network.chat.Component.literal("Hina 夜"));
@@ -147,8 +162,8 @@ public final class CompanionTests {
         var b=h.makeMockPlayer(GameType.SURVIVAL);
         var first=doll();
         var second=doll();
-        Companions.acquire(a,first);
-        Companions.acquire(a,second);
+        Companions.adopt(a,first);
+        Companions.adopt(a,second);
         var id=Companions.id(first);
         h.assertTrue(id!=null && !id.equals(Companions.id(second)),"shared serial");
         Companions.event(a,first,"hug");
@@ -160,6 +175,8 @@ public final class CompanionTests {
         h.assertTrue(entries.size()==2 && r.getLong("hug")==2 && r.getInt("bond")==7*Bond.UNIT+4
                 && r.getLong("time")==1 && r.getDouble("meters")==12,"duplicate rewards");
         Companions.acquire(b,first);
+        h.assertTrue(Companions.snapshot(b).isEmpty(),"carrying a plush automatically enrolled it");
+        Companions.adopt(b,first);
         Companions.second(b,first,Bond.Mode.NEARBY,100);
         var next=Companions.snapshot(b).getFirst();
         h.assertTrue(Companions.id(first).equals(id) && next.getInt("bond")==1 && !next.contains("hug")
@@ -175,6 +192,7 @@ public final class CompanionTests {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var level=h.getLevel();
         var stack=doll();
+        Companions.adopt(p,stack);
         Rescue.charge(p,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
         var copy=stack.copy();
         var drop=new ItemEntity(level,0,0,0,stack);
@@ -207,7 +225,7 @@ public final class CompanionTests {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var level=h.getLevel();
         var stack=doll();
-        Companions.acquire(p,stack);
+        Companions.adopt(p,stack);
         var drop=new ItemEntity(level,0,level.getMinBuildHeight()-40,0,stack);
         drop.tick();
         CompanionLedger.get(level).deliver(p);
@@ -233,12 +251,15 @@ public final class CompanionTests {
         p.tickCount=20;
         var inv=p.getInventory();
         var main=doll();
-        Companions.acquire(p,main);
+        Companions.adopt(p,main);
         inv.setItem(0,main);
         inv.setItem(1,main.copy());
         inv.setItem(9,doll());
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,doll());
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,doll());
+        Companions.adopt(p,inv.getItem(9));
+        Companions.adopt(p,p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
+        Companions.adopt(p,p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND));
         CompanionEvents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         var rows=Companions.snapshot(p);
         h.assertTrue(rows.size()==5 && !Companions.id(main).equals(Companions.id(inv.getItem(1))),"creative clone");
@@ -252,11 +273,11 @@ public final class CompanionTests {
     public static void memoryCooldown(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var stack=doll();
-        Companions.acquire(p,stack);
+        Companions.adopt(p,stack);
         for(int i=0;i<30;i++) Companions.event(p,stack,"music");
         var r=Companions.snapshot(p).getFirst();
         h.assertTrue(r.getLong("music")==1 && r.getInt("bond")==8*Bond.UNIT,"music spam");
-        for(int i=0;i<68;i++) Companions.acquire(p,doll());
+        for(int i=0;i<68;i++) Companions.adopt(p,doll());
         p.getInventory().setItem(3,stack);
         var snapshot=HandbookItem.Progress.snapshot(p).companions();
         h.assertTrue(snapshot.size()==64 && snapshot.getFirst().contains("music"),"held record not prioritized");
@@ -278,19 +299,19 @@ public final class CompanionTests {
             model.loadWithComponents(tag,level.registryAccess());
             h.assertTrue(model.clock().beat()==8,"mock music clock");
             var erased=doll();
-            Companions.acquire(p,erased);
+            Companions.adopt(p,erased);
             CompanionEvents.nearby(level,model,erased);
             h.assertTrue(Companions.erasePersonal(p,Companions.id(erased)),"erase idle record");
             CompanionEvents.nearby(level,model,erased);
             h.assertTrue(Companions.snapshot(p).isEmpty(),"passive proximity or dancing restored erased record");
             var first=doll();
-            Companions.acquire(p,first);
+            Companions.adopt(p,first);
             for(int i=0;i<5;i++) CompanionEvents.nearby(level,model,first);
             var party=level.getServer().getAdvancements().get(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"companions/party"));
             h.assertTrue(!p.getAdvancements().getOrStartProgress(party).isDone(),"one doll counted five times");
             for(int i=0;i<4;i++) {
                 var stack=doll();
-                Companions.acquire(p,stack);
+                Companions.adopt(p,stack);
                 CompanionEvents.nearby(level,model,stack);
             }
             h.assertTrue(p.getAdvancements().getOrStartProgress(party).isDone(),"missing player advancement");

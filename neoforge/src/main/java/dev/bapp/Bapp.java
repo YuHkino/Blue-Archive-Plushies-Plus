@@ -55,6 +55,7 @@ public final class Bapp {
         events.addListener(FramePlacement::joined);
         events.addListener(Music::event);
         events.addListener(CompanionEvents::tick);
+        events.addListener(ServiceDesk::joined);
         events.addListener(ServiceDesk::leave);
         events.addListener(ServiceDesk::picked);
         events.addListener(ServiceDesk::commands);

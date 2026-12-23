@@ -44,6 +44,7 @@ record ExpectedCatalogue(List<String> ids, Map<String,String> parents,List<Strin
     Map<String,List<String>> recipes() {
         return Map.of("sew",ids.stream().map(x->Bapp.ID+":sew/"+x).toList(),
                 "upgrade",effects.stream().map(x->Bapp.ID+":upgrade/"+x.replace(':','/')).toList(),
-                "charge",List.of(Bapp.ID+":charge/totem"));
+                "charge",List.of(Bapp.ID+":charge/totem"),
+                "bond_test",List.of(Bapp.ID+":bond_test/plus",Bapp.ID+":bond_test/minus"));
     }
 }

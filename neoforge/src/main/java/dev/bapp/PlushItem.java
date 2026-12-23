@@ -18,6 +18,7 @@ public final class PlushItem extends BlockItem {
     }
     @Override public boolean onEntityItemUpdate(ItemStack stack,net.minecraft.world.entity.item.ItemEntity drop) {
         if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        if(Companions.discardIfStale(stack,server)) { drop.discard(); return true; }
         if(CompanionLedger.get(server).retired(java.util.Objects.toString(Companions.id(stack),""))) {
             drop.setItem(ItemStack.EMPTY); drop.discard(); return true;
         }

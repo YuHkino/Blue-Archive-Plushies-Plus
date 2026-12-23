@@ -15,6 +15,8 @@ import net.minecraft.world.item.*;
 @JeiPlugin
 public final class PlushJeiPlugin implements IModPlugin {
     private final Map<Kind,RecipeType<Entry>> types=new EnumMap<>(Kind.class);
+    private final RecipeType<BondTesterGuide> bondTesterType=
+            RecipeType.create(Bapp.ID,"bond_test",BondTesterGuide.class);
     private List<Entry> registered=List.of();
     private final Set<Entry> indexed=new HashSet<>();
 
@@ -37,6 +39,8 @@ public final class PlushJeiPlugin implements IModPlugin {
             };
             registration.addRecipeCategories(new SewingCategory(type,gui.createDrawableItemStack(new ItemStack(icon))));
         });
+        registration.addRecipeCategories(new BondTesterCategory(bondTesterType,
+                gui.createDrawableItemStack(new ItemStack(Bapp.BOND_PLUS.get()))));
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
@@ -44,6 +48,7 @@ public final class PlushJeiPlugin implements IModPlugin {
         indexed.clear();
         indexed.addAll(registered);
         types.forEach((kind,type) -> registration.addRecipes(type,kind==Kind.SEW?registered:kind.entries()));
+        registration.addRecipes(bondTesterType,BondTesterCategory.entries());
     }
 
     @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {

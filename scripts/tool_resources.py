@@ -41,6 +41,8 @@ def validate_tools(read, models):
         keys = ['item.' + NS + '.' + name for name in TOOLS]
         keys += [NS + '.action_controller.hint']
         keys += [NS + '.bond_test.' + suffix for suffix in ('hint', 'target', 'denied', 'result')]
+        keys += [NS + '.viewer.' + suffix for suffix in
+                 ('bond_test', 'bond_test.plus', 'bond_test.minus', 'bond_test.hold', 'bond_test.action', 'bond_test.access')]
         keys += [NS + '.configuration.' + suffix for suffix in
                  ('enableBondTools', 'enableBondTools.tooltip', 'bondToolsRequireOp', 'bondToolsRequireOp.tooltip')]
         assert all(labels[key].strip() for key in keys), locale

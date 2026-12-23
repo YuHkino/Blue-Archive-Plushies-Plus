@@ -1,6 +1,8 @@
 package dev.bapp.test;
 
 import dev.bapp.client.jei.PlushJeiPlugin;
+import dev.bapp.client.jei.BondTesterGuide;
+import dev.bapp.SewingRecipes.Entry;
 import java.lang.reflect.Proxy;
 import java.util.*;
 import mezz.jei.api.recipe.RecipeType;
@@ -19,7 +21,17 @@ final class JeiProbe {
                     var key=type.getUid();
                     if(!key.getNamespace().equals(dev.bapp.Bapp.ID)) throw new AssertionError(key);
                     var entries=actual.computeIfAbsent(key.getPath(),k->new ArrayList<>());
-                    for(var value:(List<?>)args[1]) entries.add(((dev.bapp.SewingRecipes.Entry)value).id().toString());
+                    for(var value:(List<?>)args[1]) {
+                        if(value instanceof Entry entry) entries.add(entry.id().toString());
+                        else if(value instanceof BondTesterGuide guide) {
+                            boolean plus=guide.id().getPath().equals("bond_test/plus");
+                            h.assertTrue(guide.item().is(plus?dev.bapp.Bapp.BOND_PLUS.get():dev.bapp.Bapp.BOND_MINUS.get()),
+                                    "bond tester info item "+guide.id());
+                            h.assertTrue(guide.increase()==plus,"bond tester info direction "+guide.id());
+                            entries.add(guide.id().toString());
+                        }
+                        else throw new AssertionError("unknown JEI entry type "+value.getClass());
+                    }
                     return null;
                 });
         new PlushJeiPlugin().registerRecipes(registration);
