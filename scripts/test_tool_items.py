@@ -23,6 +23,8 @@ class Tools(unittest.TestCase):
         bad = 'data/example/recipe/tool.json'
         with self.assertRaises(AssertionError):
             validate_tool_sources(lambda _: json.dumps({'id': NS + ':bond_test_plus'}).encode(), [bad])
+        self.assertEqual(json.loads(self.read('data/'+NS+'/recipe/action_controller.json'))['result']['id'],
+                         NS+':action_controller')
 
     def test_reject_changed_uv_or_display(self):
         path = ASSETS + 'models/item/bond_test_plus.json'

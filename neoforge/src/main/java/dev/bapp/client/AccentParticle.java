@@ -49,8 +49,8 @@ final class AccentParticle extends TextureSheetParticle {
         var player=mc.level.getEntity(packet.entity());
         if (player==null || mc.player.distanceToSqr(player)>32*32) return;
         int count=switch(mc.options.particles().get()) {
-            case ALL -> 16;
-            case DECREASED -> 8;
+            case ALL -> Feedback.RESCUE_COUNT.get();
+            case DECREASED -> Feedback.RESCUE_COUNT.get()/2;
             case MINIMAL -> 0;
         };
         for (int i=0;i<count;i++) {

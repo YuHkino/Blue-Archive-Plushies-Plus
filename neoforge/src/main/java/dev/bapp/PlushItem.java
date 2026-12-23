@@ -18,6 +18,9 @@ public final class PlushItem extends BlockItem {
     }
     @Override public boolean onEntityItemUpdate(ItemStack stack,net.minecraft.world.entity.item.ItemEntity drop) {
         if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+        if(CompanionLedger.get(server).retired(java.util.Objects.toString(Companions.id(stack),""))) {
+            drop.setItem(ItemStack.EMPTY); drop.discard(); return true;
+        }
         boolean lost=drop.getY()<server.getMinBuildHeight()-32;
         if(!lost && drop.tickCount%20!=0) return false;
         var ledger=CompanionLedger.get(server);
@@ -41,10 +44,16 @@ public final class PlushItem extends BlockItem {
     @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
         super.inventoryTick(stack,level,entity,slot,selected);
         if (!level.isClientSide && entity instanceof Player player)
-            Companions.acquire(player,stack);
+            if(Companions.retired(player,Companions.id(stack))) {
+                Companions.forgetRetiredRecord(player,Companions.id(stack));
+                stack.setCount(0);
+            }
+            else Companions.acquire(player,stack);
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
+        if(context.getPlayer()!=null && Companions.retired(context.getPlayer(),Companions.id(context.getItemInHand())))
+            return InteractionResult.FAIL;
         if(context.getPlayer()!=null && !ServiceDesk.permitted(context.getPlayer(),context.getItemInHand())) return InteractionResult.FAIL;
         if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
         return super.useOn(context);
@@ -52,6 +61,7 @@ public final class PlushItem extends BlockItem {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
+        if(Companions.retired(player,Companions.id(stack))) return InteractionResultHolder.fail(stack);
         if(!ServiceDesk.permitted(player,stack)) return InteractionResultHolder.fail(stack);
         var other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
@@ -65,6 +75,8 @@ public final class PlushItem extends BlockItem {
 
     @Override public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<Component> lines, TooltipFlag flags) {
         super.appendHoverText(stack,context,lines,flags);
+        if(Companions.id(stack)!=null) lines.add(Component.translatable(Bapp.ID+".album.shortId",Companions.shortId(Companions.id(stack)))
+                .withStyle(net.minecraft.ChatFormatting.AQUA));
         if (PosePin.pinned(stack)) lines.add(Component.translatable(Bapp.ID+".pin.lock")
                 .withStyle(net.minecraft.ChatFormatting.AQUA));
         boolean charged = Rescue.charged(stack);

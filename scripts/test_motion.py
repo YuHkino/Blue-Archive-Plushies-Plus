@@ -59,7 +59,46 @@ public class MotionTransformCheck {
         if(Math.abs(actual.x-expected[0])+Math.abs(actual.y-expected[1])+Math.abs(actual.z-expected[2])>0.00005)
             throw new AssertionError("Transform differs from XYZ reference");
     }
+    enum Direction {
+        SOUTH,WEST,NORTH,EAST,UP,DOWN;
+        Direction getAxis() { return this; }
+        boolean isHorizontal() { return ordinal()<4; }
+    }
+    static void frames() {
+        for(var face:Direction.values()) for(int turn=0;turn<8;turn++) {
+            int pitch=face==Direction.UP?-90:face==Direction.DOWN?90:0;
+            int yaw=face.isHorizontal()?face.ordinal()*90:0;
+            var p=new PoseStack();
+            p.mulPose(Axis.XP.rotationDegrees(pitch));
+            p.mulPose(Axis.YP.rotationDegrees(180-yaw));
+            p.mulPose(Axis.ZP.rotationDegrees(turn*45));
+            var outward=p.matrix.transformDirection(new Vector3f(0,0,-1));
+            framePose(p,face);
+            var front=p.matrix.transformDirection(new Vector3f(0,0,-1));
+            var up=p.matrix.transformDirection(new Vector3f(0,1,0));
+            if((face.isHorizontal()?front:up).distance(outward)>.00001
+                    || (!face.isHorizontal() && turn==0 && front.z<.99999)
+                    || (!face.isHorizontal() && p.matrix.transformPosition(new Vector3f(.5f,0,.5f)).length()>.00001))
+                throw new AssertionError("Frame orientation or seat "+face+" "+turn);
+        }
+        for(var face:new Direction[]{Direction.UP,Direction.DOWN}) for(int step=0;step<8;step++) {
+            double angle=step*Math.PI/4;
+            double dx=Math.sin(angle),dz=-Math.cos(angle);
+            int turn=rotationFor(face,dx,dz,0);
+            var p=new PoseStack();
+            p.mulPose(Axis.XP.rotationDegrees(face==Direction.UP?-90:90));
+            p.mulPose(Axis.YP.rotationDegrees(180));
+            p.mulPose(Axis.ZP.rotationDegrees(turn*45));
+            framePose(p,face);
+            var front=p.matrix.transformDirection(new Vector3f(0,0,-1));
+            if(front.distance(new Vector3f((float)dx,0,(float)dz))>.00001)
+                throw new AssertionError("Frame did not face player "+face+" "+step+" -> "+turn+" actual="+front);
+        }
+        if(rotationFor(Direction.UP,0,0,90)!=6 || rotationFor(Direction.DOWN,0,0,90)!=2)
+            throw new AssertionError("Centered player yaw fallback");
+    }
     public static void main(String[] args) throws Exception {
+        frames();
         var gson=new Gson();
         int checked=0;
         for(String target:new String[]{"haruka","rio"}) {
@@ -142,6 +181,12 @@ class MotionTests(unittest.TestCase):
         # Reuse brace extraction against a temporary signature, without changing the method body.
         method = handler(source[start:].replace('static void transform(', '@Override public boolean transform(', 1), 'transform')
         method = method.replace('@Override public boolean transform(', 'static void transform(', 1)
+        renderer = (ROOT / 'neoforge/src/main/java/dev/bapp/client/PlushRenderer.java').read_text(encoding='utf8')
+        frame = handler(renderer.replace('private static void framePose(', '@Override public boolean framePose('), 'framePose')
+        method += '\n' + frame.replace('@Override public boolean', 'static void').replace('net.minecraft.core.Direction','Direction')
+        placement = (ROOT / 'neoforge/src/main/java/dev/bapp/FramePlacement.java').read_text(encoding='utf8')
+        rotation = handler(placement.replace('static int rotationFor(', '@Override public boolean rotationFor('), 'rotationFor')
+        method += '\n' + rotation.replace('@Override public boolean rotationFor(', 'static int rotationFor(')
         with tempfile.TemporaryDirectory(prefix='bapp-motion-math-') as folder:
             path = Path(folder) / 'MotionTransformCheck.java'
             path.write_text(HARNESS.replace('// TRANSFORM', method), encoding='utf8')

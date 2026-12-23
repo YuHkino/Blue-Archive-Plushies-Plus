@@ -21,7 +21,14 @@ public final class BondTester extends Item {
     }
 
     static boolean allowed(Player player) {
-        return CompanionEvents.DEBUG_BOND.get() && (!CompanionEvents.DEBUG_OP.get() || player.hasPermissions(2));
+        var server=player.getServer();
+        boolean creativeSingleplayer=player.isCreative() && server!=null && !server.isDedicatedServer();
+        return allowed(CompanionEvents.DEBUG_BOND.get(),CompanionEvents.DEBUG_OP.get(),
+                player.hasPermissions(2),creativeSingleplayer);
+    }
+
+    public static boolean allowed(boolean enabled,boolean requireOp,boolean hasPermission,boolean creativeSingleplayer) {
+        return enabled && (!requireOp || hasPermission || creativeSingleplayer);
     }
 
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {

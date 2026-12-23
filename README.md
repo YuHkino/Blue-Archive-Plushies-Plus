@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.26.3`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.27`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.26.3` 开发测试版。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.27` 开发测试版。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -58,6 +58,8 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。搜索名称、昵称或编号，并按最近、羁绊、陪伴时间或相遇时间排序；可筛选当前携带或曾经赠送的伙伴。**陪伴档案** 会显示双方经历、完整编号及可复制入口，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
 
+档案提供两种删除操作。**清除个人档案** 会重置当前玩家与该娃娃的羁绊、回忆和陪伴统计，保留娃娃、Buff、编号、制作信息及赠送履历；之后拾取娃娃或主动互动会从零开始建立个人档案，制作人和制作日期仍从共享履历读取。**注销娃娃** 需要两次确认，会清除可追踪的娃娃物品与世界记录，无法撤销。为了防止未加载区块、容器或离线玩家中的旧副本重新出现，世界存档会保留该编号的注销标记；这些副本在加载、取出或玩家上线时失效。
+
 | 陪伴方式 | 每分钟羁绊 |
 | --- | ---: |
 | 主手、副手或头戴 | 2 |
@@ -77,7 +79,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 **掉落保护**　有持有人记录的娃娃抵御火焰、岩浆、爆炸和仙人掌。正常到期后在 **失物与邮件** 免费领取。掉入虚空或满级伙伴死亡保护触发时自动返还，离线或背包满时暂存。位置仅供最后一次发现时参考。主动销毁或第三方强删无法保证恢复。升级前请备份整个世界，包括 `data` 和 `playerdata`。
 
-**调试布章**　默认关闭。仅在测试服开启 `enableBondTools`，`bondToolsRequireOp` 默认要求权限等级 2；关闭权限检查会允许持有工具的生存玩家修改羁绊。
+**调试布章**　在平板的 **设置** 中开启“启用羁绊测试布章”。创造模式单人存档启用后可直接使用。专用服务器默认仍要求权限等级 2；关闭“羁绊测试布章要求管理员权限”会允许所有持有布章的玩家修改羁绊，请只在可信测试环境中关闭。
 
 **服务器**　`bindOwner` 默认关闭，允许自由交换。开启后限制其他玩家直接拾取、使用、锁定、取回和破坏已绑定娃娃，正式赠送仍可转交。它无法代替领地保护或阻止所有外部管道搬运。可用 `keepMaxBond` 控制满级死亡保护，`autoReturnExpired` 可改为到期自动返还。清理工具支持物品标签时，可将 `#blue_archive_plushies_plus:plushies` 加入白名单。
 
@@ -112,7 +114,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.26.3` test build. The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.27` test build. The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -135,7 +137,7 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 | Squeeze one by hand | Hold Use while holding the plush. It randomly squashes vertically or bends left or right, then springs back when you let go. |
 | Press a placed plush | With your main hand empty, hold Use on a placed plush. It compresses to roughly two-thirds of its height and **stays compressed** until you release the button, look away, or open a screen, then bounces back. Other players see the motion too. |
 | Place or pick up | Right-click a solid support surface or the top of a dry bottom slab to place it. To pick one up, keep your **main hand empty**, sneak, and right-click. Your off hand may still hold an item. |
-| Wear it | Put it in the helmet slot. It is decorative only: no armor, held buff, totem guard, or dancing. |
+| Wear it | Put it in the helmet slot. It provides the installed held buff and bond-based growth, while remaining decorative with no armor, totem guard, or dancing. |
 | Pose Pin | Combine one iron nugget and one lapis lazuli. Use the reusable pin on a placed plush to keep its current facing and relax to normal size. It stops dancing but still responds to squeezes. Pin it again to resume. The lock survives pickup. |
 | Dance together | Play a record within 16 blocks, or trigger a note block at least three times in a row. Plushies sharing the same music source spin and bounce in sync; ones placed later join in too. Place them facing the same direction for a matching line-up. |
 | Unlock variants | Let a base plush dance to the music, then **hold Use with an empty hand** on it to learn its variants permanently: Hoshino → Hoshino-Wandering and Hoshino-Classic; Yuuka → Yuuka-Motors; Koyuki → Koyuki-Ice; Ayane → Ayane-II; Mutsuki → Mutsuki-II; Aru → Aru-Shocked. You keep the base plush. |
@@ -146,6 +148,8 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 ### Companions and memories
 
 Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Search by name or serial, sort by recency, bond, time together or first meeting, and filter carried or previously gifted companions. **Profile** shows personal and lifetime history with a copyable full serial. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+
+Profiles offer two removal actions. **Clear personal record** resets the current player's bond, memories and companionship statistics while keeping the plush, buffs, serial, maker details and gift history. Picking up the plush or interacting with it later starts a fresh personal record. Its maker and crafting date remain available from the shared history. **Retire plush** takes two confirmations and removes traceable item copies and world records. This cannot be undone. The world save keeps a small retirement marker for the serial so copies in unloaded chunks, containers or offline inventories cannot reappear. Those copies are invalidated when loaded, taken out or when their owner joins.
 
 | Where the plush is | Bond per minute |
 | --- | ---: |
@@ -166,7 +170,7 @@ Existing handbooks keep their item ID and open the SCHALE tablet. Press Esc to r
 
 **Drop protection** covers fire, lava, explosions and cactus damage. Collect expired drops with a known holder for free in **Mail & returns**. Void rescues and level 5 death protection use automatic delivery. Delivery waits for inventory space and login. Locations are last sightings. Recovery after deliberate destruction or forced removal is not guaranteed. Back up the world including `data` and `playerdata` before upgrading.
 
-**Bond testing patches** are disabled by default. On a test server, enable `enableBondTools`. Keep `bondToolsRequireOp` on to require permission level 2; disabling this check allows survival players holding the tools to change bond.
+**Bond testing patches** are disabled by default. Enable them in the tablet's **Settings**. Creative singleplayer can use them directly once enabled. Dedicated servers still require permission level 2 by default. Turning off the operator requirement lets any player holding a patch change bond, so reserve that for trusted test environments.
 
 **Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
 
@@ -178,10 +182,10 @@ Leave a finished plush in the sewing station’s work slot to choose its upgrade
 
 | Upgrade | Cost | Effect |
 | --- | --- | --- |
-| Held buff | First time per plush: 1 amethyst shard + 2 string | Choose one of 14 vanilla level I effects. After installation, switching, disabling, or re-enabling it is free. If both hands have active buffs, the main hand wins; the off hand is used only when the main hand supplies none. |
+| Held buff | First time per plush: 1 amethyst shard + 2 string | Choose one of 14 vanilla effects. It starts at level I and grows with personal bond at levels 3 and 5, with safe caps for stronger effects. The main hand wins, then the off hand, then the helmet slot. Switching, disabling, or re-enabling it is free. |
 | Totem charge | 1 Totem of Undying per charge | Stores one guard, at most one at a time. While held, it automatically blocks one fatal hit that a vanilla totem could prevent, consumes the charge, and keeps both the plush and its buff. You can also hold the plush and a totem in opposite hands and sneak-use in the air to charge it. |
 
-Buffs and guards apply only while the plush is **held**; placing it, wearing it, keeping it in your inventory, or displaying it does not activate them. See the documents below for exact numbers, suggested pairings, and edge cases. With JEI installed, click the station’s title bar to browse recipes; its **+** button only preselects a design or buff. Materials are spent only when you confirm at the sewing station.
+Buffs apply while the plush is **held or worn on your head**. Placing it, keeping it in your inventory, or displaying it does not activate them. The personal buff reaches level II at bond level 3 and level III at bond level 5 where the vanilla effect supports it. Resistance, strength, absorption, regeneration and health boost stop at level II. Invisibility, fire resistance, night vision, water breathing and slow falling keep their original level because vanilla does not strengthen their amplifier. With JEI installed, click the station’s title bar to browse recipes; its **+** button only preselects a design or buff. Materials are spent only when you confirm at the sewing station.
 
 **Further reading (Chinese):** [Recipes and upgrades](docs/buff-upgrades.md) · [Mechanics and suggested buffs](docs/mechanics.md) · [Development and building](docs/development.md) · [All design IDs](src/main/resources/bapp/plushies.json)
 
@@ -218,9 +222,9 @@ Buffs and guards apply only while the plush is **held**; placing it, wearing it,
 
 The red-heart and broken-blue-heart patches are reusable bond testing tools with no recipes, available through creative inventory or commands. Hold a patch in the main hand and one plush in the offhand. Right-click in the air to add or remove 1 bond point, or sneak to adjust 100 points. These tools change the player's actual bond with that plush, so use a test world.
 
-主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建包含默认舞蹈，以及遥香和莉音各自的单次专属动作。选择单次动作后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。挂件仍无配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
+主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建包含默认舞蹈，以及遥香和莉音各自的单次专属动作。选择单次动作后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。终端挂件可用铜锭、青金石、紫水晶碎片和线合成，并在 JEI 中显示。羁绊测试布章和其他测试物品只在 JEI 中显示，不提供配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
 
-Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance and a one-shot action for each of Haruka and Rio. A one-shot action starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm still has no recipe. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
+Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance and a one-shot action for each of Haruka and Rio. A one-shot action starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm is craftable from copper, lapis lazuli, an amethyst shard and string, and its recipe appears in JEI. Bond tester patches and the other test items appear in JEI without recipes. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
 
 <details>
 <summary><strong>客户端设置 / Client settings</strong></summary>
@@ -237,9 +241,18 @@ Hold the Schale Terminal Charm in the main hand and right-click a placed plush t
 | `musicRotation` | `true` | 关闭后只上下弹，胸针锁定优先 / Disable spin for bounce only. The pin still stops all dance motion. |
 | `sideSqueeze` | `true` | 手持随机侧弯 / Random sideways squeeze |
 | `musicParticles` | `true` | 舞蹈音符与星芒 / Dancing notes and stars |
+| `musicParticleDensity` | `STANDARD` | 轻量、标准、活跃 / LIGHT, STANDARD, LIVELY |
+| `musicParticleDistance` | `24` | 音乐粒子距离 / Music particle range (4–64 blocks) |
+| `musicParticleLimit` | `12` | 视野内音乐粒子总上限 / Shared live music particle limit (1–48) |
 | `rescueParticles` | `true` | 复活星环 / Rescue star ring |
+| `rescueParticleCount` | `16` | 复活星环数量 / Rescue burst count (2–48) |
 | `particleSize` | `1.0` | 粒子大小 / Particle scale (0.5–2) |
 | `plushRenderDistance` | `64` | 放置娃娃渲染距离 / Render distance (16–128 blocks) |
+| `fullDanceDistance` | `128` | 远处普通舞蹈按游戏刻采样 / Standard dance updates once per tick beyond this distance (8–128 blocks) |
+| `bondNotices` / `anniversaryNotices` | `true` | 羁绊和纪念日通知分别开关 / Independent bond and anniversary notices |
+| `noticeDuration` | `1.0` | 通知时长倍率 / Notice duration multiplier (0.5–3) |
+| `partnerSort` | `RECENT` | 伙伴默认排序 / Default partner order (RECENT, BOND, TIME, MET) |
+| `partnerCarriedOnly` / `partnerSentOnly` | `false` | 伙伴默认筛选，两项同时开启取交集 / Default filters for carried and previously sent partners. Both apply if enabled. |
 | `favorites` | `[]` | 客户端星标 / Local favorite IDs |
 
 </details>

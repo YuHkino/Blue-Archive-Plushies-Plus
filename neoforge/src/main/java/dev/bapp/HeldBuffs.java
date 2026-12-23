@@ -21,6 +21,7 @@ import net.neoforged.neoforge.common.EffectCure;
 import net.neoforged.neoforge.event.entity.living.MobEffectEvent;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
@@ -36,6 +37,22 @@ public final class HeldBuffs {
 
     private static final String KEY = Bapp.ID+":ability";
     private static final EffectCure GRANTED = EffectCure.get(Bapp.ID+":held");
+    /** Maximum vanilla amplifier reached at bond level 5. Values are zero-based. */
+    private static final Map<String,Integer> BOND_CAPS = Map.ofEntries(
+            Map.entry("minecraft:resistance",1),
+            Map.entry("minecraft:strength",1),
+            Map.entry("minecraft:absorption",1),
+            Map.entry("minecraft:regeneration",1),
+            Map.entry("minecraft:health_boost",1),
+            Map.entry("minecraft:speed",2),
+            Map.entry("minecraft:haste",2),
+            Map.entry("minecraft:luck",2),
+            Map.entry("minecraft:jump_boost",2),
+            Map.entry("minecraft:invisibility",0),
+            Map.entry("minecraft:fire_resistance",0),
+            Map.entry("minecraft:night_vision",0),
+            Map.entry("minecraft:water_breathing",0),
+            Map.entry("minecraft:slow_falling",0));
     private static final Map<String,String> VARIANTS = new LinkedHashMap<>();
     private static final Map<String,Buff> ALLOWED = new LinkedHashMap<>();
     public static Map<String,String> variants() { return Collections.unmodifiableMap(VARIANTS); }
@@ -47,8 +64,8 @@ public final class HeldBuffs {
             return amplifier == 0 ? name : Component.empty().append(name).append(" " + roman(amplifier + 1));
         }
 
-        private MobEffectInstance instance() {
-            var instance = new MobEffectInstance(effect,DURATION,amplifier);
+        private MobEffectInstance instance(int actualAmplifier) {
+            var instance = new MobEffectInstance(effect,DURATION,actualAmplifier);
             instance.getCures().add(GRANTED);
             return instance;
         }
@@ -152,6 +169,15 @@ public final class HeldBuffs {
 
     public static Buff forStack(ItemStack stack) { return ALLOWED.get(choice(stack)); }
 
+    /** Returns the effective zero-based vanilla amplifier for a player's bond level. */
+    public static int amplifier(Buff buff,int bondLevel) {
+        if (buff==null) return -1;
+        String id=buff.effect().unwrapKey().orElseThrow().location().toString();
+        int cap=BOND_CAPS.getOrDefault(id,buff.amplifier());
+        int growth=Math.max(0,(bondLevel-1)/2);
+        return Math.max(buff.amplifier(),Math.min(cap,buff.amplifier()+growth));
+    }
+
     static void select(ItemStack stack, Buff buff) {
         if (!(stack.getItem() instanceof PlushItem) || (buff!=null && !ALLOWED.containsValue(buff)))
             throw new IllegalArgumentException("Invalid plush upgrade");
@@ -174,18 +200,32 @@ public final class HeldBuffs {
     }
 
     public static void apply(Player player) {
-        Buff selected = ServiceDesk.permitted(player,player.getMainHandItem()) ? forStack(player.getMainHandItem()) : null;
-        if (selected==null && ServiceDesk.permitted(player,player.getOffhandItem())) selected = forStack(player.getOffhandItem());
+        ItemStack source=ItemStack.EMPTY;
+        Buff selected = null;
+        for (ItemStack candidate:List.of(player.getMainHandItem(),player.getOffhandItem(),
+                player.getItemBySlot(EquipmentSlot.HEAD))) {
+            if (!ServiceDesk.permitted(player,candidate)) continue;
+            Buff candidateBuff=forStack(candidate);
+            if (candidateBuff!=null) {
+                source=candidate;
+                selected=candidateBuff;
+                break;
+            }
+        }
         for (var active : List.copyOf(player.getActiveEffects())) {
             if (active.getCures().contains(GRANTED) &&
                     (selected==null || !selected.effect().equals(active.getEffect())))
                 player.removeEffect(active.getEffect());
         }
         if (selected==null) return;
+        int actualAmplifier=amplifier(selected,Companions.level(player,source));
         var active = player.getEffect(selected.effect());
-        if (active!=null && (!active.getCures().contains(GRANTED) || active.isInfiniteDuration()
-                || active.getAmplifier()>0 || active.getDuration()>250)) return;
-        player.addEffect(selected.instance());
+        if (active!=null && !active.getCures().contains(GRANTED)) return;
+        if (active!=null && active.isInfiniteDuration()) return;
+        if (active!=null && active.getAmplifier()==actualAmplifier && active.getDuration()>250) return;
+        if (active!=null && active.getCures().contains(GRANTED) && active.getAmplifier()!=actualAmplifier)
+            player.removeEffect(selected.effect());
+        player.addEffect(selected.instance(actualAmplifier));
     }
 
     private static String roman(int value) {

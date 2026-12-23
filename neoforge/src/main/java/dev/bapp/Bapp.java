@@ -49,7 +49,10 @@ public final class Bapp {
 
     public Bapp(IEventBus bus,net.neoforged.fml.ModContainer container) {
         container.registerConfig(net.neoforged.fml.config.ModConfig.Type.SERVER,CompanionEvents.SPEC);
+        container.registerConfig(net.neoforged.fml.config.ModConfig.Type.COMMON,CompanionEvents.DEBUG_SPEC);
         var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
+        events.addListener(FramePlacement::interact);
+        events.addListener(FramePlacement::joined);
         events.addListener(Music::event);
         events.addListener(CompanionEvents::tick);
         events.addListener(ServiceDesk::leave);
@@ -59,6 +62,7 @@ public final class Bapp {
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::breaking);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::expire);
         bus.addListener(TabletAction::register);
+        bus.addListener(PartnerDelete::register);
         bus.addListener(CostSync::register);
         events.addListener(CostSync::start);
         events.addListener(CostSync::stop);
@@ -107,7 +111,7 @@ public final class Bapp {
                 out.accept(HANDBOOK.get());
                 out.accept(PIN.get());
                 out.accept(GIFT.get());
-                if (params.hasPermissions() && CompanionEvents.SPEC.isLoaded() && CompanionEvents.DEBUG_BOND.get()) {
+                if (CompanionEvents.DEBUG_SPEC.isLoaded() && CompanionEvents.DEBUG_BOND.get()) {
                     out.accept(BOND_PLUS.get());
                     out.accept(BOND_MINUS.get());
                 }

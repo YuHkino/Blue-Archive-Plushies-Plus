@@ -109,6 +109,10 @@ public final class BondTesterTests {
             CompanionEvents.DEBUG_BOND.set(true);
             CompanionEvents.DEBUG_OP.set(true);
             h.assertTrue(!use(player,Bapp.BOND_PLUS.get(),false) && Companions.id(plush)==null,"permission bypass");
+            h.assertTrue(BondTester.allowed(true,true,false,true),"creative singleplayer test access");
+            h.assertTrue(!BondTester.allowed(true,true,false,false),"dedicated server creative must not bypass permission");
+            h.assertTrue(BondTester.allowed(true,true,true,false),"operator test access");
+            h.assertTrue(!BondTester.allowed(false,false,true,true),"disabled test access");
         } finally {
             CompanionEvents.DEBUG_BOND.set(enabled);
             CompanionEvents.DEBUG_OP.set(op);
@@ -127,8 +131,10 @@ public final class BondTesterTests {
         var controller=Bapp.ACTION_CONTROLLER.get();
         h.assertTrue(BuiltInRegistries.ITEM.getKey(controller).toString().equals(Bapp.ID+":action_controller")
                 && controller.getDefaultMaxStackSize()==1,"controller preview registration");
+        boolean controllerRecipe=false;
         for(var entry:h.getLevel().getRecipeManager().getRecipes())
-            h.assertTrue(!entry.value().getResultItem(h.getLevel().registryAccess()).is(controller),"controller preview recipe");
+            if(entry.value().getResultItem(h.getLevel().registryAccess()).is(controller)) controllerRecipe=true;
+        h.assertTrue(controllerRecipe,"controller recipe missing");
         h.succeed();
     }
 }

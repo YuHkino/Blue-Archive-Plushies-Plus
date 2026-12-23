@@ -74,6 +74,7 @@ public final class PlushEntity extends BlockEntity {
 
     void interaction(Player player,String event) {
         if(player.level().isClientSide || player.isSpectator()) return;
+        Companions.reactivate(player,stored);
         if(stored.isEmpty()) stored=takeCopy();
         if(Companions.id(stored)==null) {
             Companions.acquire(player,stored);
@@ -188,6 +189,7 @@ public final class PlushEntity extends BlockEntity {
         return stored.is(getBlockState().getBlock().asItem()) ? stored.copyWithCount(1)
                 : new ItemStack(getBlockState().getBlock());
     }
+    UUID serial() { return Companions.id(stored); }
     @Override protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
         if (!stored.isEmpty()) tag.put("plush", stored.save(registries));

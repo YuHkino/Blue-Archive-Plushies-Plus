@@ -19,6 +19,70 @@ public final class CompanionTests {
     private static ItemStack doll() { return new ItemStack(Bapp.PLUSHIES.get("hina").get()); }
 
     @GameTest(template="empty")
+    public static void eraseOnePartner(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var other=h.makeMockPlayer(GameType.SURVIVAL);
+        var a=doll();
+        var b=doll();
+        Companions.acquire(other,a);
+        Companions.second(p,a,Bond.Mode.HELD,1);
+        Companions.event(p,a,"hug");
+        Companions.acquire(p,b);
+        var serial=Companions.id(a);
+        var original=a.copy();
+        var foreign=Companions.snapshot(other);
+        p.getInventory().setItem(40,a);
+        p.containerMenu.setCarried(a);
+        h.assertTrue(Companions.erasePersonal(p,serial) && !Companions.erasePersonal(p,serial),"erase once");
+        var remaining=Companions.snapshot(p);
+        h.assertTrue(remaining.size()==1 && remaining.getFirst().getString("fullSerial").equals(Companions.id(b).toString())
+                && foreign.equals(Companions.snapshot(other)) && a.getItem()==original.getItem()
+                && a.getCount()==original.getCount() && Companions.id(a).equals(Companions.id(original))
+                && a.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag()
+                    .getUUID("blue_archive_plushies_plus:erased_for").equals(p.getUUID()),"erase scope and retained item");
+        Companions.acquire(p,a);
+        h.assertTrue(Companions.snapshot(p).size()==1,"in-inventory record immediately returned");
+        Companions.reactivate(p,a);
+        Companions.acquire(p,a);
+        h.assertTrue(Companions.query(p,0,new Companions.Query(Companions.shortId(serial),Set.of(),
+                Companions.Order.RECENT,false,false)).total()==1,"short serial search");
+        var fresh=Companions.query(p,0,new Companions.Query(serial.toString(),Set.of(),Companions.Order.RECENT,false,false))
+                .rows().getFirst();
+        h.assertTrue(fresh.getInt("bond")==0 && !fresh.contains("time") && !fresh.getCompound("memories").contains("hug")
+                && fresh.getCompound("total").getLong("hug")==1,"personal reset with shared history");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void retireOnePartner(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var s=doll();
+        p.getInventory().setItem(0,s);
+        Companions.acquire(p,s);
+        UUID id=Companions.id(s);
+        String serial=id.toString();
+        var oldFrame=new net.minecraft.world.entity.decoration.ItemFrame(h.getLevel(),new net.minecraft.core.BlockPos(3,2,1),
+                net.minecraft.core.Direction.NORTH);
+        var framed=doll();
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                framed,t->t.putUUID("blue_archive_plushies_plus:serial",id));
+        oldFrame.setItem(framed);
+        h.assertTrue(Companions.retire(p,id),"retire first time");
+        h.assertTrue(p.getInventory().getItem(0).isEmpty() && Companions.snapshot(p).isEmpty()
+                && Companions.retired(p,id),"retirement did not clear world record and item");
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
+                new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(oldFrame,h.getLevel()));
+        h.assertTrue(oldFrame.getItem().isEmpty(),"retired plush left in item frame");
+        var stale=doll();
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                stale,t->t.putUUID("blue_archive_plushies_plus:serial",UUID.fromString(serial)));
+        Companions.acquire(p,stale);
+        h.assertTrue(Companions.snapshot(p).isEmpty() && stale.getCount()==1
+                && !Companions.retire(p,UUID.fromString(serial)),"retired UUID returned or second retirement succeeded");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void personalMilestones(GameTestHelper h) {
         h.assertTrue(Memories.anniversaries(0,200).isEmpty() && Memories.anniversaries(10,9).isEmpty()
                 && Memories.anniversaries(10,15).isEmpty() && Memories.anniversaries(10,16).equals(List.of(7))
@@ -213,6 +277,12 @@ public final class CompanionTests {
             tag.putLong("stop",-1);
             model.loadWithComponents(tag,level.registryAccess());
             h.assertTrue(model.clock().beat()==8,"mock music clock");
+            var erased=doll();
+            Companions.acquire(p,erased);
+            CompanionEvents.nearby(level,model,erased);
+            h.assertTrue(Companions.erasePersonal(p,Companions.id(erased)),"erase idle record");
+            CompanionEvents.nearby(level,model,erased);
+            h.assertTrue(Companions.snapshot(p).isEmpty(),"passive proximity or dancing restored erased record");
             var first=doll();
             Companions.acquire(p,first);
             for(int i=0;i<5;i++) CompanionEvents.nearby(level,model,first);
@@ -226,6 +296,7 @@ public final class CompanionTests {
             h.assertTrue(p.getAdvancements().getOrStartProgress(party).isDone(),"missing player advancement");
             h.assertTrue(Companions.snapshot(p).stream().filter(t->t.getCompound("memories").contains("party")).count()==5,
                     "missing group memories");
+            h.assertTrue(Companions.snapshot(p).size()==5,"party revived a cleared record");
         } finally {
             level.getServer().getPlayerList().remove(p);
         }

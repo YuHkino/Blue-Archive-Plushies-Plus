@@ -35,7 +35,7 @@ final class HudNotice {
     static void receive(CompanionNotice notice) {
         long receivedSession=session;
         Minecraft.getInstance().execute(() -> {
-            if(receivedSession!=session) return;
+            if(receivedSession!=session || !Feedback.BOND_NOTICES.get()) return;
             // Coalesce a burst for one design while keeping other designs in arrival order.
             PENDING_BOND.merge(notice.role(),notice,(old,next)->old.level()>next.level()?old:next);
             flushPending();
@@ -48,18 +48,19 @@ final class HudNotice {
             var notice=first.next().getValue();
             first.remove();
             enqueue(new Notice(Component.translatable(Bapp.ID+".notice.bond",notice.level()),
-                    displayName(notice.role()),false,4200));
+                    displayName(notice.role()),false,Math.round(4200*Feedback.DURATION.get())));
         }
     }
 
     static void anniversary(String role,String serial,int day) {
+        if(!Feedback.ANNIVERSARIES.get()) return;
         String key=serial+":"+day;
         if(ANNOUNCED.contains(key) || (active!=null && QUEUED.size()>=4)) return;
         ANNOUNCED.add(key);
         if(ANNOUNCED.size()>256) ANNOUNCED.remove(ANNOUNCED.iterator().next());
         enqueue(new Notice(Component.translatable(Bapp.ID+".notice.anniversary"),
                 displayName(role).copy().append("  ").append(Component.translatable(
-                        Bapp.ID+".album.anniversary",day)),true,6500));
+                        Bapp.ID+".album.anniversary",day)),true,Math.round(6500*Feedback.DURATION.get())));
     }
 
     private static Component displayName(String role) {

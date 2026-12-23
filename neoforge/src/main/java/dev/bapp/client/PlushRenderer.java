@@ -3,6 +3,8 @@ package dev.bapp.client;
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
 import dev.bapp.*;
+import dev.bapp.core.Dance;
+import dev.bapp.core.MusicWheel;
 import dev.bapp.core.Squeeze;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
@@ -13,7 +15,38 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final Dance.Samples SMOOTH=new Dance.Samples(), DISTANT=new Dance.Samples();
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
+
+    /** Vanilla has already applied the frame's facing and its eight rotation steps.
+     *  Local -Z is outward. Render in that basis without the item's extra FIXED yaw. */
+    static void inFrame(net.neoforged.neoforge.client.event.RenderItemInFrameEvent event) {
+        if(!(event.getItemStack().getItem() instanceof PlushItem item)) return;
+        var frame=event.getItemFrameEntity();
+        var poses=event.getPoseStack();
+        int light=frame.getType()==net.minecraft.world.entity.EntityType.GLOW_ITEM_FRAME
+                ? 15728880 : event.getPackedLight();
+        poses.pushPose();
+        try {
+            poses.scale(.5f,.5f,.5f);
+            framePose(poses,frame.getDirection());
+            draw(item.getBlock().defaultBlockState(),poses,event.getMultiBufferSource(),light,
+                    net.minecraft.client.renderer.texture.OverlayTexture.NO_OVERLAY,0,ItemDisplayContext.FIXED);
+        } finally {
+            poses.popPose();
+        }
+        event.setCanceled(true);
+    }
+
+    private static void framePose(PoseStack poses,net.minecraft.core.Direction direction) {
+        if(direction.getAxis().isHorizontal()) {
+            poses.translate(-.5,-6.5/16,-.5-.32);
+        } else {
+            poses.mulPose(Axis.XP.rotationDegrees(-90));
+            if(direction==net.minecraft.core.Direction.DOWN) poses.mulPose(Axis.YP.rotationDegrees(180));
+            poses.translate(-.5,0,-.5);
+        }
+    }
 
     @Override public void renderByItem(ItemStack stack, ItemDisplayContext context, PoseStack poses,
             MultiBufferSource buffers, int light, int overlay) {
@@ -34,17 +67,28 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
 
     static void placed(PlushEntity entity, float partial, PoseStack poses, MultiBufferSource buffers, int light, int overlay) {
         BlockState state = entity.getBlockState();
-        if (Feedback.DANCE.get() && !entity.pinned()) Feedback.observe(entity);
+        boolean animate=Feedback.DANCE.get();
+        boolean free=animate && !entity.pinned();
+        if(free) Feedback.observe(entity);
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         long tick = entity.getLevel().getGameTime();
-        var action=Motions.catalogue().wheel().resolve(entity.target(),entity.action());
-        var time=action.clip()!=null && Feedback.DANCE.get() && !entity.pinned()
+        var action=free && !MusicWheel.DEFAULT.equals(entity.action())
+                ? Motions.catalogue().wheel().resolve(entity.target(),entity.action()) : null;
+        var time=action!=null && action.clip()!=null
                 && (!action.oneShot() || entity.actionStart()!=Long.MIN_VALUE)
-                && MotionModels.compatible(entity.target(),action)
                 ? action.time(entity.clock(),entity.actionStart(),tick,partial) : java.util.OptionalDouble.empty();
-        var pose = time.isPresent() ? dev.bapp.core.Dance.REST
-                : Feedback.DANCE.get() ? entity.dancePose(tick, partial) : dev.bapp.core.Dance.REST;
+        if(time.isPresent() && !MotionModels.compatible(entity.target(),action)) time=java.util.OptionalDouble.empty();
+        Dance.Pose pose=Dance.REST;
+        if(animate && time.isEmpty()) {
+            if(entity.pinned()) pose=entity.dancePose(tick,partial);
+            else if(entity.clock().beat()>0) {
+                int range=Feedback.FULL_DISTANCE.get();
+                boolean distant=range<Feedback.RANGE.get() && entity.clock().stop()<0
+                        && !entity.getBlockPos().closerToCenterThan(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(),range);
+                pose=distant ? DISTANT.get(entity.clock(),tick,0) : SMOOTH.get(entity.clock(),tick,partial);
+            }
+        }
         var press = entity.press().squash(tick, partial);
         poses.mulPose(Axis.YP.rotationDegrees(entity.yaw(Feedback.SPIN.get() ? pose.degrees() : 0)));
         poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());

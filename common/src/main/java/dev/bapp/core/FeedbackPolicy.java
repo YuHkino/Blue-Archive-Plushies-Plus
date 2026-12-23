@@ -41,8 +41,16 @@ public final class FeedbackPolicy {
         if(c.delay>0) cooldowns.put(c.scene,ticks+c.delay);
     }
 
-    public static boolean particle(long ticks, int delay, int count) {
-        return delay > 0 && ticks % delay == 0 && count < 12;
+    public enum Density {
+        LIGHT(12,1), STANDARD(6,1), LIVELY(2,2);
+        private final int delay,burst;
+        Density(int delay,int burst) { this.delay=delay; this.burst=burst; }
+
+        /** Vanilla interval multiplier: 0 = minimal, 1 = all, 2 = decreased. */
+        public int allowance(long tick,int interval,int live,int limit) {
+            if(interval<=0 || tick%(delay*interval)!=0) return 0;
+            return Math.clamp(limit-live,0,burst);
+        }
     }
 
     public boolean allow(long ticks, boolean playing, boolean rescue) {

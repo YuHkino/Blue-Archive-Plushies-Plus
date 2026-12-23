@@ -75,6 +75,15 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
         assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]
         assert read('models/item/'+item)['parent']
+    controller_recipe=json.loads(jar.read(f'data/{ns}/recipe/action_controller.json'))
+    assert controller_recipe['result']['id']==ns+':action_controller'
+    assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/action_controller.json'))['rewards']['recipes']==[ns+':action_controller']
+    controller_model=read('models/item/action_controller')
+    assert controller_model.get('textures', {}).get('0')==ns+':item/action_controller'
+    assert controller_model.get('elements')
+    for path in jar.namelist():
+        if path.startswith(f'data/{ns}/') and path.endswith('.json'):
+            assert all((ns+':'+name).encode() not in jar.read(path) for name in ('bond_test_plus','bond_test_minus')), path
     assert jar.read(f'data/{ns}/loot_table/blocks/sewing_station.json')
     machine=read('models/block/sewing_station')
     models=Path(__file__).resolve().parents[1]/'models'
@@ -88,6 +97,12 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.read('dev/bapp/BondTester.class') and jar.read('dev/bapp/ActionController.class')
     for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
         assert jar.read('dev/bapp/'+cls+'.class')
+    for index in range(6):
+        icon=jar.read(root+f'textures/gui/apps/app_{index}.png')
+        assert icon.startswith(b'\x89PNG\r\n\x1a\n') and int.from_bytes(icon[16:20],'big')==128 \
+                and int.from_bytes(icon[20:24],'big')==128, ('tablet icon',index)
+        metadata=json.loads(jar.read(root+f'textures/gui/apps/app_{index}.png.mcmeta'))['texture']
+        assert metadata=={'blur':False,'clamp':True}, ('tablet icon sampling',index)
     book=read('models/item/plush_handbook')
     source=json.loads((models/'schale_tablet.bbmodel').read_text('utf8'))
     assert book['display']==source['display'] and len(book['elements'])==len(source['elements'])
@@ -187,8 +202,18 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert ns+'.sew.first' not in labels and ns+'.album.first' not in labels
         for suffix in 'pin.lock pin.unlock pin.hint album.favorites album.star album.unstar album.search album.any album.abydos album.gehenna album.millennium album.arius album.other'.split():
             assert labels[ns+'.'+suffix].strip(), (locale,suffix)
-        for setting in 'musicDance musicRotation sideSqueeze plushRenderDistance rescueParticles musicParticles particleSize voices voiceVolume favorites'.split():
+        for setting in ('musicDance musicRotation sideSqueeze plushRenderDistance rescueParticles musicParticles '
+                        'particleSize voices voiceVolume favorites fullDanceDistance fullDanceDistance.tooltip '
+                        'bondNotices anniversaryNotices noticeDuration partnerSort partnerCarriedOnly partnerSentOnly '
+                        'rescueParticleCount musicParticleDensity density.light density.standard density.lively '
+                        'musicParticleLimit musicParticleDistance').split():
             assert labels[ns+'.configuration.'+setting].strip(), (locale,setting)
+        for setting in ('enableBondTools enableBondTools.tooltip bondToolsRequireOp bondToolsRequireOp.tooltip').split():
+            assert labels[ns+'.configuration.'+setting].strip(), (locale,setting)
+        for key in ('shortId eraseRecord retire eraseTitle eraseWarning eraseDetails eraseConfirm retireTitle retireWarning '
+                    'retireDetails retireFinalTitle retireFinalWarning retireFinalDetails cancel confirm continue '
+                    'confirmRetire deleting eraseDone retireDone deleteFailed').split():
+            assert labels[ns+'.album.'+key].strip(), (locale,key)
         for key in 'suffix help count patterns record all owned missing variant empty drag learned locked normal dance repeat learn cost related station paper music'.split():
             value=labels[ns+'.album.'+key]
             assert value.strip() and value.count('%s')=={'count':2,'patterns':2,'dance':1,'related':1}.get(key,0),(locale,key)

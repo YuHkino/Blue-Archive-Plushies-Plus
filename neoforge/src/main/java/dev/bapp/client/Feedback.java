@@ -27,7 +27,25 @@ final class Feedback {
     static final ModConfigSpec.BooleanValue SPIN=CONFIG.define("musicRotation",true);
     static final ModConfigSpec.BooleanValue SIDE=CONFIG.define("sideSqueeze",true);
     static final ModConfigSpec.IntValue RANGE=CONFIG.defineInRange("plushRenderDistance",64,16,128);
+    static final ModConfigSpec.IntValue FULL_DISTANCE=CONFIG.defineInRange("fullDanceDistance",128,8,128);
+    static final ModConfigSpec.BooleanValue BOND_NOTICES=CONFIG.define("bondNotices",true);
+    static final ModConfigSpec.BooleanValue ANNIVERSARIES=CONFIG.define("anniversaryNotices",true);
+    static final ModConfigSpec.DoubleValue DURATION=CONFIG.defineInRange("noticeDuration",1.,.5,3.);
+    static final ModConfigSpec.EnumValue<Companions.Order> SORT=CONFIG.defineEnum("partnerSort",Companions.Order.RECENT);
+    static final ModConfigSpec.BooleanValue CARRIED=CONFIG.define("partnerCarriedOnly",false);
+    static final ModConfigSpec.BooleanValue SENT=CONFIG.define("partnerSentOnly",false);
     static final ModConfigSpec.BooleanValue RESCUE=CONFIG.define("rescueParticles",true);
+    static final ModConfigSpec.IntValue RESCUE_COUNT=CONFIG.defineInRange("rescueParticleCount",16,2,48);
+    enum Density implements net.neoforged.neoforge.common.TranslatableEnum {
+        LIGHT, STANDARD, LIVELY;
+        final FeedbackPolicy.Density policy=FeedbackPolicy.Density.valueOf(name());
+        public net.minecraft.network.chat.Component getTranslatedName() {
+            return net.minecraft.network.chat.Component.translatable(Bapp.ID+".configuration.density."+name().toLowerCase(Locale.ROOT));
+        }
+    }
+    private static final ModConfigSpec.EnumValue<Density> DENSITY=CONFIG.defineEnum("musicParticleDensity",Density.STANDARD);
+    private static final ModConfigSpec.IntValue LIMIT=CONFIG.defineInRange("musicParticleLimit",12,1,48);
+    private static final ModConfigSpec.IntValue DISTANCE=CONFIG.defineInRange("musicParticleDistance",24,4,64);
     static final ModConfigSpec.DoubleValue SIZE=CONFIG.defineInRange("particleSize",1.,.5,2.);
     static final ModConfigSpec.ConfigValue<List<? extends String>> FAVORITES=CONFIG.defineListAllowEmpty(
             "favorites",List.<String>of(),() -> "hoshino",v -> v instanceof String s && s.matches("[a-z0-9_-]+"));
@@ -37,6 +55,7 @@ final class Feedback {
     private static final Map<String,List<String>> pools = new HashMap<>();
     private static FeedbackPolicy policy = new FeedbackPolicy();
     private static final Map<BlockPos,PlushEntity> visible = new LinkedHashMap<>();
+    private static final List<PlushEntity> candidates = new ArrayList<>();
     private static final List<Particle> live = new ArrayList<>();
     private static ClientLevel world;
     private static SoundInstance playing;
@@ -111,6 +130,8 @@ final class Feedback {
             playing = null;
             policy = new FeedbackPolicy();
             visible.clear();
+            cursor=0;
+            sampling=false;
             live.clear();
         }
         if (world == null || mc.isPaused()) return;
@@ -121,17 +142,23 @@ final class Feedback {
         ticks++;
         live.removeIf(p -> !p.isAlive());
         // Share a single budget across the entire view, even with overlapping music sources.
-        int delay = switch (mc.options.particles().get()) {
-            case ALL -> 6;
-            case DECREASED -> 12;
+        int interval = switch (mc.options.particles().get()) {
+            case ALL -> 1;
+            case DECREASED -> 2;
             case MINIMAL -> 0;
         };
-        // Collect candidates only during the frame interval preceding an emission.
-        sampling=MUSIC.get() && DANCE.get() && FeedbackPolicy.particle(ticks+1,delay,live.size());
-        if (FeedbackPolicy.particle(ticks,delay,live.size()) && MUSIC.get() && DANCE.get() && !visible.isEmpty()) {
-            var target = visible.values().stream().skip(Math.floorMod(cursor++, visible.size())).findFirst().orElseThrow();
-            var pos = target.getBlockPos();
-            if (!target.isRemoved() && !target.pinned() && target.clock().beat()>0 && target.clock().stop()<0 && mc.player != null && mc.player.distanceToSqr(pos.getCenter())<24*24) {
+        if(!MUSIC.get() || !DANCE.get()) interval=0;
+        var density=DENSITY.get().policy;
+        sampling=density.allowance(ticks+1,interval,live.size(),LIMIT.get())>0;
+        int count=density.allowance(ticks,interval,live.size(),LIMIT.get());
+        if(count>0 && mc.player!=null && !visible.isEmpty()) {
+            int radius=DISTANCE.get();
+            for(var target:visible.values())
+                if(!target.isRemoved() && !target.pinned() && target.clock().beat()>0 && target.clock().stop()<0
+                        && target.getBlockPos().closerToCenterThan(mc.player.position(),radius)) candidates.add(target);
+            for(int i=0;i<Math.min(count,candidates.size());i++) {
+                var target=candidates.get(Math.floorMod(cursor++,candidates.size()));
+                var pos=target.getBlockPos();
                 var rng = world.random;
                 int color = Bapp.COLORS.get(BuiltInRegistries.BLOCK.getKey(target.getBlockState().getBlock()).getPath());
                 ParticleOptions type = cursor%3==0 ? Bapp.STAR.get() : Bapp.NOTE.get();
@@ -143,6 +170,7 @@ final class Feedback {
                     live.add(particle);
                 }
             }
+            candidates.clear();
         }
         visible.clear();
     }

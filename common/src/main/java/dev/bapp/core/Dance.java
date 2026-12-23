@@ -6,6 +6,26 @@ public record Dance(long start, int beat, long stop) {
     public static final Dance IDLE = new Dance(0, 0, -1);
     public static final Pose REST = new Pose(0, 1, 1);
     public record Pose(float degrees, float height, float width) {}
+
+    /** One render thread, one sampling instant. No world or entity references. */
+    public static final class Samples {
+        private final java.util.Map<Dance,Pose> poses=new java.util.HashMap<>();
+        private long tick;
+        private float partial;
+        public Pose get(Dance clock,long now,float fraction) {
+            if(clock.beat<=0 || (clock.stop>=0 && now-clock.stop>=TAIL_TICKS)) return REST;
+            if(tick!=now || fraction!=partial) {
+                tick=now;
+                partial=fraction;
+                poses.clear();
+            }
+            Pose cached=poses.get(clock);
+            if(cached!=null) return cached;
+            Pose pose=clock.sample(now,fraction);
+            if(poses.size()<64) poses.put(clock,pose);
+            return pose;
+        }
+    }
     public Dance stopping(long tick) { return new Dance(start, beat, tick); }
 
     private static double ease(double t) {

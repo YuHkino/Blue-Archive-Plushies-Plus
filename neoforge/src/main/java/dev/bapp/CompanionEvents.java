@@ -15,15 +15,17 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
 public final class CompanionEvents {
     private static final ModConfigSpec.Builder BUILDER=new ModConfigSpec.Builder();
+    private static final ModConfigSpec.Builder DEBUG_BUILDER=new ModConfigSpec.Builder();
     static final ModConfigSpec.BooleanValue KEEP=BUILDER.comment("Return level 5 companions after death")
             .define("keepMaxBond",true);
     public static final ModConfigSpec.BooleanValue BIND=BUILDER.comment("Restrict dropped plush pickup, use and removal to the holder. Formal gifts transfer ownership.").define("bindOwner",false);
     public static final ModConfigSpec.BooleanValue AUTO=BUILDER.comment("Automatically deliver expired drops instead of storing them at the desk").define("autoReturnExpired",false);
-    public static final ModConfigSpec.BooleanValue DEBUG_BOND=BUILDER.comment("Enable bond test patches. Disabled by default.")
+    public static final ModConfigSpec.BooleanValue DEBUG_BOND=DEBUG_BUILDER.comment("Enable bond test patches. Disabled by default.")
             .define("enableBondTools",false);
-    public static final ModConfigSpec.BooleanValue DEBUG_OP=BUILDER.comment("Require permission level 2 for bond test patches.")
+    public static final ModConfigSpec.BooleanValue DEBUG_OP=DEBUG_BUILDER.comment("Require permission level 2 for bond test patches.")
             .define("bondToolsRequireOp",true);
     static final ModConfigSpec SPEC=BUILDER.build();
+    static final ModConfigSpec DEBUG_SPEC=DEBUG_BUILDER.build();
     private record Sample(Vec3 position,String world,long tick,Set<UUID> active) {}
     private static final Map<Player,Sample> samples=new WeakHashMap<>();
     private static final class Group {
@@ -41,6 +43,7 @@ public final class CompanionEvents {
         if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer server) TabletAction.poll(server);
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
+        Companions.purgeRetiredRecords(p,level);
         CompanionLedger.get(level).deliver(p);
         if(level.dimension()==net.minecraft.world.level.Level.END && level.hasChunkAt(p.blockPosition())
                 && level.structureManager().getStructureWithPieceAt(p.blockPosition(),
@@ -73,25 +76,37 @@ public final class CompanionEvents {
         if(owner==null) return;
         var p=level.getPlayerByUUID(owner);
         if(p==null || !p.isAlive() || p.isSpectator() || !doll.getBlockPos().closerToCenterThan(p.position(),8)) return;
+        // Passive proximity and music must never recreate an erased personal record.
+        UUID serial=Companions.id(stack);
+        if(!Companions.registered(p,serial)) return;
         var group=groups.computeIfAbsent(p,k->new Group());
         if(group.tick!=level.getGameTime()) {
             group.tick=level.getGameTime();
             group.nearby.clear();
             group.music.clear();
         }
-        if(group.nearby.size()<8 && group.nearby.add(Companions.id(stack)))
+        if(group.nearby.size()<8 && group.nearby.add(serial))
             Companions.second(p,stack,Bond.Mode.NEARBY,0);
         if(!doll.pinned() && doll.clock().beat()>0 && doll.clock().stop()<0)
-            dancing(p,stack,group);
+            dancing(p,stack,serial,group);
     }
-    private static void dancing(Player p,ItemStack stack,Group group) {
-        if(group.music.putIfAbsent(Companions.id(stack),stack)!=null) return;
+    private static void dancing(Player p,ItemStack stack,UUID serial,Group group) {
+        if(group.music.putIfAbsent(serial,stack)!=null) return;
         Companions.event(p,stack,"music");
         if(group.music.size()==5) {
             for(var member:group.music.values()) Companions.event(p,member,"party");
         } else if(group.music.size()>5) {
             Companions.event(p,stack,"party");
         }
+    }
+    static void forgetActive(Player player,UUID serial) {
+        var group=groups.get(player);
+        if(group!=null) {
+            group.nearby.remove(serial);
+            group.music.remove(serial);
+        }
+        var sample=samples.get(player);
+        if(sample!=null) sample.active.remove(serial);
     }
     public static void drops(LivingDropsEvent e) {
         if(!(e.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel level)

@@ -14,6 +14,7 @@ import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
@@ -26,6 +27,41 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class PlushTests {
+    @GameTest(template="empty")
+    public static void framePlacementFacesPlayer(GameTestHelper h) {
+        var level=h.getLevel();
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var upper=new ItemFrame(level,new BlockPos(1,2,1),Direction.UP);
+        var lower=new ItemFrame(level,new BlockPos(4,2,1),Direction.DOWN);
+        var stack=new ItemStack(Bapp.PLUSHIES.get("hoshino").get(),2);
+        player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        player.moveTo(2.5,2.5,1.5);
+        var first=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
+                player,InteractionHand.MAIN_HAND,upper);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(first);
+        h.assertTrue(first.isCanceled() && first.getCancellationResult()==net.minecraft.world.InteractionResult.CONSUME,
+                "vertical frame placement handled once");
+        h.assertTrue(upper.getItem().is(Bapp.PLUSHIES.get("hoshino").get()) && upper.getRotation()==6
+                && player.getMainHandItem().getCount()==1,"upper frame should face east and consume one plush");
+        player.moveTo(5.5,2.5,1.5);
+        var second=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
+                player,InteractionHand.MAIN_HAND,lower);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(second);
+        h.assertTrue(second.isCanceled() && lower.getItem().is(Bapp.PLUSHIES.get("hoshino").get())
+                && lower.getRotation()==2 && player.getMainHandItem().isEmpty(),
+                "lower frame should face east and consume one plush");
+        var centered=new ItemFrame(level,new BlockPos(7,2,1),Direction.UP);
+        player.moveTo(7.5,2.5,1.5);
+        player.setYRot(90);
+        player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("hoshino").get()));
+        var third=new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
+                player,InteractionHand.MAIN_HAND,centered);
+        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(third);
+        h.assertTrue(third.isCanceled() && centered.getRotation()==6,
+                "centered player should use their back-facing direction");
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void frameIsolation(GameTestHelper h) {
         class Probe implements FrameBatch.Batch {
@@ -88,6 +124,23 @@ public final class PlushTests {
     }
 
     @GameTest(template="empty")
+    public static void sharedDanceSamples(GameTestHelper h) {
+        var samples=new Dance.Samples();
+        for(long tick=99;tick<145;tick++) for(float partial:new float[]{0,.25f,.9f}) {
+            var clock=new Dance(100,12,-1);
+            var pose=samples.get(clock,tick,partial);
+            h.assertTrue(pose.equals(clock.sample(tick,partial)),"clock drift");
+            for(int i=1;i<1000;i++)
+                h.assertTrue(samples.get(new Dance(100,12,-1),tick,partial)==pose,"same instant missed");
+            for(int i=0;i<80;i++) {
+                var other=new Dance(i,9+i,130);
+                h.assertTrue(samples.get(other,tick,partial).equals(other.sample(tick,partial)),"tail or overflow");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void feedback(GameTestHelper h) {
         var policy = new FeedbackPolicy();
         var pool = java.util.List.of("a","b","c","d");
@@ -103,12 +156,18 @@ public final class PlushTests {
         policy.started(1,false);
         h.assertTrue(!policy.allow(2,false,false) && !policy.allow(32,true,false), "voice overlap");
         h.assertTrue(policy.allow(2,true,true) && policy.allow(25,false,false), "rescue priority");
-        int live = 0;
-        for (int i=1;i<=240;i++) {
-            if (FeedbackPolicy.particle(i,6,live)) live++;
-            h.assertTrue(!FeedbackPolicy.particle(i,0,0), "particles not disabled");
+        for(var density:FeedbackPolicy.Density.values()) {
+            int live=0,all=0,reduced=0;
+            for(int i=1;i<=120;i++) {
+                live+=density.allowance(i,1,live,11);
+                all+=density.allowance(i,1,0,12);
+                reduced+=density.allowance(i,2,0,12);
+                h.assertTrue(density.allowance(i,0,0,12)==0 && live<=11,"particle overflow");
+            }
+            h.assertTrue(live==Math.min(11,all) && reduced*2==all && all==switch(density) {
+                case LIGHT -> 10; case STANDARD -> 20; case LIVELY -> 120;
+            },"particle cadence");
         }
-        h.assertTrue(live==12 && !FeedbackPolicy.particle(1,6,0), "particle budget");
         h.succeed();
     }
 
@@ -521,7 +580,37 @@ public final class PlushTests {
         worn.setItemSlot(EquipmentSlot.HEAD, hoshino.copy());
         worn.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.STONE));
         HeldBuffs.apply(worn);
-        h.assertTrue(worn.getActiveEffects().isEmpty(), "worn, stowed or non-plush items granted a buff");
+        var wornEffect=worn.getEffect(resistance.effect());
+        h.assertTrue(wornEffect!=null && wornEffect.getAmplifier()==resistance.amplifier()
+                && wornEffect.getDuration()==HeldBuffs.DURATION, "worn plush did not grant its buff");
+
+        boolean tools=CompanionEvents.DEBUG_BOND.get(), op=CompanionEvents.DEBUG_OP.get();
+        try {
+            CompanionEvents.DEBUG_BOND.set(true);
+            CompanionEvents.DEBUG_OP.set(false);
+            var growing=h.makeMockPlayer(GameType.SURVIVAL);
+            var growingDoll=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+            HeldBuffs.migrate(growingDoll,new net.minecraft.nbt.CompoundTag());
+            growing.setItemInHand(InteractionHand.OFF_HAND,growingDoll);
+            for (int i=0;i<4;i++) {
+                growing.setShiftKeyDown(true);
+                var tester=new ItemStack(Bapp.BOND_PLUS.get());
+                growing.setItemInHand(InteractionHand.MAIN_HAND,tester);
+                tester.use(growing.level(),growing,InteractionHand.MAIN_HAND);
+            }
+            growing.setShiftKeyDown(false);
+            growing.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            growing.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+            growing.setItemSlot(EquipmentSlot.HEAD,growingDoll);
+            HeldBuffs.apply(growing);
+            var grown=growing.getEffect(resistance.effect());
+            h.assertTrue(grown!=null && grown.getAmplifier()==1
+                    && HeldBuffs.amplifier(resistance,3)==1,
+                    "bond level did not grow a head buff");
+        } finally {
+            CompanionEvents.DEBUG_BOND.set(tools);
+            CompanionEvents.DEBUG_OP.set(op);
+        }
         h.succeed();
     }
 }

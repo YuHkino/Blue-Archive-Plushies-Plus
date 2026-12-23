@@ -20,6 +20,11 @@ public class HudNoticeCheck {
     }
     record Notice(Component title,Component detail,boolean card,long duration) {}
     static class Bapp { static final String ID="bapp"; }
+    record Setting<T>(T get) {}
+    static class Feedback {
+        static Setting<Boolean> BOND_NOTICES=new Setting<>(true),ANNIVERSARIES=new Setting<>(true);
+        static Setting<Double> DURATION=new Setting<>(1.);
+    }
     static class Minecraft {
         static final Minecraft INSTANCE=new Minecraft();
         final List<Runnable> tasks=new ArrayList<>();
@@ -37,6 +42,18 @@ public class HudNoticeCheck {
     static void check(boolean ok,String text) { if(!ok) throw new AssertionError(text); }
     public static void main(String[] args) {
         clear();
+        if(args[0].equals("settings")) {
+            Feedback.BOND_NOTICES=Feedback.ANNIVERSARIES=new Setting<>(false);
+            receive(new CompanionNotice("hina",3));
+            Minecraft.getInstance().drain();
+            anniversary("rio","serial",7);
+            check(active==null && ANNOUNCED.isEmpty() && PENDING_BOND.isEmpty(),"Muted notice retained");
+            Feedback.ANNIVERSARIES=new Setting<>(true);
+            Feedback.DURATION=new Setting<>(.5);
+            anniversary("rio","serial",7);
+            check(active!=null && active.duration()==3250,"Duration or retry");
+            return;
+        }
         if(args[0].equals("logout")) {
             receive(new CompanionNotice("old-world",2));
             clear();
@@ -115,6 +132,7 @@ class HudNoticeTests(unittest.TestCase):
         self.assertEqual(result.returncode,0,result.stdout+result.stderr)
 
     def test_burst(self): self.run_case('burst')
+    def test_settings(self): self.run_case('settings')
     def test_coalesce(self): self.run_case('coalesce')
     def test_logout(self): self.run_case('logout')
     def test_anniversary_retry(self): self.run_case('anniversary')

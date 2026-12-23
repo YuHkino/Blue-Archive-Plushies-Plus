@@ -16,7 +16,7 @@ import net.minecraft.world.level.Level;
 
 /** Identity travels with the stack. Bond and memories belong to the player/doll pair. */
 public final class Companions {
-    private static final String ID=Bapp.ID+":serial", HOLDER=Bapp.ID+":holder";
+    private static final String ID=Bapp.ID+":serial", HOLDER=Bapp.ID+":holder", ERASED=Bapp.ID+":erased_for";
     static CompoundTag child(CompoundTag tag,String key) {
         if (!tag.contains(key)) tag.put(key,new CompoundTag());
         return tag.getCompound(key);
@@ -27,15 +27,85 @@ public final class Companions {
     }
     public static UUID id(ItemStack stack) { return read(stack,ID); }
     static UUID holder(ItemStack stack) { return read(stack,HOLDER); }
+    static boolean dormant(Player p,ItemStack stack) {
+        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        return tag.hasUUID(ERASED) && p.getUUID().equals(tag.getUUID(ERASED));
+    }
+    public static void reactivate(Player p,ItemStack stack) { CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(ERASED)); }
     static String role(ItemStack stack) { return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath(); }
     private static CompoundTag records(Player p) { return child(Patterns.data(p),"partners"); }
+    static boolean registered(Player p,UUID serial) {
+        return serial!=null && records(p).contains(serial.toString(),net.minecraft.nbt.Tag.TAG_COMPOUND);
+    }
+    public static boolean retired(Player p,UUID serial) {
+        return serial!=null && ledger(p).retired(serial.toString());
+    }
+    static void forgetRetiredRecord(Player p,UUID serial) {
+        if(serial!=null && retired(p,serial)) records(p).remove(serial.toString());
+    }
+    static void purgeRetiredRecords(Player p,ServerLevel level) {
+        var ledger=CompanionLedger.get(level);
+        var all=records(p);
+        for(String key:new ArrayList<>(all.getAllKeys())) if(ledger.retired(key)) all.remove(key);
+    }
+    public static String shortId(UUID id) {
+        if(id==null) return "--------";
+        long value=id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(),19);
+        String alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
+        char[] out=new char[7];
+        for(int i=0;i<out.length;i++) { out[i]=alphabet.charAt((int)(value&31)); value>>>=5; }
+        return new String(out);
+    }
+
+    /** Only the player's own record. A subsequent pickup or explicit interaction starts fresh. */
+    public static boolean erasePersonal(Player p,UUID serial) {
+        if(!(p.level() instanceof ServerLevel) || p.isSpectator() || !registered(p,serial)) return false;
+        var inventory=p.getInventory();
+        for(int i=0;i<inventory.getContainerSize();i++) markErased(p,serial,inventory.getItem(i));
+        markErased(p,serial,p.containerMenu.getCarried());
+        records(p).remove(serial.toString());
+        CompanionEvents.forgetActive(p,serial);
+        return true;
+    }
+    private static void markErased(Player p,UUID serial,ItemStack stack) {
+        if(serial.equals(id(stack))) CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putUUID(ERASED,p.getUUID()));
+    }
+
+    public static boolean retire(Player actor,UUID serial) {
+        if(!(actor.level() instanceof ServerLevel level) || actor.isSpectator() || serial==null) return false;
+        var ledger=ledger(actor);
+        String id=serial.toString();
+        if(ledger.retired(id) || !records(actor).contains(id)) return false;
+        ledger.retire(id);
+        var onlinePlayers=new LinkedHashSet<Player>(actor.getServer().getPlayerList().getPlayers());
+        onlinePlayers.add(actor);
+        for(var online:onlinePlayers) {
+            var inv=online.getInventory();
+            for(int slot=0;slot<inv.getContainerSize();slot++)
+                if(serial.equals(Companions.id(inv.getItem(slot)))) inv.setItem(slot,ItemStack.EMPTY);
+            if(serial.equals(Companions.id(online.containerMenu.getCarried()))) online.containerMenu.setCarried(ItemStack.EMPTY);
+            CompanionEvents.forgetActive(online,serial);
+            records(online).remove(id);
+        }
+        for(var world:actor.getServer().getAllLevels()) {
+            for(var entity:world.getAllEntities()) {
+                if(entity instanceof net.minecraft.world.entity.item.ItemEntity drop && serial.equals(Companions.id(drop.getItem()))) {
+                    drop.setItem(ItemStack.EMPTY); drop.discard();
+                }
+            }
+        }
+        ledger.eraseWorldRecord(id);
+        ledger.erasePending(id,actor.registryAccess());
+        return true;
+    }
     private static long day(Player p) { return 1+p.getServer().overworld().getDayTime()/24000; }
     static void transfer(Player p,ItemStack stack) {
         CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(HOLDER));
         acquire(p,stack);
     }
     public static void acquire(Player p,ItemStack stack) {
-        if (p.level().isClientSide || p.isSpectator() || !(stack.getItem() instanceof PlushItem)) return;
+        if (p.level().isClientSide || p.isSpectator() || !(stack.getItem() instanceof PlushItem) || dormant(p,stack)) return;
+        if(retired(p,id(stack))) { forgetRetiredRecord(p,id(stack)); return; }
         if(!ServiceDesk.permitted(p,stack)) return;
         UUID serial=id(stack);
         var old=holder(stack);
@@ -117,7 +187,7 @@ public final class Companions {
         total.putLong(key,total.getLong(key)+1);
     }
     public static void event(Player p,ItemStack stack,String key) {
-        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem)) return;
+        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem) || dormant(p,stack)) return;
         if (id(stack)==null) acquire(p,stack);
         if(id(stack)==null) return;
         var r=record(p,stack);
@@ -192,7 +262,12 @@ public final class Companions {
     static HandbookItem.Page page(Player p,int requested) {
         return query(p,requested,Query.DEFAULT);
     }
-    public enum Order { RECENT, BOND, TIME, MET }
+    public enum Order implements net.neoforged.neoforge.common.TranslatableEnum {
+        RECENT, BOND, TIME, MET;
+        public net.minecraft.network.chat.Component getTranslatedName() {
+            return net.minecraft.network.chat.Component.translatable(Bapp.ID+".album.order."+name().toLowerCase(Locale.ROOT));
+        }
+    }
     /** Localized names can be resolved to role IDs by the client. Never trust a client-supplied owner. */
     public record Query(String text,Set<String> roles,Order order,boolean carried,boolean sent) {
         public static final Query DEFAULT=new Query("",Set.of(),Order.RECENT,false,false);
@@ -202,7 +277,11 @@ public final class Companions {
             Objects.requireNonNull(order);
         }
         private boolean matches(String id,CompoundTag row) {
+            boolean shortMatch=false;
+            if(!text.isEmpty()) try { shortMatch=shortId(UUID.fromString(id)).toLowerCase(Locale.ROOT).contains(text); }
+            catch(IllegalArgumentException ignored) {}
             return text.isEmpty() || id.contains(text) || row.getString("role").contains(text)
+                    || shortMatch
                     || roles.contains(row.getString("role")) || row.getString("name").toLowerCase(Locale.ROOT).contains(text);
         }
         private long score(CompoundTag row) {
@@ -248,6 +327,7 @@ public final class Companions {
                 var r=all.getCompound(k).copy();
                 r.remove("worlds");
                 r.putString("serial",k.substring(0,Math.min(8,k.length())));
+                r.putString("shortId",shortId(UUID.fromString(k)));
                 r.putString("fullSerial",k);
                 r.putBoolean("carried",held.contains(k));
                 var milestones=Memories.anniversaries(r.getCompound("memories").getLong("met"),today);

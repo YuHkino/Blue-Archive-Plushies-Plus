@@ -3,6 +3,7 @@ import dev.bapp.CostSync;
 
 import dev.bapp.Bapp;
 import dev.bapp.CompanionNotice;
+import dev.bapp.PartnerDelete;
 import dev.bapp.HandbookItem;
 import dev.bapp.PlushItem;
 import dev.bapp.core.Squeeze;
@@ -43,6 +44,7 @@ public final class ClientSetup {
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
         HandbookItem.Progress.receive = HandbookScreen::open;
         CompanionNotice.receive = HudNotice::receive;
+        PartnerDelete.receive = PartnerPage::deleteReply;
         dev.bapp.ActionWheel.receive = packet -> {
             var mc=Minecraft.getInstance();
             if(mc.screen==null && mc.player!=null && mc.player.isAlive()
@@ -59,6 +61,7 @@ public final class ClientSetup {
         bus.addListener(PlushMaterials::register);
         bus.addListener(ClientSetup::blocks);
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
+        NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,PlushRenderer::inFrame);
         NeoForge.EVENT_BUS.addListener(HudNotice::render);
     }
     static void items(RegisterClientExtensionsEvent event) {

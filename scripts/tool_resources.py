@@ -41,6 +41,8 @@ def validate_tools(read, models):
         keys = ['item.' + NS + '.' + name for name in TOOLS]
         keys += [NS + '.action_controller.hint']
         keys += [NS + '.bond_test.' + suffix for suffix in ('hint', 'target', 'denied', 'result')]
+        keys += [NS + '.configuration.' + suffix for suffix in
+                 ('enableBondTools', 'enableBondTools.tooltip', 'bondToolsRequireOp', 'bondToolsRequireOp.tooltip')]
         assert all(labels[key].strip() for key in keys), locale
         placeholders = {key: re.findall(r'%(?:\d+\$)?s', labels[key]) for key in keys}
         assert len(placeholders[NS + '.bond_test.hint']) == 2, locale
@@ -50,8 +52,14 @@ def validate_tools(read, models):
 
 
 def validate_tool_sources(read, paths):
-    # No built-in recipe, loot, advancement reward or other survival data source.
+    # Bond patches remain command/creative-only. The terminal charm is the one
+    # reviewed tool with a survival recipe and recipe-unlock advancement.
+    controller_recipe='data/'+NS+'/recipe/action_controller.json'
+    controller_advancement='data/'+NS+'/advancement/recipes/misc/action_controller.json'
     for path in paths:
         if path.startswith('data/') and path.endswith('.json'):
             data = read(path)
-            assert all((NS + ':' + name).encode() not in data for name in TOOLS), path
+            for name in TOOLS:
+                if name=='action_controller' and path in (controller_recipe,controller_advancement):
+                    continue
+                assert (NS + ':' + name).encode() not in data, path

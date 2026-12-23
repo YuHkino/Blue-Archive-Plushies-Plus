@@ -11,13 +11,14 @@ import net.minecraft.world.level.saveddata.SavedData;
 
 /** One overworld ledger across dimensions. Only detached drops go into the return queue. */
 public final class CompanionLedger extends SavedData {
-    private final CompoundTag totals, pending;
+    private final CompoundTag totals, pending, retired;
     public final ServiceDesk desk;
     public CompanionLedger() { this(new CompoundTag()); }
     public CompanionLedger(CompoundTag root) {
         desk=new ServiceDesk(this,root.getCompound("desk"));
         totals=root.getCompound("totals");
         pending=root.getCompound("pending");
+        retired=root.getCompound("retired");
     }
     public static CompanionLedger get(ServerLevel level) {
         return level.getServer().overworld().getDataStorage().computeIfAbsent(
@@ -27,6 +28,7 @@ public final class CompanionLedger extends SavedData {
         root.put("desk",desk.save());
         root.put("totals",totals.copy());
         root.put("pending",pending.copy());
+        root.put("retired",retired.copy());
         return root;
     }
     CompoundTag edit(String id) {
@@ -34,6 +36,20 @@ public final class CompanionLedger extends SavedData {
         return Companions.child(totals,id);
     }
     CompoundTag view(String id) { return totals.getCompound(id); }
+    public boolean retired(String id) { return retired.getBoolean(id); }
+    void retire(String id) { retired.putBoolean(id,true); setDirty(); }
+    void eraseWorldRecord(String id) { totals.remove(id); desk.eraseSerial(id); setDirty(); }
+    void erasePending(String id,net.minecraft.core.RegistryAccess registries) {
+        for(String owner:new ArrayList<>(pending.getAllKeys())) {
+            var rows=pending.getList(owner,Tag.TAG_COMPOUND);
+            for(int i=rows.size()-1;i>=0;i--) {
+                var stack=ItemStack.parseOptional(registries,rows.getCompound(i).getCompound("item"));
+                if(id.equals(Objects.toString(Companions.id(stack),""))) rows.remove(i);
+            }
+            if(rows.isEmpty()) pending.remove(owner); else pending.put(owner,rows);
+        }
+        setDirty();
+    }
 
     public boolean recover(ItemEntity drop,UUID owner,String reason) {
         if (owner==null || drop.isRemoved() || !(drop.getItem().getItem() instanceof PlushItem)) return false;

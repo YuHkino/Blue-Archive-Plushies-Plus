@@ -2,7 +2,7 @@
 
 [入口](../AGENTS.md) · [变更记录](RESOURCE_CHANGELOG.md) · [平台矩阵](COMPATIBILITY.md)
 
-本文描述基于 dev.26.2 `c3b5eef` 的 dev.26.3 接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展，并确认遥香、莉音两套开发者动作可以分发。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio 尚未完成往返验证，不能据此宣称工具兼容。Mod 版本、网络协议号和原版 pack_format 分别维护。
+本文描述基于 dev.26.2 `c3b5eef` 的 dev.26.3 接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展，并确认遥香、莉音两套开发者动作可以分发。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio beta.2 已完成部分现有资源编辑的保留与重构建检查，完整动作编辑往返尚未支持，不能据此宣称全面兼容，见[联调记录](dev263-validation.md)。Mod 版本、网络协议号和原版 pack_format 分别维护。
 
 以下以 [src/main/resources](../src/main/resources) 为根，NS = `blue_archive_plushies_plus`，A = `assets/<NS>`，D = `data/<NS>`。`id` 指款式路径，不是单只娃娃 UUID。JSON 使用 UTF-8。
 
@@ -67,7 +67,7 @@
 
 ## 动作轮盘与 Studio 导出入口
 
-`dev.26-motion.1` 接通独立版本 1 的动作目录，保持 `resource_schema=1`。这是供 Studio 后续接入的本体接口，尚未完成 Studio 往返联调。读取类路径中的导出文件，客户端与服务端使用同一份 Mod 构建。普通资源包或数据包目前不能热增动作，新增或修改动作后重新打包并重启。既有美术资源包仍可使用，部件动作遇到不匹配模型时停用并回退普通舞蹈，日志每个动作和款式仅记一次，资源重载后重新检查。
+`dev.26-motion.1` 接通独立版本 1 的动作目录，保持 `resource_schema=1`。这是供 Studio 后续接入的本体接口，beta.2 的现有资源编辑保留检查已完成，完整动作编辑往返尚未支持，详见[联调记录](dev263-validation.md)。读取类路径中的导出文件，客户端与服务端使用同一份 Mod 构建。普通资源包或数据包目前不能热增动作，新增或修改动作后重新打包并重启。既有美术资源包仍可使用，部件动作遇到不匹配模型时停用并回退普通舞蹈，日志每个动作和款式仅记一次，资源重载后重新检查。
 
 目录文件为 `bapp/motions.json`，例如 `{"version":1,"capacity":8,"files":["sakurono_haruka","sakurono_rio"]}`。files 按顺序列出 `bapp/motions/<id>.json`，最多 256 个。capacity 为 2–12 的整数，默认 8，只改变环上选择数。超出时最后一格打开单层滚动列表，不限制总动作数为八个。`default` 是全款共享的内置音乐舞蹈，不列入 files。
 

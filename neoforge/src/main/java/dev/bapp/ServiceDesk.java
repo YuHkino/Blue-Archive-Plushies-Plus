@@ -27,14 +27,20 @@ public final class ServiceDesk {
     CompoundTag save() { return rows.copy(); }
     public static ServiceDesk of(Player p) { return CompanionLedger.get((ServerLevel)p.level()).desk; }
     static boolean permitted(Player p,ItemStack stack) {
-        if(!(stack.getItem() instanceof PlushItem) || p.level().isClientSide || !CompanionEvents.BIND.get()) return true;
+        if(!(stack.getItem() instanceof PlushItem) || p.level().isClientSide) return true;
+        var serial=Companions.id(stack);
+        if(serial!=null && p.level() instanceof ServerLevel server && CompanionLedger.get(server).retired(serial.toString())) return false;
+        if(!CompanionEvents.BIND.get()) return true;
         var owner=Companions.holder(stack);
         return owner==null || p.getUUID().equals(owner);
     }
     public static void picked(ItemEntityPickupEvent.Post event) {
         if(event.getOriginalStack().getItem() instanceof PlushItem && event.getCurrentStack().isEmpty()
-                && event.getPlayer().level() instanceof ServerLevel level)
+                && event.getPlayer().level() instanceof ServerLevel level) {
+            Companions.reactivate(event.getPlayer(),event.getOriginalStack());
+            Companions.acquire(event.getPlayer(),event.getOriginalStack());
             CompanionLedger.get(level).desk.acquired(event.getOriginalStack());
+        }
     }
     public static void pickup(ItemEntityPickupEvent.Pre e) {
         var stack=e.getItemEntity().getItem();
@@ -127,6 +133,8 @@ public final class ServiceDesk {
     }
     static String name(Player p) { return p.getGameProfile().getName(); }
     private boolean occupied(String id) { return rows.getCompound(id).contains("parcel"); }
+    boolean occupiedForRetirement(String id) { return occupied(id); }
+    void eraseSerial(String id) { rows.remove(id); ledger.setDirty(); }
     private static int boxes(Player p) {
         for(int i=0;i<36;i++) if(p.getInventory().getItem(i).is(Bapp.GIFT.get())) return i;
         return -1;
