@@ -16,6 +16,7 @@ import editor
 import storage
 import motion
 import viewport
+import access
 from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from projection import project as draw, texture
@@ -24,7 +25,7 @@ from widgets import (
     STYLE, INK, MUTED, TEAL, CENTER,
 )
 
-VERSION = "0.1.0-beta.2"
+from version import VERSION
 ROOT = Path(__file__).resolve().parents[2]
 if getattr(sys, "frozen", False):
     exe = Path(sys.executable).resolve()
@@ -79,6 +80,7 @@ class Window(QMainWindow):
         self.locale_id = saved if saved in LANGUAGES else "zh_cn"
         self.bindings = []
         self.baseline = None
+        self.home_root = ROOT
         self.dark = preferences is not None and preferences.value("theme") == "dark"
         self.setWindowTitle(f"BAPP Studio   ·   {VERSION}")
         self.setWindowIcon(icon("logo"))
@@ -121,6 +123,8 @@ class Window(QMainWindow):
         QShortcut(QKeySequence("F5"), self, activated=self.refresh)
         if Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio":
             try:
+                if any((ROOT/'.local/bapp-studio/backups').glob('*/pending')):
+                    access.grant(ROOT, ROOT, storage.snapshot(ROOT), recovery=True)
                 editor.interrupted(self,ROOT)
             except Exception as exc:
                 self.message(self.bi("需要恢复","Recovery required"),str(exc))
@@ -354,10 +358,21 @@ class Window(QMainWindow):
 
     def open_project(self, root):
         try:
+            root = Path(root).resolve()
+            if self.project and self.project.root != root:
+                access.revoke(self.project.root)
             writable = (Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio"
                         and not any((ROOT/".local/bapp-studio/backups").glob("*/pending")))
-            baseline = storage.snapshot(ROOT) if writable else None
+            baseline = storage.snapshot(root)
             loaded = project.load(root)
+            if writable:
+                access.grant(root, ROOT, baseline)
+            else:
+                try:
+                    access.require(root)
+                    writable = True
+                except ValueError:
+                    baseline = None
             # Schema 1 projects remain read-only until every new manifest has a
             # round-trip adapter. Legacy beta projects keep their existing gate.
             if loaded.schema == 1 and "dev26-writable" not in loaded.capabilities:
@@ -365,9 +380,10 @@ class Window(QMainWindow):
                 baseline = None
                 if loaded.read_only_reason is None:
                     loaded.read_only_reason = msg("dev.26.3 资源适配不完整，只读浏览")
-            if writable and (loaded.issues or any(d.issues or d.effect not in self.effects
+            if writable and (loaded.read_only_reason is not None or loaded.issues or any(d.issues or d.effect not in (loaded.effects or self.effects)
                                                  for d in loaded.dolls.values())
-                             or storage.snapshot(ROOT) != baseline):
+                             or storage.snapshot(root) != baseline
+                             or any((root/'.local/bapp-studio/backups').glob('*/pending'))):
                 baseline = None
         except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError) as exc:
             note = self.t("当前仍显示上次读取的快照。") if self.project else self.t("请重新选择项目根目录。")
@@ -427,14 +443,14 @@ class Window(QMainWindow):
                  base/f"data/{project.NS}/tags/item/plushies.json"}
         files.update(base/f"bapp/{k}.json" for k in ("plushies","materials","colors","buffs"))
         files.update(base/f"bapp/{k}.json" for k in ("format","effects","schools","speakers","motions"))
-        files.update({base/f"data/{project.NS}/sewing.json", base/"models/plush_sources.json"})
+        files.update({base/f"data/{project.NS}/sewing.json", root/"models/plush_sources.json"})
         files.update(base/f"bapp/motions/{name}.json" for name in self.project.motions.get("files", []))
         for row in self.project.sources.values():
             if isinstance(row, dict):
                 for key in ("model", "textures"):
                     value = row.get(key)
                     if isinstance(value, str):
-                        files.add(base/"models/sources"/value)
+                        files.add(root/"models/sources"/value)
         files.update(base/f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS)
         files.update(base/path for d in self.project.dolls.values() for path in d.files)
         files.update({path.parent for path in files if path.parent.is_relative_to(base)})
@@ -443,6 +459,13 @@ class Window(QMainWindow):
             self.watcher.addPaths(paths)
 
     def changed(self, _):
+        if self.baseline is not None:
+            try:
+                access.require(self.project.root)
+            except (OSError, ValueError):
+                self.baseline = None
+                self.new_btn.setEnabled(False)
+                self.edit_btn.setEnabled(False)
         self.health_state = msg("●  文件已变化 · 按 F5 重新加载")
         self.health.setText(self.t(self.health_state))
         self.health.setStyleSheet(f"color:{BAD};font-size:12px;")

@@ -66,7 +66,9 @@ def confirm(w, plan, image=None):
     layout.addLayout(actions)
     if d.exec():
         check(not plan.removed or typed.text()==ids,t("ID 不匹配","ID mismatch"))
-        check(branch(plan.root) == "feature/bapp-studio", t("工作分支变化，停止保存","Branch changed; save stopped"))
+        if (plan.root/'.git').exists():
+            import access
+            access.require(plan.root)
         backup = plan.commit()
         w.refresh()
         w.message(t("已保存 · 备份位置","Saved · Backup folder"),str(backup))

@@ -49,7 +49,13 @@ def describe(plan):
         data = plan.delta[path][1] if path in plan.delta and not plan.removed else plan.baseline[path]
         labels = json.loads(data.decode("utf-8-sig"))
         names[lang] = [labels.get(f"{NS}.doll.{key}",key) for key in roles]
-    return dict(version=2,kind=kind,source=plan.source,ids=list(roles),names=names,fields=fields)
+    result = dict(version=2,kind=kind,source=plan.source,ids=list(roles),names=names,fields=fields)
+    if (plan.root/'.git').exists():
+        import access
+        result['target'] = list(access.require(plan.root).who)
+        from version import VERSION
+        result['studio_version'] = VERSION
+    return result
 
 
 @dataclass
@@ -117,7 +123,9 @@ def records(root):
 
 @contextmanager
 def exclusive(root):
-    check(branch(root)=="feature/bapp-studio","工作分支已改变 / Branch changed")
+    if (root/'.git').exists():
+        import access
+        access.require(root)
     lock = QLockFile(str(safe(root,HOME+"/saving.lock")))
     lock.setStaleLockTime(0)
     check(lock.tryLock(0),"保存中 / Save in progress")

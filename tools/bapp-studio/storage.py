@@ -1,4 +1,4 @@
-"""Resource snapshots and compare-before-replace transactions. No writes to an opened external tree."""
+"""Resource snapshots and compare-before-replace transactions."""
 import difflib
 import gzip
 import hashlib
@@ -40,6 +40,12 @@ def snapshot(root):
             key = path.relative_to(root).as_posix()
             check(not path.is_symlink(), key)
             files[key] = path.read_bytes()
+    sources = safe(root, 'models')
+    if sources.is_dir():
+        for path in sources.rglob('*'):
+            safe(root, path.relative_to(root))
+            if path.is_file():
+                files[path.relative_to(root).as_posix()] = path.read_bytes()
     return files
 
 
@@ -80,6 +86,8 @@ def atomic(path, old, new):
 def validate(root):
     p = project.load(root)
     errors = list(map(str, p.issues))
+    if p.read_only_reason is not None:
+        errors.append(str(p.read_only_reason))
     for d in p.dolls.values():
         errors.extend(f"{d.id}: {issue}" for issue in d.issues)
     check(not errors, "\n".join(errors))
@@ -143,12 +151,17 @@ class Plan:
 
     def commit(self):
         root = self.root
+        import access
+        if (root/'.git').exists():
+            access.require(root, self)
         folder = safe(root, ".local/bapp-studio/backups")
         folder.mkdir(parents=True, exist_ok=True)
         lock = QLockFile(str(folder / "saving.lock"))
         lock.setStaleLockTime(0)
         check(lock.tryLock(0), "其他保存正在进行 / Save in progress")
         try:
+            if (root/'.git').exists():
+                access.require(root, self)
             check(snapshot(root) == self.baseline, "外部修改，请重新加载 / External changes: reload")
             if self.removed and (root/".git").exists():
                 self.verify_removal()
@@ -180,6 +193,7 @@ class Plan:
                     path = safe(root, name)
                     check((path.read_bytes() if path.exists() else None) == new, name)
                 pending.unlink()
+                access.advance(root)
             except Exception as exc:
                 failed = []
                 for name in reversed(done):

@@ -198,8 +198,8 @@ def load_manifests(project):
     else:
         project.schema = None
 
-    def manifest(name, kind=dict):
-        value, present = optional_obj(base, name)
+    def manifest(name, kind=dict, folder=None):
+        value, present = optional_obj(folder or base, name)
         project.manifests[name] = value if present else None
         if present and not isinstance(value, kind):
             project.issues.append(msg("{} 的顶层类型无效", name))
@@ -240,13 +240,13 @@ def load_manifests(project):
             project.issues.append(msg("缝纫材料 overrides 必须是对象"))
             project.read_only_reason = msg("缝纫材料清单无效，只读保护")
 
-    project.sources = manifest("models/plush_sources.json")
+    project.sources = manifest("models/plush_sources.json", folder=project.root)
     if project.sources and any(not isinstance(k, str) or not isinstance(v, dict)
                                for k, v in project.sources.items()):
         project.issues.append(msg("models/plush_sources.json 含无效来源"))
         project.read_only_reason = msg("模型来源清单无效，只读保护")
     for key, row in project.sources.items():
-        if not isinstance(row, dict) or set(row) != {"type", "model", "textures"}:
+        if not isinstance(row, dict) or not {"type", "model", "textures"}.issubset(row):
             project.issues.append(msg("模型来源 {} 的字段不完整", key))
             project.read_only_reason = msg("模型来源清单无效，只读保护")
             continue
@@ -411,7 +411,7 @@ def load(root):
             model = row.get("model") if isinstance(row, dict) else None
             textures = row.get("textures") if isinstance(row, dict) else None
             for relative in (f"models/sources/{model}", f"models/sources/{textures}"):
-                if isinstance(relative, str) and not inside(project.resources, relative).exists():
+                if isinstance(relative, str) and not inside(project.root, relative).exists():
                     project.issues.append(msg("本地模型来源缺少文件：{}", relative))
                     project.read_only_reason = msg("本地模型来源不完整，只读保护")
     if set(materials) - set(catalogue):

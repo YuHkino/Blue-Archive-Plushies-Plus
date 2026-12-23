@@ -64,12 +64,16 @@ def actions(w):
         from audio_tools import Voice
         Voice(w).exec()
 
+    if not available:
+        import access
+        add(t('授权本次隔离编辑…', 'Authorize isolated editing…'), lambda: access.authorize(w))
+
     add(t("复制为新款","Duplicate character"),lambda:editor.Editor(w,"copy").exec(),available and bool(w.current))
     add(t("批量维护","Batch editor"),lambda:editor.Batch(w).exec(),available)
     add(t("删除角色…","Delete character…"),lambda:editor.delete_character(w,w.current.id),available and bool(w.current))
     add(t("历史记录与恢复","History and restore"),lambda:History(w).exec(),available)
     menu.addSeparator()
-    add(t("语音工作室 · 本地","Voice studio · local"),voice,available and bool(w.current))
+    add(t("语音工作室 · 本地","Voice studio · local"),voice,available and bool(w.current) and w.project.schema is None)
     add(t("缝纫配方","Sewing recipes"),lambda:recipes(w),available)
     menu.addSeparator()
     add(t("Git 状态","Git status"),lambda:git_status(w),available)
@@ -82,6 +86,11 @@ def actions(w):
 
 
 def recipes(w):
+    if w.project.schema == 1:
+        import json
+        w.message(w.bi('缝纫配方 · 只读', 'Sewing recipes · Read only'),
+                  json.dumps(w.project.sewing, ensure_ascii=False, indent=2))
+        return
     file = safe(w.project.root,"neoforge/src/main/java/dev/bapp/SewingRecipes.java")
     text = file.read_text("utf8")
     rows = re.findall(r'(SEW|UPGRADE|CHARGE)\("\w+",(\d+),(\d+)\)',text)
@@ -103,7 +112,8 @@ def git_status(w):
 
 def build(w, tests):
     root = w.project.root
-    check(branch(root)=="feature/bapp-studio","Check branch")
+    import access
+    access.require(root)
     t = w.bi
     if QMessageBox.question(w,"Gradle",t("运行本项目的 Gradle 构建脚本？","Run this project's Gradle build scripts?")+
                             "\n"+str(root),defaultButton=QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
