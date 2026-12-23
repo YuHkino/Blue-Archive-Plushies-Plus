@@ -79,8 +79,11 @@ python -B -m venv .venv
 ## 浏览
 
 - Ctrl+F 按 ID、四语短名或来源过滤。展开基础款查看变体，点击右栏关联项跳转。
-- 点击斜视、正面、侧面、背面查看真实几何与 PNG 的静态正交投影。滚轮缩放，拖动平移，双击复位。点击纹理槽查看原图；棋盘格是透明背景。资源文件页可复制完整路径。
-- 投影以面深度近似排序，复杂遮挡、透明叠层、背面和光照可能与游戏不同，不模拟 display、Iris 或动态形变。元素数按成品各层合计，纹理槽统计不含 particle。
+- 「三维模型」使用 OpenGL 深度缓冲。左键拖动旋转，右键或中键拖动平移，也支持 Shift + 左键平移；滚轮缩放，双击复位。旋转速度随视口尺寸调整。采用固定静止模型包围球取景，动作不会被自动居中抵消；动作移出视野时可缩小或平移寻找。不读取 Blockbench 的个人快捷键设置。
+- 在三维视图底部选择动作，再点击「播放动作」。默认「无动作」。dev.26.3 中遥香和莉音分别提供 `sakurono_haruka` 和 `sakurono_rio`。支持根轨道与经过模型指纹核验的部件轨道，ONCE 播放一次后回到静止模型，MUSIC_LOOP 循环播放；「停止动作」暂停，重新播放从头开始。换角色、动作或视图会停止播放。界面切换语言保留相机、动作和播放位置。
+- 指纹不符、部件范围无效或其他非法动作以不可选项目显示，悬停查看原因。不会自动改写指纹。部件动作依当前 Mod 规范仅支持单层 cutout 模型。
+- 「模型投影」提供斜视、正面、侧面、背面静态图，仍用近似面排序。滚轮缩放，拖动平移，双击复位。点击纹理槽查看原图；棋盘格是透明背景。资源文件页可复制完整路径。
+- 三维视图支持透明孔洞、最近邻贴图与双面薄片，半透明面按深度混合。相交半透明面的排序、共面重叠、游戏光照仍可能有差异，不模拟 display、Iris 或游戏默认舞蹈。无可用 OpenGL 时显示明确错误，可切换静态投影继续检查。元素数按成品各层合计，纹理槽统计不含 particle。
 - 检测到资源外改时按 F5 重读；监听只作提示，不替代手动刷新。检查资源会从磁盘重读，核对基础结构、引用和 PNG 解码；不替代注册表、JAR 或客户端验收。
 
 ## 自动化
@@ -91,6 +94,15 @@ python -B -m venv .venv
 .\.venv\Scripts\python.exe -B -m unittest discover -s tools/bapp-studio/tests -v
 .\.venv\Scripts\python.exe -B scripts/test_materials.py
 ~~~
+
+图形回归需单独使用本机 Windows 图形驱动，不能以 Qt offscreen 的空画面作为通过证据。可选 `--project` 指向隔离项目，`--evidence` 指向 D 盘截图目录。
+
+~~~powershell
+$env:QT_QPA_PLATFORM = "windows"
+.\.venv\Scripts\python.exe -B tools/bapp-studio/tests/check_viewport_gl.py -v
+~~~
+
+本次预览修复的本机目录包放在 `.local/bapp-studio/preview-fix/BAPP-Studio/`，保留旧 beta.2 包供回退。代码版本仍为 beta.2，dev.26.3 的联合构建验收尚未完成，不提前标记 beta.3。
 
 ## Windows 目录包
 

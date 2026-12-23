@@ -1,6 +1,7 @@
 """BAPP Studio. External projects remain read-only."""
 from pathlib import Path
 import sys
+from time import monotonic
 
 from PySide6.QtCore import Qt, QSize, QTimer, QFileSystemWatcher, QSettings
 from PySide6.QtGui import QPixmap, QKeySequence, QShortcut
@@ -14,6 +15,7 @@ import project
 import editor
 import storage
 import motion
+import viewport
 from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from projection import project as draw, texture
@@ -98,6 +100,9 @@ class Window(QMainWindow):
         self.motion_timer.setInterval(33)
         self.motion_timer.timeout.connect(self.advance_motion)
         self.motion_time = 0.0
+        self.motion_last_tick = None
+        self.motion_finished = False
+        self.preview_frame = None
         main = box(True)
         self.setCentralWidget(main)
         main.layout().addWidget(self.toolbar())
@@ -148,12 +153,23 @@ class Window(QMainWindow):
         self.health.setText(self.t(self.health_state))
         if self.project:
             self.project_labels()
-            zoom, pan = self.canvas.zoom, self.canvas.pan
+            camera = self.canvas.zoom, self.canvas.pan, self.canvas.yaw, self.canvas.pitch
+            playback = (self.motion_select.currentData(), self.motion_time,
+                        self.motion_finished, self.motion_timer.isActive())
             slot = self.slots.currentData()
             self.filter_list()
             if slot is not None:
                 self.slots.setCurrentIndex(self.slots.findData(slot))
-            self.canvas.zoom, self.canvas.pan = zoom, pan
+            key, time, finished, playing = playback
+            index = self.motion_select.findData(key)
+            if index >= 0:
+                self.motion_select.setCurrentIndex(index)
+                self.motion_time, self.motion_finished = time, finished
+                if playing:
+                    self.motion_last_tick = monotonic()
+                    self.motion_timer.start()
+                    self.motion_button.setText(self.t("停止动作"))
+            self.canvas.zoom, self.canvas.pan, self.canvas.yaw, self.canvas.pitch = camera
             self.canvas.update()
         else:
             self.render()
@@ -243,7 +259,7 @@ class Window(QMainWindow):
         self.views.setFixedWidth(260)
         header.layout().addWidget(self.views)
         pane.layout().addWidget(header)
-        self.canvas = Canvas()
+        self.canvas = Canvas(self.t)
         pane.layout().addWidget(self.canvas,1)
         tools = box(gap=4,margins=(19,9,20,17))
         self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.render, self.bind)
@@ -565,7 +581,15 @@ class Window(QMainWindow):
         thumb.setPixmap(self.thumbs[doll.id])
 
     def select(self, item, *_):
+        self.stop_motion()
+        self.motion_time = 0.0
+        self.motion_finished = False
         self.current = d = self.project.dolls[item.data(Qt.ItemDataRole.UserRole)] if item else None
+        try:
+            self.preview_frame = viewport.camera_frame(d) if d and d.layers else None
+        except (ValueError, KeyError, TypeError, ArithmeticError, IndexError):
+            # Rendering reports malformed geometry in the canvas, leaving browsing usable.
+            self.preview_frame = None
         self.title.setText(d.title(self.locale_id) if d else self.t("选择角色"))
         self.title.setToolTip(d.title(self.locale_id) if d else "")
         self.kind.setVisible(bool(d))
@@ -574,8 +598,8 @@ class Window(QMainWindow):
         self.slots.blockSignals(True)
         self.slots.clear()
         clear(self.stats.layout())
+        self.populate_motions(d)
         if d:
-            self.populate_motions(d)
             for slot, path in d.textures.items():
                 self.slots.addItem(f"#{slot}   {path.name}", slot)
             values = [("cube","模型元素",d.elements),("face","模型面",d.faces),
@@ -599,21 +623,26 @@ class Window(QMainWindow):
     def render(self, *_):
         d = self.current
         mode = self.view.checkedId()
+        if mode != 0:
+            self.stop_motion()
         model = mode in (0, 1)
         self.angles.setVisible(mode == 1)
         self.slots.setVisible(mode == 2)
         self.motion_select.setVisible(mode == 0 and self.motion_select.count() > 0)
         self.motion_button.setVisible(mode == 0 and self.motion_select.count() > 0)
+        self.motion_button.setEnabled(self.selected_motion() is not None)
         if not d:
             self.canvas.present(None,model,self.t("未选择角色"))
             self.canvas.setToolTip("")
         elif mode == 0:
-            action = self.selected_motion()
-            transform = motion.root_transform(action, self.motion_time) if action else None
             self.canvas.present_model(d, lambda doll, size, yaw, pitch:
-                                      draw(doll, size, yaw, pitch, transform),
-                                      self.t("Minecraft JSON 三维模型预览 · 拖动旋转，滚轮缩放，双击复位"))
-            self.canvas.setToolTip(self.t("三维模型预览 · 拖动旋转，滚轮缩放，双击复位"))
+                                      viewport.render(doll, size, yaw, pitch,
+                                                      None if self.motion_finished else self.selected_motion(), self.motion_time,
+                                                      self.preview_frame, self.canvas.zoom,
+                                                      (self.canvas.pan.x()*2/(min(self.canvas.width(), self.canvas.height())*.84),
+                                                       -self.canvas.pan.y()*2/(min(self.canvas.width(), self.canvas.height())*.84))),
+                                      self.t("无法初始化 OpenGL 三维预览"))
+            self.canvas.setToolTip(self.t("三维预览 · 左键旋转，右键或中键平移，滚轮缩放，双击复位"))
         elif mode == 1:
             image, note = projection_or_error(d, 780, ANGLES[self.angle.checkedId()])
             self.canvas.present(image,True,self.t(note))
@@ -631,25 +660,52 @@ class Window(QMainWindow):
     def populate_motions(self, doll):
         self.motion_select.blockSignals(True)
         self.motion_select.clear()
+        self.motion_select.addItem(self.t("无动作"), None)
+        problems = []
         for key, action in self.project.motion_actions.items():
-            if doll.id in action.get("targets", []) or "*" in action.get("targets", []):
-                self.motion_select.addItem(key, key)
+            if not doll or not isinstance(action.get("targets"), list):
+                continue
+            if doll.id in action["targets"] or "*" in action["targets"]:
+                try:
+                    model = self.project.resources / project.ASSETS / f"models/block/{doll.id}.json"
+                    models = self.project.motion_models.get(key)
+                    expected = models.get(doll.id) if isinstance(models, dict) else None
+                    motion.validate(action, doll, expected, model.read_bytes())
+                    self.motion_select.addItem(key, key)
+                except (ValueError, OSError) as exc:
+                    problems.append(f"{key} · {exc}")
+                    self.motion_select.addItem(self.t("动作不可用：{}", key), None)
+                    item = self.motion_select.model().item(self.motion_select.count()-1)
+                    item.setEnabled(False)
+                    item.setToolTip(str(exc))
         self.motion_select.blockSignals(False)
-        self.motion_select.setToolTip(self.t("动作预览为近似根轨道，不代表游戏内最终渲染"))
+        self.motion_select.setToolTip(self.t("动作预览支持根轨道和已核验部件轨道，单次播放结束后回到静止模型")
+                                      + ("\n" + "\n".join(problems) if problems else ""))
 
     def selected_motion(self):
         key = self.motion_select.currentData()
         return self.project.motion_actions.get(key) if key else None
 
     def reset_motion(self, *_):
+        self.stop_motion()
         self.motion_time = 0.0
+        self.motion_finished = False
         self.render()
+
+    def stop_motion(self):
+        self.motion_timer.stop()
+        self.motion_last_tick = None
+        self.motion_button.setText(self.t("播放动作"))
 
     def toggle_motion(self):
         if self.motion_timer.isActive():
-            self.motion_timer.stop()
-            self.motion_button.setText(self.t("播放动作"))
+            self.stop_motion()
         else:
+            if self.selected_motion() is None:
+                return
+            self.motion_time = 0.0
+            self.motion_finished = False
+            self.motion_last_tick = monotonic()
             self.motion_timer.start()
             self.motion_button.setText(self.t("停止动作"))
 
@@ -657,10 +713,24 @@ class Window(QMainWindow):
         action = self.selected_motion()
         seconds = (action or {}).get("clip", {}).get("seconds", 0)
         if seconds <= 0:
-            self.motion_timer.stop()
+            self.stop_motion()
             return
-        self.motion_time = (self.motion_time + self.motion_timer.interval() / 1000) % seconds
+        now = monotonic()
+        elapsed = now - self.motion_last_tick if self.motion_last_tick is not None else self.motion_timer.interval()/1000
+        self.motion_last_tick = now
+        self.motion_time += elapsed
+        if self.motion_time >= seconds:
+            if action.get("playback", "ONCE") == "MUSIC_LOOP":
+                self.motion_time %= seconds
+            else:
+                self.stop_motion()
+                self.motion_time = 0.0
+                self.motion_finished = True
         self.canvas.update()
+
+    def closeEvent(self, event):
+        self.stop_motion()
+        super().closeEvent(event)
 
     def details(self, *_):
         pane = box(True,9,(1,17,6,16))
@@ -780,6 +850,32 @@ class Window(QMainWindow):
 
 if __name__ == "__main__":
     app = QApplication(sys.argv)
+    if "--preview-smoke-test" in sys.argv:
+        from hashlib import sha256
+        target = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT
+        window = Window(target)
+        window.timer.stop()
+        if not window.current:
+            sys.exit(4)
+        frame = viewport.render(window.current, 160)
+        if not any(frame.pixelColor(x, y).alpha() for x in range(160) for y in range(160)):
+            sys.exit(5)
+        for key, action in window.project.motion_actions.items():
+            for target in action.get("targets", []):
+                if target not in window.project.dolls:
+                    continue
+                window.jump(target)
+                index = window.motion_select.findData(key)
+                if index < 0:
+                    sys.exit(6)
+                window.motion_select.setCurrentIndex(index)
+                before = window.canvas.model_renderer(window.current, 160, 22, 12)
+                window.motion_time = min(1.3, action["clip"]["seconds"]*.5)
+                after = window.canvas.model_renderer(window.current, 160, 22, 12)
+                if sha256(before.constBits()).digest() == sha256(after.constBits()).digest():
+                    sys.exit(7)
+        window.close()
+        sys.exit(0)
     if "--smoke-test" in sys.argv:
         from audio_tools import Voice
         window = Window()

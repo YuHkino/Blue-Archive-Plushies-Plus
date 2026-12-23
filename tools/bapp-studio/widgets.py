@@ -1,5 +1,6 @@
 """Shared controls and static, zoomable image canvas for the read-only browser."""
 from functools import lru_cache
+from i18n import diagnostic
 
 from PySide6.QtCore import Qt, QSize, QPoint, QRectF
 from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QRadialGradient
@@ -120,8 +121,9 @@ def clear(layout):
 
 
 class Canvas(QWidget):
-    def __init__(self):
+    def __init__(self, translate=str):
         super().__init__()
+        self.translate = translate
         self.image = None
         self.is_model = True
         self.zoom = 1.
@@ -142,14 +144,20 @@ class Canvas(QWidget):
         self.reset()
 
     def present_model(self, model, renderer, note=""):
+        changed = self.model is not model
         self.model = model
         self.model_renderer = renderer
         self.image = None
         self.is_model = True
         self.note = note
-        self.reset()
+        if changed:
+            self.reset()
+        else:
+            self.update()
 
     def reset(self):
+        self.model_anchor = None
+        self.anchor = None
         self.pan = QPoint()
         self.zoom = 1.
         self.yaw = 22.0
@@ -161,11 +169,22 @@ class Canvas(QWidget):
         self.update()
 
     def wheelEvent(self, event):
-        self.magnify(1.15 if event.angleDelta().y() > 0 else 1/1.15)
+        delta = event.angleDelta().y() or event.pixelDelta().y()
+        if delta:
+            self.magnify(1.15 if delta > 0 else 1/1.15)
+        event.accept()
 
     def mousePressEvent(self, event):
         if self.model is not None:
-            self.model_anchor = (event.position().toPoint(), self.yaw, self.pitch)
+            if event.button() == Qt.MouseButton.LeftButton and not (
+                    event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                self.model_anchor = (event.position().toPoint(), self.yaw, self.pitch)
+            elif event.button() in (Qt.MouseButton.RightButton, Qt.MouseButton.MiddleButton) or (
+                    event.button() == Qt.MouseButton.LeftButton
+                    and event.modifiers() & Qt.KeyboardModifier.ShiftModifier):
+                self.anchor = event.position().toPoint() - self.pan
+            else:
+                return
             self.setCursor(Qt.CursorShape.ClosedHandCursor)
             return
         self.anchor = event.position().toPoint() - self.pan
@@ -175,8 +194,9 @@ class Canvas(QWidget):
         if self.model_anchor is not None:
             origin, yaw, pitch = self.model_anchor
             delta = event.position().toPoint() - origin
-            self.yaw = yaw + delta.x() * 0.65
-            self.pitch = max(-80.0, min(80.0, pitch + delta.y() * 0.45))
+            speed = 360 / max(600, min(1200, self.width() + self.height()))
+            self.yaw = yaw - delta.x() * speed
+            self.pitch = max(-89.9, min(89.9, pitch + delta.y() * speed))
             self.update()
             return
         if self.anchor is not None:
@@ -199,7 +219,7 @@ class Canvas(QWidget):
                 self.image = self.model_renderer(self.model, size, self.yaw, self.pitch)
             except Exception as exc:
                 self.image = None
-                self.note = str(exc)
+                self.note = self.translate(diagnostic(exc))
         with QPainter(self) as p:
             night = self.window().property("night")
             p.fillRect(self.rect(), QColor("#172333" if night else "#f1f6fa"))
@@ -213,9 +233,10 @@ class Canvas(QWidget):
                            self.note)
                 return
             iw, ih = self.image.width(), self.image.height()
-            ratio = min(w/iw, h/ih) * self.zoom * (.84 if self.is_model else .9)
+            ratio = min(w/iw, h/ih) * (1 if self.model is not None else self.zoom) * (.84 if self.is_model else .9)
             x, y = iw*ratio, ih*ratio
-            p.translate(w/2+self.pan.x(), h/2+self.pan.y())
+            p.translate(w/2 + (0 if self.model is not None else self.pan.x()),
+                        h/2 + (0 if self.model is not None else self.pan.y()))
             if self.is_model:
                 p.save()
                 p.translate(0, y*.444)

@@ -34,10 +34,22 @@ This beta enables editing only in Studio’s own worktree on `feature/bapp-studi
 ## Browse and inspect assets
 
 - Press **Ctrl+F** to search by ID, model source, or short name in Chinese, English, Japanese, or Korean. Expand a base character to see its variants. Use the links in the properties panel to jump between related characters.
-- Select **Angle**, **Front**, **Side**, or **Back**. Scroll to zoom, drag to pan, and double-click to reset. Select a texture slot to inspect the original PNG. A checkerboard indicates transparency. The **Files** tab lets you copy full paths.
+- **3D model** uses an OpenGL depth buffer. Left-drag to orbit, right-drag or middle-drag to pan, scroll to zoom, and double-click to reset. Shift + left-drag also pans. Orbit speed follows viewport size. Studio does not import personal Blockbench keybindings. Framing stays fixed to the rest model, keeping animated translation visible. Zoom out or pan if an action moves outside the view.
+- Choose an action below the viewport and click **Play action**. The default is **No action**. The dev.26.3 project includes `sakurono_haruka` for Haruka and `sakurono_rio` for Rio. Root tracks and fingerprint-verified part tracks are supported. ONCE returns to the rest model when finished, while MUSIC_LOOP repeats. **Stop action** pauses. Playing again starts from the beginning. Changing character, action, or view stops playback. Switching interface language preserves the camera, action, and playback time.
+- Invalid actions appear as disabled entries. Hover for the reason. Studio never rewrites a mismatched model fingerprint. Part actions require a single cutout model, following the current Mod contract.
+- In **Model projection**, select **Angle**, **Front**, **Side**, or **Back** for a static projection. Scroll to zoom, drag to pan, and double-click to reset. Select a texture slot to inspect the original PNG. A checkerboard indicates transparency. The **Files** tab lets you copy full paths.
 - Press **F5** to reload after an external change. File notifications are a reminder, not a replacement for reloading. **Check assets** reloads from disk and checks the catalogue, translations, tags, model and texture references, and PNG decoding. It does not verify game registration, the built JAR, or in-game appearance.
 
-The preview uses static orthographic projections of the actual geometry and textures. Face ordering is approximate. Occlusion, translucent layers, back faces, and lighting may differ in Minecraft. It does not simulate `display` transforms, Iris shaders, or animation. Element counts include all generated layers. The slot count excludes `particle`.
+The 3D view uses per-pixel depth testing, cutout transparency, nearest-neighbor textures and double-sided thin geometry. Translucent faces use sorted alpha blending. Intersecting translucent faces, coplanar surfaces, and lighting can still differ from Minecraft. It does not simulate `display` transforms, Iris shaders, or the built-in game dance. Static projections retain approximate face ordering. If OpenGL is unavailable, Studio shows an error and you can select **Model projection** to inspect assets. Element counts include all generated layers. The slot count excludes `particle`.
+
+The local preview-fix directory build is in `.local/bapp-studio/preview-fix/BAPP-Studio/`. The old beta.2 build remains available for rollback. The application version remains beta.2 until the outstanding dev.26.3 integration checks are complete.
+
+Graphics regression tests need the Windows graphics driver. Run them separately from the offscreen unit suite. Optional `--project PATH` selects an isolated project and `--evidence DIR` saves local screenshots.
+
+~~~powershell
+$env:QT_QPA_PLATFORM = "windows"
+.\.venv\Scripts\python.exe -B tools/bapp-studio/tests/check_viewport_gl.py -v
+~~~
 
 ## Edit a character
 

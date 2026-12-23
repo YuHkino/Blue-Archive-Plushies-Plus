@@ -61,11 +61,18 @@ EN = {
         "Static orthographic projection · Not an in-game render\nScroll to zoom, drag to pan, double-click to reset",
     "三维模型预览 · 拖动旋转，滚轮缩放，双击复位":
         "3D model preview · Drag to rotate, scroll to zoom, double-click to reset",
+    "三维预览 · 左键旋转，右键或中键平移，滚轮缩放，双击复位":
+        "3D preview · Left drag to orbit, right or middle drag to pan, scroll to zoom, double-click to reset",
+    "无法初始化 OpenGL 三维预览": "Unable to initialize the OpenGL 3D preview",
+    "动作预览支持根轨道和已核验部件轨道，单次播放结束后回到静止模型":
+        "Preview supports root and verified part tracks. One-shot playback returns to the rest model."
+        "\nInvalid actions are excluded. Model binding errors are listed below.",
     "Minecraft JSON 三维模型预览 · 拖动旋转，滚轮缩放，双击复位":
         "Minecraft JSON 3D model preview · Drag to rotate, scroll to zoom, double-click to reset",
     "贴图不可用：{}": "Texture unavailable: {}",
     "无法投影：{}": "Projection unavailable: {}",
     "无动作": "No action",
+    "动作不可用：{}": "Action unavailable · {}",
     "播放动作": "Play action",
     "停止动作": "Stop action",
     "动作预览为近似根轨道，不代表游戏内最终渲染":
