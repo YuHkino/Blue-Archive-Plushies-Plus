@@ -16,7 +16,7 @@ from PySide6.QtOpenGL import (
 )
 
 from i18n import msg
-from projection import CORNERS, texture, vertices
+from model_geometry import CORNERS, texture, vertices
 from motion import sample
 
 
@@ -40,7 +40,7 @@ def default_uv(element, side):
     }[side]
 
 
-def geometry(doll, yaw, pitch, action=None, time=0, frame=None, zoom=1., pan=(0., 0.)):
+def geometry(doll, yaw, pitch, action=None, time=0, frame=None, zoom=1., pan=(0., 0.), aspect=1.):
     center, radius = frame or camera_frame(doll)
     # vertices() maps world +X to camera -X and world +Z to camera -depth.
     cx, cy, cz = center
@@ -67,7 +67,8 @@ def geometry(doll, yaw, pitch, action=None, time=0, frame=None, zoom=1., pan=(0.
                 data = []
                 for i in (0, 1, 2, 0, 2, 3):
                     x, y, z = (quad[i][n]-camera_center[n] for n in range(3))
-                    data.extend((x/radius*zoom+pan[0], -y/radius*zoom+pan[1], -z/4096, *uv[i], shade))
+                    data.extend(((x/radius*zoom+pan[0])/max(1., aspect),
+                                 (-y/radius*zoom+pan[1])*min(1., aspect), -z/4096, *uv[i], shade))
                 faces.append((sum(p[2] for p in quad), layer,
                               doll.textures[face["texture"][1:]], data))
     return faces
@@ -122,20 +123,23 @@ void main() {
 
     def render(self, doll, size=640, yaw=22, pitch=12, action=None, time=0, frame=None,
                zoom=1., pan=(0., 0.)):
-        faces = geometry(doll, yaw, pitch, action, time, frame, zoom, pan)
+        width, height = (size.width(), size.height()) if isinstance(size, QSize) else (size, size)
+        if not (1 <= width <= 4096 and 1 <= height <= 4096):
+            raise ValueError('Invalid viewport size')
+        faces = geometry(doll, yaw, pitch, action, time, frame, zoom, pan, width/height)
         if not self.context.makeCurrent(self.surface):
             raise RuntimeError(msg("无法初始化 OpenGL 三维预览"))
         try:
-            if self.fbo is None or self.fbo.size() != QSize(size, size):
+            if self.fbo is None or self.fbo.size() != QSize(width, height):
                 self.fbo = None
                 fmt = QOpenGLFramebufferObjectFormat()
                 fmt.setAttachment(QOpenGLFramebufferObject.Attachment.Depth)
-                self.fbo = QOpenGLFramebufferObject(size, size, fmt)
+                self.fbo = QOpenGLFramebufferObject(width, height, fmt)
                 if not self.fbo.isValid():
                     raise RuntimeError(msg("无法初始化 OpenGL 三维预览"))
             self.fbo.bind()
             gl = self.gl
-            gl.glViewport(0, 0, size, size)
+            gl.glViewport(0, 0, width, height)
             gl.glEnable(0x0B71)  # GL_DEPTH_TEST
             gl.glDepthFunc(0x0203)  # GL_LEQUAL
             gl.glDepthMask(True)
@@ -219,3 +223,11 @@ def render(doll, size=640, yaw=22, pitch=12, action=None, time=0, frame=None,
         _renderer = Renderer()
         QApplication.instance().aboutToQuit.connect(_renderer.close)
     return _renderer.render(doll, size, yaw, pitch, action, time, frame, zoom, pan)
+
+
+def thumbnail(doll, size=220, yaw=22, pitch=12):
+    """A preview failure must never prevent resource validation or saving."""
+    try:
+        return render(doll, size, yaw, pitch)
+    except Exception:
+        return None

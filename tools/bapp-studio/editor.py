@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (
 import author
 from material_editor import MaterialSlots
 from project import LANGS, obj, ASSETS, NS, branch
-from projection import project as render
+from viewport import thumbnail
 from widgets import box, label, button, TEAL, MUTED
 from storage import check, restore
 
@@ -114,7 +114,7 @@ class DraftDialog(QDialog):
             rows = self.rows()
             images = []
             plan = author.prepare(self.w.project.root, self.w.baseline, rows, self.w.effects,
-                                  lambda d: images.append(render(d,220,22,12)) if len(rows)==1 else None)
+                                  lambda d: images.append(thumbnail(d)) if len(rows)==1 else None)
             if confirm(self.w,plan,images[0] if images else None):
                 self.accept()
                 if len(rows)==1 and rows[0]["id"] in self.w.project.dolls:

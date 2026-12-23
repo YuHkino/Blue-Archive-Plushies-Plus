@@ -163,7 +163,9 @@ class AuthorTest(unittest.TestCase):
             plan.commit()
             window.refresh()
             return True
-        with patch.object(editor,"confirm",commit):
+        from PySide6.QtGui import QImage
+        image = QImage(220,220,QImage.Format.Format_RGBA8888)
+        with patch.object(editor,"thumbnail",return_value=image), patch.object(editor,"confirm",commit):
             form.review()
         self.assertEqual(w.current.names["zh_cn"],"新名字",form.error.text())
         grid = editor.Batch(w)

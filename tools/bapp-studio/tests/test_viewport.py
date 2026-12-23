@@ -190,7 +190,7 @@ class ViewportTest(unittest.TestCase):
         w.toggle_motion()
         self.assertFalse(w.motion_timer.isActive())
 
-    def test_graphics_failure_has_translated_error_and_static_view_remains_available(self):
+    def test_graphics_failure_has_translated_error_and_texture_view_remains_available(self):
         w = Window(ROOT)
         self.addCleanup(w.close)
         w.timer.stop()
@@ -199,9 +199,34 @@ class ViewportTest(unittest.TestCase):
             w.canvas.grab()
         self.assertIsNone(w.canvas.image)
         self.assertIn("Unable to initialize", w.canvas.note)
+        from viewport import thumbnail
+        with patch('viewport.render', side_effect=RuntimeError('no GPU')):
+            self.assertIsNone(thumbnail(w.current))
         w.view.button(1).click()
         self.assertIsNone(w.canvas.model)
         self.assertIsNotNone(w.canvas.image)
+
+    def test_review_can_save_without_opengl(self):
+        import test_browser
+        import editor
+        import storage
+        root = test_browser.BrowserTest.fixture(self)
+        w = Window(root)
+        self.addCleanup(w.close)
+        w.baseline = storage.snapshot(root)
+        form = editor.Editor(w,'edit')
+        self.addCleanup(form.close)
+        form.fields['en_us'].setText('No GPU test')
+        seen = []
+        def confirm(window,plan,image):
+            seen.append(image)
+            plan.commit()
+            window.refresh()
+            return True
+        with patch('viewport.render',side_effect=RuntimeError('No GPU')), patch('editor.confirm',side_effect=confirm):
+            form.review()
+        self.assertEqual(seen,[None])
+        self.assertEqual(w.current.names['en_us'],'No GPU test',form.error.text())
 
     def test_bad_geometry_does_not_break_character_selection(self):
         w = Window(ROOT)

@@ -22,7 +22,6 @@ EN = {
     "选择角色": "Select a character",
     "未选择角色": "No character selected",
     "三维模型": "3D model",
-    "模型投影": "Model projection",
     "原始贴图": "Texture",
     "斜视": "Angle",
     "正面": "Front",
@@ -57,8 +56,6 @@ EN = {
     "模型面": "Faces",
     "纹理槽": "Slots",
     "材质层": "Layers",
-    "静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位":
-        "Static orthographic projection · Not an in-game render\nScroll to zoom, drag to pan, double-click to reset",
     "三维模型预览 · 拖动旋转，滚轮缩放，双击复位":
         "3D model preview · Drag to rotate, scroll to zoom, double-click to reset",
     "三维预览 · 左键旋转，右键或中键平移，滚轮缩放，双击复位":

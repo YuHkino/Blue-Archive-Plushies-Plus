@@ -15,7 +15,7 @@ import unittest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from PySide6.QtCore import QPoint, Qt
+from PySide6.QtCore import QPoint, Qt, QSize
 from PySide6.QtGui import QColor, QImage, QPainter
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication
@@ -128,6 +128,47 @@ class OpenGLTest(unittest.TestCase):
                     image = self.renderer.render(doll, 128, angle, 15)
                     self.assertTrue(any(image.pixelColor(x, y).alpha() for x in range(12, 116, 7)
                                         for y in range(12, 116, 7)))
+
+    def test_rectangular_view_uses_edges_and_preserves_aspect(self):
+        d = self.fixture()
+        def bounds(image):
+            points = [(x,y) for x in range(image.width()) for y in range(image.height())
+                      if image.pixelColor(x,y).alpha()]
+            return min(x for x,y in points), min(y for x,y in points), max(x for x,y in points), max(y for x,y in points)
+        square = bounds(self.renderer.render(d, 160, 0, 0))
+        for size, pan in ((QSize(640,160),(2.5,0)), (QSize(160,640),(0,2.5))):
+            image = self.renderer.render(d, size, 0, 0, pan=pan)
+            self.assertEqual(image.size(), size)
+            x,y,X,Y = bounds(image)
+            self.assertAlmostEqual(X-x, square[2]-square[0], delta=1)
+            self.assertAlmostEqual(Y-y, square[3]-square[1], delta=1)
+            if size.width() > size.height():
+                self.assertGreater(x, (size.width()+size.height())//2)
+            else:
+                self.assertLess(Y, (size.height()-size.width())//2)
+
+    def test_unified_presets_keep_camera_and_playback(self):
+        from main import ANGLES
+        from viewport import thumbnail
+        w = Window(options.project)
+        self.addCleanup(w.close)
+        w.timer.stop()
+        w.canvas.zoom, w.canvas.pan = 1.3, QPoint(15,7)
+        time = w.motion_time
+        for index, angle in enumerate(ANGLES):
+            w.angle.button(index).click()
+            self.assertEqual((w.canvas.yaw,w.canvas.pitch), angle)
+            self.assertEqual((w.canvas.zoom,w.canvas.pan,w.motion_time),(1.3,QPoint(15,7),time))
+        self.assertEqual(digest(thumbnail(w.current,160,0,6)),
+                         digest(self.renderer.render(w.current,160,0,6)))
+        w.show()
+        self.app.processEvents()
+        w.canvas.grab()
+        self.assertAlmostEqual(w.canvas.image.width()/w.canvas.image.height(),
+                               w.canvas.width()/w.canvas.height(), delta=.01)
+        if options.evidence:
+            options.evidence.mkdir(parents=True,exist_ok=True)
+            w.grab().save(str(options.evidence/'rectangular-canvas.png'))
 
     def test_actual_motions_and_timer_change_pixels(self):
         for key, action in self.project.motion_actions.items():

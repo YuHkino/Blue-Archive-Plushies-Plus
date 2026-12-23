@@ -19,7 +19,7 @@ import viewport
 import access
 from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
-from projection import project as draw, texture
+from model_geometry import texture
 from widgets import (
     Canvas, box, label, button, glyph, icon, divider, stretch_text, clear,
     STYLE, INK, MUTED, TEAL, CENTER,
@@ -63,13 +63,6 @@ def copy_btn(value, language):
     b = button("", lambda: QApplication.clipboard().setText(value), "copy", "small", translate(language, "复制"))
     b.setFixedSize(28,28)
     return b
-
-
-def projection_or_error(doll, size, angle):
-    try:
-        return draw(doll, size, *angle), ""
-    except (KeyError, ValueError, ArithmeticError, TypeError, IndexError, AttributeError, OSError) as exc:
-        return None, msg("无法投影：{}", diagnostic(exc))
 
 
 class Window(QMainWindow):
@@ -259,14 +252,14 @@ class Window(QMainWindow):
         self.kind.hide()
         header.layout().addWidget(self.kind)
         header.layout().addStretch()
-        self.views, self.view = tabs(["三维模型","模型投影","原始贴图"], self.render, self.bind)
-        self.views.setFixedWidth(260)
+        self.views, self.view = tabs(["三维模型","原始贴图"], self.render, self.bind)
+        self.views.setFixedWidth(190)
         header.layout().addWidget(self.views)
         pane.layout().addWidget(header)
         self.canvas = Canvas(self.t)
         pane.layout().addWidget(self.canvas,1)
         tools = box(gap=4,margins=(19,9,20,17))
-        self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.render, self.bind)
+        self.angles, self.angle = tabs(["斜视","正面","侧面","背面"], self.preset_camera, self.bind)
         self.angles.setFixedWidth(224)
         tools.layout().addWidget(self.angles)
         self.slots = QComboBox()
@@ -282,11 +275,13 @@ class Window(QMainWindow):
         self.motion_select.setFixedHeight(33)
         self.motion_select.currentIndexChanged.connect(self.reset_motion)
         self.motion_select.hide()
-        tools.layout().addWidget(self.motion_select)
+        self.playback = box(gap=8, margins=(23,0,20,12))
+        self.playback.layout().addWidget(self.motion_select)
         self.motion_button = self.bind(button("", self.toggle_motion, kind="outline"), "播放动作")
         self.motion_button.setFixedHeight(33)
         self.motion_button.hide()
-        tools.layout().addWidget(self.motion_button)
+        self.playback.layout().addWidget(self.motion_button)
+        self.playback.layout().addStretch()
         tools.layout().addStretch()
         for name, tip, fn in [("minus","缩小",lambda: self.canvas.magnify(.8)),
                               ("plus","放大",lambda: self.canvas.magnify(1.25)),
@@ -295,6 +290,7 @@ class Window(QMainWindow):
             b.setFixedSize(34,34)
             tools.layout().addWidget(b)
         pane.layout().addWidget(tools)
+        pane.layout().addWidget(self.playback)
         pane.layout().addWidget(divider())
         self.stats = box(margins=(14,15,14,16),name="bar")
         pane.layout().addWidget(self.stats)
@@ -453,7 +449,7 @@ class Window(QMainWindow):
                         files.add(root/"models/sources"/value)
         files.update(base/f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS)
         files.update(base/path for d in self.project.dolls.values() for path in d.files)
-        files.update({path.parent for path in files if path.parent.is_relative_to(base)})
+        files.update({path.parent for path in files if path.parent.is_relative_to(root)})
         paths = [str(p) for p in files if p.exists() and p.resolve().is_relative_to(root)]
         if paths:
             self.watcher.addPaths(paths)
@@ -597,7 +593,7 @@ class Window(QMainWindow):
             return
         thumb, doll = self.queue.pop(0)
         if doll.id not in self.thumbs:
-            image, _ = projection_or_error(doll, 104, (0,6))
+            image = viewport.thumbnail(doll, 104, 0, 6)
             self.thumbs[doll.id] = QPixmap.fromImage(image).scaled(
                 40,40,Qt.AspectRatioMode.KeepAspectRatio,Qt.TransformationMode.SmoothTransformation
             ) if image else icon("cube").pixmap(25,25)
@@ -608,6 +604,7 @@ class Window(QMainWindow):
         self.motion_time = 0.0
         self.motion_finished = False
         self.current = d = self.project.dolls[item.data(Qt.ItemDataRole.UserRole)] if item else None
+        self.angle.button(0).setChecked(True)
         try:
             self.preview_frame = viewport.camera_frame(d) if d and d.layers else None
         except (ValueError, KeyError, TypeError, ArithmeticError, IndexError):
@@ -648,11 +645,12 @@ class Window(QMainWindow):
         mode = self.view.checkedId()
         if mode != 0:
             self.stop_motion()
-        model = mode in (0, 1)
-        self.angles.setVisible(mode == 1)
-        self.slots.setVisible(mode == 2)
+        model = mode == 0
+        self.angles.setVisible(mode == 0)
+        self.slots.setVisible(mode == 1)
         self.motion_select.setVisible(mode == 0 and self.motion_select.count() > 0)
         self.motion_button.setVisible(mode == 0 and self.motion_select.count() > 0)
+        self.playback.setVisible(mode == 0 and self.motion_select.count() > 1)
         self.motion_button.setEnabled(self.selected_motion() is not None)
         if not d:
             self.canvas.present(None,model,self.t("未选择角色"))
@@ -662,14 +660,10 @@ class Window(QMainWindow):
                                       viewport.render(doll, size, yaw, pitch,
                                                       None if self.motion_finished else self.selected_motion(), self.motion_time,
                                                       self.preview_frame, self.canvas.zoom,
-                                                      (self.canvas.pan.x()*2/(min(self.canvas.width(), self.canvas.height())*.84),
-                                                       -self.canvas.pan.y()*2/(min(self.canvas.width(), self.canvas.height())*.84))),
+                                                      (self.canvas.pan.x()*2/min(self.canvas.width(), self.canvas.height()),
+                                                       -self.canvas.pan.y()*2/min(self.canvas.width(), self.canvas.height()))),
                                       self.t("无法初始化 OpenGL 三维预览"))
             self.canvas.setToolTip(self.t("三维预览 · 左键旋转，右键或中键平移，滚轮缩放，双击复位"))
-        elif mode == 1:
-            image, note = projection_or_error(d, 780, ANGLES[self.angle.checkedId()])
-            self.canvas.present(image,True,self.t(note))
-            self.canvas.setToolTip(self.t("静态正交投影 · 非游戏渲染\n滚轮缩放，拖动平移，双击复位"))
         else:
             try:
                 path = d.textures[self.slots.currentData()]
@@ -868,7 +862,11 @@ class Window(QMainWindow):
 
     def show_texture(self, slot):
         self.slots.setCurrentIndex(self.slots.findData(slot))
-        self.view.button(2).click()
+        self.view.button(1).click()
+
+    def preset_camera(self, index):
+        self.canvas.yaw, self.canvas.pitch = ANGLES[index]
+        self.canvas.update()
 
 
 if __name__ == "__main__":

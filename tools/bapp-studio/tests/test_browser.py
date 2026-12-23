@@ -13,7 +13,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from main import Window, ROOT, ANGLES, QApplication
 from project import load, ProjectError
-from projection import project, texture
+from model_geometry import texture
+from viewport import geometry
 
 
 def digest(folder):
@@ -63,16 +64,21 @@ class BrowserTest(unittest.TestCase):
                 self.assertGreater(d.faces,0)
                 self.assertEqual(d.source,cat[d.id])
 
-    def test_all_projections_and_png(self):
+    def test_all_geometry_and_png(self):
         for d in self.real.ordered():
             with self.subTest(role=d.id):
                 for path in d.textures.values():
                     self.assertFalse(texture(path).isNull())
                 for angle in ANGLES:
-                    frame = project(d, 112, *angle)
-                    self.assertFalse(frame.isNull())
-                    self.assertTrue(any(frame.pixelColor(x,y).alpha()
-                                        for x in range(10,104,8) for y in range(10,104,8)))
+                    faces = geometry(d, *angle)
+                    self.assertTrue(faces)
+                    expected = 0
+                    for group in d.layers.values():
+                        for element in group:
+                            for face in element['faces'].values():
+                                u, v, U, V = face.get('uv', [0, 0, 16, 16])
+                                expected += u != U and v != V
+                    self.assertEqual(len(faces), expected)
 
     def test_filter_jump_scroll_zoom_and_read_only(self):
         root = self.fixture()

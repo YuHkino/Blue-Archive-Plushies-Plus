@@ -8,7 +8,7 @@ import zipfile
 
 from project import NS, ASSETS, LANGS, SCHOOL_IDS, obj, unique
 from storage import check, safe, Sandbox, Plan, snapshot, validate, RESOURCE
-from projection import texture, CORNERS
+from model_geometry import texture, CORNERS
 
 if not getattr(sys, "frozen", False):
     sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "scripts"))

@@ -3,7 +3,7 @@ from functools import lru_cache
 from i18n import diagnostic
 
 from PySide6.QtCore import Qt, QSize, QPoint, QRectF
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QRadialGradient
+from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap
 from PySide6.QtSvg import QSvgRenderer
 from PySide6.QtWidgets import (
     QFrame, QHBoxLayout, QLabel, QPushButton, QSizePolicy, QVBoxLayout, QWidget,
@@ -215,7 +215,9 @@ class Canvas(QWidget):
         w, h = self.width(), self.height()
         if self.model is not None and self.model_renderer is not None:
             try:
-                size = max(240, min(900, min(w, h)))
+                # Render the entire content rectangle, including high-DPI displays.
+                ratio = min(self.devicePixelRatioF(), 4096/max(1, w, h))
+                size = QSize(max(1, round(w*ratio)), max(1, round(h*ratio)))
                 self.image = self.model_renderer(self.model, size, self.yaw, self.pitch)
             except Exception as exc:
                 self.image = None
@@ -233,27 +235,19 @@ class Canvas(QWidget):
                            self.note)
                 return
             iw, ih = self.image.width(), self.image.height()
-            ratio = min(w/iw, h/ih) * (1 if self.model is not None else self.zoom) * (.84 if self.is_model else .9)
+            if self.model is not None:
+                p.drawImage(QRectF(0, 0, w, h), self.image)
+                return
+            ratio = min(w/iw, h/ih) * self.zoom * .9
             x, y = iw*ratio, ih*ratio
             p.translate(w/2 + (0 if self.model is not None else self.pan.x()),
                         h/2 + (0 if self.model is not None else self.pan.y()))
-            if self.is_model:
-                p.save()
-                p.translate(0, y*.444)
-                p.scale(1, .19)
-                grad = QRadialGradient(0, 0, x*.46)
-                grad.setColorAt(0, QColor(45,67,97,65))
-                grad.setColorAt(1, QColor(45,67,97,0))
-                p.fillRect(QRectF(-x/2, -x/2, x, x), grad)
-                p.restore()
-                p.setRenderHint(QPainter.RenderHint.SmoothPixmapTransform, True)
-            else:
-                tile = QPixmap(24, 24)
-                tile.fill(QColor("#fdfdfd"))
-                with QPainter(tile) as q:
-                    q.fillRect(0, 0, 12, 12, QColor("#dee4eb"))
-                    q.fillRect(12, 12, 12, 12, QColor("#dee4eb"))
-                p.fillRect(QRectF(-x/2, -y/2, x, y), tile)
+            tile = QPixmap(24, 24)
+            tile.fill(QColor("#fdfdfd"))
+            with QPainter(tile) as q:
+                q.fillRect(0, 0, 12, 12, QColor("#dee4eb"))
+                q.fillRect(12, 12, 12, 12, QColor("#dee4eb"))
+            p.fillRect(QRectF(-x/2, -y/2, x, y), tile)
             p.drawImage(QRectF(-x/2, -y/2, x, y), self.image)
 
 
