@@ -4,7 +4,7 @@ import re
 import subprocess
 from pathlib import Path
 
-from author import BUFFS, MATERIALS, TAG, update
+from author import BUFFS, MATERIALS, SCHOOLS, TAG, update
 from project import ASSETS, NS, LANGS, obj, unique, branch
 from storage import RESOURCE, Plan, Sandbox, check, safe, snapshot, validate, digest
 from journal import records
@@ -133,6 +133,8 @@ def prepare(root, baseline, key):
         base = p.resources
         for name in (CAT, COLORS, MATERIALS):
             drop(base,name,key)
+        if key in p.schools:
+            drop(base,SCHOOLS,key)
         if d.parent:
             row = obj(base,BUFFS)[d.parent]
             row["variants"].remove(key)

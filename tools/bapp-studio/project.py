@@ -10,6 +10,8 @@ from i18n import Message, diagnostic, msg
 NS = "blue_archive_plushies_plus"
 ASSETS = f"assets/{NS}"
 LANGS = ("zh_cn", "en_us", "ja_jp", "ko_kr")
+# Current BAPP contract. A new school also needs support in the Mod.
+SCHOOL_IDS = ("abydos", "gehenna", "millennium", "arius", "other")
 ID = re.compile(r"[a-z0-9_-]+")
 
 
@@ -217,7 +219,7 @@ def load_manifests(project):
 
     project.schools = manifest("bapp/schools.json")
     if project.schools and any(not isinstance(k, str) or not isinstance(v, str)
-                               or v not in {"abydos", "gehenna", "millennium", "arius", "other"}
+                               or v not in SCHOOL_IDS
                                for k, v in project.schools.items()):
         project.issues.append(msg("bapp/schools.json 含无效学院映射"))
         project.read_only_reason = msg("学院清单无效，只读保护")

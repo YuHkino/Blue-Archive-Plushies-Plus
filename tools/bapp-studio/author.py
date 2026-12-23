@@ -6,7 +6,7 @@ import re
 import sys
 import zipfile
 
-from project import NS, ASSETS, LANGS, obj, unique
+from project import NS, ASSETS, LANGS, SCHOOL_IDS, obj, unique
 from storage import check, safe, Sandbox, Plan, snapshot, validate, RESOURCE
 from projection import texture, CORNERS
 
@@ -19,6 +19,7 @@ RESERVED = {"sewing_station", "blank_pattern", "gift_box", "pose_pin", "plush_ha
 TAG = f"data/{NS}/tags/item/plushies.json"
 BUFFS = "bapp/buffs.json"
 MATERIALS = "bapp/materials.json"
+SCHOOLS = "bapp/schools.json"
 
 
 def encode(value):
@@ -71,7 +72,8 @@ def put(base, name, data, replace=False):
     path.write_bytes(data)
 
 
-def read_import(file, source):
+def inspect_import(file, source):
+    """Read the import and report texture failures per slot for the draft UI."""
     def load(path):
         check(path.stat().st_size <= 8_000_000 and path.is_file(), str(path))
         return path.read_bytes()
@@ -95,16 +97,25 @@ def read_import(file, source):
     model = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
     slots = model["textures"]
     check(0 < len(slots) <= 64, "纹理槽 / Texture slots: 1–64")
-    images = {}
+    images, issues = {}, {}
     for slot, loc in slots.items():
-        seen = set()
-        while loc.startswith("#"):
-            check(loc not in seen, "循环引用 / Texture cycle")
-            seen.add(loc)
-            loc = slots[loc[1:]]
-        loc = loc.split(":")[-1].removesuffix(".png")
-        check(re.fullmatch(r"[\w./-]+", loc) and not loc.startswith("/") and ".." not in loc, loc)
-        images[slot] = read("assets/minecraft/textures/" + loc + ".png")
+        try:
+            seen = set()
+            while loc.startswith("#"):
+                check(loc not in seen, "循环引用 / Texture cycle")
+                seen.add(loc)
+                loc = slots[loc[1:]]
+            loc = loc.split(":")[-1].removesuffix(".png")
+            check(re.fullmatch(r"[\w./-]+", loc) and not loc.startswith("/") and ".." not in loc, loc)
+            images[slot] = read("assets/minecraft/textures/" + loc + ".png")
+        except (OSError, ValueError, KeyError, AttributeError) as exc:
+            issues[slot] = str(exc)
+    return model, images, issues
+
+
+def read_import(file, source):
+    model, images, issues = inspect_import(file, source)
+    check(not issues, "\n".join(f"#{slot} {error}" for slot, error in issues.items()))
     return model, images
 
 
@@ -212,6 +223,12 @@ def apply_row(p, row, effects):
         buffs.setdefault(key, {"amplifier":0})["effect"] = row["effect"]
     check(len({v["effect"] for v in buffs.values()}) <= 14, "Buff limit: 14")
     update(base, BUFFS, buffs)
+    if "school" in row:
+        check("dev26-writable" in p.capabilities and not p.read_only_reason,
+              "当前项目不支持学院配置 / School editing is unavailable for this project")
+        check(not parent, "变体继承基础款学院 / Variants inherit their base school")
+        check(row["school"] in SCHOOL_IDS, "不支持的学院 / Unsupported school")
+        update(base, SCHOOLS, {key:row["school"]})
     if not old:
         source = row["source"]
         check(re.fullmatch(r"[a-z0-9_-]+(?:/[a-z0-9_-]+)*", source), "模型来源 / Source path")

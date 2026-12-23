@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (
     QFileDialog, QMessageBox, QColorDialog, QTableWidget, QTableWidgetItem, QScrollArea, QMenu,
 )
 import author
+from material_editor import MaterialSlots
 from project import LANGS, obj, ASSETS, NS, branch
 from projection import project as render
 from widgets import box, label, button, TEAL, MUTED
@@ -179,16 +180,47 @@ class Editor(DraftDialog):
         if d:
             self.effect.setCurrentIndex(self.effect.findData(d.effect))
         self.effect.currentIndexChanged.connect(self.changed)
+        self.school = QComboBox()
+        self.school_available = ("dev26-writable" in w.project.capabilities
+                                 and not w.project.read_only_reason)
+        if self.school_available:
+            for school, zh, en in zip(author.SCHOOL_IDS,
+                    ("阿拜多斯", "格黑娜", "千年", "阿里乌斯", "其他"),
+                    ("Abydos", "Gehenna", "Millennium", "Arius", "Other")):
+                self.school.addItem(t(zh, en), school)
+            self.school_choice = w.project.schools.get((d.parent or d.id) if d else "", "other")
+            self.school.setCurrentIndex(self.school.findData(self.school_choice))
+        else:
+            self.school.addItem(t("当前项目不支持学院配置", "School editing unavailable"), None)
+            self.school_choice = None
+        self.school.currentIndexChanged.connect(self.school_changed)
         self.parent_box.currentIndexChanged.connect(self.inherit)
         self.parent_box.currentIndexChanged.connect(self.changed)
         self.inherit()
         form.addRow(t("推荐强化","Buff"), self.effect)
-        entry("slots",t("半透明槽","Translucent")).setPlaceholderText(t("例：#2 #3，留空为裁切","e.g. #2 #3 · blank for cutout"))
+        form.addRow(t("学院归属", "School"), self.school)
+        school_note = label(t("变体继承基础款学院。自定义学院需要 Mod 支持。",
+                              "Variants inherit their base school. Custom schools need Mod support."), 12, MUTED)
+        school_note.setWordWrap(True)
+        form.addRow(school_note)
+        self.materials = MaterialSlots(t, data.get("slots", "").split())
+        self.materials.changed.connect(self.changed)
+        form.addRow(label(t("纹理槽与材质", "Texture slots and materials"), 13, MUTED))
+        form.addRow(self.materials)
+        form.addRow(button(t("读取模型纹理槽", "Read model texture slots"),
+                           self.refresh_materials, kind="outline"))
+        material_note = label(t("裁切用于不透明面和透明孔洞，半透明用于玻璃等部分透明效果。至少保留一个裁切面。未使用的槽位仅供查看。",
+                                "Cutout handles solid faces and transparent holes. Translucent handles partial transparency such as glass. Keep at least one cutout face. Unused slots are view-only."), 12, MUTED)
+        material_note.setWordWrap(True)
+        form.addRow(material_note)
         self.tip = label("",12,MUTED)
         self.tip.setWordWrap(True)
         form.addRow(self.tip)
-        if d:
-            self.tip.setText(t("纹理槽：","Slots: ")+"  ".join("#"+k for k in d.textures if k!="particle"))
+        self.refresh_materials()
+        for key in ("file", "source"):
+            if key in self.fields:
+                self.fields[key].textChanged.connect(self.materials_stale)
+                self.fields[key].editingFinished.connect(self.refresh_materials)
         self.full_names = {}
         self.overrides = {}
         self.transforms = {}
@@ -274,6 +306,43 @@ class Editor(DraftDialog):
         self.effect.setEnabled(not parent)
         if parent:
             self.effect.setCurrentIndex(self.effect.findData(self.w.project.dolls[parent].effect))
+        self.school.setEnabled(self.school_available and not parent)
+        if self.school_available:
+            school = self.w.project.schools.get(parent, "other") if parent else self.school_choice
+            self.school.blockSignals(True)
+            self.school.setCurrentIndex(self.school.findData(school))
+            self.school.blockSignals(False)
+
+    def school_changed(self, *_):
+        if self.school.isEnabled():
+            self.school_choice = self.school.currentData()
+            self.changed()
+
+    def materials_stale(self, *_):
+        self.materials.setEnabled(False)
+        self.tip.setText(self.t("模型或来源已改变，请重新读取纹理槽。",
+                                "Model or source changed. Read texture slots again."))
+
+    def refresh_materials(self):
+        try:
+            file = self.fields.get("file")
+            if file and file.text().strip():
+                model, images, issues = author.inspect_import(
+                    Path(file.text().strip()).resolve(), self.fields["source"].text().strip())
+                self.materials.load_model(model, images, issues)
+                self.tip.setText(self.t("存在缺失或无效贴图，详见槽位状态。", "Missing or invalid textures. See slot status.")
+                                 if issues else "")
+            elif self.doll:
+                self.materials.load_doll(self.doll)
+                self.tip.setText("")
+            else:
+                self.tip.setText(self.t("选择模型后读取纹理槽。", "Select a model to read its texture slots."))
+            self.materials.setEnabled(True)
+            return True
+        except Exception as exc:
+            self.materials.setEnabled(False)
+            self.tip.setText(str(exc))
+            return False
 
     def color(self):
         field = self.fields["color"]
@@ -291,18 +360,19 @@ class Editor(DraftDialog):
             self.fields["source"].setText(path.stem)
             if not self.fields["id"].text():
                 self.fields["id"].setText(path.stem)
-            try:
-                model, _ = author.read_import(path,path.stem)
-                self.tip.setText("   ".join(f"#{k}: {v}" for k,v in model["textures"].items()))
-            except Exception as exc:
-                self.tip.setText(str(exc))
+            self.refresh_materials()
         else:
             self.tip.setText(self.t("填写包内 totem_of_undying/ 后的来源路径（不含 .json），或 classic/路径。",
                                     "Source: path under totem_of_undying/ without .json, or classic/path."))
 
     def rows(self):
+        check(self.refresh_materials(), self.tip.text())
         row = {key: field.text().strip() for key,field in self.fields.items()}
         row.update(new=self.mode!="edit",parent=self.parent_box.currentData(),effect=self.effect.currentData())
+        row["slots"] = " ".join(self.materials.selected())
+        if self.school_available and not row["parent"]:
+            if self.mode != "edit" or self.school.currentData() != self.w.project.schools.get(row["id"], "other"):
+                row["school"] = self.school.currentData()
         row.update(transforms=self.transforms,full_names=self.overrides)
         if self.mode=="copy":
             row["copy"] = self.doll.id

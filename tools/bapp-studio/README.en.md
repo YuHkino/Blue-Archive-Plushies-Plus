@@ -57,7 +57,7 @@ Select a character and click **Edit** at the bottom right. Existing registry IDs
 
 - Edit the four short names and the six-digit RGB color, for example `72cdd0`. Studio updates automatically generated item names and preserves custom ones.
 - Choose a recommended **Buff** for a base character. A variant inherits its base character’s buff. To change the relationship, select another base under **Inherits from**.
-- Enter translucent texture slots as a space-separated list, for example `#2 #3`. Leave the field blank for cutout rendering. At least one face must remain in the cutout layer.
+- In **Texture slots and materials**, inspect each PNG thumbnail and reference, then choose **Cutout** or **Translucent** for slots used by model faces. Keep at least one cutout face. Hover for the full path or error details.
 - Choose **Full names and display transforms…** to override full item names or edit existing display contexts. Enter three space-separated XYZ values for rotation, translation, or scale, then select **Apply to draft**. These edits do not update the original resource pack. Check the result in Minecraft.
 
 ## Add, duplicate, or batch-edit characters
@@ -71,6 +71,12 @@ Click **+ New**, then **Browse JSON / ZIP**. Use only assets you have permission
 | Standalone classic pack ZIP | Prefix the path under `assets/minecraft/models/item/` with `classic/` and omit `.json`. For example, `sample.json` becomes `classic/sample`. |
 
 Enter a unique ID using lowercase letters, digits, underscores, or hyphens. Check **Source**, supply all four names, and set the color, buff, and material slots. Leave **Inherits from** set to **Base character** for an independent character, or select a base to create a variant.
+
+Choose **Read model texture slots** after selecting a JSON/ZIP or changing its source path. Studio reads the input again before preparing the save. Missing textures still block saving. Unused slots are view-only. Cutout handles solid fabric and transparent holes. Translucent handles partial transparency such as glass. These choices reuse the existing layer generator without editing PNGs or overwriting shared textures. Removing translucent assignments may delete a layer file, so review the diff and deletion list. Batch editing retains the existing `slots` text column.
+
+Complete schema 1 projects that pass validation also offer **School** for base characters, with Abydos, Gehenna, Millennium, Arius and Other. Variants inherit the base school. Unassigned bases use Other. Legacy projects disable this field and retain their Mod-side school rules. Custom schools require changes to the Mod reader, roster filters and translations and remain unimplemented.
+
+These school and slot-table changes are unreleased. The new local package is in `.local/bapp-studio/character-options/BAPP-Studio/`. Keep its adjacent `_internal` folder. The source launcher uses the current code. Older EXEs need rebuilding. The four character languages remain unchanged. Manual texture relinking, replacing an existing ID's model, persistent source imports and live Display Transform preview remain unimplemented.
 
 **Tools → Duplicate character** creates a new ID using the selected character’s model and shared textures. It does not overwrite the source textures. **Tools → Batch editor** lets you edit names and colors in a table. Choose **Append JSON models** to add multiple model files, then complete the new rows before reviewing.
 
