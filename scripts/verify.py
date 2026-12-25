@@ -30,6 +30,7 @@ def faces(elements):
 with zipfile.ZipFile(sys.argv[1]) as jar:
     assert jar.testzip() is None
     assert jar.read('CREDITS.md') and jar.read('META-INF/neoforge.mods.toml')
+    assert not any(p.startswith('dev/bapp/') and ('Tests$' in p or p.endswith('Tests.class')) for p in jar.namelist())
     assert not any(p.startswith('dev/bapp/test/') or p.endswith('/empty.nbt') for p in jar.namelist())
     metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf-8')
     optional = next(part for part in metadata.split(f'[[dependencies.{ns}]]') if 'modId="jei"' in part)

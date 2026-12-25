@@ -31,7 +31,9 @@ def main():
         included = {name for name in z.namelist() if name.startswith('bapp/motions/') and not name.endswith('/')}
         if expected != included or any(name.endswith(('.ogg','.zip','.bbmodel')) for name in z.namelist()):
             raise SystemExit('Unexpected or missing assets in build')
-        if any(name.startswith(('bapp/test/','dev/bapp/test/')) for name in z.namelist()):
+        if any(name.startswith(('bapp/test/','dev/bapp/test/')) or
+               name.startswith('dev/bapp/') and ('Tests$' in name or name.endswith('Tests.class'))
+               for name in z.namelist()):
             raise SystemExit('Test resources or classes in build')
         if z.read('CREDITS.md') != (ROOT/'CREDITS.md').read_bytes():
             raise SystemExit('Stale asset credits in build')

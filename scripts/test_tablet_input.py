@@ -29,6 +29,7 @@ def handler(source, name):
 HARNESS = r'''
 class BaseScreen {
     int fallback;
+    public boolean mouseScrolled(double x,double y,double dx,double dy) { return false; }
     public boolean keyPressed(int key,int scan,int mods) { fallback++; return false; }
     public boolean charTyped(char c,int mods) { return false; }
 }
@@ -59,7 +60,8 @@ public class TabletInputCheck extends BaseScreen {
     static class Minecraft { Options options=new Options(); }
     static class PartnerPage { int requests; void request(int page) { requests++; } }
     static class MailPage { int turns; void deskTurn(int step) { turns+=step; } }
-    boolean home,desk,composing,partners,help,closed;
+    boolean home,desk,composing,partners,help,closed,history,stamps;
+    int mx,memoryPage;
     int turns,partnerTurns,deleteMode,adoptionMode;
     String deleteTicket="";
     Field search=new Field(),partnerSearch=new Field(),target=new Field(),note=new Field();
@@ -109,6 +111,8 @@ public class TabletInputCheck extends BaseScreen {
                 check(screen.home,"second Escape must return home");
                 screen.home=false;
                 screen.deleteMode=1;
+                screen.mouseScrolled(0,0,0,1);
+                check(screen.partnerTurns==1,"delete dialog must block partner scrolling");
                 screen.partnerSearch.setFocused(true);
                 String beforeDialog=screen.partnerSearch.text;
                 check(screen.charTyped('x',0) && screen.partnerSearch.text.equals(beforeDialog),
@@ -117,6 +121,10 @@ public class TabletInputCheck extends BaseScreen {
                 check(screen.deleteMode==0 && !screen.partnerSearch.isFocused(),
                         "Escape must close deletion confirmation without leaving the tablet");
                 screen.adoptionMode=1;
+                screen.history=true;
+                screen.mx=200;
+                screen.mouseScrolled(0,0,0,-1);
+                check(screen.memoryPage==0,"adoption dialog must block history scrolling");
                 screen.partnerSearch.setFocused(true);
                 check(screen.charTyped('x',0) && screen.partnerSearch.text.equals(beforeDialog),
                         "adoption dialog must block background typing");
@@ -173,7 +181,7 @@ class TabletInputTests(unittest.TestCase):
         if not cls.java or not javac:
             raise RuntimeError('JDK 21 is required')
         source = SCREEN.read_text(encoding='utf8')
-        methods = '\n'.join(handler(source, name) for name in ('keyPressed','charTyped'))
+        methods = '\n'.join(handler(source, name) for name in ('keyPressed','charTyped','mouseScrolled'))
         test = cls.folder/'TabletInputCheck.java'
         test.write_text(HARNESS.replace('// HANDLERS', methods), encoding='utf8')
         subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test)], check=True)

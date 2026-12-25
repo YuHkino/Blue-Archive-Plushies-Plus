@@ -5,7 +5,7 @@
 **把喜欢的娃娃缝出来，戴在头上，或者让它们跟着唱片一起跳舞。**<br>
 Sew your favorite plush, wear it on your head, or put on a record and watch the whole group dance.
 
-**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.27`**
+**Minecraft: Java Edition 1.21.1**　·　**NeoForge 21.1.x**　·　**Java 21**　·　**`0.3.0-alpha.1-dev.30`**
 
 [简体中文](#zh-cn)　·　[English](#english)　·　[更多资料 / Guides](#guides)　·　[致谢 / Credits](CREDITS.md)
 
@@ -23,7 +23,7 @@ Sew your favorite plush, wear it on your head, or put on a record and watch the 
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**27 款普通娃娃、7 款变体**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.27` 开发测试版。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.3.0-alpha.1-dev.30` 开发测试版。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -50,15 +50,19 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 | 定姿胸针 | 1 个铁粒和 1 个青金石无序合成。手持胸针右击已摆放的娃娃，锁定当时的朝向，恢复正常比例并停止跳舞。仍可空手按压，再用胸针解除。可重复使用，收回娃娃后保留设置。 |
 | 同步舞蹈 | 在 16 格内播放唱片，或连续触发音符盒至少 3 次。同一音源附近的娃娃会一起旋转、随拍轻弹；后摆放的娃娃也会跟上。想队列整齐，摆放时请朝同一方向。 |
 | 解锁变体 | 让基础款随音乐起舞，然后**空手按住**它即可永久学会变体：星野 → 流浪星野、星野·独立版；优香 → 优香·Motors；小雪 → 冰冻小雪；绫音 → 绫音·二；睦月 → 睦月·二；爱露 → 震惊爱露。基础款不会消失。 |
-| 夏莱平板 | 用书和空白纸样各 1 个无序合成，手持右击进入主页，选择 **学生名册**。可搜索名称或 ID，按学院、星标、收集状态和变体筛选，拖动大图旋转（右击复位），滚轮或箭头翻页；点击关联款式可切换查看同一角色的其他娃娃。 |
+| 夏莱平板 | 用书和空白纸样各 1 个无序合成，手持右击进入主页，选择 **学生名册**。可搜索名称或 ID，按学院、星标、收集状态和变体筛选，拖动大图旋转（右击复位），滚轮或箭头翻页；点击关联款式可切换查看同一角色的其他娃娃。缝纫机制作的娃娃会自动建立制作者档案，创造模式或其他来源的无归属娃娃可在 **我的伙伴** 中手动收录。星标伙伴会优先显示，主页使用第一个星标伙伴。 |
 
-**收藏记录与纸样知识分开保存。** 缝出一只娃娃，或让它进入背包（包括收到赠品），就会永久登记到夏莱平板；只学会纸样不算已收集，赠品也不会教你对应的纸样。旧存档已学会的纸样继续有效；以前放在箱子或地上的娃娃，需要收进背包才会补录。
+**收藏记录与纸样知识分开保存。** 缝制、正式签收或在平板中手动收录才会登记。拿到一只无归属娃娃会补发编号，不会自动收录。只学会纸样不算已收集，赠品也不会教你对应的纸样。旧存档已学会的纸样继续有效。
 
 ### 我的伙伴与回忆
 
-右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。搜索名称、昵称或编号，并按最近、羁绊、陪伴时间或相遇时间排序；可筛选当前携带或曾经赠送的伙伴。**陪伴档案** 会显示双方经历、完整编号及可复制入口，**回忆记录** 按游戏日列出相遇、冒险和救援等事件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
+右键打开夏莱平板，点 **我的伙伴**。即使是同款娃娃，每只也拥有独立编号。搜索名称、昵称或编号，并按最近、羁绊、陪伴时间或相遇时间排序；可筛选当前携带或曾经赠送的伙伴。**陪伴档案** 会显示双方经历。编号只在档案中显示一处，可选隐藏、短编号或完整编号；**复制编号** 始终复制完整 UUID。**回忆记录** 按游戏日列出相遇、冒险和救援等事件。优先展示背包里的娃娃，每批加载 64 只，继续翻页可访问后续记录。服务台同样支持跨批浏览。旧版娃娃在拿到后补发编号，无法追溯的制作信息显示为横线。
 
-档案提供两种删除操作。**清除个人档案** 会重置当前玩家与该娃娃的羁绊、回忆和陪伴统计，保留娃娃、Buff、编号、制作信息及赠送履历；之后拾取娃娃或主动互动会从零开始建立个人档案，制作人和制作日期仍从共享履历读取。**注销娃娃** 需要两次确认，会清除可追踪的娃娃物品与世界记录，无法撤销。为了防止未加载区块、容器或离线玩家中的旧副本重新出现，世界存档会保留该编号的注销标记；这些副本在加载、取出或玩家上线时失效。
+**归属**　制作人、当前登记人和临时携带者可以是不同的人。正式签收或服主允许的副手收录会移交管理权，捡起、代拿、放置不会。移交后原登记人仍可查看、星标或清除自己的档案，不能继续定位或注销。旧存档只有历史而暂未核实实物时会显示「仅档案」，持有原件后重新打开平板即可核对。
+
+**定位**　当前登记人选中伙伴后点「陪伴档案 → 定位」，在同维度 64 格内查找，最长 60 秒。已在自己背包时会提示具体位置；打开背包或存放娃娃的箱子可查看天蓝色槽位框。支持放置、展示框、掉落物、附近玩家、生物装备及可读容器；搜索有层数与容量上限。自己的末影箱、鼠标指针、服务台和自动归还队列有单独提示。世界目标显示坐标和距离；找回后短暂提示并结束。未加载区块、离线背包和第三方仓储网络不在查找范围内。
+
+档案提供两种删除操作。**清除个人档案** 会重置当前玩家与该娃娃的羁绊、回忆和陪伴统计，保留娃娃、Buff、编号、制作信息及赠送履历；之后拾取娃娃或主动互动会从零开始建立个人档案，制作人和制作日期仍从共享履历读取。**注销娃娃** 仅当前登记人可用，礼物或归还包裹托管期间不可用。需要两次确认，会清除可追踪的娃娃物品与世界记录，无法撤销。为了防止未加载区块、容器或离线玩家中的旧副本重新出现，世界存档会保留该编号的注销标记；这些副本在加载、取出或玩家上线时失效。
 
 | 陪伴方式 | 每分钟羁绊 |
 | --- | ---: |
@@ -77,13 +81,20 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 2. **赠送娃娃** 输入在线玩家的游戏名，填写最多 80 个字符的留言，选择包装色并确认两次。寄出即消耗礼盒，撤回或退回不退包装。娃娃原件由世界存档保管。
 3. **失物与邮件** 可签收、退回或在签收前撤回，操作前留一个背包空位。收件箱最多同时等待签收 24 件。签收后保留制作信息、充能、升级和编号，双方各自保留羁绊。**我的伙伴 → 赠送记录** 展示最近 8 条与自己有关的赠送留言。回到曾经的持有人身边还会解锁重逢回忆。
 
-**掉落保护**　有持有人记录的娃娃抵御火焰、岩浆、爆炸和仙人掌。正常到期后在 **失物与邮件** 免费领取。掉入虚空或满级伙伴死亡保护触发时自动返还，离线或背包满时暂存。位置仅供最后一次发现时参考。主动销毁或第三方强删无法保证恢复。升级前请备份整个世界，包括 `data` 和 `playerdata`。
+**掉落保护**　有持有人记录的娃娃抵御火焰、岩浆、爆炸和仙人掌。正常到期后由登记人在 **失物与邮件** 免费领取，不以最后丢出者为准。已携带的未收录娃娃可以记录临时保管人，不会因此建档。虚空和满级死亡保护使用自动归还队列。离线、背包满或死亡地点尚未加载时会等待；按「失物与邮件」中的位置回到死亡地点核查。使用墓碑或自动恢复背包的模组时，建议将 `keepMaxBond` 设为 `false`，只保留一套死亡接管。位置仅供最后一次发现时参考。主动销毁或第三方强删无法保证恢复。升级前请备份整个世界，包括 `data` 和 `playerdata`。
 
-**调试布章**　在平板的 **设置** 中开启“启用羁绊测试布章”。创造模式单人存档启用后可直接使用。专用服务器默认仍要求权限等级 2；关闭“羁绊测试布章要求管理员权限”会允许所有持有布章的玩家修改羁绊，请只在可信测试环境中关闭。
+**调试印章**　在平板的 **设置** 中开启“启用羁绊测试印章”。创造模式单人存档启用后可直接使用。专用服务器默认仍要求权限等级 2；关闭“羁绊测试印章要求管理员权限”会允许所有持有印章的玩家修改羁绊，请只在可信测试环境中关闭。
 
 **服务器**　`bindOwner` 默认关闭，允许自由交换。开启后限制其他玩家直接拾取、使用、锁定、取回和破坏已绑定娃娃，正式赠送仍可转交。它无法代替领地保护或阻止所有外部管道搬运。可用 `keepMaxBond` 控制满级死亡保护，`autoReturnExpired` 可改为到期自动返还。清理工具支持物品标签时，可将 `#blue_archive_plushies_plus:plushies` 加入白名单。
 
-**异常恢复**　玩家可在平板复制完整编号。如果记录显示「去向待核实」，请先检查箱子、墓碑、离线玩家与仓储网络。确认原物品确实丢失后，权限等级 3 及以上的管理员可执行 `/bapp restore <在线玩家> <完整编号> confirm`，将快照放入该玩家的领取列表。恢复会记录日志。系统无法遍历未加载区块及第三方库存。
+**异常恢复**　「去向未确认」只提供最后位置和编号，不能直接补发。「已暂停」表示存在数据冲突，原物品不会自动换号。请检查箱子、墓碑、离线玩家及仓储网络，并把完整 UUID 交给管理员。不能核实的物品不要销毁，也不要单独回滚玩家数据。
+
+管理员（权限等级 3）应先备份整个世界，加载最后发现区域并让相关玩家在线。以下写操作均会记录日志，不能代替手工核查：
+
+- `/bapp inspect <完整编号>`：查看代次、暂停原因、托管与日志状态，不发放物品。
+- `/bapp restore <在线玩家> <完整编号> confirm`：仅在确认原件确实丢失后，把去向不明的快照转成待领包裹。**恢复成功即作废旧代次，即使背包已满。**
+- `/bapp reconcile <在线玩家> <完整编号> confirm`：核实后让玩家副手持唯一可信原件，对齐编号的代次和回执；也能核实仅保留在服务台或队列的单份托管件。已由死亡模组原样返还的物品可核销完全相同的待返还件。
+- `/bapp salvage <在线玩家> <完整编号> confirm`：仅在日志与存档不一致、没有可用原件或托管件时，尝试用归属和代次匹配的交接日志恢复。没有可信证据时会拒绝，请使用整套备份。
 
 ### 两项独立升级
 
@@ -114,7 +125,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **27 standard plushies and 7 variants**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.27` test build. The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is on the `0.3.0-alpha.1-dev.30` test build. The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 
@@ -141,13 +152,17 @@ Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition.
 | Pose Pin | Combine one iron nugget and one lapis lazuli. Use the reusable pin on a placed plush to keep its current facing and relax to normal size. It stops dancing but still responds to squeezes. Pin it again to resume. The lock survives pickup. |
 | Dance together | Play a record within 16 blocks, or trigger a note block at least three times in a row. Plushies sharing the same music source spin and bounce in sync; ones placed later join in too. Place them facing the same direction for a matching line-up. |
 | Unlock variants | Let a base plush dance to the music, then **hold Use with an empty hand** on it to learn its variants permanently: Hoshino → Hoshino-Wandering and Hoshino-Classic; Yuuka → Yuuka-Motors; Koyuki → Koyuki-Ice; Ayane → Ayane-II; Mutsuki → Mutsuki-II; Aru → Aru-Shocked. You keep the base plush. |
-| Use the SCHALE tablet | Craft it shapelessly from one book and one blank pattern, then right-click and choose **Roster**. Search by name or ID and filter by school, favorites, collection status or variants; drag the large preview to rotate it (right-click to reset), and turn pages with the mouse wheel or arrows. Select a related design to switch to another version of the same character. |
+| Use the SCHALE tablet | Craft it shapelessly from one book and one blank pattern, then right-click and choose **Roster**. Search by name or ID and filter by school, favorites, collection status or variants; drag the large preview to rotate it (right-click to reset), and turn pages with the mouse wheel or arrows. Select a related design to switch to another version of the same character. Plushies made by the sewing machine automatically create a personal maker record. Unowned plushies from Creative or other sources can be enrolled manually from **My Partners**. Starred partners are listed first, and the home page uses the first starred partner. |
 
-**Collection history and pattern knowledge are tracked separately.** Sewing a plush or letting one enter your inventory permanently logs it in the SCHALE tablet, including plushies received as gifts. Gifts do not teach the pattern, and learning a pattern alone does not count as owning the plush. Patterns learned in older saves remain valid; older plushies stored in chests or placed in the world are logged once you move them into your inventory.
+**Collection history and pattern knowledge are tracked separately.** Sewing a plush, accepting a formal gift or registering it with the tablet records it in your collection. Carrying an unowned plush gives it an ID without registering it. Gifts do not teach the pattern. Learning a pattern alone does not count as collecting the plush. Previously learned patterns stay valid.
 
 ### Companions and memories
 
-Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Search by name or serial, sort by recency, bond, time together or first meeting, and filter carried or previously gifted companions. **Profile** shows personal and lifetime history with a copyable full serial. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+Open the SCHALE tablet and select **My companions**. Each plush has a unique serial, even if two share a design. Search by name or serial, sort by recency, bond, time together or first meeting, and filter carried or previously gifted companions. **Profile** shows personal and lifetime history. The serial appears once, in the profile, and can be hidden, shortened or shown in full. Copying always uses the full UUID. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet loads companions in batches of 64. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
+
+**Ownership** · Only the current registered holder can locate or retire a plush. Accepting a gift or registering the offhand plush when permitted transfers that authority. Carrying or placing a plush does not. Previous holders can still read, star or clear their own history. For a legacy record marked “History only”, bring the original into your inventory and reopen the tablet. Retirement is unavailable while a gift or return is pending.
+
+**Locate** · Choose a companion and select **Profile → Locate** to search within 64 blocks in the same dimension for up to 60 seconds. The HUD shows the inventory location or nearby world coordinates and distance. It checks item frames, nearby players, mob equipment and readable storage subject to depth and size limits. Your ender chest, cursor, the service desk and queued returns have separate status messages. Open your inventory or the matching chest to see the highlighted slot. Recovering the plush ends the search with a brief confirmation. Unloaded chunks, offline inventories and third-party storage networks are not searched.
 
 Profiles offer two removal actions. **Clear personal record** resets the current player's bond, memories and companionship statistics while keeping the plush, buffs, serial, maker details and gift history. Picking up the plush or interacting with it later starts a fresh personal record. Its maker and crafting date remain available from the shared history. **Retire plush** takes two confirmations and removes traceable item copies and world records. This cannot be undone. The world save keeps a small retirement marker for the serial so copies in unloaded chunks, containers or offline inventories cannot reappear. Those copies are invalidated when loaded, taken out or when their owner joins.
 
@@ -168,13 +183,19 @@ Existing handbooks keep their item ID and open the SCHALE tablet. Press Esc to r
 2. Choose **Send a gift**, enter an online player's username, add up to 80 characters and choose a ribbon color. Confirm twice. Sending consumes the box even if the parcel is returned. The server stores the original plush.
 3. Open **Mail & returns** to claim, decline or withdraw an unclaimed gift. Leave a free inventory slot. Each recipient can have up to 24 incoming gifts. Serial, upgrades and maker survive transfers. Each player's bond stays personal. **My companions → Gifts** shows the eight latest exchanges you participated in. Reuniting with a companion unlocks a memory.
 
-**Drop protection** covers fire, lava, explosions and cactus damage. Collect expired drops with a known holder for free in **Mail & returns**. Void rescues and level 5 death protection use automatic delivery. Delivery waits for inventory space and login. Locations are last sightings. Recovery after deliberate destruction or forced removal is not guaranteed. Back up the world including `data` and `playerdata` before upgrading.
+**Drop protection** covers fire, lava, explosions and cactus damage. The registered holder, not the last thrower, can collect expired drops for free in **Mail & returns**. Void rescues and level 5 death protection use automatic delivery. Unregistered plushies may record a temporary carrier without being adopted. Delivery waits for inventory space, login and, for death returns, a loaded death site. If another mod restores your inventory or places a grave, consider disabling `keepMaxBond` so only one mod handles death. Locations are last sightings. Recovery after deliberate destruction or forced removal is not guaranteed. Back up the world including `data` and `playerdata` before upgrading.
 
-**Bond testing patches** are disabled by default. Enable them in the tablet's **Settings**. Creative singleplayer can use them directly once enabled. Dedicated servers still require permission level 2 by default. Turning off the operator requirement lets any player holding a patch change bond, so reserve that for trusted test environments.
+**Bond testing stamps** are disabled by default. Enable them in the tablet's **Settings**. Creative singleplayer can use them directly once enabled. Dedicated servers still require permission level 2 by default. Turning off the operator requirement lets any player holding a stamp change bond, so reserve that for trusted test environments.
 
 **Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
 
-**Recovery** is restricted to unconfirmed losses. Copy the serial on the tablet. Check storage networks, graves, chests and offline inventories first. Once the original is confirmed lost, a level 3 operator can run `/bapp restore <onlinePlayer> <fullSerial> confirm` to put the saved stack in the player's claim queue. Attempts are logged. Unloaded chunks and third-party inventories cannot be comprehensively checked.
+**Recovery** · An unconfirmed loss is a lead, not a claim. Conflicting copies are put on hold. Check chests, graves, offline inventories and storage networks. Give an operator the full UUID. Back up the entire world before intervention; never roll back player files separately.
+
+Level 3 operators can use `/bapp inspect <fullSerial>` to check the ledger. Load the last known area first. The following operations use `/bapp <action> <onlinePlayer> <fullSerial> confirm` and are logged:
+
+- `restore`: after verifying a real loss, convert the snapshot to a claim. **This invalidates the old generation immediately**, even when the inventory is full.
+- `reconcile`: verify the sole trusted original in the player's off hand or acknowledge a single detained parcel. Can settle an identical queued death return if another mod already returned the original.
+- `salvage`: attempt recovery from a matching custody journal after a rollback, only without an existing original or parcel. Insufficient evidence requires a complete backup.
 
 ### Two independent upgrades
 
@@ -218,13 +239,13 @@ Buffs apply while the plush is **held or worn on your head**. Placing it, keepin
 
 </details>
 
-红心与心碎蓝心布章为无配方的羁绊测试道具，可从创造栏或指令取得。主手持布章、副手持一只娃娃，对空右击增加或减少 1 点羁绊，潜行右击调整 100 点，可重复使用。会真实改变该玩家与这只娃娃的羁绊，建议在测试世界操作。
+羁绊印章（＋、−）为无配方的羁绊测试道具，可从创造栏或指令取得。主手持印章、副手持一只娃娃，对空右击增加或减少 1 点羁绊，潜行右击调整 100 点，可重复使用。会真实改变该玩家与这只娃娃的羁绊，建议在测试世界操作。
 
-The red-heart and broken-blue-heart patches are reusable bond testing tools with no recipes, available through creative inventory or commands. Hold a patch in the main hand and one plush in the offhand. Right-click in the air to add or remove 1 bond point, or sneak to adjust 100 points. These tools change the player's actual bond with that plush, so use a test world.
+The positive and negative bond stamps are reusable bond testing tools with no recipes, available through creative inventory or commands. Hold a stamp in the main hand and one plush in the offhand. Right-click in the air to add or remove 1 bond point, or sneak to adjust 100 points. These tools change the player's actual bond with that plush, so use a test world.
 
-主手持夏莱终端挂件，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建包含默认舞蹈，以及遥香和莉音各自的单次专属动作。选择单次动作后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。终端挂件可用铜锭、青金石、紫水晶碎片和线合成，并在 JEI 中显示。羁绊测试布章和其他测试物品只在 JEI 中显示，不提供配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
+主手持舞步场记板，右击放置的娃娃打开共用轮盘，左键或回车确认，右键或 Esc 取消。普通构建包含默认舞蹈，以及遥香和莉音各自的单次专属动作。选择单次动作后无需音乐立即播放，结束后恢复原有音乐舞蹈或静止。潜行右击可重播所选动作。副手持一只娃娃时对空使用只预设选择，放下后仍需触发单次动作。默认舞蹈全款共用，音乐循环动作跟随同源时钟。胸针定姿优先并中断单次动作。沿用客户端 `musicDance` 总开关，`musicRotation` 仅控制默认舞蹈旋转。场记板可用铜锭、青金石、紫水晶碎片和线合成，并在 JEI 中显示。羁绊测试印章和其他测试物品只在 JEI 中显示，不提供配方。轮盘默认八格，更多动作进入一个可滚动列表。扩展格式见[动作接口](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口)。
 
-Hold the Schale Terminal Charm in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance and a one-shot action for each of Haruka and Rio. A one-shot action starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The charm is craftable from copper, lapis lazuli, an amethyst shard and string, and its recipe appears in JEI. Bond tester patches and the other test items appear in JEI without recipes. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
+Hold the Dance Cue Slate in the main hand and right-click a placed plush to open the shared wheel. Confirm with left click or Enter, and cancel with right click or Esc. Public builds include the default dance and a one-shot action for each of Haruka and Rio. A one-shot action starts immediately without music, then returns to the ordinary dance or rest. Sneak-use replays the saved choice. Using it in the air with one offhand plush saves a choice only. Placing it does not start a one-shot action. The default dance is shared by every design, and music loops use the shared source clock. Pinning takes priority and cancels one-shot playback. The existing `musicDance` option controls custom actions too. `musicRotation` controls the default dance spin. The slate is craftable from copper, lapis lazuli, an amethyst shard and string, and its recipe appears in JEI. Bond tester stamps and the other test items appear in JEI without recipes. The ring defaults to eight slots with a single scrollable overflow list. See the [motion interface](docs/RESOURCE_CONTRACT.md#动作轮盘与-studio-导出入口) for extensions.
 
 <details>
 <summary><strong>客户端设置 / Client settings</strong></summary>

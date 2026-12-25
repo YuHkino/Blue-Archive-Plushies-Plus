@@ -12,15 +12,34 @@ import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 final class FramePlacement {
     private FramePlacement() {}
 
+    static void removed(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
+        if(event.getEntity() instanceof ItemFrame frame && event.getLevel() instanceof ServerLevel level
+                && frame.getRemovalReason()!=null && frame.getRemovalReason().shouldDestroy())
+            CompanionLedger.get(level).presence.removed(frame);
+    }
+
+    static void attack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
+        if(event.getTarget() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level
+                && frame.getItem().getItem() instanceof PlushItem) {
+            if(!ServiceDesk.permitted(event.getEntity(),frame.getItem())) event.setCanceled(true);
+            else CompanionLedger.get(level).transit.checkAnchor(Companions.id(frame.getItem()));
+        }
+    }
+
     static void joined(EntityJoinLevelEvent event) {
         if(event.getEntity() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level)
-            invalidate(frame,level);
+            if(!invalidate(frame,level)) observe(frame,level);
+    }
+
+    private static void observe(ItemFrame frame,ServerLevel level) {
+        if(frame.getItem().getItem() instanceof PlushItem)
+            CompanionLedger.get(level).presence.anchored(level,frame.getItem(),frame.blockPosition(),frame);
     }
 
     static boolean invalidate(ItemFrame frame,ServerLevel level) {
         ItemStack stack=frame.getItem();
         if(!(stack.getItem() instanceof PlushItem)
-                || !CompanionLedger.get(level).retired(java.util.Objects.toString(Companions.id(stack),""))) return false;
+                || !CompanionLedger.get(level).safety.obsolete(stack)) return false;
         frame.setItem(ItemStack.EMPTY);
         frame.setRotation(0);
         return true;
@@ -34,21 +53,31 @@ final class FramePlacement {
             event.setCanceled(true);
             return;
         }
-        if(event.getItemStack().getItem() instanceof PlushItem
-                && CompanionLedger.get(level).retired(java.util.Objects.toString(
-                        Companions.id(event.getItemStack()),""))) {
+        var player=event.getEntity();
+        var held=event.getItemStack();
+        if(!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
+        // A legacy stack of unnumbered decorations may still be split by vanilla, one per frame.
+        boolean plain=held.getCount()>1 && Companions.id(held)==null && Companions.holder(held)==null
+                && Companions.generation(held)==0;
+        if(!plain && !ServiceDesk.permitted(player,held)) {
             event.setCancellationResult(InteractionResult.FAIL);
             event.setCanceled(true);
             return;
         }
-        if (!frame.getItem().isEmpty() || !(event.getItemStack().getItem() instanceof PlushItem)
-                || frame.getDirection().getAxis().isHorizontal()) return;
-
-        var result = frame.interact(event.getEntity(), event.getHand());
-        if (result != InteractionResult.CONSUME) return;
-        var player = event.getEntity();
-        frame.setRotation(rotationFor(frame.getDirection(), player.getX() - frame.getX(),
-                player.getZ() - frame.getZ(), player.getYRot()));
+        Companions.ensureSerial(player,held);
+        var result=frame.interact(player,event.getHand());
+        if(result!=InteractionResult.CONSUME || !(frame.getItem().getItem() instanceof PlushItem)) return;
+        if(plain) {
+            var placed=frame.getItem().copy();
+            Companions.ensureSerial(player,placed);
+            frame.setItem(placed,false);
+        }
+        observe(frame,level);
+        ServiceDesk.of(player).acquired(frame.getItem());
+        if(!plain && player.isCreative()) Companions.separate(player,held);
+        if(!frame.getDirection().getAxis().isHorizontal())
+            frame.setRotation(rotationFor(frame.getDirection(),player.getX()-frame.getX(),
+                    player.getZ()-frame.getZ(),player.getYRot()));
         event.setCancellationResult(result);
         event.setCanceled(true);
     }

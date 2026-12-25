@@ -16,17 +16,14 @@ import org.lwjgl.glfw.GLFW;
 final class HandbookScreen extends Screen {
     static final int W=372,H=256, INK=0xff173958, BLUE=0xff156292, WHITE=0xffffffff;
     private static final ResourceLocation PANEL=ResourceLocation.fromNamespaceAndPath(Bapp.ID,"textures/gui/handbook.png");
-    private static final ResourceLocation[] APP_ICONS=java.util.stream.IntStream.range(0,6)
-            .mapToObj(i->ResourceLocation.fromNamespaceAndPath(Bapp.ID,"textures/gui/apps/app_"+i+".png"))
-            .toArray(ResourceLocation[]::new);
-    // Offsets center each original icon's non-transparent pixels in the 51x45 tile.
-    private static final int APP_ICON_SIZE=36;
-    private static final int[][] APP_ICON_OFFSETS={{12,12},{11,12},{12,13},{12,13},{11,12},{13,12}};
     final HandbookRoster roster;
     final HandbookItem.Progress progress;
     final Map<String,ItemStack> dolls=new HashMap<>();
     final ItemStack station=new ItemStack(Bapp.MACHINE.get()), pattern=new ItemStack(Bapp.PATTERN.get());
     final ItemStack wool=new ItemStack(Items.WHITE_WOOL), thread=new ItemStack(Items.STRING);
+    final ItemStack[] apps={new ItemStack(Items.WRITABLE_BOOK),new ItemStack(Items.HEART_OF_THE_SEA),
+            new ItemStack(Bapp.GIFT.get()),new ItemStack(Items.ENDER_CHEST),
+            new ItemStack(Items.NETHER_STAR),new ItemStack(Items.COMPARATOR)};
     float scale, yaw;
     int left,top,mx,my;
     boolean dragging, help;
@@ -37,6 +34,8 @@ final class HandbookScreen extends Screen {
     private int totalPartners;
     int deleteMode;
     String deleteSerial="",deleteTicket="";
+    int adoptionMode;
+    String adoptionSerial="",adoptionRole="";
     int partnerListStart;
     final Set<String> favorites=new LinkedHashSet<>(Feedback.FAVORITES.get());
 
@@ -59,7 +58,9 @@ final class HandbookScreen extends Screen {
         label(g,literal("S C H A L E"),9,11,76,WHITE);
         label(g,title,95,11,180,0xff9df7ff);
         cardButton(g,340,6,23,literal("×"),false);
-        String role=progress.companions().isEmpty() ? "hoshino" : progress.companions().getFirst().getString("role");
+        var starred=progress.companions().stream().filter(r->r.getBoolean("starred")).findFirst();
+        String role=starred.map(r->r.getString("role"))
+                .orElse(progress.companions().isEmpty()?"hoshino":progress.companions().getFirst().getString("role"));
         if(!dolls.containsKey(role)) role="hoshino";
         label(g,tr("day",minecraft.level.getDayTime()/24000+1),12,48,107,0xffb0fcff);
         g.fill(16,61,115,62,0xff69cdeb);
@@ -70,7 +71,7 @@ final class HandbookScreen extends Screen {
         label(g,tr("count",count,roster.total()),12,193,101,0xffc4fbff);
         g.fill(16,208,111,211,0xff32678e);
         g.fill(16,208,16+95*count/Math.max(1,roster.total()),211,0xff6df7ea);
-        for(int i=0;i<NAV.length;i++) {
+        for(int i=0;i<apps.length;i++) {
             int x=162+66*(i%3),y=47+87*(i/3);
             boolean hot=hit(x,y,61,76);
             int offset=(int)(Math.max(0,1-elapsed*6)*5);
@@ -79,9 +80,11 @@ final class HandbookScreen extends Screen {
             g.fill(x,y,x+61,y+76,hot?0xfff2fdff:WHITE);
             g.fill(x,y,x+61,y+4,ACCENT[i]);
             g.fill(x+5,y+8,x+56,y+53,hot?0xffc6f3fa:0xffeaf6fc);
-            int[] iconOffset=APP_ICON_OFFSETS[i];
-            g.blit(APP_ICONS[i],x+iconOffset[0],y+iconOffset[1],APP_ICON_SIZE,APP_ICON_SIZE,
-                    0,0,128,128,128,128);
+            g.pose().pushPose();
+            g.pose().translate(x+30,y+30,0);
+            g.pose().scale(1.75f,1.75f,1);
+            g.renderItem(apps[i],-8,-8);
+            g.pose().popPose();
             label(g,tr(NAV[i]),x+2,y+59,57,INK);
             if(i==3 && !progress.desk().isEmpty()) {
                 g.fill(x+42,y+5,x+60,y+19,0xfff56484);
@@ -104,7 +107,7 @@ final class HandbookScreen extends Screen {
     private boolean launch(int button) {
         if(button!=0) return true;
         if(hit(340,6,23,17)) { onClose(); return true; }
-        for(int i=0;i<NAV.length;i++) if(hit(162+66*(i%3),47+87*(i/3),61,76)) {
+        for(int i=0;i<apps.length;i++) if(hit(162+66*(i%3),47+87*(i/3),61,76)) {
             if(i==4) {
                 if(minecraft.getConnection()!=null)
                     minecraft.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(
@@ -244,7 +247,7 @@ final class HandbookScreen extends Screen {
         search.setValue(old);
         search.setResponder(query -> refine(roster.school()));
         String previousPartner=partnerSearch==null?partnerQuery:partnerSearch.getValue();
-        partnerSearch=new net.minecraft.client.gui.components.EditBox(font,9,34,111,17,tr("partnerSearch"));
+        partnerSearch=new net.minecraft.client.gui.components.EditBox(font,9,32,111,17,tr("partnerSearch"));
         partnerSearch.setHint(tr("partnerSearch"));
         partnerSearch.setMaxLength(48);
         partnerSearch.setValue(previousPartner);
@@ -260,6 +263,10 @@ final class HandbookScreen extends Screen {
     Component name(String id) {
         return HandbookRoster.name(id,dolls.get(id));
     }
+    void partnerAction(String action,String serial) {
+        partnerSearch.setFocused(false);
+        new PartnerDelete(action,serial,"").submit();
+    }
     private void mouse(double x,double y) {
         mx=(int)Math.floor((x-left)/scale);
         my=(int)Math.floor((y-top)/scale);
@@ -267,17 +274,25 @@ final class HandbookScreen extends Screen {
     boolean hit(int x,int y,int w,int h) { return mx>=x && my>=y && mx<x+w && my<y+h; }
 
     void label(GuiGraphics g,Component text,int x,int y,int w,int color) {
+        label(g,text,x,y,w,color,.5f);
+    }
+
+    void label(GuiGraphics g,Component text,int x,int y,int w,int color,float alignment) {
         float size=Math.max(1,font.width(text));
         float fit=Math.min(1,w/size);
         var pose=g.pose();
         pose.pushPose();
-        pose.translate(x+(w-size*fit)*.5f,y+(1-fit)*4,0);
+        pose.translate(x+(w-size*fit)*alignment,y+(1-fit)*4,0);
         pose.scale(fit,fit,1);
         g.drawString(font,text,0,0,color,false);
         pose.popPose();
     }
 
     void paragraph(GuiGraphics g,Component text,int x,int y,int w,int h) {
+        paragraph(g,text,x,y,w,h,false);
+    }
+
+    void paragraph(GuiGraphics g,Component text,int x,int y,int w,int h,boolean centered) {
         float fit=1;
         var lines=font.split(text,w);
         while (lines.size()*10*fit>h && fit>.45f) {
@@ -285,9 +300,13 @@ final class HandbookScreen extends Screen {
             lines=font.split(text,(int)(w/fit));
         }
         g.pose().pushPose();
-        g.pose().translate(x,y,0);
+        g.pose().translate(x,centered?y+(h-lines.size()*10*fit)/2:y,0);
         g.pose().scale(fit,fit,1);
-        for (int i=0;i<lines.size();i++) g.drawString(font,lines.get(i),0,i*10,INK,false);
+        for (int i=0;i<lines.size();i++) {
+            var line=lines.get(i);
+            int left=centered?Math.round((w/fit-font.width(line))/2):0;
+            g.drawString(font,line,left,i*10,INK,false);
+        }
         g.pose().popPose();
     }
 
@@ -318,7 +337,14 @@ final class HandbookScreen extends Screen {
             if(home) homePage(g);
             else if(desk) mailPage.deskPage(g,partial);
             else partnerPage.companionPage(g,partial);
-            if(partners && deleteMode>0) partnerPage.deleteDialog(g);
+            if(partners && (deleteMode>0 || adoptionMode>0)) {
+                tip=null;
+                g.pose().pushPose();
+                g.pose().translate(0,0,300);
+                if(adoptionMode>0) partnerPage.adoptionDialog(g);
+                else partnerPage.deleteDialog(g);
+                g.pose().popPose();
+            }
             g.pose().popPose();
             if(tip!=null) g.renderTooltip(font,font.split(tip,Math.min(200,width/2)),x,y);
             return;
@@ -365,6 +391,7 @@ final class HandbookScreen extends Screen {
     @Override public boolean mouseClicked(double x,double y,int button) {
         mouse(x,y);
         if(home) return launch(button);
+        if(partners && (deleteMode>0 || adoptionMode>0)) return partnerPage.partnerClick(button);
         if(button==0 && hit(144,H,84,7)) { goHome(); return true; }
         if(desk) return mailPage.deskClick(button);
         if(partners) return partnerPage.partnerClick(button);
@@ -431,6 +458,7 @@ final class HandbookScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(double x,double y,int button,double dx,double dy) {
+        if(partners && (deleteMode>0 || adoptionMode>0)) return true;
         if (!dragging || button!=0) return false;
         yaw=(yaw+(float)dx*3/scale)%360;
         return true;
@@ -440,7 +468,7 @@ final class HandbookScreen extends Screen {
         return super.mouseReleased(x,y,button);
     }
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
-        if(home) return true;
+        if(home || partners && (deleteMode>0 || adoptionMode>0)) return true;
         if(desk) { if(dy!=0) mailPage.deskTurn(dy>0 ? -1 : 1); return true; }
         if(partners && dy!=0) {
             if((history || stamps) && mx>=164) memoryPage+=dy>0 ? -1 : 1;
@@ -451,13 +479,17 @@ final class HandbookScreen extends Screen {
         return true;
     }
     @Override public boolean charTyped(char c,int mods) {
-        if(partners && deleteMode>0) return true;
+        if(partners && (deleteMode>0 || adoptionMode>0)) return true;
         if(desk && composing) return target.charTyped(c,mods) || note.charTyped(c,mods);
         if(partners) return partnerSearch.isFocused() && partnerSearch.charTyped(c,mods);
         return search.isFocused() && search.charTyped(c,mods);
     }
     @Override public boolean keyPressed(int key,int scan,int mods) {
         if(home) return super.keyPressed(key,scan,mods);
+        if(partners && adoptionMode>0) {
+            if(key==GLFW.GLFW_KEY_ESCAPE && adoptionMode==1) { adoptionMode=0; partnerSearch.setFocused(false); }
+            return true;
+        }
         if(partners && deleteMode>0) {
             if(key==GLFW.GLFW_KEY_ESCAPE && deleteMode!=5) {
                 deleteMode=0; deleteTicket=""; partnerSearch.setFocused(false);

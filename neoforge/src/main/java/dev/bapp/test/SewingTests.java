@@ -214,13 +214,17 @@ public final class SewingTests {
                 inv.getItem(1).getCount()==1,"partial spend");
         inv.setItem(3,new ItemStack(Items.PINK_WOOL));
         h.assertTrue(menu.clickMenuButton(p,SewingMenu.MAKE+first),"craft failed");
-        h.assertTrue(!Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko"),"unregistered plush unlocked a pattern");
+        h.assertTrue(Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko")
+                && Patterns.known(p,"koyuki") && Patterns.known(p,"shiroko")
+                && !Patterns.known(p,"koyuki-ice"),
+                "crafted plush changed the wrong pattern state");
         h.assertTrue(menu.doll().is(Bapp.PLUSHIES.get("koyuki").get()) && !HeldBuffs.unlocked(menu.doll())
                 && !Rescue.charged(menu.doll()) && inv.getItem(2).isEmpty() && inv.getItem(3).isEmpty(),"craft state");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+next),"overwrote work slot");
-        h.assertTrue(Companions.snapshot(p).isEmpty(),"sewing created a personal archive before enrollment");
-        h.assertTrue(Companions.adopt(p,menu.doll()) && Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko"),
-                "enrollment did not add the design to the pattern record");
+        h.assertTrue(Companions.snapshot(p).size()==1,
+                "sewing did not create the maker's personal archive");
+        h.assertTrue(!Companions.adopt(p,menu.doll()) && Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko"),
+                "a sewn plush could be enrolled twice or changed another pattern");
         var made=menu.doll().copy();
         var details=Companions.snapshot(p).getFirst().getCompound("total");
         h.assertTrue(Companions.id(made)!=null && details.getString("maker").equals(p.getGameProfile().getName())

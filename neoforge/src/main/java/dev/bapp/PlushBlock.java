@@ -42,7 +42,8 @@ public final class PlushBlock extends Block implements EntityBlock {
         return (world, pos, block, entity) -> {
             if (!(entity instanceof PlushEntity plush)) return;
             if(world instanceof net.minecraft.server.level.ServerLevel server && plush.serial()!=null
-                    && CompanionLedger.get(server).retired(plush.serial().toString())) {
+                    && CompanionLedger.get(server).retired(plush.serial().toString())
+                    && !CompanionLedger.get(server).safety.blocked(plush.serial().toString())) {
                 world.removeBlock(pos,false);
                 return;
             }
@@ -82,12 +83,20 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        if(placer instanceof Player p && !level.isClientSide) Companions.ensureSerial(p,stack);
         if (placer instanceof Player p && !Companions.dormant(p,stack)) Companions.acquire(p,stack);
         if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
             if(!level.isClientSide && placer instanceof Player p) ServiceDesk.of(p).acquired(stack);
             entity.store(stack);
             if(placer instanceof Player p && p.isCreative() && !level.isClientSide) Companions.separate(p,stack);
         }
+    }
+
+    @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {
+        if(!state.is(next.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server
+                && level.getBlockEntity(pos) instanceof PlushEntity doll && doll.serial()!=null)
+            CompanionLedger.get(server).presence.forget(doll.serial().toString());
+        super.onRemove(state,level,pos,next,moving);
     }
 
     @Override protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {

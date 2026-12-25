@@ -34,6 +34,15 @@ final class Feedback {
     static final ModConfigSpec.EnumValue<Companions.Order> SORT=CONFIG.defineEnum("partnerSort",Companions.Order.RECENT);
     static final ModConfigSpec.BooleanValue CARRIED=CONFIG.define("partnerCarriedOnly",false);
     static final ModConfigSpec.BooleanValue SENT=CONFIG.define("partnerSentOnly",false);
+    enum SerialDisplay implements net.neoforged.neoforge.common.TranslatableEnum {
+        HIDDEN, SHORT, FULL;
+        public net.minecraft.network.chat.Component getTranslatedName() {
+            return net.minecraft.network.chat.Component.translatable(Bapp.ID+".configuration.serialDisplay."+name().toLowerCase(Locale.ROOT));
+        }
+    }
+    static final ModConfigSpec.EnumValue<SerialDisplay> SERIAL_DISPLAY=CONFIG.defineEnum("partnerSerialDisplay",SerialDisplay.SHORT);
+    static final ModConfigSpec.BooleanValue LOCATE_EFFECT=CONFIG.define("companionLocateEffect",true);
+    static final ModConfigSpec.BooleanValue LOCATE_HUD=CONFIG.define("companionLocateHud",true);
     static final ModConfigSpec.BooleanValue RESCUE=CONFIG.define("rescueParticles",true);
     static final ModConfigSpec.IntValue RESCUE_COUNT=CONFIG.defineInRange("rescueParticleCount",16,2,48);
     enum Density implements net.neoforged.neoforge.common.TranslatableEnum {

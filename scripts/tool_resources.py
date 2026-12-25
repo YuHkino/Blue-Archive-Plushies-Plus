@@ -17,19 +17,26 @@ def validate_tools(read, models):
         png = read(ASSETS + 'textures/item/' + name + '.png')
         assert png.startswith(b'\x89PNG\r\n\x1a\n'), name
         size = tuple(int.from_bytes(png[i:i+4], 'big') for i in (16, 20))
-        assert size == (64, 64), name
+        assert size == (32, 32), name
         assert png == base64.b64decode(source['textures'][0]['source'].split(',')[1]), name
         assert model['textures'] == {'0': NS + ':item/' + name, 'particle': '#0'}, name
         assert model['gui_light'] == 'front' and model['display'] == source['display'], name
-        assert len(model['elements']) == len(source['elements']) <= 12, name
+        assert len(model['elements']) == len(source['elements']) == 4, name
         assert len(source['outliner']) == len(set(source['outliner'])) == len(source['elements']), name
         assert set(source['outliner']) == {e['uuid'] for e in source['elements']}, name
         for element, original in zip(model['elements'], source['elements']):
             assert element['from'] == original['from'] and element['to'] == original['to'], name
             assert all(math.isfinite(v) for v in element['from'] + element['to']), name
             assert all(0 <= a < b <= 16 for a, b in zip(element['from'], element['to'])), name
-            assert 'rotation' not in element, name
-            assert set(element['faces']) == set(original['faces']), name
+            rotation = original.get('rotation', [0, 0, 0])
+            if rotation != [0, 0, 0]:
+                assert name == 'action_controller' and rotation == [0, 0, 22.5], name
+                assert element['rotation'] == {'axis': 'z', 'angle': 22.5, 'origin': original['origin']}, name
+            else:
+                assert 'rotation' not in element, name
+            # Blockbench records hidden faces as null textures; Java omits them.
+            visible = {side for side, face in original['faces'].items() if face['texture'] is not None}
+            assert visible and set(element['faces']) == visible, name
             for side, face in element['faces'].items():
                 assert face['texture'] == '#0' and original['faces'][side]['texture'] == 0, name
                 expected = [v * 16 / source['resolution'][axis]
@@ -54,7 +61,7 @@ def validate_tools(read, models):
 
 
 def validate_tool_sources(read, paths):
-    # Bond patches remain command/creative-only. The terminal charm is the one
+    # Bond stamps remain command/creative-only. The dance slate is the one
     # reviewed tool with a survival recipe and recipe-unlock advancement.
     controller_recipe='data/'+NS+'/recipe/action_controller.json'
     controller_advancement='data/'+NS+'/advancement/recipes/misc/action_controller.json'

@@ -46,5 +46,17 @@ class Tools(unittest.TestCase):
             with self.subTest(path=path), self.assertRaises((AssertionError, KeyError)):
                 validate_tools(lambda p: data if p == path else self.read(p), ROOT / 'models')
 
+    def test_reject_wrong_pivot_or_missing_visible_face(self):
+        for name in ('action_controller', 'bond_test_minus'):
+            path = ASSETS + 'models/item/' + name + '.json'
+            model = json.loads(self.read(path))
+            if name == 'action_controller':
+                arm = next(e for e in model['elements'] if 'rotation' in e)
+                arm['rotation']['origin'][0] += 1
+            else:
+                del model['elements'][0]['faces']['south']
+            with self.subTest(name=name), self.assertRaises(AssertionError):
+                validate_tools(lambda p: json.dumps(model).encode() if p == path else self.read(p), ROOT / 'models')
+
 if __name__ == '__main__':
     unittest.main()

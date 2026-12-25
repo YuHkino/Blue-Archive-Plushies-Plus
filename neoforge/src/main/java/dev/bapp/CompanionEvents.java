@@ -20,9 +20,9 @@ public final class CompanionEvents {
             .define("keepMaxBond",true);
     public static final ModConfigSpec.BooleanValue BIND=BUILDER.comment("Restrict dropped plush pickup, use and removal to the holder. Formal gifts transfer ownership.").define("bindOwner",false);
     public static final ModConfigSpec.BooleanValue AUTO=BUILDER.comment("Automatically deliver expired drops instead of storing them at the desk").define("autoReturnExpired",false);
-    public static final ModConfigSpec.BooleanValue DEBUG_BOND=DEBUG_BUILDER.comment("Enable bond test patches. Disabled by default.")
+    public static final ModConfigSpec.BooleanValue DEBUG_BOND=DEBUG_BUILDER.comment("Enable bond test stamps. Disabled by default.")
             .define("enableBondTools",false);
-    public static final ModConfigSpec.BooleanValue DEBUG_OP=DEBUG_BUILDER.comment("Require permission level 2 for bond test patches.")
+    public static final ModConfigSpec.BooleanValue DEBUG_OP=DEBUG_BUILDER.comment("Require permission level 2 for bond test stamps.")
             .define("bondToolsRequireOp",true);
     static final ModConfigSpec SPEC=BUILDER.build();
     static final ModConfigSpec DEBUG_SPEC=DEBUG_BUILDER.build();
@@ -40,7 +40,10 @@ public final class CompanionEvents {
             if(stack.getItem() instanceof PlushItem) action.accept(stack);
     }
     public static void tick(PlayerTickEvent.Post e) {
-        if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer server) TabletAction.poll(server);
+        if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer server) {
+            TabletAction.poll(server);
+            CompanionLocate.tick(server);
+        }
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
         Companions.purgeRetiredRecords(p,level);
@@ -50,7 +53,8 @@ public final class CompanionEvents {
                     entry->entry.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY)).isValid())
             equipped(p,s->Companions.adventure(p,s,"end_city"));
         var inventory=p.getInventory();
-        var seen=new HashSet<UUID>();
+        var ledger=CompanionLedger.get(level);
+        var seen=ledger.copies.begin(p);
         var active=new HashSet<UUID>();
         String world=level.dimension().location().toString();
         var now=new Sample(p.position(),world,level.getGameTime(),active);
@@ -59,11 +63,17 @@ public final class CompanionEvents {
                 ? last.position.distanceTo(now.position) : 0;
         for(int i=0;i<inventory.getContainerSize();i++) {
             var stack=inventory.getItem(i);
-            if(!(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) continue;
+            if(!(stack.getItem() instanceof PlushItem) || !ledger.registry.matches(stack)) continue;
+            UUID serial=ledger.copies.inspect(p,stack,seen);
+            if(serial==null || !ServiceDesk.permitted(p,stack)) continue;
+            if(ledger.presence.confirmedAnchor(level,serial)) {
+                ledger.safety.hold(serial.toString(),"inventory_and_anchor");
+                continue;
+            }
+            ledger.registry.observe(stack);
+            ledger.desk.acquired(stack);
             Companions.acquire(p,stack);
-            UUID serial=Companions.id(stack);
-            if(serial==null || !p.getUUID().equals(Companions.holder(stack)) || !Companions.registered(p,serial)) continue;
-            if(!seen.add(serial)) Companions.separate(p,stack);
+            if(!p.getUUID().equals(Companions.holder(stack)) || !Companions.registered(p,serial)) continue;
             Bond.Mode mode=stack==p.getItemBySlot(EquipmentSlot.HEAD) ? Bond.Mode.WORN :
                     stack==p.getMainHandItem() || stack==p.getOffhandItem() ? Bond.Mode.HELD :
                     i<9 ? Bond.Mode.HOTBAR : null;
@@ -111,10 +121,15 @@ public final class CompanionEvents {
     }
     public static void drops(LivingDropsEvent e) {
         if(!(e.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel level)
-                || e.isCanceled() || !KEEP.get() ||
-                level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) return;
+                || e.isCanceled() || level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) return;
+        for(var drop:e.getDrops()) {
+            var stack=drop.getItem();
+            if(stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) Companions.carriedBy(p,stack);
+        }
+        if(!KEEP.get()) return;
         e.getDrops().removeIf(drop->drop.getItem().getItem() instanceof PlushItem &&
-                ServiceDesk.permitted(p,drop.getItem()) && Companions.level(p,drop.getItem())==5 && CompanionLedger.get(level).recover(drop,p.getUUID(),"returned"));
+                ServiceDesk.permitted(p,drop.getItem()) && Companions.level(p,drop.getItem())==5
+                && CompanionLedger.get(level).recover(drop,p.getUUID(),"death"));
     }
     static void craft(PlayerEvent.ItemCraftedEvent e) {
         if(e.getCrafting().is(Bapp.MACHINE.get())) Companions.award(e.getEntity(),"station");

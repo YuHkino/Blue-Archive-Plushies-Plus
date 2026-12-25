@@ -120,7 +120,8 @@ public final class DeskTests {
         var desk=ServiceDesk.of(p);
         var s=prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        var drop=new ItemEntity(level,0,0,0,s);
+        var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
+        var drop=new ItemEntity(level,center.x,center.y,center.z,s);
         drop.tick();
         var event=new ItemExpireEvent(drop);
         event.addExtraLife(600);
@@ -130,7 +131,7 @@ public final class DeskTests {
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
         var record=desk.snapshot(p).getFirst();
         h.assertTrue("unknown".equals(record.getString("state"))
-                && record.contains("ticket") && !record.contains("parcel"),"recovery candidate");
+                && !record.contains("ticket") && !record.contains("parcel"),"recovery candidate");
         h.assertTrue(desk.restore(p,serial(s)) && !desk.restore(p,serial(s)),"restore replay");
         var ticket=desk.snapshot(p).getFirst().getString("ticket");
         var claimed=desk.handle(p,ticket,"claim") ? p.getMainHandItem() : ItemStack.EMPTY;
@@ -148,7 +149,8 @@ public final class DeskTests {
         var desk=ServiceDesk.of(p);
         var original=prepare(p).copy();
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        var drop=new ItemEntity(level,0,0,0,original.copy());
+        var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
+        var drop=new ItemEntity(level,center.x,center.y,center.z,original.copy());
         drop.setNoGravity(true);
         level.addFreshEntity(drop);
         for(int i=0;i<21;i++) drop.tick();
@@ -156,9 +158,11 @@ public final class DeskTests {
         drop.discard();
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
         var row=desk.snapshot(p).getFirst();
-        h.assertTrue("unknown".equals(row.getString("state")) && row.contains("ticket"),"unobserved loss recorded");
-        String ticket=row.getString("ticket");
-        h.assertTrue(desk.handle(p,ticket,"claim") && !desk.handle(p,ticket,"claim"),"direct inbox claim once");
+        h.assertTrue("unknown".equals(row.getString("state")) && !row.contains("ticket"),"unobserved loss recorded");
+        h.assertTrue(!desk.handle(p,UUID.randomUUID().toString(),"claim") && desk.restore(p,serial(original)),
+                "unconfirmed recovery or failed review");
+        String ticket=desk.snapshot(p).getFirst().getString("ticket");
+        h.assertTrue(desk.handle(p,ticket,"claim") && !desk.handle(p,ticket,"claim"),"reviewed inbox claim once");
         var claimed=p.getMainHandItem();
         h.assertTrue(serial(claimed).equals(serial(original)) && generation(claimed)==1,"latest generation claimed");
         var stale=original.copy();
@@ -179,9 +183,11 @@ public final class DeskTests {
         var desk=ServiceDesk.of(p);
         var original=prepare(p).copy();
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        var drop=new ItemEntity(level,0,0,0,original.copy());
+        var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
+        var drop=new ItemEntity(level,center.x,center.y,center.z,original.copy());
         drop.discard();
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
+        h.assertTrue(desk.restore(p,serial(original)),"reviewed recovery");
         String ticket=desk.snapshot(p).getFirst().getString("ticket");
         for(int i=0;i<p.getInventory().getContainerSize();i++) p.getInventory().setItem(i,new ItemStack(Items.STONE));
         h.assertTrue(!desk.handle(p,ticket,"claim") && "safe".equals(desk.snapshot(p).getFirst().getString("state")),
@@ -198,7 +204,8 @@ public final class DeskTests {
         var desk=ServiceDesk.of(p);
         var s=prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
-        var drop=new ItemEntity(level,0,0,0,s);
+        var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
+        var drop=new ItemEntity(level,center.x,center.y,center.z,s);
         drop.tick();
         drop.discard();
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));

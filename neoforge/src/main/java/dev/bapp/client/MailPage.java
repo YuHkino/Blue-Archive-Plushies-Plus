@@ -71,7 +71,7 @@ final class MailPage {
         ui.label(g,literal((ui.progress.cursor().mail()/128*128+ui.rowIndex+1)+" / "+ui.progress.cursor().messages()),40,196,64,INK);
         g.fill(151,41,356,62,r.contains("color")?RIBBON[r.getInt("color")&3]:0xff9eeefe);
         ui.label(g,tr("status."+state),154,47,199,INK);
-        ui.label(g,tr("day",r.getLong("day")),151,72,205,BLUE);
+        if(r.contains("day")) ui.label(g,tr("day",r.getLong("day")),151,72,205,BLUE);
         if(r.contains("fromName")) {
             ui.label(g,literal(r.getString("fromName")+"  >  "+r.getString("toName")),152,92,203,INK);
             ui.paragraph(g,literal(r.getString("note")),155,111,196,65);
@@ -81,9 +81,13 @@ final class MailPage {
             ui.label(g,literal(r.getString("id")),151,133,205,BLUE);
             ui.cardButton(g,157,154,193,tr("copyId"),false);
         }
+        if(state.equals("death")) ui.label(g,tr("deathHint"),148,192,211,BLUE);
+        if(state.equals("unknown") || state.equals("transit") || state.equals("conflict"))
+            ui.label(g,tr("recoveryWarning"),148,192,211,0xffae3155);
         if(r.contains("ticket")) {
             boolean inbox=state.equals("inbox");
-            ui.cardButton(g,157,190,inbox?93:193,tr(state.equals("gift")?"withdraw":"claim"),true);
+            String label=state.equals("gift")?"withdraw":"claim";
+            ui.cardButton(g,157,190,inbox?93:193,tr(label),true);
             if(inbox) ui.cardButton(g,255,190,95,tr("decline"),false);
         }
     }
@@ -121,7 +125,10 @@ final class MailPage {
             else if(!r.contains("fromName") && ui.hit(157,154,193,17)) Minecraft.getInstance().keyboardHandler.setClipboard(r.getString("id"));
             else if(r.contains("ticket")) {
                 boolean incoming=r.getString("state").equals("inbox");
-                if(ui.hit(157,190,incoming?93:193,17)) new TabletAction("claim",r.getString("ticket"),"","",0).submit();
+                if(ui.hit(157,190,incoming?93:193,17)) {
+                    String ticket=r.getString("ticket");
+                    new TabletAction("claim",ticket,"","",0).submit();
+                }
                 else if(incoming && ui.hit(255,190,95,17)) new TabletAction("decline",r.getString("ticket"),"","",0).submit();
             }
         }

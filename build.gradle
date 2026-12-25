@@ -52,6 +52,6 @@ tasks.named('processResources') {
     }
 }
 tasks.jar {
-    exclude 'bapp/test/**', 'dev/bapp/test/**', 'data/blue_archive_plushies_plus/structure/empty.nbt'
+    exclude 'bapp/test/**', 'dev/bapp/test/**', 'dev/bapp/*Tests.class', 'dev/bapp/*Tests$*.class', 'data/blue_archive_plushies_plus/structure/empty.nbt'
     from 'CREDITS.md'
 }

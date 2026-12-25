@@ -2,6 +2,7 @@ package dev.bapp.client;
 import dev.bapp.CostSync;
 
 import dev.bapp.Bapp;
+import dev.bapp.CompanionLocate;
 import dev.bapp.CompanionNotice;
 import dev.bapp.PartnerDelete;
 import dev.bapp.HandbookItem;
@@ -37,6 +38,7 @@ public final class ClientSetup {
             (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
                 CostSync.disconnect();
                 HudNotice.clear();
+                LocateClient.clear();
                 ACTIVE.clear();
             });
         bus.addListener(AccentParticle::register);
@@ -44,6 +46,7 @@ public final class ClientSetup {
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
         HandbookItem.Progress.receive = HandbookScreen::open;
         CompanionNotice.receive = HudNotice::receive;
+        CompanionLocate.receive = LocateClient::receive;
         PartnerDelete.receive = PartnerPage::deleteReply;
         dev.bapp.ActionWheel.receive = packet -> {
             var mc=Minecraft.getInstance();
@@ -63,6 +66,9 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,PlushRenderer::inFrame);
         NeoForge.EVENT_BUS.addListener(HudNotice::render);
+        NeoForge.EVENT_BUS.addListener(LocateClient::renderHud);
+        NeoForge.EVENT_BUS.addListener(LocateClient::renderSlots);
+        NeoForge.EVENT_BUS.addListener(LocateOutline::render);
     }
     static void items(RegisterClientExtensionsEvent event) {
         var extension = new IClientItemExtensions() {
@@ -88,6 +94,7 @@ public final class ClientSetup {
     static void update(ClientTickEvent.Post event) {
         Minecraft mc = Minecraft.getInstance();
         PressInput.tick(mc);
+        LocateClient.tick(mc);
         Feedback.tick(mc);
         if (mc.level == null) { ACTIVE.clear(); return; }
         if (mc.isPaused()) return;

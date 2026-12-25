@@ -74,7 +74,12 @@ public final class HandbookTests {
         h.assertTrue(before.learned().equals(List.of("hoshino")) &&
                 before.collected().isEmpty(),"old paper is not ownership");
         root.put(key,player.getPersistentData().getCompound(key).copy());
-        h.assertTrue(Progress.snapshot(old).equals(progress),"persisted history");
+        var migrated=Progress.snapshot(old);
+        var expected=progress.companions().getFirst().copy();
+        expected.putBoolean("managed",false);
+        expected.putBoolean("canRetire",false);
+        h.assertTrue(migrated.equals(new Progress(progress.collected(),progress.learned(),List.of(expected),
+                progress.desk(),progress.offhand(),progress.cursor())),"persisted history must not grant authority");
         var buffer=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess());
         try {
             Progress.CODEC.encode(buffer,progress);

@@ -19,15 +19,18 @@ public final class PlushItem extends BlockItem {
     @Override public boolean onEntityItemUpdate(ItemStack stack,net.minecraft.world.entity.item.ItemEntity drop) {
         if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
         if(Companions.discardIfStale(stack,server)) { drop.discard(); return true; }
-        if(CompanionLedger.get(server).retired(java.util.Objects.toString(Companions.id(stack),""))) {
-            drop.setItem(ItemStack.EMPTY); drop.discard(); return true;
-        }
         boolean lost=drop.getY()<server.getMinBuildHeight()-32;
         if(!lost && drop.tickCount%20!=0) return false;
         var ledger=CompanionLedger.get(server);
         var owner=ServiceDesk.owner(drop);
-        if(lost) return ledger.recover(drop,owner,"void");
-        ledger.desk.watch(drop,stack,owner);
+        if(lost && owner!=null) {
+            if(ledger.recover(drop,owner,"void")) return true;
+            // A held identity or failed journal must not fall through to vanilla void destruction.
+            drop.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            drop.setPos(drop.getX(),server.getMinBuildHeight()+1,drop.getZ());
+            return true;
+        }
+        ledger.desk.drops.watch(drop,stack,owner);
         return false;
     }
     @Override public void verifyComponentsAfterLoad(ItemStack stack) {
@@ -44,12 +47,16 @@ public final class PlushItem extends BlockItem {
 
     @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
         super.inventoryTick(stack,level,entity,slot,selected);
-        if (!level.isClientSide && entity instanceof Player player)
-            if(Companions.retired(player,Companions.id(stack))) {
-                Companions.forgetRetiredRecord(player,Companions.id(stack));
-                stack.setCount(0);
+        if (!level.isClientSide && entity instanceof Player player) {
+            Companions.ensureSerial(player,stack);
+            var serial=Companions.id(stack);
+            if(Companions.discardIfStale(stack,(net.minecraft.server.level.ServerLevel)level)) {
+                Companions.forgetRetiredRecord(player,serial);
+                return;
             }
-            else Companions.acquire(player,stack);
+            if(Companions.holder(stack)==null) Companions.carriedBy(player,stack);
+            Companions.acquire(player,stack);
+        }
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
@@ -95,7 +102,10 @@ public final class PlushItem extends BlockItem {
 
     @Override public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int remaining) {
         int duration = getUseDuration(stack,user)-remaining;
-        if(duration>=4 && user instanceof Player player) Companions.event(player,stack,"hug");
+        if(duration>=4 && user instanceof Player player && !level.isClientSide && ServiceDesk.permitted(player,stack)) {
+            Companions.reactivate(player,stack);
+            Companions.event(player,stack,"hug");
+        }
         Cue.send(user,this,duration < 4 ? "chat" : "release");
     }
 

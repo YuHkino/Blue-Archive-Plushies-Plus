@@ -23,7 +23,7 @@ public record PartnerDelete(String action,String serial,String ticket) implement
     private record Challenge(UUID serial,String ticket,long expires) {}
     @Override public Type<PartnerDelete> type() {
         return switch(action) {
-            case "ticket","erased","retired","failed" -> REPLY_TYPE;
+            case "ticket","erased","retired","failed","adopted","adopt_failed","starred","unstarred","chiefed","unchiefed" -> REPLY_TYPE;
             default -> TYPE;
         };
     }
@@ -47,7 +47,7 @@ public record PartnerDelete(String action,String serial,String ticket) implement
             switch(packet.action()) {
                 case "erase" -> send(player,Companions.erasePersonal(player,serial)?"erased":"failed",packet.serial(),"");
                 case "prepare" -> {
-                    if(!Companions.registered(player,serial) || Companions.retired(player,serial)) {
+                    if(!CompanionRegistry.canRetire(player,serial)) {
                         send(player,"failed",packet.serial(),""); return;
                     }
                     String ticket=UUID.randomUUID().toString();
@@ -61,6 +61,22 @@ public record PartnerDelete(String action,String serial,String ticket) implement
                         send(player,"failed",packet.serial(),""); return;
                     }
                     send(player,Companions.retire(player,serial)?"retired":"failed",packet.serial(),"");
+                }
+                case "adopt" -> {
+                    var stack=player.getOffhandItem();
+                    boolean valid=stack.getCount()==1 && stack.getItem() instanceof PlushItem
+                            && serial.equals(Companions.id(stack))
+                            && !Companions.retired(player,serial) && ServiceDesk.permitted(player,stack);
+                    send(player,valid && Companions.adopt(player,stack)?"adopted":"adopt_failed",packet.serial(),"");
+                }
+                case "star" -> {
+                    boolean active=Companions.toggleStar(player,serial);
+                    send(player,Companions.registered(player,serial)?(active?"starred":"unstarred"):"failed",packet.serial(),"");
+                }
+                case "chief" -> {
+                    // Compatibility with pre-merge clients. Chief now toggles the same star flag.
+                    boolean active=Companions.toggleStar(player,serial);
+                    send(player,Companions.registered(player,serial)?(active?"starred":"unstarred"):"failed",packet.serial(),"");
                 }
                 default -> send(player,"failed",packet.serial(),"");
             }

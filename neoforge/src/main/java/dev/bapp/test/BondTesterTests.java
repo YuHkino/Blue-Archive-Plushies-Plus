@@ -79,6 +79,7 @@ public final class BondTesterTests {
             h.assertTrue(rows.size()==2 && rows.stream().allMatch(r->r.getInt("bond")==
                     (Companions.id(s).toString().equals(r.getString("fullSerial")) ? Bond.UNIT : 0)),"other plush changed");
             var q=h.makeMockPlayer(GameType.SURVIVAL);
+            p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
             q.setItemInHand(InteractionHand.OFF_HAND,s.copy());
             var bind=CompanionEvents.BIND;
             boolean old=bind.get();
@@ -88,8 +89,20 @@ public final class BondTesterTests {
                         && ItemStack.matches(s,q.getOffhandItem()),"bound ownership");
                 bind.set(false);
                 h.assertTrue(Companions.adopt(q,q.getOffhandItem()),"explicit second-player enrollment");
-                h.assertTrue(use(q,plus,true) && Companions.snapshot(q).getFirst().getInt("bond")==100*Bond.UNIT
-                        && Companions.snapshot(p).equals(rows),"player isolation");
+                // History is unchanged. The old holder loses the three live capabilities.
+                var former=rows.stream().filter(row->Companions.id(s).toString().equals(row.getString("fullSerial")))
+                        .findFirst().orElseThrow();
+                for(String key:new String[]{"managed","canRetire","carried"}) former.putBoolean(key,false);
+                h.assertTrue(use(q,plus,true) && Companions.snapshot(q).getFirst().getInt("bond")==100*Bond.UNIT,
+                        "second player bond");
+                // Carried items sort first. After hand-off, tied timestamps fall back to random UUIDs.
+                var after=Companions.snapshot(p);
+                h.assertTrue(after.size()==rows.size(),"former player's profile count");
+                for(var expected:rows) {
+                    var serial=expected.getString("fullSerial");
+                    h.assertTrue(after.stream().anyMatch(row->serial.equals(row.getString("fullSerial"))
+                            && expected.equals(row)),"player isolation: "+serial);
+                }
             } finally {
                 bind.set(old);
             }

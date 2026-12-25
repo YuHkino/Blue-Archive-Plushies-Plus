@@ -79,11 +79,13 @@ public final class PlushEntity extends BlockEntity {
 
     void interaction(Player player,String event) {
         if(player.level().isClientSide || player.isSpectator()) return;
-        Companions.reactivate(player,stored);
         if(stored.isEmpty()) stored=takeCopy();
-        if(Companions.id(stored)==null) {
-            Companions.acquire(player,stored);
+        if(!allowed(player)) return;
+        boolean changed=Companions.ensureSerial(player,stored) || Companions.dormant(player,stored);
+        Companions.reactivate(player,stored);
+        if(changed) {
             setChanged();
+            observe();
         }
         Companions.event(player,stored,event);
     }
@@ -183,8 +185,17 @@ public final class PlushEntity extends BlockEntity {
     }
     private ItemStack stored = ItemStack.EMPTY;
     public PlushEntity(BlockPos pos, BlockState state) { super(Bapp.TYPE.get(), pos, state); }
+    @Override public void onLoad() {
+        super.onLoad();
+        observe();
+    }
+    private void observe() {
+        if(level instanceof ServerLevel server && !stored.isEmpty())
+            CompanionLedger.get(server).presence.anchored(server,stored,worldPosition,null);
+    }
     void store(ItemStack stack) {
         stored = stack.copyWithCount(1);
+        observe();
         readPin();
         action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
         actionStart=Long.MIN_VALUE;

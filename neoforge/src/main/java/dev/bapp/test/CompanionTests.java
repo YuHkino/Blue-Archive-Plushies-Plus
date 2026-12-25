@@ -44,7 +44,9 @@ public final class CompanionTests {
         Companions.acquire(p,a);
         h.assertTrue(Companions.snapshot(p).size()==1,"in-inventory record immediately returned");
         Companions.reactivate(p,a);
-        Companions.adopt(p,a);
+        h.assertTrue(!Companions.adopt(p,a),"re-enrolled while serial also present on cursor");
+        p.containerMenu.setCarried(ItemStack.EMPTY);
+        h.assertTrue(Companions.adopt(p,a),"re-enrollment after clearing cursor");
         h.assertTrue(Companions.query(p,0,new Companions.Query(Companions.shortId(serial),Set.of(),
                 Companions.Order.RECENT,false,false)).total()==1,"short serial search");
         var fresh=Companions.query(p,0,new Companions.Query(serial.toString(),Set.of(),Companions.Order.RECENT,false,false))
@@ -253,7 +255,8 @@ public final class CompanionTests {
         var main=doll();
         Companions.adopt(p,main);
         inv.setItem(0,main);
-        inv.setItem(1,main.copy());
+        inv.setItem(1,doll());
+        Companions.adopt(p,inv.getItem(1));
         inv.setItem(9,doll());
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,doll());
         p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND,doll());
@@ -262,7 +265,7 @@ public final class CompanionTests {
         Companions.adopt(p,p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND));
         CompanionEvents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
         var rows=Companions.snapshot(p);
-        h.assertTrue(rows.size()==5 && !Companions.id(main).equals(Companions.id(inv.getItem(1))),"creative clone");
+        h.assertTrue(rows.size()==5 && !Companions.id(main).equals(Companions.id(inv.getItem(1))),"distinct active slots");
         var scores=rows.stream().map(t->t.getInt("bond")).sorted().toList();
         h.assertTrue(scores.equals(List.of(0,2,4,4,604)),"slot rates "+scores);
         h.assertTrue(rows.stream().filter(t->t.contains("time")).count()==4,"inactive slot ticking");
