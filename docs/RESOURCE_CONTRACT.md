@@ -1,8 +1,8 @@
-# Mod 侧资源接口现状（dev.26.3）
+# Mod 侧资源接口现状（dev.32）
 
 [入口](../AGENTS.md) · [变更记录](RESOURCE_CHANGELOG.md) · [平台矩阵](COMPATIBILITY.md)
 
-本文描述基于 dev.26.2 `c3b5eef` 的 dev.26.3 接口。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展，并确认遥香、莉音两套开发者动作可以分发。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio beta.2 已完成部分现有资源编辑的保留与重构建检查，完整动作编辑往返尚未支持，不能据此宣称全面兼容，见[联调记录](dev263-validation.md)。Mod 版本、网络协议号和原版 pack_format 分别维护。
+本文记录 dev.32 接口，延续 dev.26.3 资源及动作约定。用户已批准 Studio MR-01 至 MR-09 对应的本体扩展，并确认遥香、莉音两套开发者动作可以分发。`bapp/format.json` 的 `resource_schema` 为整数 `1`，仅标记本体资源结构。Studio beta.2 已完成部分现有资源编辑的保留与重构建检查，完整动作编辑往返尚未支持，不能据此宣称全面兼容，见[联调记录](dev263-validation.md)。Mod 版本、网络协议号和原版 pack_format 分别维护。
 
 以下以 [src/main/resources](../src/main/resources) 为根，NS = `blue_archive_plushies_plus`，A = `assets/<NS>`，D = `data/<NS>`。`id` 指款式路径，不是单只娃娃 UUID。JSON 使用 UTF-8。
 
@@ -14,7 +14,7 @@
 |---|---|---|
 | `plushies.json` | `id → 来源路径字符串`。Bapp 取键注册同名方块和物品；导入器使用值。 | 34 款。普通源为主包 `assets/minecraft/models/item/totem_of_undying/<值>.json`；`classic/` 前缀改读独立星野包 `assets/minecraft/models/item/<去前缀值>.json`。不要重命名既有键。 |
 | `colors.json` | `id → 六位 RGB 十六进制字符串`，无 #。 | Bapp 运行时有缺色回退，成品校验仍要求每款显式给色。 |
-| `buffs.json` | 基础 id → `effect`、`amplifier`、可选 `variants` 字符串数组。 | 每个 id 恰好作为基础款或变体出现一次。推荐效果在允许池内，等级参数 0。变体关系以此表为准，不从 ID 前缀推断。 |
+| `buffs.json` | 基础 id → `effect`、`amplifier`、可选 `variants` 字符串数组、`student` 名册归属。 | 每个 id 恰好作为基础款或变体出现一次。推荐效果在允许池内，等级参数 0。变体关系以此表为准，不从 ID 前缀推断。 |
 | `materials.json` | 仅特殊 id → 材质层名 → 纹理槽数组；`koyuki-ice` 的 `translucent` 为 `["#2","#3"]`。 | 离线按面拆分，主体 cutout；客户端按层名注册。只有额外透明层已接通。新层必须联改导入、烘焙注册、渲染及验证。 |
 | `format.json` | `{"resource_schema":1}` | 无文件支持旧布局。显式 null 或未知版本校验失败。 |
 | `effects.json` | 原版效果 ID 数组，顺序即按钮顺序。 | schema 1 必须提供，保留 dev.21 的 14 项及顺序。移除某效果的最后一条推荐不会删除该选项。旧布局缺文件时按 buffs 首次出现顺序回退。 |
@@ -26,14 +26,45 @@
 - [import_plush.py](../scripts/import_plush.py) 支持本地散装模型和旧双 ZIP 混用，保留 display，修复特例并输出 A 下 `blockstates/<id>.json`、`models/block/<id>.json`、可选 `models/block/layers/<id>/<层>.json`、`models/item/<id>.json` 和 `textures/block/plush/<文件名>.png`。物品走 `minecraft:builtin/entity` 和正面 GUI 光照。复查 [修复规则](../scripts/plush_model_repairs.py)。不要把生成的几何当唯一源文件。
 - A 下 `lang/{zh_cn,en_us,ja_jp,ko_kr}.json` 都要有 `<NS>.doll.<id>` 短名，导入器仅补缺失的 `block.<NS>.<id>`，保留已有翻译。四语键、占位符数量及含义一致。学院分组读取 schools 表。
 - [models](../models) 中 `sewing_station.json` 与同名 bbmodel 供 `import_station.py` 使用；`tablet_models.py` 写 `schale_tablet.bbmodel`、`gift_box.bbmodel` 及对应成品。平板仍用 `plush_handbook`，旧 `plush_handbook.bbmodel` 不是现行源。脚本会写文件，先比对作者保存的最新版，避免覆盖手工编辑。
+- 平板主页六个入口使用 `A/textures/gui/apps/<key>.png`，按显示顺序为 `roster`、`partners`、`compose`、`office`、`goals`、`preferences`。内置图标是 120×120 RGBA 透明贴图，绘制为 40×40；不烘焙按钮底色、四语标题或未读数。可按文件单独覆盖，与手持平板模型无关。
 - D 下 `recipe/`、`advancement/recipes/`、`loot_table/`、`advancement/companions/` 和 `tags/item/plushies.json` 分别涉及工作台配方、解锁、掉落、进度及物品标签。新增款式要核对标签、收集进度和四语。缝制成本读 D 下 `sewing.json`，学习、强化、充能规则仍由 Java 处理。
 - 改动后按 [构建说明](development.md) 检查成品、语言、材质与原包几何，检查 Git 差异和旧 ID；录音与原包不入库。普通构建不要求重新生成。
 
 ## 可选语音接口
 
-`Feedback.reload` 从资源管理器读 `A/voices/<id>.json`，每款一份。现有键 `chat/hold/release/rescue` 的值为声音事件路径字符串数组（不含命名空间或 .ogg），关联 `A/sounds.json` 与 `A/sounds/<路径>.ogg`。缺少池子可静默，不影响游戏逻辑。没有逐句语义、字幕或情景字段。
+`Feedback.reload` 从资源管理器读 `A/voices/<id>.json`，每款一份。互动键 `chat/hold/release/rescue` 和可选自动键 `idle/encounter/eat/eat_moving` 的值为声音事件路径字符串数组（不含命名空间或 .ogg），关联 `A/sounds.json` 与 `A/sounds/<路径>.ogg`。缺少池子可静默，不影响游戏逻辑。池本身仍无字幕；鉴赏清单独立。 旧四池包继续使用原互动，不以 `chat` 补闲聊。
 
-区分运行时与本地打包输入。[voice_pack.py](../scripts/voice_pack.py) 读说话人 → 非空事件池 → 相对文件路径，限制在选择文件目录内、上级文件夹同说话人，单声道 24 kHz Vorbis，时长严格介于 0.3 与 12 秒，事件键唯一。有 speakers 表时，每个事件依次选择本款、显式说话人、基础款、基础款说话人，均无内容则静默。无 speakers 表时保留旧前缀映射与 beena 特例，并要求四池齐全。没有新增运行时语音事件、字幕或角色录音。
+区分运行时与本地打包输入。[voice_pack.py](../scripts/voice_pack.py) 读说话人 → 非空事件池 → 相对文件路径，限制在选择文件目录内、上级文件夹同说话人，单声道 24 kHz Vorbis，时长严格介于 0.3 与 12 秒，事件键唯一。有 speakers 表时，每个事件依次选择本款、显式说话人、基础款、基础款说话人，均无内容则静默。无 speakers 表时保留旧前缀映射与 beena 特例，并要求四池齐全。dev.32 支持独立鉴赏清单与本地打包输入，见下。
+
+## dev.32 学生资料与语音鉴赏
+
+沿用资源 schema 1；两个可选清单各自使用整数 `version: 1`。客户端首次查看时读取，重新加载资源后缓存失效。相同路径以高优先级资源包的**整份文件**为准；下述继承指不同款式间的关系，不是同路径多包合并。每文件最大 128 KiB。此处不读写玩家档案、编号、羁绊、昵称或交易凭据。
+
+- 家族默认由 `buffs.json` 的 variants 指定。已独立制作的外观可在自己的行设置 `"student":"hina"`（如 beena），共享名册、学院、资料、鉴赏家族，不改变自己的纸样/增益及已收集标记。关联限一层，目标须保留独立基础行；不链式引用、不自指，源不再拥有 variants。隐藏或退役不删除资料。封存基础款前应让保留的款式脱离引用并复制仍需使用的资料。说话人映射本身不授予学生身份。
+- 两类清单分别选择继承策略：缺文件继承基础款，`mode: "replace"`（默认）独立，空数组明确清空，`mode: "extend"` 按条目 id 合并。相同 id 整条替换并保留位置，新增追加，`{"id":"…","remove":true}` 移除继承条目。顺序即显示顺序，需完整重排时输出 replace。清单间的条目 id 不要求全局唯一；同一数组不得重复，禁止按行号关联音频或翻译。
+- `A/profiles/<id>.json`：`fields` 最多 16 行，`sections` 最多 12 段；条目为 `{id,label,value}`，后两项引用四语语言键。样例：[日奈](../src/main/resources/assets/blue_archive_plushies_plus/profiles/hina.json)、[Beena](../src/main/resources/assets/blue_archive_plushies_plus/profiles/beena.json)。当前 26 份基础资料使用 `club/job/year/age/birthday/height/cv/hobby` 及 `story/sensei`，见[核对索引](STUDENT_SOURCES.md)。这是内容约定，不是解析器白名单。8 个变体暂时不追加款式介绍；缺文件或只声明 extend 时均显示本体资料。编辑器应保留继承关系，不把合并结果复制成独立文件。姓名只取款式的当前语言名，学院复用名册。不要额外生成外文姓名。
+- `A/voice_library/<id>.json`：`entries` 输入与合并后均最多 30 条。说话人由声音事件确定，不按文件名猜测。条目示意（仅为格式样例）：
+
+```json
+{
+  "version": 1,
+  "mode": "extend",
+  "entries": [{
+    "id": "welcome",
+    "category": "chat",
+    "sound": "voice/demo/welcome",
+    "captions": {"zh_cn":"欢迎！","en_us":"Welcome!","ja_jp":"ようこそ！","ko_kr":"어서 오세요!"}
+  }]
+}
+```
+
+`sound` 是模组内的单一事件路径，不含命名空间、扩展名；只绑定一个确定音频，拒绝随机池、重复声音和缺文件。可选 `title` 为四语键；缺省按分类自动编号。分类为互动或自动池键之一，或自定义四语键（默认仅鉴赏）。ID、分类及语言键用小写 ASCII 字母、数字、点、短横线、下划线，最长 160。译文是每语言一条纯文本，限 240 个 UTF-16 单元，建议一两句。仅显示当前语言，旧包缺译不借用其他台词。无清单的旧包按可用池交替取样、去重、限 30，不改互动池。无录音仍可看资料。收集解锁是客户端展示规则，不是资源访问控制。
+
+**生成播放池**：本地打包时，只有本款清单显式设置 `syncPools: true` 才用合并后的条目整体替换本款原池，不逐池补缺。先按上述规则继承、移除或替换条目，再按 `category` 归入同名池。可选 `"triggers":["idle","encounter"]` 让同一条目额外参与自动播放，鉴赏仍只计一次。数组只允许四个自动键，不得重复或等于本条分类。替换继承条目时须重写要保留的 triggers。未开启同步时沿用原录音选择逻辑，不继承基础款的同步开关。客户端只从 `voices/<id>.json` 取播放池，不执行鉴赏清单中的 triggers。
+
+`idle` 用于随行闲聊，`encounter` 用于附近出现可见敌怪。完成进食时先按主手、副手、头部依次查找 `eat`；都没有且玩家正在水平移动时才按相同顺序查找 `eat_moving`。中断进食不触发。
+
+**Studio 工作流**：保留未知字段、条目 ID 和顺序。编辑共享条目时提示受影响的变体；替换音频后重新核对译文；删除前检查所有引用。录音原件、译文草稿、审核状态和来源保留在本地项目，不能混入公共 JAR。旧工具不能保真时应拒绝破坏性导出。导出资料时同步四语 lang；鉴赏可直接导出资源包，也可在本地选择文件旁写同名 `<stem>.library.json`，其根是款式 ID → 上述清单。音频需在本地选择中声明一次，多款可引用同一资源。验证命令见[开发说明](development.md)。
 
 ## 散装模型与导入安全
 
@@ -57,13 +88,32 @@
 
 服务端启动读取，缺文件保留羊毛×2、线×4。非法启动配置阻止启动，运行中非法重载保留上一份快照并记日志。有效数据重载发布新快照、关闭旧价格菜单并同步客户端与 JEI。客户端价格只用于展示，制作与过期请求始终由服务端校验。强化、充能和纸样成本不在此表内。
 
+## dev.31 角色生命周期
+
+普通和伙伴共用同一款式、模型、注册键和单只配方。Studio 不应拆出第二个 ID、写入 `:plain`、生成实例 UUID 或按批量放大成本。批量上限、登记与身份迁移属于运行时行为。两端按注册顺序、状态及修订生成平板协议指纹；发布时应同步更新。
+
+[生命周期表](../src/main/resources/bapp/lifecycle.json) 的 `version: 1` 独立于资源 schema。键为永久物品及方块 ID，值至少包含 `state`、正整数 `revision`。Studio 应保存未知字段、款式顺序和原始 ID；不识别本表时应阻止破坏性导出，不能用当前名册重建历史。注册表仅在模组启动时构建，不支持热增删。现有 34 款均为 active。
+
+| 状态 | plushies.json | 获取与存档行为 |
+|---|---|---|
+| active | 必须存在 | 正常开放。新 ID 同时加入表，从 revision 1 开始。 |
+| hidden | 保留 | 暂停展示和制作，保留原件与模型，可恢复。 |
+| retired | 保留 | 永久退役，不再作为新款开放，可转封存。 |
+| legacy | 必须移出 | 保留原 ID 和数据，构建生成通用封存方块状态及物品显示，不需要原模型。不可复用。 |
+
+- 开放变体必须有开放基础款。新增变体沿用原发现动作，不因升级批量修改玩家解锁。收藏进度只计开放款，原有达标记录不回收。
+- 封存时同步移除原模型、物品 JSON、方块状态、颜色、推荐、材质、名称、动作目标与成本等过期引用；共享贴图先查引用。保留保护标签内的历史 ID。`legacy_parcel` 为内部模型保留名。没有补偿券、批量销毁或直接操作外部仓库。
+- 模型/贴图修正不改 ID；调整 `revision`，复核展示参数、部件映射、动作指纹、材质和四语。应用时以新资源重绘，不在每只娃娃上保存模型副本。构建校验之外，成品脚本按方块状态、物品模型、主模型及其引用的贴图检查修订；指定 `--previous-jar` 时也会比较材质配置、附加层模型及其引用的贴图；动作仍需单独验证。
+- [历史基线](../scripts/compat/roles.json) 与 [dev.21 锁](../scripts/compat/dev21.json) 由本体维护，禁止 Studio 改写。在更新基线前执行 `python -B scripts/role_history.py --previous-jar <上一版成品>`，人工核对输出的增量，再将审核通过的新增 ID、修订、视觉指纹与终态纳入基线。使用 `--check --previous-jar <上一版成品>` 复验；打包时 Gradle 核对 ID、状态和修订，成品校验另核对视觉指纹。不可删历史键或用生成器掩盖未审核的同 ID 换角。语义身份不能仅靠模型指纹判定。
+- 回退必须使用升级前世界及配套模组。旧版 Studio 尚未联调。测试入口见[开发验证](development.md)。
+
 ## 校验与兼容边界
 
 动作资源另见下节，与既有角色资源结构版本分别维护。
 
 [resource_rules.py](../scripts/resource_rules.py) 提供 `validate(read)`，read 接受资源根相对路径，返回 bytes 或 None。仅解析数据，不执行被选项目脚本。它检查结构、家族覆盖、保留 ID、效果顺序、主题色、标签与成本语法。实际物品/标签存在性由游戏注册表校验，成品语言、模型及几何由 [verify.py](../scripts/verify.py) 检查。正反样例见 [test_resources.py](../scripts/test_resources.py)。
 
-[dev21.json](../scripts/compat/dev21.json) 固定保护已发布的 34 个 ID 和效果顺序。禁止新增款式占用工作站、纸样、礼盒、胸针和平板 ID，以及 `bond_test_plus`、`bond_test_minus`、`action_controller` 工具 ID。目录最多 1000 款。本轮没有 ID 退役、改名或存档迁移器。平板伙伴/邮件按 64/128 条分批请求，服务端保留完整记录。完整兼容性与回退注意事项见 [接口变更](RESOURCE_CHANGELOG.md)。
+[dev21.json](../scripts/compat/dev21.json) 固定保护已发布的 34 个 ID 和效果顺序。禁止新增款式占用工作站、纸样、礼盒、胸针和平板 ID，以及 `bond_test_plus`、`bond_test_minus`、`action_controller` 工具 ID。目录最多 1000 款。dev.31 增加封存，不提供 ID 重命名或自动替换。平板伙伴/邮件按 64/128 条分批请求，服务端保留完整记录。完整兼容性与回退注意事项见 [接口变更](RESOURCE_CHANGELOG.md)。
 
 ## 动作轮盘与 Studio 导出入口
 

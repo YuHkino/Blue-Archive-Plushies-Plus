@@ -28,7 +28,7 @@ public final class Rescue {
     }
 
     public static boolean charge(Player player, ItemStack doll, ItemStack fuel) {
-        if (!(doll.getItem() instanceof PlushItem) || !ServiceDesk.permitted(player,doll) || !fuel.is(Items.TOTEM_OF_UNDYING) || charged(doll)) return false;
+        if (!DollKind.upgradeable(doll) || !ServiceDesk.permitted(player,doll) || !fuel.is(Items.TOTEM_OF_UNDYING) || charged(doll)) return false;
         if (!player.level().isClientSide) {
             markCharged(doll);
             Companions.event(player,doll,"charge");
@@ -44,7 +44,7 @@ public final class Rescue {
                 || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY) || event.isCanceled()) return;
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack doll = player.getItemInHand(hand);
-            if (!charged(doll) || !ServiceDesk.permitted(player,doll)) continue;
+            if (!DollKind.upgradeable(doll) || !charged(doll) || !ServiceDesk.permitted(player,doll)) continue;
             if (NeoForge.EVENT_BUS.post(new LivingUseTotemEvent(player,event.getSource(),doll,hand)).isCanceled()) continue;
             event.setCanceled(true);
             CustomData.update(DataComponents.CUSTOM_DATA,doll,tag -> tag.remove(KEY));

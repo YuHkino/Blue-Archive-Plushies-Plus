@@ -1,0 +1,57 @@
+// Generate only legacy resource stubs. Original artwork is not required for old registries.
+def root = layout.projectDirectory.dir('src/main/resources')
+def generated = layout.buildDirectory.dir('generated/legacy')
+tasks.register('legacyResources') {
+    inputs.files(root.file('bapp/plushies.json'),root.file('bapp/lifecycle.json'),file('scripts/compat/dev21.json'),file('scripts/compat/roles.json'))
+    outputs.dir(generated)
+    doLast {
+        def parse = { name -> new groovy.json.JsonSlurper().parse(root.file("bapp/${name}.json").asFile) }
+        def life = parse('lifecycle')
+        def live = parse('plushies').keySet()
+        def required = new groovy.json.JsonSlurper().parse(file('scripts/compat/dev21.json')).ids
+        def history = new groovy.json.JsonSlurper().parse(file('scripts/compat/roles.json'))
+        required.addAll(history.keySet())
+        if (life.version != 1 || !life.roles.keySet().containsAll(required) || !life.roles.keySet().containsAll(live))
+            throw new GradleException('Missing lifecycle history')
+        def ns = 'blue_archive_plushies_plus'
+        def out = generated.get().asFile
+        def paths = [] as Set
+        life.roles.each { id, row ->
+            if (!(id ==~ /[a-z0-9_-]{1,128}/) || !(row.state in ['active','hidden','retired','legacy'])
+                    || !(row.revision instanceof Integer) || row.revision<1 || live.contains(id)==(row.state=='legacy'))
+                throw new GradleException("Invalid lifecycle entry: "+id)
+            def prev = history[id]
+            if (prev && (prev.revision > row.revision || prev.state=='legacy' && row.state!='legacy'
+                    || prev.state=='retired' && !(row.state in ['retired','legacy'])))
+                throw new GradleException("Reused or downgraded role "+id)
+            if (row.state=='legacy') {
+                def write = { name, value ->
+                    def dest = new File(out, "assets/${ns}/${name}/${id}.json")
+                    paths.add(dest)
+                    dest.parentFile.mkdirs()
+                    dest.setText(groovy.json.JsonOutput.toJson(value),'UTF-8')
+                }
+                write('blockstates',[variants:['':[model:ns+':block/legacy_parcel']]])
+                write('models/item',[parent:'minecraft:builtin/entity',textures:[particle:'minecraft:block/light_blue_wool']])
+            }
+        }
+        // Remove obsolete generated stubs only, never source assets.
+        fileTree(out).matching { include 'assets/*/blockstates/*.json','assets/*/models/item/*.json' }.each {
+            if (!paths.contains(it)) it.delete()
+        }
+    }
+}
+tasks.named('processResources') { from(tasks.named('legacyResources')) }
+
+// Authoring builds can compare a candidate to the old baseline. A distributable JAR cannot omit it.
+tasks.register('checkReleaseHistory') {
+    inputs.files(root.file('bapp/lifecycle.json'),file('scripts/compat/roles.json'))
+    doLast {
+        def history = new groovy.json.JsonSlurper().parse(file('scripts/compat/roles.json'))
+        def roles = new groovy.json.JsonSlurper().parse(root.file('bapp/lifecycle.json').asFile).roles
+        if (history.keySet()!=roles.keySet() || roles.any { id, row ->
+                history[id].state!=row.state || history[id].revision!=row.revision })
+            throw new GradleException('Review and lock every role, state and revision before packaging')
+    }
+}
+tasks.named('jar') { dependsOn 'checkReleaseHistory' }

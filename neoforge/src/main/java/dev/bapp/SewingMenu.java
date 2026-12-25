@@ -13,8 +13,14 @@ import net.minecraft.world.item.*;
 /** A private work slot per viewer. The server checks every cost before changing any stack. */
 public final class SewingMenu extends AbstractContainerMenu {
     public static final int CHARGE=0, DISABLE=1, LEARN=1000, MAKE=2000, INSTALL=3000;
+    // Separate button ranges: old MAKE is one standard; partner cannot encode a batch.
+    public static final int PARTNER=4000, BATCH=5000;
+    public static int production(int design,int copies,boolean partner) {
+        if(design<0 || design>=Bapp.MAX_DESIGNS || copies<1 || copies>16 || partner && copies!=1) return -1;
+        return (partner?PARTNER:copies==1?MAKE:BATCH+(copies-2)*Bapp.MAX_DESIGNS)+design;
+    }
     public static final int WORK_X=29, WORK_Y=46, INV_X=56, INV_Y=139;
-    public final List<String> designs = List.copyOf(Bapp.PLUSHIES.keySet());
+    public final List<String> designs = RoleLifecycle.designs();
     public final List<HeldBuffs.Buff> effects = HeldBuffs.choices();
     private final SimpleContainer work = new SimpleContainer(1);
     private final SimpleContainerData flags = new SimpleContainerData(designs.size());
@@ -43,8 +49,8 @@ public final class SewingMenu extends AbstractContainerMenu {
         owner = inv.player;
         prices=owner.level().isClientSide?null:CostSync.current();
         addSlot(new Slot(work,0,WORK_X,WORK_Y) {
-            @Override public boolean mayPlace(ItemStack stack) { return stack.getItem() instanceof PlushItem; }
-            @Override public int getMaxStackSize() { return 1; }
+            @Override public boolean mayPlace(ItemStack stack) { return DollKind.upgradeable(stack); }
+            @Override public int getMaxStackSize() { return 16; }
         });
         for (int row=0; row<3; row++) for (int col=0; col<9; col++)
             addSlot(new Slot(inv,9+row*9+col,INV_X+18*col,INV_Y+18*row));
@@ -71,6 +77,7 @@ public final class SewingMenu extends AbstractContainerMenu {
         var slot = slots.get(index);
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem(), original = stack.copy();
+        if(index!=0 && (!doll().isEmpty() || !DollKind.upgradeable(stack))) return ItemStack.EMPTY;
         if (index==0 ? !moveItemStackTo(stack,1,37,true) : !moveItemStackTo(stack,0,1,false))
             return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
@@ -101,29 +108,41 @@ public final class SewingMenu extends AbstractContainerMenu {
         return true;
     }
 
+    private boolean produce(int action,boolean consume) {
+        boolean partner=action>=PARTNER && action<BATCH;
+        if(partner && !CompanionEvents.registrationAllowed()) return false;
+        int copies=action>=BATCH ? 2+(action-BATCH)/Bapp.MAX_DESIGNS : 1;
+        int index=action>=BATCH ? (action-BATCH)%Bapp.MAX_DESIGNS : action-(partner?PARTNER:MAKE);
+        if(index<0 || index>=designs.size() || copies>16 || !doll().isEmpty()) return false;
+        String id=designs.get(index);
+        if(!owner.isCreative() && !(consume?Patterns.known(owner,id):known(index))) return false;
+        if(!owner.isCreative() && !cost(index).pay(owner.getInventory().items,consume,copies))
+            return consume && missing();
+        if(consume) {
+            var result=new ItemStack(Bapp.PLUSHIES.get(id).get(),copies);
+            work.setItem(0,result);
+            if(partner) Companions.sewn(owner,result);
+            else {
+                Companions.collected(owner,id);
+                Companions.award(owner,"sewn");
+            }
+        }
+        return true;
+    }
+
     private boolean perform(int action) {
         var stack = doll();
         if(!ServiceDesk.permitted(owner,stack)) return false;
         if (stack.isEmpty()) {
-            boolean learn = action>=LEARN && action<MAKE;
-            if (!learn && (action<MAKE || action>=INSTALL)) return false;
-            int index = action-(learn ? LEARN : MAKE);
-            if (index>=designs.size()) return false;
-            String id = designs.get(index);
-            boolean available = owner.isCreative() || Patterns.known(owner,id);
-            if (learn) {
-                if (available || special(index)) return false;
-                if (!pay(0,Bapp.PATTERN.get(),1)) return false;
-                Patterns.learn(owner,id);
-            } else {
-                if (!available) return false;
-                if (!owner.isCreative() && !cost(index).pay(owner.getInventory().items,true)) return missing();
-                work.setItem(0,new ItemStack(Bapp.PLUSHIES.get(id).get()));
-                Companions.sewn(owner,doll());
-            }
+            if(action>=MAKE) return produce(action,true);
+            int index=action-LEARN;
+            if(action<LEARN || index>=designs.size() || special(index) || owner.isCreative()) return false;
+            String id=designs.get(index);
+            if(Patterns.known(owner,id) || !pay(0,Bapp.PATTERN.get(),1)) return false;
+            Patterns.learn(owner,id);
             return true;
         }
-        if (!(stack.getItem() instanceof PlushItem) || stack.getCount()!=1) return false;
+        if(!DollKind.upgradeable(stack) || stack.getCount()!=1) return false;
         if (action==CHARGE) {
             if (Rescue.charged(stack)) return false;
             if (owner.isCreative()) return Rescue.charge(owner,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
@@ -164,8 +183,8 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     public boolean canPay(int action) {
         if (action==CHARGE) return materials(Kind.CHARGE,false);
+        if(action>=PARTNER || action>=MAKE && action<INSTALL) return produce(action,false);
         if (action>=INSTALL) return HeldBuffs.unlocked(doll()) || materials(Kind.UPGRADE,false);
-        if (action>=MAKE) return action-MAKE<designs.size() && (owner.isCreative() || cost(action-MAKE).pay(owner.getInventory().items,false));
         return materials(0,Bapp.PATTERN.get(),1,false);
     }
 

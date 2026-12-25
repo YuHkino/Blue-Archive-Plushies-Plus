@@ -35,7 +35,8 @@ final class LegacyCustody {
         var seen=new HashSet<String>();
         var moved=new HashMap<String,ListTag>();
         for(String key:new ArrayList<>(pending.getAllKeys())) {
-            var queue=pending.getList(key,Tag.TAG_COMPOUND);
+            if(!(pending.get(key) instanceof ListTag queue) || !queue.isEmpty() && queue.getElementType()!=Tag.TAG_COMPOUND)
+                throw new IllegalStateException("Cannot migrate unreadable queue "+key);
             for(int i=queue.size()-1;i>=0;i--) {
                 var entry=queue.getCompound(i);
                 var stack=ItemStack.parseOptional(registries,entry.getCompound("item"));

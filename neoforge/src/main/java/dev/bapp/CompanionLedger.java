@@ -11,6 +11,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 /** One overworld ledger across dimensions. Only detached drops go into the return queue. */
 public final class CompanionLedger extends SavedData {
     private final CompoundTag totals, retired, generations;
+    final CompoundTag quarantine;
     public final ServiceDesk desk;
     final CompanionRegistry registry;
     final CompanionSafety safety;
@@ -21,6 +22,9 @@ public final class CompanionLedger extends SavedData {
     final CompanionTransit transit=new CompanionTransit();
     public CompanionLedger() { this(new CompoundTag()); }
     public CompanionLedger(CompoundTag root) {
+        SaveFormat.check(root);
+        quarantine=root.getCompound("quarantine");
+        if(!root.contains("storage_schema") || !root.getCompound("roles").equals(RoleLifecycle.history())) setDirty();
         safety=new CompanionSafety(this,root.getCompound("holds"));
         journal=new CompanionJournal(this,root.getCompound("receipts"));
         presence=new CompanionPresence(this,root);
@@ -33,12 +37,14 @@ public final class CompanionLedger extends SavedData {
     }
     public static CompanionLedger get(ServerLevel level) {
         var ledger=level.getServer().overworld().getDataStorage().computeIfAbsent(
-            new Factory<>(CompanionLedger::new,(tag,provider)->new CompanionLedger(tag)),Bapp.ID+"_companions");
+            new Factory<>(()->SaveFormat.fresh(level.getServer()),(tag,provider)->new CompanionLedger(tag)),Bapp.ID+"_companions");
         ledger.journal.attach(level);
         ledger.returns.index(level.registryAccess());
         return ledger;
     }
     @Override public CompoundTag save(CompoundTag root,HolderLookup.Provider provider) {
+        SaveFormat.stamp(root);
+        root.put("quarantine",quarantine.copy());
         presence.save(root);
         root.put("holds",safety.save());
         root.put("receipts",journal.save());
@@ -50,6 +56,8 @@ public final class CompanionLedger extends SavedData {
         root.put("generations",generations.copy());
         return root;
     }
+    int retiredCount() { return retired.size(); }
+    int cleanup(boolean apply) { return returns.clean(apply)+presence.clean(apply); }
     CompoundTag edit(String id) {
         setDirty();
         return Companions.child(totals,id);

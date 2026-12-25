@@ -77,6 +77,7 @@ public final class SewingTests {
         h.assertTrue(make.plan(menu).design()==menu.designs.size()-1,"page two");
         h.assertTrue("insert".equals(charge.plan(menu).error()),"missing plush");
         var doll=make.outputs().getFirst();
+        Companions.adopt(p,doll);
         menu.getSlot(1).set(doll);
         menu.getSlot(2).set(doll.copy());
         h.assertTrue("choose".equals(upgrade.plan(menu).error()),"ambiguous inventory");
@@ -137,6 +138,7 @@ public final class SewingTests {
         var plush=(PlushEntity)level.getBlockEntity(pos);
         var stack=new ItemStack(item);
         stack.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+        Companions.adopt(player,stack);
         Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
         state.getBlock().setPlacedBy(level,pos,state,player,stack);
         var tag=plush.getUpdateTag(regs);
@@ -200,7 +202,7 @@ public final class SewingTests {
         int first=menu.designs.indexOf("koyuki"), next=menu.designs.indexOf("shiroko");
         int ice=menu.designs.indexOf("koyuki-ice");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+ice),"variant bypass");
-        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+first),"missing pattern");
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.PARTNER+first),"missing pattern");
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+first),"no free first pattern");
         inv.setItem(0,new ItemStack(Bapp.PATTERN.get()));
         h.assertTrue(menu.clickMenuButton(p,SewingMenu.LEARN+first) && inv.getItem(0).isEmpty(),"first pattern cost");
@@ -210,10 +212,10 @@ public final class SewingTests {
         h.assertTrue(!menu.clickMenuButton(p,SewingMenu.LEARN+next) && inv.getItem(0).getCount()==1,"duplicate spend");
         inv.setItem(1,new ItemStack(Items.WHITE_WOOL));
         inv.setItem(2,new ItemStack(Items.STRING,4));
-        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.MAKE+first) && inv.getItem(2).getCount()==4 &&
+        h.assertTrue(!menu.clickMenuButton(p,SewingMenu.PARTNER+first) && inv.getItem(2).getCount()==4 &&
                 inv.getItem(1).getCount()==1,"partial spend");
         inv.setItem(3,new ItemStack(Items.PINK_WOOL));
-        h.assertTrue(menu.clickMenuButton(p,SewingMenu.MAKE+first),"craft failed");
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.PARTNER+first),"craft failed");
         h.assertTrue(Patterns.collected(p,"koyuki") && !Patterns.collected(p,"shiroko")
                 && Patterns.known(p,"koyuki") && Patterns.known(p,"shiroko")
                 && !Patterns.known(p,"koyuki-ice"),
@@ -247,6 +249,7 @@ public final class SewingTests {
         var menu=open(h,p);
         var doll=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
         doll.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+        Companions.adopt(p,doll);
         inv.setItem(0,doll);
         h.assertTrue(!menu.quickMoveStack(p,28).isEmpty() && !menu.doll().isEmpty(),"shift insert");
         inv.setItem(1,new ItemStack(Items.TOTEM_OF_UNDYING));
@@ -311,6 +314,7 @@ public final class SewingTests {
         var menu=open(h,player);
         var inv=player.getInventory();
         var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
+        Companions.adopt(player,stack);
         menu.getSlot(0).set(stack);
         inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
         inv.setItem(1,new ItemStack(Items.STRING));

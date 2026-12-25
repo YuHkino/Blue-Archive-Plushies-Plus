@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import zipfile
+import role_history
 from resource_rules import validate, sources, original as source_model
 from collections import Counter
 from tool_resources import validate_tools, validate_tool_sources
@@ -49,6 +50,16 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     catalogue = json.loads(jar.read('bapp/plushies.json'))
     validate(lambda path: jar.read(path) if path in jar.NameToInfo else None)
     rules = json.loads(jar.read('bapp/materials.json'))
+    life=json.loads(jar.read('bapp/lifecycle.json'))
+    role_history.check(jar.read,life,catalogue,json.loads(role_history.BASE.read_bytes()),set(),artwork=True)
+    baseline=json.loads(role_history.BASE.read_bytes())
+    role_history.locked({k:dict(state=v['state'],revision=v['revision'],
+        visual=role_history.visual(jar.read,k) if k in catalogue else None)
+        for k,v in life['roles'].items()},baseline)
+    for key,row in life['roles'].items():
+        if row['state']=='legacy':
+            assert json.loads(jar.read(root+'blockstates/'+key+'.json'))['variants']['']['model']==ns+':block/legacy_parcel'
+            assert json.loads(jar.read(root+'models/item/'+key+'.json'))['parent']=='minecraft:builtin/entity'
     assert rules.keys() <= catalogue.keys()
     expected = {root+f'models/block/layers/{name}/{kind}.json'
                 for name, layers in rules.items() for kind in layers}
@@ -125,12 +136,15 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
                 assert f['texture']=='#0' and all(0<=x<=16 for x in f['uv'])
         for a,b in combinations(baked['elements'],2):
             assert any(a['from'][i]>=b['to'][i] or a['to'][i]<=b['from'][i] for i in range(3)), (model,a,b)
-    assert set(json.loads(jar.read(f'data/{ns}/tags/item/plushies.json'))['values'])=={ns+':'+k for k in catalogue}
+    assert set(json.loads(jar.read(f'data/{ns}/tags/item/plushies.json'))['values'])=={ns+':'+k for k in life['roles']}
     assert json.loads(jar.read(f'data/{ns}/recipe/gift_box.json'))['result']['id']==ns+':gift_box'
     assert read('models/item/blank_pattern')['textures']['layer0']==ns+':item/blank_pattern'
     for texture,size in [('item/blank_pattern',(32,32)),('gui/handbook',(372,230))]:
         image=jar.read(root+'textures/'+texture+'.png')
         assert image[1:4]==b'PNG' and tuple(int.from_bytes(image[i:i+4],'big') for i in (16,20))==size
+    for app in ('roster','partners','compose','office','goals','preferences'):
+        icon=jar.read(root+'textures/gui/apps/'+app+'.png')
+        assert icon[1:4]==b'PNG' and icon[16:24]==(120).to_bytes(4,'big')*2 and icon[25]==6, app
     item='plush_handbook'
     assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
     assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]

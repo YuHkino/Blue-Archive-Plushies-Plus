@@ -13,11 +13,26 @@ final class ReturnQueue {
     private final CompoundTag pending;
     private final Set<String> reserved=new HashSet<>();
     private boolean indexed;
+    private final Map<String,Integer> cursors=new HashMap<>();
+    private final LinkedHashSet<UUID> ready=new LinkedHashSet<>();
     private final DeathGuard deaths=new DeathGuard();
 
     ReturnQueue(CompanionLedger ledger,CompoundTag pending) {
         this.ledger=ledger;
         this.pending=pending;
+    }
+
+    int count() { return reserved.size(); }
+    int clean(boolean apply) {
+        int count=0;
+        for(String owner:new ArrayList<>(pending.getAllKeys())) {
+            if(pending.get(owner) instanceof ListTag list && list.isEmpty()) {
+                count++;
+                if(apply) pending.remove(owner);
+            }
+        }
+        if(count>0 && apply) ledger.setDirty();
+        return count;
     }
 
     CompoundTag save() { return pending.copy(); }
@@ -45,20 +60,22 @@ final class ReturnQueue {
         if(holder!=null && !holder.equals(owner)) return false;
         index(drop.level().registryAccess());
         UUID serial=Companions.id(stack);
-        if(serial!=null && ledger.reserved(serial.toString())) return false;
+        if(serial==null || ledger.reserved(serial.toString())) return false;
         var entry=new CompoundTag();
         entry.put("item",stack.save(drop.level().registryAccess()));
+        if(!"death".equals(reason)) SourceWitness.mark(entry,drop);
         if("death".equals(reason)) DeathGuard.mark(entry,drop);
         entry.putString("reason","death".equals(reason)?"returned":reason);
-        if(serial!=null && !ledger.journal.begin(serial.toString(),"enqueue",owner,entry.getCompound("item"))) return false;
+        if(!ledger.journal.begin(serial.toString(),"enqueue",owner,entry.getCompound("item"))) return false;
         String key=owner.toString();
         var queue=pending.getList(key,Tag.TAG_COMPOUND);
         queue.add(entry);
         pending.put(key,queue);
-        if(serial!=null) reserved.add(serial.toString());
+        reserved.add(serial.toString());
         ledger.registry.observe(stack);
         ledger.desk.acquired(stack);
-        if(serial!=null) ledger.journal.commit(serial.toString(),null);
+        ledger.journal.commit(serial.toString(),null);
+        if(!"death".equals(reason)) ledger.journal.source(serial.toString(),drop.getUUID());
         ledger.setDirty();
         drop.setItem(ItemStack.EMPTY);
         drop.discard();
@@ -97,6 +114,13 @@ final class ReturnQueue {
         return found;
     }
 
+    int deathCount(Player player) {
+        var queue=pending.getList(player.getStringUUID(),Tag.TAG_COMPOUND);
+        int count=0;
+        for(int i=0;i<queue.size();i++) if(queue.getCompound(i).contains("deathWorld")) count++;
+        return count;
+    }
+
     void describeDeath(Player player,List<CompoundTag> list) {
         var queue=pending.getList(player.getStringUUID(),Tag.TAG_COMPOUND);
         for(int i=0;i<queue.size();i++) {
@@ -115,12 +139,45 @@ final class ReturnQueue {
         }
     }
 
-    void deliver(Player player) {
+    // Player ticks may all align. Queue IDs only and resolve the current player after respawn/dimension changes.
+    void schedule(Player player) {
+        if(pending.contains(player.getStringUUID())) ready.add(player.getUUID());
+    }
+
+    void advance(java.util.function.Function<UUID,Player> online) {
+        var write=ledger.journal.delivery();
+        if(write!=null) {
+            if(!write.work().isDone()) return;
+            try {
+                var player=online.apply(write.owner());
+                if(player!=null && player.getUUID().equals(write.owner())) deliver(player,true,write);
+            } finally { ledger.journal.releaseDelivery(); }
+            return;
+        }
+        if(ready.isEmpty()) return;
+        var player=online.apply(ready.removeFirst());
+        if(player!=null) deliver(player,ledger.journal.persistent(),null);
+    }
+
+    void deliver(Player player) { deliver(player,false,null); }
+
+    private void deliver(Player player,boolean staged,DeliveryWrite write) {
         String key=player.getStringUUID();
         if(!pending.contains(key) || !player.isAlive() || player.isSpectator()) return;
         index(player.registryAccess());
         var queue=pending.getList(key,Tag.TAG_COMPOUND);
-        for(int i=queue.size()-1;i>=0;i--) {
+        int next=Math.min(cursors.getOrDefault(key,queue.size()-1),queue.size()-1);
+        // Rotate blocked entries. A player with thousands of parcels cannot monopolize a tick.
+        int budget=Math.min(4,queue.size());
+        if(write!=null) {
+            next=write.slot();
+            if(next<0 || next>=queue.size() || !write.entry().equals(queue.getCompound(next))) return;
+            budget=1;
+        }
+        while(budget-->0 && !queue.isEmpty()) {
+            int i=next<0 || next>=queue.size()?queue.size()-1:next;
+            next=i-1;
+            cursors.put(key,next);
             int slot=player.getInventory().getFreeSlot();
             if(slot<0) return;
             var entry=queue.getCompound(i);
@@ -129,21 +186,30 @@ final class ReturnQueue {
             var holder=Companions.holder(stack);
             if(holder!=null && !player.getUUID().equals(holder)) continue;
             var serial=Companions.id(stack);
-            if(serial!=null) {
-                String id=serial.toString();
-                if(!reserved.contains(id) || ledger.desk.occupied(id)
-                        || ledger.presence.offline(id) || deaths.waiting(player,id,entry,ledger)
-                        || ledger.presence.anchored((net.minecraft.server.level.ServerLevel)player.level(),serial)
-                        || CompanionSearch.carried(player,id)) continue;
-                if(!ledger.journal.begin(id,"deliver",player.getUUID(),entry.getCompound("item"))) return;
-                reserved.remove(id);
-            }
+            if(serial==null) continue;
+            String id=serial.toString();
+            if(!reserved.contains(id) || ledger.desk.occupied(id) || !SourceWitness.clear(player,id,entry,ledger)
+                    || ledger.presence.offline(id) || deaths.waiting(player,id,entry,ledger)
+                    || ledger.presence.anchored((net.minecraft.server.level.ServerLevel)player.level(),serial)
+                    || CompanionSearch.carried(player,id)) continue;
+            if(staged) {
+                if(write==null) {
+                    ledger.journal.stageDelivery(id,player.getUUID(),i,entry);
+                    return;
+                }
+                if(!ledger.journal.publishDelivery(id)) return;
+            } else if(!ledger.journal.begin(id,"deliver",player.getUUID(),entry.getCompound("item"))) return;
+            reserved.remove(id);
             player.getInventory().setItem(slot,stack);
             queue.remove(i);
-            if(serial!=null) ledger.journal.commit(serial.toString(),player);
+            ledger.journal.commit(id,player);
             ledger.setDirty();
             Companions.event(player,stack,entry.getString("reason"));
+            break; // At most one automatic delivery write per server tick across all dimensions.
         }
-        if(queue.isEmpty()) pending.remove(key);
+        if(queue.isEmpty()) {
+            pending.remove(key);
+            cursors.remove(key);
+        }
     }
 }

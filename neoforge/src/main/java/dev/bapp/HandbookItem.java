@@ -20,18 +20,27 @@ public final class HandbookItem extends Item {
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         if (player instanceof ServerPlayer server && server.connection!=null) {
             Companions.award(server,"book");
-            PacketDistributor.sendToPlayer(server,Progress.snapshot(server));
+            PacketDistributor.sendToPlayer(server,Progress.home(server));
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
     }
 
     static int index(int requested,int size) { return Math.clamp(requested,0,Math.max(0,size-1)); }
     public record Page(List<net.minecraft.nbt.CompoundTag> rows,int index,int total) {}
-    public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages,int request) {
-        static final StreamCodec<RegistryFriendlyByteBuf,Cursor> CODEC=StreamCodec.composite(
-            ByteBufCodecs.idMapper(i -> Progress.Reply.values()[i],Progress.Reply::ordinal),Cursor::reply,
-            ByteBufCodecs.VAR_INT,Cursor::partner,ByteBufCodecs.VAR_INT,Cursor::partners,
-            ByteBufCodecs.VAR_INT,Cursor::mail,ByteBufCodecs.VAR_INT,Cursor::messages,ByteBufCodecs.VAR_INT,Cursor::request,Cursor::new);
+    public record Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages,int request,String featured) {
+        Cursor(Progress.Reply reply,int partner,int partners,int mail,int messages,int request) {
+            this(reply,partner,partners,mail,messages,request,"");
+        }
+        static final StreamCodec<RegistryFriendlyByteBuf,Cursor> CODEC=StreamCodec.of((b,c)->{
+            b.writeEnum(c.reply);
+            b.writeVarInt(c.partner);
+            b.writeVarInt(c.partners);
+            b.writeVarInt(c.mail);
+            b.writeVarInt(c.messages);
+            b.writeVarInt(c.request);
+            b.writeUtf(c.featured,Bapp.MAX_ID_LENGTH);
+        },b->new Cursor(b.readEnum(Progress.Reply.class),b.readVarInt(),b.readVarInt(),b.readVarInt(),
+                b.readVarInt(),b.readVarInt(),b.readUtf(Bapp.MAX_ID_LENGTH)));
     }
     /** One bounded snapshot for the opener. Books contain no player data. */
     public record Progress(List<String> collected,List<String> learned,List<net.minecraft.nbt.CompoundTag> companions,
@@ -51,7 +60,14 @@ public final class HandbookItem extends Item {
         public static Consumer<Progress> receive=ignored -> {};
         public Type<Progress> type() { return TYPE; }
         public static void register(RegisterPayloadHandlersEvent event) {
-            event.registrar("6").playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
+            event.registrar(RoleLifecycle.protocol()).playToClient(TYPE,CODEC,(packet,ctx) -> receive.accept(packet));
+        }
+        static Progress home(Player player) {
+            var ids=RoleLifecycle.designs();
+            var header=CompanionProfiles.header(player,ServiceDesk.of(player).messageCount(player));
+            return new Progress(ids.stream().filter(id->Patterns.collected(player,id)).toList(),
+                    ids.stream().filter(id->Patterns.known(player,id)).toList(),List.of(),List.of(),
+                    Registration.preview(player),header);
         }
         public static Progress snapshot(Player player) {
             return snapshot(player,Reply.OPEN);
@@ -67,11 +83,11 @@ public final class HandbookItem extends Item {
             var desk=ServiceDesk.of(player).page(player,reply==Reply.MAIL?requested:0);
             if(reply==Reply.MAIL) return new Progress(List.of(),List.of(),List.of(),desk.rows(),"",
                     new Cursor(reply,0,0,desk.index(),desk.total(),0));
-            var ids=Bapp.PLUSHIES.keySet();
+            var ids=RoleLifecycle.designs();
             var companions=Companions.page(player,0);
             return new Progress(ids.stream().filter(id -> Patterns.collected(player,id)).toList(),
                     ids.stream().filter(id -> Patterns.known(player,id)).toList(),companions.rows(),
-                    desk.rows(),java.util.Objects.toString(Companions.id(player.getOffhandItem()),""),
+                    desk.rows(),Registration.preview(player),
                     new Cursor(reply,companions.index(),companions.total(),desk.index(),desk.total(),0));
         }
         static Progress partners(Player player,int requested,Companions.Query query,int request) {
@@ -85,7 +101,7 @@ public final class HandbookItem extends Item {
             var a=partners?this:old;
             var b=partners?old:this;
             return new Progress(old.collected,old.learned,a.companions,b.desk,old.offhand,
-                    new Cursor(reply(),a.cursor.partner,a.cursor.partners,b.cursor.mail,b.cursor.messages,cursor.request));
+                    new Cursor(reply(),a.cursor.partner,a.cursor.partners,b.cursor.mail,b.cursor.messages,cursor.request,old.cursor.featured));
         }
     }
 }

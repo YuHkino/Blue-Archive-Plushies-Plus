@@ -16,6 +16,10 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public final class CompanionEvents {
     private static final ModConfigSpec.Builder BUILDER=new ModConfigSpec.Builder();
     private static final ModConfigSpec.Builder DEBUG_BUILDER=new ModConfigSpec.Builder();
+    static final ModConfigSpec.BooleanValue REGISTER=BUILDER.define("allowCompanionRegistration",true);
+    static final ModConfigSpec.BooleanValue HISTORY=BUILDER.define("detailedCompanionHistory",true);
+    public static boolean registrationAllowed() { return REGISTER.get(); }
+    static boolean history() { return HISTORY.get(); }
     static final ModConfigSpec.BooleanValue KEEP=BUILDER.comment("Return level 5 companions after death")
             .define("keepMaxBond",true);
     public static final ModConfigSpec.BooleanValue BIND=BUILDER.comment("Restrict dropped plush pickup, use and removal to the holder. Formal gifts transfer ownership.").define("bindOwner",false);
@@ -37,7 +41,7 @@ public final class CompanionEvents {
 
     private static void equipped(Player p,Consumer<ItemStack> action) {
         for(var stack:List.of(p.getMainHandItem(),p.getOffhandItem(),p.getItemBySlot(EquipmentSlot.HEAD)))
-            if(stack.getItem() instanceof PlushItem) action.accept(stack);
+            if(stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) action.accept(stack);
     }
     public static void tick(PlayerTickEvent.Post e) {
         if(e.getEntity() instanceof net.minecraft.server.level.ServerPlayer server) {
@@ -47,8 +51,10 @@ public final class CompanionEvents {
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
         Companions.purgeRetiredRecords(p,level);
-        CompanionLedger.get(level).deliver(p);
-        if(level.dimension()==net.minecraft.world.level.Level.END && level.hasChunkAt(p.blockPosition())
+        CompanionLedger.get(level).returns.schedule(p);
+        if(history() && level.dimension()==net.minecraft.world.level.Level.END
+                && (Companions.id(p.getMainHandItem())!=null || Companions.id(p.getOffhandItem())!=null
+                || Companions.id(p.getItemBySlot(EquipmentSlot.HEAD))!=null) && level.hasChunkAt(p.blockPosition())
                 && level.structureManager().getStructureWithPieceAt(p.blockPosition(),
                     entry->entry.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY)).isValid())
             equipped(p,s->Companions.adventure(p,s,"end_city"));
@@ -63,7 +69,7 @@ public final class CompanionEvents {
                 ? last.position.distanceTo(now.position) : 0;
         for(int i=0;i<inventory.getContainerSize();i++) {
             var stack=inventory.getItem(i);
-            if(!(stack.getItem() instanceof PlushItem) || !ledger.registry.matches(stack)) continue;
+            if(!(stack.getItem() instanceof PlushItem) || DollKind.standard(stack) || !ledger.registry.matches(stack)) continue;
             UUID serial=ledger.copies.inspect(p,stack,seen);
             if(serial==null || !ServiceDesk.permitted(p,stack)) continue;
             if(ledger.presence.confirmedAnchor(level,serial)) {
@@ -128,7 +134,7 @@ public final class CompanionEvents {
         }
         if(!KEEP.get()) return;
         e.getDrops().removeIf(drop->drop.getItem().getItem() instanceof PlushItem &&
-                ServiceDesk.permitted(p,drop.getItem()) && Companions.level(p,drop.getItem())==5
+                Companions.id(drop.getItem())!=null && ServiceDesk.permitted(p,drop.getItem()) && Companions.level(p,drop.getItem())==5
                 && CompanionLedger.get(level).recover(drop,p.getUUID(),"death"));
     }
     static void craft(PlayerEvent.ItemCraftedEvent e) {

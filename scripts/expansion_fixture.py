@@ -17,6 +17,8 @@ def fixture(kind):
     for file in ('gradlew','gradlew.bat','gradle.properties','build.gradle','settings.gradle','CREDITS.md'):
         shutil.copyfile(repo/file,dest/file)
     mods=repo/'build/gametest-jei/mods'
+    if not mods.exists():
+        mods=repo/'.local/validation/current/public/build/gametest-jei/mods'
     shutil.copytree(mods,dest/'build/gametest-jei/mods')
     root=dest/'src/main/resources'
     def read(p):
@@ -36,6 +38,7 @@ def fixture(kind):
             (root/prefix/file/(key+'.json')).write_bytes(data)
         for file in ('plushies','colors'):
             update('bapp/'+file+'.json',lambda d:d.update({key:d[clone]}))
+        update('bapp/lifecycle.json',lambda d:d['roles'].update({key:dict(state='active',revision=1)}))
         if kind=='independent':
             update('bapp/buffs.json',lambda d:d.update({key:d[clone]}))
         else:
@@ -46,6 +49,8 @@ def fixture(kind):
     update(f'data/{NS}/sewing.json',lambda d:d['overrides'].update({key:[
         {'item':'minecraft:diamond','count':3},{'tag':'minecraft:wool','count':1}]}))
     validate(read)
+    from role_history import candidate, BASE
+    (dest/'scripts/compat/roles.json').write_text(json.dumps(candidate(root,json.loads(BASE.read_bytes()))))
     return dest
 
 if __name__=='__main__':

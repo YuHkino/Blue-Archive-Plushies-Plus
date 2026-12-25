@@ -34,6 +34,7 @@ public final class ClientSetup {
 
     public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
         Feedback.init(container);
+        NeoForge.EVENT_BUS.addListener(AmbientVoices::finished);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
             (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
                 CostSync.disconnect();

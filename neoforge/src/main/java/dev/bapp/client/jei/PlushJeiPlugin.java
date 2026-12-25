@@ -52,6 +52,10 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        var archived=Bapp.PLUSHIES.entrySet().stream().filter(e->!dev.bapp.RoleLifecycle.active(e.getKey()))
+                .map(e->new ItemStack(e.getValue().get())).toList();
+        if(!archived.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(
+                mezz.jei.api.constants.VanillaTypes.ITEM_STACK,archived);
         CostSync.refreshViewer=()->{
             var manager=runtime.getRecipeManager();
             var type=types.get(Kind.SEW);

@@ -3,6 +3,7 @@ package dev.bapp.client;
 import com.google.gson.*;
 import dev.bapp.*;
 import dev.bapp.core.FeedbackPolicy;
+import dev.bapp.core.VoiceSchedule;
 import java.io.IOException;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -59,6 +60,15 @@ final class Feedback {
     static final ModConfigSpec.ConfigValue<List<? extends String>> FAVORITES=CONFIG.defineListAllowEmpty(
             "favorites",List.<String>of(),() -> "hoshino",v -> v instanceof String s && s.matches("[a-z0-9_-]+"));
     private static final ModConfigSpec.BooleanValue VOICES=CONFIG.define("voices",true);
+    enum Frequency implements net.neoforged.neoforge.common.TranslatableEnum {
+        OFF, RARE, NORMAL, FREQUENT;
+        final VoiceSchedule.Rate policy=VoiceSchedule.Rate.valueOf(name());
+        public net.minecraft.network.chat.Component getTranslatedName() {
+            return net.minecraft.network.chat.Component.translatable(Bapp.ID+".configuration.voiceRate."+name().toLowerCase(Locale.ROOT));
+        }
+    }
+    static final ModConfigSpec.EnumValue<Frequency> RATE=CONFIG.defineEnum("voiceRate",Frequency.NORMAL);
+    static final ModConfigSpec.BooleanValue EVENTS=CONFIG.define("voiceEvents",true);
     private static final ModConfigSpec.BooleanValue MUSIC = CONFIG.define("musicParticles",true);
     private static final ModConfigSpec.DoubleValue VOLUME = CONFIG.defineInRange("voiceVolume",.85,0.,1.);
     private static final Map<String,List<String>> pools = new HashMap<>();
@@ -78,8 +88,34 @@ final class Feedback {
         RescueBurst.receive=AccentParticle::burst;
     }
 
+    private static SoundInstance preview;
+
+    static List<String> clips(String id,String action) { return pools.getOrDefault(id+"/"+action,List.of()); }
+    static boolean audible() { return VOICES.get() && VOLUME.get()>0; }
+    static boolean previewing() {
+        return preview!=null && Minecraft.getInstance().getSoundManager().isActive(preview);
+    }
+    static void stopPreview() {
+        if(preview!=null) Minecraft.getInstance().getSoundManager().stop(preview);
+        preview=null;
+    }
+    static boolean audition(String path) {
+        stopPreview();
+        if(!audible()) return false;
+        var id=ResourceLocation.tryBuild(Bapp.ID,path);
+        var sounds=Minecraft.getInstance().getSoundManager();
+        if(id==null || sounds.getSoundEvent(id)==null) return false;
+        if(playing!=null && sounds.isActive(playing)) sounds.stop(playing);
+        preview=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id),1f,VOLUME.get().floatValue());
+        sounds.play(preview);
+        return true;
+    }
+
     static void reload(ResourceManager manager) {
+        stopPreview();
+        StudentResources.reload(manager);
         pools.clear();
+        AmbientVoices.reset();
         policy = new FeedbackPolicy();
         // One file per model lets optional packs override individual outfits.
         for (String doll : Bapp.PLUSHIES.keySet()) {
@@ -88,7 +124,7 @@ final class Feedback {
             if (resource.isEmpty()) continue;
             try (var reader = resource.get().openAsReader()) {
                 var data = JsonParser.parseReader(reader).getAsJsonObject();
-                for (String action : List.of("chat","hold","release","rescue")) {
+                for (String action : StudentCatalog.ACTIONS) {
                     if (!data.has(action)) continue;
                     var clips = new ArrayList<String>();
                     for (var value : data.getAsJsonArray(action)) {
@@ -103,11 +139,16 @@ final class Feedback {
         }
     }
 
+    static long time() { return ticks; }
+    static void automatic(String role,String action) { cue(new Cue(role,action)); }
+
     private static void cue(Cue cue) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player == null || !Bapp.PLUSHIES.containsKey(cue.doll())) return;
+        if (mc.player == null || !Bapp.PLUSHIES.containsKey(cue.doll()) || dev.bapp.RoleLifecycle.legacy(cue.doll())) return;
         boolean rescue = cue.action().equals("rescue");
         var sounds = mc.getSoundManager();
+        if(rescue) stopPreview();
+        else if(previewing()) return;
         if (!policy.allow(ticks,playing != null && sounds.isActive(playing),rescue)) return;
         if (rescue) {
             mc.gameRenderer.displayItemActivation(new ItemStack(Bapp.PLUSHIES.get(cue.doll()).get()));
@@ -124,6 +165,7 @@ final class Feedback {
             playing = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id),1f,VOLUME.get().floatValue());
             sounds.play(playing);
             policy.started(ticks,choice);
+            AmbientVoices.played(ticks);
         });
     }
 
@@ -133,8 +175,10 @@ final class Feedback {
     }
 
     static void tick(Minecraft mc) {
+        if(preview!=null && (world!=mc.level || !audible())) stopPreview();
         if (world != mc.level) {
             if (playing != null) mc.getSoundManager().stop(playing);
+            AmbientVoices.reset();
             world = mc.level;
             playing = null;
             policy = new FeedbackPolicy();
@@ -149,6 +193,7 @@ final class Feedback {
             playing=null;
         }
         ticks++;
+        AmbientVoices.tick(mc,ticks);
         live.removeIf(p -> !p.isAlive());
         // Share a single budget across the entire view, even with overlapping music sources.
         int interval = switch (mc.options.particles().get()) {

@@ -43,6 +43,10 @@ public record PartnerDelete(String action,String serial,String ticket) implement
     private static void handle(ServerPlayer player,PartnerDelete packet) {
         if(!allowed(player)) return;
         try {
+            if("adopt".equals(packet.action()) && packet.serial().startsWith("+")) {
+                send(player,Registration.confirm(player,packet.serial())?"adopted":"adopt_failed",packet.serial(),"");
+                return;
+            }
             UUID serial=UUID.fromString(packet.serial());
             switch(packet.action()) {
                 case "erase" -> send(player,Companions.erasePersonal(player,serial)?"erased":"failed",packet.serial(),"");

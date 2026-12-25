@@ -1,13 +1,14 @@
 """Schema 1 build checks. Data only: never execute modules from a selected project."""
 import json
 import re
+import role_history
 from pathlib import Path
 
 NS = 'blue_archive_plushies_plus'
 BASELINE = Path(__file__).parent / 'compat/dev21.json'
 SCHOOLS = {'abydos','gehenna','millennium','arius','other'}
 RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','plush_handbook',
-            'bond_test_plus','bond_test_minus','action_controller'}
+            'bond_test_plus','bond_test_minus','action_controller','legacy_parcel'}
 
 def require(condition, field):
     if not condition:
@@ -36,9 +37,14 @@ def validate(read, *, repair_tag=False):
     required = decode(BASELINE.read_bytes())
     for data in [ids,buffs,colors,load('materials')]:
         require(isinstance(data,dict), 'required bapp tables')
-    require(set(required['ids']) <= ids.keys(), 'retired dev.21 ID')
-    require(len(ids)<=1000, 'menu action range')
     require(not RESERVED.intersection(ids), 'reserved registry ID')
+    life=load('lifecycle')
+    history=decode(role_history.BASE.read_bytes())
+    require(set(required['ids']) <= history.keys(),'retired dev.21 ID')
+    active=role_history.check(read,life,ids,history,RESERVED)
+    for key in life['roles']:
+        require(re.fullmatch('[a-z0-9_-]{1,128}',key),'invalid historic ID')
+    require(len(ids)<=1000, 'menu action range')
     require(ids.keys()==colors.keys(), 'colors coverage')
     for k, source in ids.items():
         require(re.fullmatch('[a-z0-9_-]{1,128}',k) and isinstance(source,str)
@@ -48,10 +54,15 @@ def validate(read, *, repair_tag=False):
     for key, row in buffs.items():
         require(isinstance(row,dict) and row.get('effect') in required['effects'] and type(row.get('amplifier')) is int
                 and row['amplifier']==0, 'buffs.'+key)
+        if 'student' in row:
+            parent=row['student']
+            require(isinstance(parent,str) and parent in buffs and key!=parent and 'student' not in buffs[parent]
+                    and 'variants' not in row, 'student.'+key)
         variants=row.get('variants',[])
         require(isinstance(variants,list), 'variants.'+key)
         for x in variants:
             require(isinstance(x,str) and x not in covered and x in ids,'invalid family: '+str(x))
+            require(x not in active or key in active,'inactive base: '+key)
             covered.add(x)
     require(covered==ids.keys(), 'family coverage')
     effects = load('effects')
@@ -77,7 +88,7 @@ def validate(read, *, repair_tag=False):
     require(isinstance(tag,dict) and isinstance(tag.get('values'),list)
             and all(isinstance(x,str) for x in tag['values']), 'tags/item/plushies.values')
     tag=tag['values']
-    allowed={NS+':'+k for k in ids}
+    allowed={NS+':'+k for k in life['roles']}
     require(len(tag)==len(set(tag)) and set(tag)<=allowed and (repair_tag or set(tag)==allowed),
             'tags/item/plushies: duplicate, extra or missing IDs')
     raw_costs=read(f'data/{NS}/sewing.json')
@@ -93,7 +104,7 @@ def validate(read, *, repair_tag=False):
                         and 1<=need['count']<=64, 'sewing.ingredient')
                 item=need.get('item',need.get('tag'))
                 require(isinstance(item,str) and re.fullmatch('[a-z0-9_.-]+:[a-z0-9_/.-]+',item),'sewing.ingredient')
-                require(not ('item' in need and item.startswith(NS+':') and item.split(':',1)[1] in ids)
+                require(not ('item' in need and item.startswith(NS+':') and item.split(':',1)[1] in life['roles'])
                         and not ('tag' in need and item==NS+':plushies'), 'sewing: protected plush')
     return ids
 

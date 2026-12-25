@@ -67,10 +67,10 @@ public record TabletAction(String action,String ticket,String target,String mess
     public Type<TabletAction> type() { return TYPE; }
     public void submit() { PacketDistributor.sendToServer(this); }
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("6").playToServer(TYPE,CODEC,(a,ctx)->{
+        event.registrar(RoleLifecycle.protocol()).playToServer(TYPE,CODEC,(a,ctx)->{
             if(ctx.player() instanceof ServerPlayer p) a.apply(p);
         });
-        event.registrar("6").playToServer(PartnerQuery.TYPE,PartnerQuery.CODEC,(query,ctx)->{
+        event.registrar(RoleLifecycle.protocol()).playToServer(PartnerQuery.TYPE,PartnerQuery.CODEC,(query,ctx)->{
             if(ctx.player() instanceof ServerPlayer p && canRead(p)) pending.put(p,query);
         });
     }

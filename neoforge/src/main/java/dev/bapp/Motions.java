@@ -57,6 +57,7 @@ public final class Motions {
             var sizes=new HashMap<String,Integer>();
             var hashes=new HashMap<String,String>();
             for(String id:Bapp.PLUSHIES.keySet()) {
+                if(RoleLifecycle.legacy(id)) continue;
                 var bytes=resource("assets/"+Bapp.ID+"/models/block/"+id+".json");
                 sizes.put(id,JsonParser.parseString(new String(bytes,StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("elements").size());
                 hashes.put(id,fingerprint(bytes));

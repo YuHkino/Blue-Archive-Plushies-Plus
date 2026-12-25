@@ -30,8 +30,12 @@ public final class SewingCosts {
     public record Cost(Need first,Need second) {
         public List<Need> needs() { return List.of(first,second); }
         public int[] allocate(List<ItemStack> slots) {
+            return allocate(slots,1);
+        }
+        private int[] allocate(List<ItemStack> slots,int copies) {
+            if(copies<1 || copies>16) return null;
             int[] used=new int[slots.size()];
-            int a=first.count(), b=second.count();
+            int a=first.count()*copies, b=second.count()*copies;
             // Spend exclusive slots first. All remaining shared slots are interchangeable.
             for(int shared=0;shared<=1;shared++) {
                 for(int i=0;i<slots.size() && a+b>0;i++) {
@@ -48,7 +52,10 @@ public final class SewingCosts {
             return a+b==0?used:null;
         }
         public boolean pay(List<ItemStack> slots,boolean consume) {
-            var plan=allocate(slots);
+            return pay(slots,consume,1);
+        }
+        public boolean pay(List<ItemStack> slots,boolean consume,int copies) {
+            var plan=allocate(slots,copies);
             if(plan==null) return false;
             if(consume) for(int i=0;i<plan.length;i++) if(plan[i]>0) slots.get(i).shrink(plan[i]);
             return true;

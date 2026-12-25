@@ -176,6 +176,7 @@ public final class PlushTests {
         for (var hand : InteractionHand.values()) {
             var player = h.makeMockPlayer(GameType.SURVIVAL);
             var doll = new ItemStack(Bapp.PLUSHIES.get("hina").get());
+            Companions.adopt(player,doll);
             doll.set(DataComponents.CUSTOM_NAME, Component.literal("guardian"));
             var fuel = new ItemStack(Items.TOTEM_OF_UNDYING);
             var other = hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND;
@@ -206,6 +207,7 @@ public final class PlushTests {
         var player = h.makeMockPlayer(GameType.SURVIVAL);
         for (var hand : InteractionHand.values()) {
             var doll = new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
+            Companions.adopt(player,doll);
             Rescue.charge(player,doll,new ItemStack(Items.TOTEM_OF_UNDYING));
             player.setItemInHand(hand,doll);
         }
@@ -254,6 +256,27 @@ public final class PlushTests {
     }
 
     @GameTest(template = "empty")
+    public static void plainPlacement(GameTestHelper h) {
+        var level=h.getLevel();
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var base=h.absolutePos(new BlockPos(2,1,2));
+        level.setBlockAndUpdate(base,Blocks.STONE.defaultBlockState());
+        var hit=new BlockHitResult(Vec3.atCenterOf(base),Direction.UP,base,false);
+        var item=Bapp.PLUSHIES.get("hina").get();
+        var batch=new ItemStack(item,16);
+        p.setItemInHand(InteractionHand.MAIN_HAND,batch);
+        h.assertTrue(item.useOn(new UseOnContext(p,InteractionHand.MAIN_HAND,hit)).consumesAction(),"place");
+        var doll=(PlushEntity)level.getBlockEntity(base.above());
+        doll.startPress(p,level.getGameTime());
+        doll.loadWithComponents(doll.saveWithFullMetadata(level.registryAccess()),level.registryAccess());
+        var loot=Block.getDrops(level.getBlockState(base.above()),level,base.above(),doll);
+        h.assertTrue(batch.getCount()==15 && loot.size()==1 && loot.getFirst().getCount()==1
+                && ItemStack.isSameItemSameComponents(batch,loot.getFirst()) && DollKind.standard(batch)
+                && Companions.snapshot(p).isEmpty(),"changed identity, quantity or components");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void placements(GameTestHelper h) {
         var level = h.getLevel();
         var player = h.makeMockPlayer(GameType.SURVIVAL);

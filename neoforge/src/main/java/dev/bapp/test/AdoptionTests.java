@@ -41,16 +41,8 @@ public final class AdoptionTests {
         var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
         h.assertTrue(Companions.id(stack)==null,"fresh creative stack already had identity");
         stack.getItem().inventoryTick(stack,h.getLevel(),p,0,true);
-        h.assertTrue(Companions.id(stack)!=null,
-                "creative stack did not receive identity");
-        var serial=Companions.id(stack);
-        Companions.acquire(p,stack);
-        h.assertTrue(Companions.snapshot(p).isEmpty() && Companions.holder(stack)==null,
-                "identity assignment enrolled or claimed the creative stack");
-        var second=new ItemStack(Bapp.PLUSHIES.get("hina").get());
-        second.getItem().inventoryTick(second,h.getLevel(),p,1,true);
-        h.assertTrue(!serial.equals(Companions.id(second)),"two creative stacks shared identity");
-        h.assertTrue(Companions.adopt(p,stack) && Companions.registered(p,serial)
+        h.assertTrue(Companions.id(stack)==null && Companions.snapshot(p).isEmpty(),"creative stack auto enrolled");
+        h.assertTrue(Companions.adopt(p,stack) && Companions.registered(p,Companions.id(stack))
                 && p.getUUID().equals(Companions.holder(stack)),"identity could not be manually adopted");
         h.succeed();
     }

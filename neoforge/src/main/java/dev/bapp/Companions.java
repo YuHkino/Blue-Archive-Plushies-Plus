@@ -33,7 +33,7 @@ public final class Companions {
     private static final String CUSTODIAN=Bapp.ID+":custodian";
     static UUID custodian(ItemStack stack) { return read(stack,CUSTODIAN); }
     static void carriedBy(Player player,ItemStack stack) {
-        if(stack.getCount()!=1 || !(stack.getItem() instanceof PlushItem) || holder(stack)!=null
+        if(stack.getCount()!=1 || !(stack.getItem() instanceof PlushItem) || id(stack)==null || holder(stack)!=null
                 || player.getUUID().equals(custodian(stack))) return;
         CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putUUID(CUSTODIAN,player.getUUID()));
     }
@@ -174,16 +174,9 @@ public final class Companions {
             records(online).remove(id);
             clearChiefIf(online,serial);
         }
-        for(var world:actor.getServer().getAllLevels()) {
-            for(var entity:world.getAllEntities()) {
-                if(entity instanceof net.minecraft.world.entity.item.ItemEntity drop && serial.equals(Companions.id(drop.getItem()))) {
-                    drop.setItem(ItemStack.EMPTY); drop.discard();
-                } else if(entity instanceof net.minecraft.world.entity.decoration.ItemFrame frame
-                        && serial.equals(id(frame.getItem()))) {
-                    FramePlacement.invalidate(frame,world);
-                }
-            }
-        }
+        // Only touch indexed loaded entities. Unloaded copies are invalidated on their next normal check.
+        ledger.presence.invalidateFrame(level,serial);
+        ledger.desk.drops.invalidate(level,serial);
         ledger.eraseWorldRecord(id);
         ledger.journal.commit(id,actor);
         return true;
@@ -192,19 +185,33 @@ public final class Companions {
     /** Only after desk validation: a formal gift also transfers a bound companion. */
     static void transfer(Player p,ItemStack stack) {
         var old=holder(stack);
+        assignHolder(p,stack);
+        ledger(p).registry.assign(stack);
+        registerPersonal(p,stack,id(stack),old);
+    }
+    private static void assignHolder(Player p,ItemStack stack) {
         CustomData.update(DataComponents.CUSTOM_DATA,stack,t->{
             t.remove(CUSTODIAN);
             t.putUUID(HOLDER,p.getUUID());
         });
         reactivate(p,stack);
-        ledger(p).registry.assign(stack);
-        registerPersonal(p,stack,id(stack),old);
+    }
+    static CompoundTag afterTransfer(Player player,ItemStack original) {
+        var copy=original.copy();
+        assignHolder(player,copy);
+        return (CompoundTag)copy.save(player.registryAccess());
     }
     /** Explicit enrollment, including re-enrollment after erasing a personal profile. */
     public static boolean adopt(Player p,ItemStack stack) {
         if (!(p.level() instanceof ServerLevel) || !p.isAlive() || p.isSpectator()
                 || !(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) return false;
-        ensureSerial(p,stack);
+        if(stack.getCount()!=1 || !CompanionEvents.registrationAllowed() && holder(stack)==null) return false;
+        if(id(stack)==null) {
+            // No prior custody can exist for a freshly minted identity.
+            if(!ensureSerial(p,stack)) return false;
+            transfer(p,stack);
+            return true;
+        }
         UUID serial=id(stack);
         if(p.getUUID().equals(holder(stack)) && registered(p,serial)) return false;
         if(!ledger(p).registry.transferable(p,stack)) return false;
@@ -214,15 +221,16 @@ public final class Companions {
             return true;
         }
         var journal=ledger(p).journal;
-        if(!journal.begin(serial.toString(),"adopt",p.getUUID(),(CompoundTag)stack.save(p.registryAccess()))) return false;
+        if(!journal.begin(serial.toString(),"adopt",p.getUUID(),(CompoundTag)stack.save(p.registryAccess()),afterTransfer(p,stack))) return false;
         transfer(p,stack);
         journal.commit(serial.toString(),p);
         return true;
     }
-    /** Assign identity when an untagged stack enters the world or a player inventory. */
+    /** Only explicit registration or a legacy migration may mint a serial. */
     static boolean ensureSerial(Player p,ItemStack stack) {
         if(p.level().isClientSide || p.isSpectator() || !(stack.getItem() instanceof PlushItem)
-                || stack.getCount()!=1 || id(stack)!=null) return false;
+                || stack.getCount()!=1 || id(stack)!=null || DollKind.of(stack)==DollKind.UNRESOLVED) return false;
+        DollKind.protect(stack);
         UUID serial=UUID.randomUUID();
         CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putUUID(ID,serial));
         setGeneration(stack,0);
@@ -241,14 +249,18 @@ public final class Companions {
     private static void registerPersonal(Player p,ItemStack stack,UUID serial,UUID old) {
         String role=role(stack);
         ledger(p).desk.acquired(stack);
-        Patterns.collect(p,role);
+        collected(p,role);
         var r=record(p,stack);
         if(serial!=null && r.getCompound("memories").contains("met") && !p.getUUID().equals(old))
             remember(p,r,"reunion",10);
         remember(p,r,"met",0);
-        int count=(int)Bapp.PLUSHIES.keySet().stream().filter(k->Patterns.collected(p,k)).count();
-        for(int n:new int[]{5,15,34}) if(count>=n) award(p,"set"+n);
         if(HeldBuffs.variants().containsKey(role)) remember(p,r,"variant",5);
+    }
+    static void collected(Player p,String role) {
+        if(Patterns.collected(p,role)) return;
+        Patterns.collect(p,role);
+        int count=(int)RoleLifecycle.designs().stream().filter(k->Patterns.collected(p,k)).count();
+        for(int n:new int[]{5,15,34}) if(count>=n) award(p,"set"+n);
     }
     static void separate(Player p,ItemStack stack) {
         if(!(p.level() instanceof ServerLevel) || !ledger(p).registry.live(stack)) return;
@@ -269,6 +281,8 @@ public final class Companions {
     }
     /** A freshly sewn doll belongs to its maker and starts a personal record immediately. */
     static void sewn(Player p,ItemStack stack) {
+        if(stack.getCount()!=1 || DollKind.of(stack)==DollKind.UNRESOLVED) throw new IllegalArgumentException("Invalid sewing output");
+        DollKind.protect(stack);
         UUID serial=id(stack);
         if(serial==null) {
             serial=UUID.randomUUID();

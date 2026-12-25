@@ -37,7 +37,16 @@ record ExpectedCatalogue(List<String> ids, Map<String,String> parents,List<Strin
         }
         return new ExpectedCatalogue(ids,parents,List.copyOf(effects));
     }
+    Map<String,String> students() {
+        var links=new HashMap<>(parents);
+        input("buffs").getAsJsonObject().entrySet().forEach(e->{
+            var row=e.getValue().getAsJsonObject();
+            if(row.has("student")) links.put(e.getKey(),row.get("student").getAsString());
+        });
+        return links;
+    }
     List<String> family(String id) {
+        var parents=students();
         String root=parents.getOrDefault(id,id);
         return ids.stream().filter(x->!id.equals(x) && root.equals(parents.getOrDefault(x,x))).toList();
     }

@@ -27,11 +27,12 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         if (hit(x,107,55,22,mx,my)) tooltip=tr("count",icon.getHoverName(),have,need);
     }
 
-    static Component costLabel(SewingCosts.Cost cost,long ticks) {
+    static Component costLabel(SewingCosts.Cost cost,long ticks) { return costLabel(cost,ticks,1); }
+    private static Component costLabel(SewingCosts.Cost cost,long ticks,int copies) {
         var text=Component.empty();
         for(var need:cost.needs()) {
             if(!text.getSiblings().isEmpty()) text.append(" + ");
-            text.append(need.sample(ticks).getHoverName()).append(" ×"+need.count());
+            text.append(need.sample(ticks).getHoverName()).append(" ×"+need.count()*copies);
             int n=need.options().size();
             if(n>1) text.append(" ("+(Math.floorMod(ticks/24,n)+1)+"/"+n+")");
         }
@@ -42,7 +43,9 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
                 net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK,1.2f));
     }
     private int design, effect;
-    private boolean editing;
+    private boolean editing, partner;
+    private int copies=1;
+    private int makeAction() { return SewingMenu.production(design,copies,partner); }
     private ItemStack previous = ItemStack.EMPTY;
     private Component tooltip;
 
@@ -59,7 +62,8 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
 
     private void updateMode() {
         var stack=menu.doll();
-        editing=!stack.isEmpty();
+        editing=DollKind.upgradeable(stack);
+        if(!CompanionEvents.registrationAllowed()) partner=false;
         if (editing && !ItemStack.matches(stack,previous)) {
             var selected=HeldBuffs.forStack(stack);
             effect=Math.max(0,menu.effects.indexOf(selected==null ? HeldBuffs.recommended(stack) : selected));
@@ -100,6 +104,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     }
 
     private boolean canApply() {
+        if(!editing && !menu.doll().isEmpty()) return false;
         return editing ? !menu.effects.get(effect).equals(HeldBuffs.forStack(menu.doll()))
                 : menu.known(design) || !menu.special(design);
     }
@@ -133,12 +138,17 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             button(g,9,110,56,tr("remove"),HeldBuffs.forStack(doll)!=null,mx,my);
             if (hit(9,87,56,17,mx,my)) tooltip=tr("fuel");
             if (hit(9,110,56,17,mx,my)) tooltip=tr("freeSwitch");
-            text(g,tr("recommend",HeldBuffs.recommended(doll).label()),80,29,182,BLUE);
+            if(HeldBuffs.recommended(doll)!=null) text(g,tr("recommend",HeldBuffs.recommended(doll).label()),80,29,182,BLUE);
         } else {
-            text(g,tr("insert"),9,74,56,BLUE);
-            text(g,tr("toEdit"),9,87,56,INK);
-            g.renderItem(new ItemStack(Items.TOTEM_OF_UNDYING),29,106);
-            if (hit(7,40,60,90,mx,my)) tooltip=tr("insertHint");
+            if(!doll.isEmpty()) text(g,tr("take"),8,84,60,BLUE);
+            else {
+                boolean enabled=CompanionEvents.registrationAllowed();
+                button(g,9,72,56,tr(partner?"partner":"plain"),enabled,mx,my);
+                if(hit(9,72,56,17,mx,my)) tooltip=tr(enabled?"partnerHint":"noRegister");
+                button(g,9,99,16,Component.literal("-"),copies>1,mx,my);
+                text(g,Component.literal(""+copies),26,103,22,INK);
+                button(g,49,99,16,Component.literal("+"),!partner && copies<16,mx,my);
+            }
             button(g,81,25,20,Component.literal("<"),design>=PAGE,mx,my);
             button(g,242,25,20,Component.literal(">"),(design/PAGE+1)*PAGE<previews.size(),mx,my);
             text(g,tr("page",design/PAGE+1,(previews.size()+PAGE-1)/PAGE),104,29,136,INK);
@@ -167,7 +177,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         text(g,label,80,92,182,INK);
         Component cost;
         if (editing) cost=tr(HeldBuffs.unlocked(doll)?"freeSwitch":"upgradeCost");
-        else if (menu.known(design)) cost=costLabel(menu.cost(design),minecraft.player.tickCount);
+        else if (menu.known(design)) cost=costLabel(menu.cost(design),minecraft.player.tickCount,copies);
         else if (menu.special(design)) {
             String base=HeldBuffs.variants().get(menu.designs.get(design));
             cost=tr("dance",Bapp.PLUSHIES.get(base).get().getDescription());
@@ -184,7 +194,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             for(var need:recipe.needs()) {
                 int have=minecraft.player.getInventory().items.stream().filter(s->!s.isEmpty() && need.options().contains(s.getItem()))
                     .mapToInt(ItemStack::getCount).sum();
-                ingredient(g,need.sample(minecraft.player.tickCount),need.count(),have,x,mx,my);
+                ingredient(g,need.sample(minecraft.player.tickCount),need.count()*copies,have,x,mx,my);
                 x+=59;
             }
         } else {
@@ -192,7 +202,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             if (hit(80,106,119,24,mx,my)) tooltip=cost;
         }
         if (hit(202,110,60,17,mx,my)) tooltip=cost;
-        boolean paid = menu.canPay(editing ? SewingMenu.INSTALL : menu.known(design) ? SewingMenu.MAKE+design : SewingMenu.LEARN);
+        boolean paid = menu.canPay(editing ? SewingMenu.INSTALL : menu.known(design) ? makeAction() : SewingMenu.LEARN);
         String actionLabel = editing ? (canApply()?(purchase?"unlock":"apply"):"applied") :
                 (menu.known(design)?"make":menu.special(design)?"special":"learn");
         button(g,202,110,60,tr(canApply() && !paid ? "short" : actionLabel),canApply() && paid,mx,my);
@@ -216,6 +226,19 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         updateMode();
         int mx=(int)x-leftPos,my=(int)y-topPos;
         if (key==0 && menu.getCarried().isEmpty()) {
+            if(!editing && menu.doll().isEmpty()) {
+                if(hit(9,72,56,17,mx,my) && CompanionEvents.registrationAllowed()) {
+                    partner=!partner;
+                    copies=1;
+                    click();
+                    return true;
+                }
+                if(!partner && (hit(9,99,16,17,mx,my) || hit(49,99,16,17,mx,my))) {
+                    copies=Math.clamp(copies+(mx<26?-1:1),1,16);
+                    click();
+                    return true;
+                }
+            }
             int i=gridIndex(mx,my);
             if (i>=0) {
                 if (editing) effect=i; else design=i;
@@ -234,7 +257,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             }
             int action=-1;
             if (hit(202,110,60,17,mx,my) && canApply())
-                action=editing ? SewingMenu.INSTALL+effect : (menu.known(design)?SewingMenu.MAKE:SewingMenu.LEARN)+design;
+                action=editing ? SewingMenu.INSTALL+effect : menu.known(design)?makeAction():SewingMenu.LEARN+design;
             if (editing && hit(9,87,56,17,mx,my) && !Rescue.charged(menu.doll())) action=SewingMenu.CHARGE;
             if (editing && hit(9,110,56,17,mx,my) && HeldBuffs.forStack(menu.doll())!=null) action=SewingMenu.DISABLE;
             if (action>=0 && (action==SewingMenu.DISABLE || menu.canPay(action))) {

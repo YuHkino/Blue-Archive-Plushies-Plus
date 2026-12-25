@@ -51,7 +51,9 @@ final class MailPage {
                 g.fill(x+2,133,x+42,146,RIBBON[i]);
             }
             ui.label(g,tr("boxCost"),151,158,205,INK);
-            ui.cardButton(g,161,188,184,ui.confirm ? tr("confirm",ui.target.getValue()) : tr("send"),true);
+            if(DollKind.standard(plush))
+                ui.label(g,Component.translatable(Bapp.ID+".sew.registerFirst"),151,192,205,BLUE);
+            else ui.cardButton(g,161,188,184,ui.confirm ? tr("confirm",ui.target.getValue()) : tr("send"),true);
             return;
         }
         if(rows.isEmpty()) {
@@ -62,7 +64,7 @@ final class MailPage {
         var r=rows.get(ui.rowIndex);
         var state=r.getString("state");
         String role=r.getString("role");
-        if(ui.dolls.containsKey(role)) {
+        if(Bapp.PLUSHIES.containsKey(role)) {
             ui.doll(g,role,72,99,83,0);
             ui.label(g,ui.name(role),13,150,119,INK);
         }
@@ -91,9 +93,10 @@ final class MailPage {
             if(inbox) ui.cardButton(g,255,190,95,tr("decline"),false);
         }
     }
+    void enter() { new TabletAction("mail","","","",0).submit(); }
     void deskTurn(int step) {
         var cursor=ui.progress.cursor();
-        if(ui.composing || cursor.messages()==0) return;
+        if(ui.composing || ui.progress.desk().isEmpty() || cursor.messages()==0) return;
         int next=Math.floorMod(cursor.mail()/128*128+ui.rowIndex+step,cursor.messages());
         if(next/128==cursor.mail()/128) ui.rowIndex=next%128;
         else new TabletAction("mail","","","",next).submit();
@@ -104,7 +107,10 @@ final class MailPage {
         boolean ready=ui.confirm;
         ui.confirm=false;
         if(ui.hit(9,235,98,17)) { ui.desk=false; ui.composing=false; }
-        else if(ui.hit(111,5,100,17)) ui.composing=false;
+        else if(ui.hit(111,5,100,17)) {
+            ui.composing=false;
+            enter();
+        }
         else if(ui.hit(216,5,98,17)) ui.composing=true;
         else if(ui.hit(319,5,45,17)) new TabletAction("refresh","","","",0).submit();
         else if(ui.composing) {
@@ -114,7 +120,7 @@ final class MailPage {
                 return true;
             }
             for(int i=0;i<4;i++) if(ui.hit(156+50*i,131,44,17)) ui.color=i;
-            if(button==0 && ui.hit(161,188,184,17) && !ui.progress.offhand().isEmpty() && !ui.target.getValue().isBlank()) {
+            if(button==0 && ui.hit(161,188,184,17) && ui.progress.offhand().length()==36 && !ui.target.getValue().isBlank()) {
                 if(!ready) ui.confirm=true;
                 else new TabletAction("send",ui.progress.offhand(),ui.target.getValue().strip(),ui.note.getValue(),ui.color).submit();
             }

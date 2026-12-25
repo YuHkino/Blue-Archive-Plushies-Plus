@@ -20,6 +20,7 @@ final class CompanionCopies {
     }
 
     UUID inspect(Player player,ItemStack stack,Set<UUID> seen) {
+        if(DollKind.standard(stack)) return null;
         Companions.ensureSerial(player,stack);
         var serial=Companions.id(stack);
         if(serial==null) return null;

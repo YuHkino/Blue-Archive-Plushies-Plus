@@ -36,7 +36,7 @@ public final class SewingRecipes {
         }
         public List<Entry> entries(SewingCosts.Book prices) {
             return switch(this) {
-                case SEW -> Bapp.PLUSHIES.keySet().stream().map(id -> new Entry(this,id,null,prices.forId(id))).toList();
+                case SEW -> RoleLifecycle.designs().stream().map(id -> new Entry(this,id,null,prices.forId(id))).toList();
                 case UPGRADE -> HeldBuffs.choices().stream().map(buff -> new Entry(this,null,buff)).toList();
                 case CHARGE -> List.of(new Entry(this,null,null));
             };
@@ -65,7 +65,7 @@ public final class SewingRecipes {
 
         public List<ItemStack> inputs() {
             if (kind==Kind.SEW) return List.of();
-            return Bapp.PLUSHIES.values().stream().map(item -> new ItemStack(item.get())).toList();
+            return RoleLifecycle.designs().stream().map(Bapp.PLUSHIES::get).map(item -> new ItemStack(item.get())).toList();
         }
 
         public List<ItemStack> outputs() {
@@ -92,13 +92,14 @@ public final class SewingRecipes {
             if (target.isEmpty()) {
                 for (int i=1;i<menu.slots.size();i++) {
                     var candidate=menu.getSlot(i).getItem();
-                    if (!(candidate.getItem() instanceof PlushItem)) continue;
+                    if (!DollKind.upgradeable(candidate)) continue;
                     if (slot!=-1) return Selection.error("choose");
                     slot=i;
                     target=candidate;
                 }
                 if (slot==-1) return Selection.error("insert");
             }
+            if(!DollKind.upgradeable(target)) return Selection.error("insert");
             if (kind==Kind.CHARGE && Rescue.charged(target)) return Selection.error("charged");
             if (kind==Kind.UPGRADE && buff.equals(HeldBuffs.forStack(target))) return Selection.error("active");
             return new Selection(slot,-1,buff==null ? -1 : menu.effects.indexOf(buff),null);

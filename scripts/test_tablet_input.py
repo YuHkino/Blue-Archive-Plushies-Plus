@@ -38,6 +38,12 @@ public class TabletInputCheck extends BaseScreen {
         static final int GLFW_KEY_ESCAPE=256, GLFW_KEY_ENTER=257,
                 GLFW_KEY_LEFT=263, GLFW_KEY_RIGHT=262;
     }
+    static class Student {
+        boolean open;
+        void scroll(double dy) {}
+        boolean key(int key) { return true; }
+    }
+    Student student=new Student();
     static class Field {
         boolean focused;
         int calls;
@@ -166,6 +172,80 @@ public class TabletInputCheck extends BaseScreen {
 '''
 
 
+DETAILS = r'''
+import java.util.*;
+class DetailsCheck {
+    static final int INK=1, BLUE=2;
+    static class GLFW {
+        static final int GLFW_KEY_UP=1, GLFW_KEY_DOWN=2, GLFW_KEY_HOME=3, GLFW_KEY_END=4,
+                GLFW_KEY_PAGE_UP=5, GLFW_KEY_PAGE_DOWN=6;
+    }
+    record Row(String label,String value) {}
+    record Profile(List<Row> fields,List<Row> sections) {}
+    record Component(String value) {
+        static Component translatable(String s) { return new Component(s); }
+    }
+    static Component tr(String s) { return new Component(s); }
+    record FormattedCharSequence(String text) {}
+    static class Minecraft {
+        static Minecraft getInstance() { return new Minecraft(); }
+        Minecraft font=this;
+        List<FormattedCharSequence> split(Component value,int width) {
+            return value.value().lines().map(FormattedCharSequence::new).toList();
+        }
+    }
+    static class GuiGraphics {
+        boolean clipped,bar;
+        List<String> visible=new ArrayList<>();
+        void fill(int x,int y,int r,int b,int color) { if(!clipped && x==354) bar=true; }
+        void disableScissor() { clipped=false; }
+        void drawString(Minecraft font,FormattedCharSequence text,int x,int y,int color,boolean shadow) {
+            if(!clipped || y>=216) throw new AssertionError();
+            if(y>=56) visible.add(text.text());
+        }
+    }
+    static class HandbookScreen {
+        int my;
+        void label(Object... args) {}
+        void beginClip(GuiGraphics g,int x,int y,int r,int b) { g.clipped=true; }
+        boolean hit(int x,int y,int w,int h) { return my>=y && my<y+h; }
+    }
+    // DOCUMENT
+    static HandbookScreen ui=new HandbookScreen();
+    static StudentDetails doc=new StudentDetails();
+    static GuiGraphics render() {
+        var g=new GuiGraphics();
+        doc.draw(ui,g);
+        if(g.clipped) throw new AssertionError("clip leaked");
+        return g;
+    }
+    public static void main(String[] args) {
+        var fields=Collections.nCopies(8,new Row("label","field"));
+        doc.load(new Profile(fields,List.of(new Row("bio","first\n"+"line\n".repeat(50)+"last"))));
+        var top=render();
+        assert top.bar && top.visible.size()==9 && top.visible.getLast().equals("first");
+        doc.scroll(24);
+        assert !render().visible.equals(top.visible);
+        doc.key(GLFW.GLFW_KEY_END);
+        assert render().visible.getLast().equals("last");
+        doc.key(GLFW.GLFW_KEY_PAGE_UP);
+        assert !render().visible.contains("last");
+        doc.key(GLFW.GLFW_KEY_HOME);
+        ui.my=57;
+        doc.click(ui);
+        assert doc.drag(400) && render().visible.getLast().equals("last");
+        doc.release();
+        assert !doc.drag(0);
+        doc.load(new Profile(List.of(new Row("label","one\ntwo")),List.of()));
+        doc.scroll(10000);
+        assert !render().bar && render().visible.equals(List.of("one","two"));
+        doc.load(new Profile(List.of(),List.of()));
+        assert !render().bar;
+    }
+}
+'''
+
+
 class TabletInputTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -184,7 +264,14 @@ class TabletInputTests(unittest.TestCase):
         methods = '\n'.join(handler(source, name) for name in ('keyPressed','charTyped','mouseScrolled'))
         test = cls.folder/'TabletInputCheck.java'
         test.write_text(HARNESS.replace('// HANDLERS', methods), encoding='utf8')
-        subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test)], check=True)
+        details = SCREEN.with_name('StudentDetails.java').read_text(encoding='utf8')
+        document = cls.folder/'DetailsCheck.java'
+        document.write_text(DETAILS.replace('// DOCUMENT', 'static '+details[details.index('final class StudentDetails'):]),
+                            encoding='utf8')
+        subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test), str(document)], check=True)
+
+    def test_profile_scroll(self):
+        subprocess.run([self.java, '-ea', '-cp', str(self.folder), 'DetailsCheck'], check=True)
 
     def run_case(self, name):
         result = subprocess.run([self.java, '-cp', str(self.folder), 'TabletInputCheck', name],

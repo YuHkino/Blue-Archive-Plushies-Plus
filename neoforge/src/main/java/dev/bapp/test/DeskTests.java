@@ -24,8 +24,8 @@ public final class DeskTests {
         var s=new ItemStack(Bapp.PLUSHIES.get("koyuki-ice").get());
         p.setItemInHand(InteractionHand.OFF_HAND,s);
         p.getInventory().setItem(7,new ItemStack(Bapp.GIFT.get(),2));
-        Rescue.charge(p,s,new ItemStack(Items.TOTEM_OF_UNDYING));
         Companions.adopt(p,s);
+        Rescue.charge(p,s,new ItemStack(Items.TOTEM_OF_UNDYING));
         Companions.event(p,s,"hug");
         return s;
     }

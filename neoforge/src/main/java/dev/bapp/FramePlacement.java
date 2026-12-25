@@ -20,7 +20,7 @@ final class FramePlacement {
 
     static void attack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
         if(event.getTarget() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level
-                && frame.getItem().getItem() instanceof PlushItem) {
+                && frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem())) {
             if(!ServiceDesk.permitted(event.getEntity(),frame.getItem())) event.setCanceled(true);
             else CompanionLedger.get(level).transit.checkAnchor(Companions.id(frame.getItem()));
         }
@@ -32,13 +32,13 @@ final class FramePlacement {
     }
 
     private static void observe(ItemFrame frame,ServerLevel level) {
-        if(frame.getItem().getItem() instanceof PlushItem)
+        if(frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem()))
             CompanionLedger.get(level).presence.anchored(level,frame.getItem(),frame.blockPosition(),frame);
     }
 
     static boolean invalidate(ItemFrame frame,ServerLevel level) {
         ItemStack stack=frame.getItem();
-        if(!(stack.getItem() instanceof PlushItem)
+        if(DollKind.standard(stack) || !(stack.getItem() instanceof PlushItem)
                 || !CompanionLedger.get(level).safety.obsolete(stack)) return false;
         frame.setItem(ItemStack.EMPTY);
         frame.setRotation(0);
@@ -56,24 +56,19 @@ final class FramePlacement {
         var player=event.getEntity();
         var held=event.getItemStack();
         if(!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
-        // A legacy stack of unnumbered decorations may still be split by vanilla, one per frame.
-        boolean plain=held.getCount()>1 && Companions.id(held)==null && Companions.holder(held)==null
-                && Companions.generation(held)==0;
+        boolean plain=DollKind.standard(held);
         if(!plain && !ServiceDesk.permitted(player,held)) {
             event.setCancellationResult(InteractionResult.FAIL);
             event.setCanceled(true);
             return;
         }
-        Companions.ensureSerial(player,held);
+        if(!plain) Companions.ensureSerial(player,held);
         var result=frame.interact(player,event.getHand());
         if(result!=InteractionResult.CONSUME || !(frame.getItem().getItem() instanceof PlushItem)) return;
-        if(plain) {
-            var placed=frame.getItem().copy();
-            Companions.ensureSerial(player,placed);
-            frame.setItem(placed,false);
+        if(!plain) {
+            observe(frame,level);
+            ServiceDesk.of(player).acquired(frame.getItem());
         }
-        observe(frame,level);
-        ServiceDesk.of(player).acquired(frame.getItem());
         if(!plain && player.isCreative()) Companions.separate(player,held);
         if(!frame.getDirection().getAxis().isHorizontal())
             frame.setRotation(rotationFor(frame.getDirection(),player.getX()-frame.getX(),

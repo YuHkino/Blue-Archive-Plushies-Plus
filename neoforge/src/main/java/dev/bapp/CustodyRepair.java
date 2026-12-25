@@ -13,7 +13,7 @@ final class CustodyRepair {
     private static boolean eligible(Player player,CompanionLedger ledger,UUID serial) {
         String id=serial.toString();
         return player.isAlive() && !player.isSpectator() && !ledger.retired(id)
-                && ledger.safety.blocked(id) && !ledger.presence.offline(id)
+                && ledger.safety.blocked(id) && ledger.presence.partialCount()==0 && !ledger.presence.offline(id)
                 && !ledger.presence.anchored((ServerLevel)player.level(),serial);
     }
 
@@ -81,9 +81,9 @@ final class CustodyRepair {
                 if(actor==player && i==net.minecraft.world.entity.player.Inventory.SLOT_OFFHAND) continue;
                 if(!probe.item(inv.getItem(i)).isEmpty()) return false;
             }
+            if(!StorageAdapters.probe(probe,a->a.entity(actor),0).isEmpty()) return false;
             if(!probe.container(actor.getEnderChestInventory()).isEmpty()
-                    || !probe.item(actor.containerMenu.getCarried()).isEmpty()
-                    || actor.containerMenu instanceof SewingMenu menu && !probe.item(menu.doll()).isEmpty()
+                    || CompanionSearch.menu(actor,probe)
                     || probe.incomplete()) return false;
         }
         var search=new CompanionSearch(level,serial);
@@ -98,8 +98,10 @@ final class CustodyRepair {
                 || !(reason.equals("journal_mismatch") || reason.equals("player_rollback"))) return false;
         var intent=ledger.journal.evidence(id);
         if(!intent.hasUUID("owner") || !intent.getUUID("owner").equals(player.getUUID())
-                || !intent.contains("item") || intent.getLong("generation")!=ledger.generation(id)) return false;
-        var stack=ItemStack.parseOptional(player.registryAccess(),intent.getCompound("item"));
+                || !intent.contains("item")) return false;
+        boolean after=intent.contains("after") && ledger.journal.applied(id,intent);
+        if(intent.getLong(after?"afterGeneration":"generation")!=ledger.generation(id)) return false;
+        var stack=ItemStack.parseOptional(player.registryAccess(),intent.getCompound(after?"after":"item"));
         if(!serial.equals(Companions.id(stack)) || !ledger.registry.compatible(stack)
                 || Companions.holder(stack)!=null && !player.getUUID().equals(Companions.holder(stack))) return false;
         ledger.safety.release(id);

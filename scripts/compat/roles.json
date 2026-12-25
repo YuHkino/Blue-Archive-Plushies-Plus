@@ -1,0 +1,172 @@
+{
+  "hoshino": {
+    "state": "active",
+    "revision": 1,
+    "visual": "ba836eea9b2f7e93cff32abd46f9f52ee5000fc35370dc6194ee818cca6976f6"
+  },
+  "shiroko": {
+    "state": "active",
+    "revision": 1,
+    "visual": "70b2f43690781c0e3b2bfefadef101790c34c8ad0ca0d574900aa8c37bc7f1e0"
+  },
+  "hina": {
+    "state": "active",
+    "revision": 1,
+    "visual": "1f1f6c70924a8fce607f1d381cfeb00f206b71dece21d443408d79c4bcc9540e"
+  },
+  "mutsuki": {
+    "state": "active",
+    "revision": 1,
+    "visual": "9be7837e3d780c5022c0b1aa8514fb275d590f40706a29df33680469bdef7a98"
+  },
+  "yuuka-motors": {
+    "state": "active",
+    "revision": 1,
+    "visual": "8b217e34d1f1b48e4e99c3dc063abc1ab2256cadd40d5bd497f520ee610e81e9"
+  },
+  "yuuka": {
+    "state": "active",
+    "revision": 1,
+    "visual": "9314549d166ce1a96d9220d356fd480bc55942f69ab91e3c9d51d728424939bd"
+  },
+  "haruka": {
+    "state": "active",
+    "revision": 1,
+    "visual": "633d95363689ee8f0efc613c8c0635deaa98439694f314da7196fda96c238ee7"
+  },
+  "nonomi": {
+    "state": "active",
+    "revision": 1,
+    "visual": "11259f06744d75b3f87e5f9b8f5f7c0ad3914ad07cd170674e93694cbe08dae6"
+  },
+  "serika": {
+    "state": "active",
+    "revision": 1,
+    "visual": "499ae8024ccc684456aea40e3b2dcb5d9b155d7b87f1e0e86ca4ab8290b2158e"
+  },
+  "koyuki": {
+    "state": "active",
+    "revision": 1,
+    "visual": "2eb111b1034f59dda4475f95ff7dff1df7f15e6dd56a62aa2f877fcfd8e9b5a1"
+  },
+  "koyuki-ice": {
+    "state": "active",
+    "revision": 1,
+    "visual": "bac7bc7a74dbde3d69670fe3ed6981d695ba1e600e53654b6fcd154e01befb9b"
+  },
+  "ayane": {
+    "state": "active",
+    "revision": 1,
+    "visual": "652ee30035c3c2e4a2ccb6c776cea95fcda4d3ec2ed059014b2bfc51850b8b3f"
+  },
+  "ayane-ii": {
+    "state": "active",
+    "revision": 1,
+    "visual": "76badcff70558f2d0416d344fc84281c4eceb88866ee13132b9e2c861a2d8f4e"
+  },
+  "kayoko": {
+    "state": "active",
+    "revision": 1,
+    "visual": "1914b5760bf07b3ad2891ea72cb60cce264bdaa07fb38ff301eb1a68cd60a638"
+  },
+  "aru": {
+    "state": "active",
+    "revision": 1,
+    "visual": "267f93fd39a947c8fa837217ba407b300a200e37908653bed8aa6ed45f310d70"
+  },
+  "aru-shocked": {
+    "state": "active",
+    "revision": 1,
+    "visual": "e381445540088cedc875d84e8bbff71021ca6ca8be9f3e54f116d5d78a702074"
+  },
+  "hoshino-wandering": {
+    "state": "active",
+    "revision": 1,
+    "visual": "5c9582307a92c704055423f5482a5e3c5e8be22caaff6f2530059bc6ccd5b456"
+  },
+  "rio": {
+    "state": "active",
+    "revision": 1,
+    "visual": "e18451bc93e5f65f39741334eb093dd78c5b4fb6ab211ee5754bb130b8a1f5a3"
+  },
+  "noa": {
+    "state": "active",
+    "revision": 1,
+    "visual": "7b56fc94d36f8ca011a983ce2e219a2c45b8d054b75ea57082826efb476eba65"
+  },
+  "ako": {
+    "state": "active",
+    "revision": 1,
+    "visual": "e193660165c851a7209126f143d4cd14b28b6f83ec68555d231b8e5a8ee1d693"
+  },
+  "beena": {
+    "state": "active",
+    "revision": 1,
+    "visual": "186c5c18f177c435134a08000e2ffca09d0b6d8a0b12affe8d03f2055ee5813c"
+  },
+  "chinatsu": {
+    "state": "active",
+    "revision": 1,
+    "visual": "85861185ea643bbf6c9db2712966c01a84d1e4e30d203dfe109f2be298d0c879"
+  },
+  "iori": {
+    "state": "active",
+    "revision": 1,
+    "visual": "14e51340371c543b38208f78588d5ccc4ae161217cff4ef8280bca461cfc5139"
+  },
+  "toki": {
+    "state": "active",
+    "revision": 1,
+    "visual": "d7e5fba189cef8839167344bdcd5ba6b6999d7b701d5772a0c144240a7a03174"
+  },
+  "asuna": {
+    "state": "active",
+    "revision": 1,
+    "visual": "7a1a0ceaadf936cc6b28a842d2badcfabb26c823096e45324a6fc1816a9fd43d"
+  },
+  "karin": {
+    "state": "active",
+    "revision": 1,
+    "visual": "108779e198b8a1df6bfcff69d9f557aa6e4245b60ef777622940055df67b6191"
+  },
+  "neru": {
+    "state": "active",
+    "revision": 1,
+    "visual": "3e69627a81302d2fc8b503c84087f8f461ed4d7512b94a9179b589d0d83498c9"
+  },
+  "akane": {
+    "state": "active",
+    "revision": 1,
+    "visual": "9a53e2cc1b9084933e7d15e7e7d6aed3162e83e769cfcc3ee870c240edab2d13"
+  },
+  "mutsuki-ii": {
+    "state": "active",
+    "revision": 1,
+    "visual": "57e5c6a2276d8f88eb76024654ea2dda44b022c73a3bf3fa082ed370cb083d6e"
+  },
+  "atsuko": {
+    "state": "active",
+    "revision": 1,
+    "visual": "f11b199ec397536e35ad67d7a1730213f44426ae1972c9bd904c5d3710792229"
+  },
+  "saori": {
+    "state": "active",
+    "revision": 1,
+    "visual": "c8312a149e08eb840512912449c8452f125b1d6f94f0a67493f9717bf9535128"
+  },
+  "hiyori": {
+    "state": "active",
+    "revision": 1,
+    "visual": "4263c51d2dec7b51e9fe67fdb23933a258b167ed9991b12bd5e49b182e31fde2"
+  },
+  "misaki": {
+    "state": "active",
+    "revision": 1,
+    "visual": "502bd24a5db7aeb00ce5f6c8e2a8973f6165aa45d4d52f5ab22c2553efba88a4"
+  },
+  "hoshino-classic": {
+    "state": "active",
+    "revision": 1,
+    "visual": "cf548c71c560cce6196769334af0019d2c0988a77e762c5a9fee94a96e7b013b"
+  }
+}

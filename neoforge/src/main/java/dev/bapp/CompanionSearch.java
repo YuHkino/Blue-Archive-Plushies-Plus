@@ -19,10 +19,15 @@ import net.minecraft.world.phys.AABB;
 final class CompanionSearch {
     static final int RADIUS=64;
     private final UUID serial;
-    final StorageProbe probe=new StorageProbe(this::direct);
+    final StorageProbe probe;
     private final ServerLevel level;
 
     CompanionSearch(ServerLevel level,UUID serial) {
+        this(level,serial,16384);
+    }
+
+    private CompanionSearch(ServerLevel level,UUID serial,int budget) {
+        probe=new StorageProbe(this::direct,budget);
         this.level=level;
         this.serial=serial;
     }
@@ -57,13 +62,17 @@ final class CompanionSearch {
     }
 
     ItemStack find(BlockEntity block) {
-        if(block instanceof PlushEntity plush) return serial.equals(plush.serial()) ? find(plush.takeCopy()) : ItemStack.EMPTY;
+        if(block instanceof PlushEntity plush) {
+            if(plush.unreadable()) probe.unknown();
+            return serial.equals(plush.serial()) ? find(plush.takeCopy()) : ItemStack.EMPTY;
+        }
         if(block instanceof Container container) {
             if(unopened(container)) return ItemStack.EMPTY;
             var result=find(container);
             var key=net.minecraft.core.registries.BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(block.getType());
-            if(!result.isEmpty() || key!=null && key.getNamespace().equals("minecraft"))
-                return result;
+            if(!result.isEmpty()) return result;
+            if(key!=null && key.getNamespace().equals("minecraft"))
+                return StorageAdapters.probe(probe,a->a.block(block),0);
         }
         return probe.block(block);
     }
@@ -71,7 +80,11 @@ final class CompanionSearch {
     ItemStack find(Entity entity) {
         if(entity instanceof ItemEntity drop) return find(drop.getItem());
         if(entity instanceof ItemFrame frame) return find(frame.getItem());
-        if(entity instanceof Container container) return find(container);
+        if(entity instanceof Container container) {
+            if(unopened(container)) return ItemStack.EMPTY;
+            var found=find(container);
+            if(!found.isEmpty()) return found;
+        }
         if(entity instanceof net.minecraft.world.entity.LivingEntity living) {
             for(var stack:living.getAllSlots()) {
                 var item=find(stack);
@@ -85,17 +98,21 @@ final class CompanionSearch {
         return probe.entity(entity);
     }
 
-    boolean player(Player player) {
-        if(!find(player.getInventory()).isEmpty() || !find(player.getEnderChestInventory()).isEmpty()
-                || !find(player.containerMenu.getCarried()).isEmpty()) return true;
-        if(player.containerMenu instanceof SewingMenu sewing && !find(sewing.doll()).isEmpty()) return true;
+    static boolean menu(Player player,StorageProbe probe) {
+        if(!probe.item(player.containerMenu.getCarried()).isEmpty()) return true;
+        if(player.containerMenu instanceof SewingMenu sewing && !probe.item(sewing.doll()).isEmpty()) return true;
         // Includes crafting inputs and other open workstations, without reading unopened random loot.
         for(var slot:player.containerMenu.slots) {
+            if(probe.exhausted()) break;
             if(slot.container==player.getInventory()) continue;
-            if(unopened(slot.container)) continue;
-            if(!probe.read(()->find(slot.getItem())).isEmpty()) return true;
+            if(!probe.read(()->unopened(slot.container)?ItemStack.EMPTY:probe.item(slot.getItem())).isEmpty()) return true;
         }
-        return !probe.entity(player).isEmpty();
+        return false;
+    }
+
+    boolean player(Player player) {
+        return !find(player.getInventory()).isEmpty() || !find(player.getEnderChestInventory()).isEmpty()
+                || menu(player,probe) || !probe.entity(player).isEmpty();
     }
 
     static java.util.Set<Player> onlinePlayers(ServerLevel level) {
@@ -110,23 +127,32 @@ final class CompanionSearch {
         return false;
     }
 
-    static boolean unsafeToRestore(Player actor,UUID serial) {
+    // Per-operation ceiling as well as per-handler limits. Recheck the actor first.
+    static StorageProbe.Result custody(Player actor,UUID serial,boolean skipActor) {
         var level=(ServerLevel)actor.level();
-        var players=onlinePlayers(level);
+        int remaining=131072;
+        var players=new java.util.LinkedHashSet<Player>();
         players.add(actor);
-        for(var p:players) {
-            var search=new CompanionSearch(level,serial);
-            if(search.player(p) || search.probe.incomplete()) return true;
+        players.addAll(onlinePlayers(level));
+        boolean unknown=false;
+        for(var player:players) {
+            if(skipActor && actor==player) continue;
+            if(remaining<=0) return StorageProbe.Result.UNKNOWN;
+            var search=new CompanionSearch(level,serial,remaining);
+            var result=search.probe.result(search.player(player));
+            if(result==StorageProbe.Result.FOUND) return result;
+            if(result==StorageProbe.Result.UNKNOWN) unknown=true;
+            remaining-=search.probe.used();
         }
-        return false;
+        return unknown?StorageProbe.Result.UNKNOWN:StorageProbe.Result.ABSENT;
+    }
+
+    static boolean unsafeToRestore(Player actor,UUID serial) {
+        return custody(actor,serial,false)!=StorageProbe.Result.ABSENT;
     }
 
     static boolean carried(Player actor,String id) {
-        var search=new CompanionSearch((ServerLevel)actor.level(),UUID.fromString(id));
-        if(search.player(actor)) return true;
-        for(var player:onlinePlayers(search.level))
-            if(player!=actor && new CompanionSearch(search.level,search.serial).player(player)) return true;
-        return false;
+        return unsafeToRestore(actor,UUID.fromString(id));
     }
 
     static boolean transferred(ServerLevel level,String id,BlockPos center) {

@@ -53,7 +53,7 @@ final class DirectoryPage {
             g.fill(x,y,x+42,y+45,selected ? 0xff0da6db : hot ? 0xff5adffa : WHITE);
             g.fill(x+2,y+2,x+40,y+32,owned ? 0xffe4f8ff : 0xffedf0f6);
             g.fill(x+2,y+2,x+5,y+14,0xff000000 | Bapp.COLORS.get(id));
-            if (HeldBuffs.variants().containsKey(id)) {
+            if (!ui.roster.base(id).equals(id)) {
                 g.fill(x+33,y+2,x+40,y+10,0xffffd551);
                 ui.label(g,literal("V"),x+33,y+2,7,INK);
             }
@@ -65,15 +65,16 @@ final class DirectoryPage {
             if (ui.favorites.contains(id)) g.fill(x+34,y+26,x+39,y+31,0xffffad16);
             ui.doll(g,id,x+21,y+17,27,0);
             ui.label(g,ui.name(id),x+2,y+34,38,selected ? WHITE : INK);
-            if (hot) ui.tip=ui.dolls.get(id).getHoverName();
+            if (hot) ui.tip=ui.preview(id).getHoverName();
         }
         ui.label(g,literal((ui.roster.page()+1)+"  /  "+ui.roster.pages()),45,208,100,INK);
     }
 
     void detail(GuiGraphics g,String id) {
         boolean learned=ui.progress.learned().contains(id),owned=ui.progress.collected().contains(id);
-        boolean variant=HeldBuffs.variants().containsKey(id);
-        ui.label(g,ui.dolls.get(id).getHoverName(),196,39,162,INK);
+        boolean variant=!ui.roster.base(id).equals(id);
+        ui.label(g,ui.name(id),196,39,87,INK);
+        ui.cardButton(g,286,35,71,tr("file.open"),true);
         ui.doll(g,id,232,89,60,ui.yaw);
         if (ui.hit(192,52,78,74) && !ui.dragging) ui.tip=tr("drag");
         g.fill(272,57,357,72,owned ? 0xff128d89 : 0xff53718c);
@@ -85,7 +86,7 @@ final class DirectoryPage {
         if (ui.hit(272,93,85,25)) ui.tip=Component.translatable(Bapp.ID+".sew.recommend",buff.label());
         ui.label(g,Component.translatable(Bapp.ID+".guide"),201,131,92,WHITE);
         ui.label(g,tr(variant ? "variant" : "normal"),295,131,64,variant ? 0xffffde66 : 0xff84ebff);
-        var hint=variant ? tr("dance",ui.name(ui.roster.base(id))) :
+        var hint=HeldBuffs.variants().containsKey(id) ? tr("dance",ui.name(ui.roster.base(id))) :
                 tr(learned ? "repeat" : "learn");
         ui.paragraph(g,hint,197,148,161,46);
         g.renderItem(ui.station,195,201);

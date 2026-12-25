@@ -5,6 +5,7 @@ from release artifacts in dist/. No downloads, no modification of the seed.
 """
 from pathlib import Path
 from collections import Counter
+from voice_library import manifests
 import json, zipfile, sys, re, shutil
 
 root = Path(__file__).resolve().parents[1]
@@ -31,8 +32,12 @@ def test_build_dir(base):
         raise SystemExit('Unexpected base JAR name (expected '+jar_prefix+'<version>.jar): '+base.name)
     return root/'test-builds'/version
 
-def build(base, selection):
+def build(base, selection, edition=None):
     output = test_build_dir(base)
+    if edition is not None:
+        if not re.fullmatch('[a-z0-9_-]+', edition):
+            raise ValueError('Invalid local build label')
+        output = output/edition
     output.mkdir(parents=True, exist_ok=True)
     seed = output/base.name
     if base.resolve() != seed.resolve():
@@ -65,11 +70,16 @@ def build(base, selection):
     with zipfile.ZipFile(base) as jar:
         catalogue = json.loads(jar.read('bapp/plushies.json'))
         speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
-        parents={v:k for k,row in json.loads(jar.read('bapp/buffs.json')).items() for v in row.get('variants',[])}
+        families=json.loads(jar.read('bapp/buffs.json'))
+        parents={v:k for k,row in families.items() for v in row.get('variants',[])}
+        parents.update({k:row['student'] for k,row in families.items() if 'student' in row})
         if speakers is None:
             assert all(len(g)==4 for g in pools.values()), 'legacy voice selections require four pools'
+    books, overrides=manifests(selection.with_suffix('.library.json'), catalogue, parents, sounds)
+    for role, manifest in books.items():
+        files[assets+'voice_library/'+role+'.json'] = manifest
     for doll in catalogue:
-        resolved=resolve(doll,pools,speakers,parents)
+        resolved=overrides[doll] if doll in overrides else resolve(doll,pools,speakers,parents)
         if not resolved:
             print('No recordings for', doll)
             continue
@@ -92,4 +102,4 @@ def build(base, selection):
     print(len(catalogue),len(pools),len(sounds),counts)
 
 if __name__=='__main__':
-    build(Path(sys.argv[1]),Path(sys.argv[2]))
+    build(Path(sys.argv[1]),Path(sys.argv[2]), *sys.argv[3:])

@@ -29,6 +29,7 @@ neoForge {
         gameTestServer {
             type = 'gameTestServer'
             gameDirectory = project.layout.buildDirectory.dir(providers.gradleProperty('testWithJei').isPresent() ? 'gametest-jei' : 'gametest')
+            systemProperty 'bapp.diskStress', providers.gradleProperty('diskStress').isPresent().toString()
             systemProperty 'bapp.testWithJei', providers.gradleProperty('testWithJei').isPresent().toString()
             systemProperty 'neoforge.enabledGameTestNamespaces', 'blue_archive_plushies_plus'
         }
@@ -38,6 +39,7 @@ neoForge {
     }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+apply from: 'gradle/catalogue.gradle'
 tasks.named('processResources') {
     if (providers.gradleProperty('privateMotions').isPresent()) {
         def local = file('.local/private-motions')

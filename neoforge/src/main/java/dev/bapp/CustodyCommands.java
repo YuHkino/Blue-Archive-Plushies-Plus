@@ -14,6 +14,7 @@ final class CustodyCommands {
 
     static void register(RegisterCommandsEvent event) {
         var root=Commands.literal("bapp").requires(s->s.hasPermission(3));
+        root.then(StorageCommands.commands());
         root.then(Commands.literal("inspect").then(Commands.argument("serial",UuidArgument.uuid()).executes(c->{
             String id=UuidArgument.getUuid(c,"serial").toString();
             var ledger=CompanionLedger.get(c.getSource().getLevel());

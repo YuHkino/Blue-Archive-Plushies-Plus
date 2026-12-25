@@ -14,6 +14,7 @@ final class CompanionProgress {
     private CompanionProgress() {}
 
     private static void gain(Player p,CompoundTag r,int units) {
+        if(!RoleLifecycle.interactive(r.getString("role"))) return;
         int old=r.getInt("bond"), next=Bond.add(old,units);
         if(old==next) return;
         r.putInt("bond",next);
@@ -25,7 +26,7 @@ final class CompanionProgress {
     }
     /** Test tools use the same level notifications and one-time milestones as natural gains. */
     static int adjustTestBond(Player p,ItemStack stack,int points) {
-        if (!BondTester.allowed(p) || !(p.level() instanceof ServerLevel) || p.isSpectator() || stack.getCount()!=1
+        if (!RoleLifecycle.interactive(role(stack)) || !BondTester.allowed(p) || !(p.level() instanceof ServerLevel) || p.isSpectator() || stack.getCount()!=1
                 || !(stack.getItem() instanceof PlushItem) || !ServiceDesk.permitted(p,stack)) return -1;
         acquire(p,stack);
         if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return -1;
@@ -45,7 +46,7 @@ final class CompanionProgress {
         total.putLong(key,total.getLong(key)+1);
     }
     static void event(Player p,ItemStack stack,String key) {
-        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem)
+        if (DollKind.standard(stack) || !(p.level() instanceof ServerLevel) || p.isSpectator() || !(stack.getItem() instanceof PlushItem)
                 || dormant(p,stack) || !ServiceDesk.permitted(p,stack)) return;
         acquire(p,stack);
         if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return;
@@ -80,8 +81,9 @@ final class CompanionProgress {
         long now=p.level().getGameTime();
         if(r.contains("second") && now-r.getLong("second")<20) return;
         r.putLong("second",now);
-        var total=ledger(p).edit(id(stack).toString());
-        count(r,total,"time");
+        var total=CompanionEvents.history()?ledger(p).edit(id(stack).toString()):null;
+        r.putLong("time",r.getLong("time")+1);
+        if(total!=null) total.putLong("time",total.getLong("time")+1);
         gain(p,r,mode.units);
         if(mode==Bond.Mode.WORN) remember(p,r,"wear",5);
         long seconds=r.getLong("time");
@@ -89,12 +91,12 @@ final class CompanionProgress {
         if(mode==Bond.Mode.NEARBY) return;
         double d=Bond.distance(distance);
         if(d>0) {
-            for(var t:List.of(r,total)) t.putDouble("meters",t.getDouble("meters")+d);
+            for(var t:total==null?List.of(r):List.of(r,total)) t.putDouble("meters",t.getDouble("meters")+d);
             for(int km:new int[]{1,10,100}) if(r.getDouble("meters")>=km*1000) remember(p,r,"km"+km,10);
         }
         var dim=p.level().dimension();
         String name=dim.location().toString();
-        child(total,"worlds").putBoolean(name,true);
+        if(total!=null) child(total,"worlds").putBoolean(name,true);
         var worlds=child(r,"worlds");
         if(!worlds.contains(name)) {
             worlds.putBoolean(name,true);
@@ -107,7 +109,7 @@ final class CompanionProgress {
     }
     // Keep new dates outside the visible memory list until localized presentation is approved.
     static void adventure(Player p,ItemStack stack,String key) {
-        if(p.isSpectator() || !(p.level() instanceof ServerLevel) || !ServiceDesk.permitted(p,stack)) return;
+        if(!CompanionEvents.history() || p.isSpectator() || !(p.level() instanceof ServerLevel) || !ServiceDesk.permitted(p,stack)) return;
         acquire(p,stack);
         if(!p.getUUID().equals(holder(stack)) || !registered(p,id(stack))) return;
         var dates=child(records(p).getCompound(id(stack).toString()),"adventures");

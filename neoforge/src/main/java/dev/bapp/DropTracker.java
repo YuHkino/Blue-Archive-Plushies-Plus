@@ -28,7 +28,10 @@ final class DropTracker {
     void watch(ItemEntity drop,ItemStack stack,UUID owner) {
         if(owner==null || Companions.id(stack)==null || !ledger.registry.matches(stack)) return;
         String id=key(stack);
-        if(ledger.reserved(id)) return;
+        if(ledger.reserved(id) || ledger.journal.returnedSource(id,drop.getUUID())) {
+            ledger.safety.hold(id,"returned_source");
+            return;
+        }
         ledger.registry.observe(stack);
         var row=rows.getCompound(id);
         drop.getPersistentData().putString(TRACKED_ID,id);
@@ -46,6 +49,18 @@ final class DropTracker {
         }
         locate(row,drop);
         ledger.setDirty();
+    }
+
+    void invalidate(ServerLevel level,UUID serial) {
+        String entity=rows.getCompound(serial.toString()).getString("entity");
+        if(!JournalFiles.canonical(entity)) return;
+        for(var world:level.getServer().getAllLevels()) {
+            if(world.getEntity(UUID.fromString(entity)) instanceof ItemEntity drop
+                    && serial.equals(Companions.id(drop.getItem()))) {
+                drop.setItem(ItemStack.EMPTY);
+                drop.discard();
+            }
+        }
     }
 
     void transition(String id,String entity,String state) {

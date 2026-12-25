@@ -26,10 +26,12 @@ final class DeathGuard {
             if(!level.dimension().location().toString().equals(entry.getString("deathWorld"))) continue;
             if(!level.hasChunkAt(pos) || !level.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(pos))) return true;
             var search=new CompanionSearch(level,UUID.fromString(id));
-            if(search.near(pos,4) || search.probe.incomplete() || CompanionSearch.carried(player,id)) {
+            var active=CompanionSearch.custody(player,UUID.fromString(id),false);
+            if(search.near(pos,4) || active==StorageProbe.Result.FOUND) {
                 ledger.safety.hold(id,"death_custody");
                 return true;
             }
+            if(search.probe.incomplete() || active==StorageProbe.Result.UNKNOWN) return true;
             retry.remove(id);
             return false;
         }

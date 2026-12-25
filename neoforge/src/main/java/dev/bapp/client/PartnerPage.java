@@ -35,7 +35,7 @@ final class PartnerPage {
     private boolean carried=Feedback.CARRIED.get(),sent=Feedback.SENT.get();
     private String submitted="";
     void enter() {
-        if(order!=Companions.Order.RECENT || carried || sent) request(0);
+        request(0);
     }
 
     private List<Integer> roleHints(String text) {
@@ -45,6 +45,7 @@ final class PartnerPage {
         int index=0;
         for(String id:Bapp.PLUSHIES.keySet()) {
             if(id.contains(q) || ui.name(id).getString().toLowerCase(Locale.ROOT).contains(q)) matches.add(index);
+            if(matches.size()==Bapp.MAX_DESIGNS) break;
             index++;
         }
         return matches;
@@ -119,12 +120,7 @@ final class PartnerPage {
         Component name=r.contains("name")?literal(r.getString("name")):ui.name(role);
         g.fill(170,61,229,118,0xffeaf6fc);
         if(ui.adoptionMode==0 && ui.deleteMode==0) {
-            // 1.21.1 scissor coordinates do not follow the tablet pose stack.
-            g.flush();
-            g.enableScissor(ui.left+Math.round(170*ui.scale),ui.top+Math.round(61*ui.scale),
-                    ui.left+Math.round(229*ui.scale),ui.top+Math.round(118*ui.scale));
-            try { ui.doll(g,role,200,90,52,ui.yaw); }
-            finally { g.disableScissor(); }
+            ui.clippedDoll(g,role,170,61,229,118,52);
         }
         ui.label(g,name,235,64,98,INK,0);
         boolean starred=r.getBoolean("starred");
@@ -257,8 +253,9 @@ final class PartnerPage {
         }
         if(ADOPT.hit(ui)) {
             var stack=Minecraft.getInstance().player==null?ItemStack.EMPTY:Minecraft.getInstance().player.getOffhandItem();
-            if(stack.getCount()==1 && stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) {
-                ui.adoptionSerial=Companions.id(stack).toString();
+            boolean plain=dev.bapp.DollKind.standard(stack) && ui.progress.offhand().startsWith("+");
+            if(plain || stack.getCount()==1 && stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) {
+                ui.adoptionSerial=plain?ui.progress.offhand():Companions.id(stack).toString();
                 ui.adoptionRole=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
                 ui.adoptionMode=1;
             } else if(Minecraft.getInstance().player!=null)

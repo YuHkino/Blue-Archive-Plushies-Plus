@@ -16,10 +16,12 @@ final class CompanionRegistry {
         this.entries=entries;
     }
 
+    int size() { return entries.size(); }
     CompoundTag save() { return entries.copy(); }
 
     boolean live(ItemStack stack) {
-        if(!(stack.getItem() instanceof PlushItem) || stack.getCount()!=1) return false;
+        if(!(stack.getItem() instanceof PlushItem) || stack.getCount()!=1
+                || DollKind.of(stack)==DollKind.UNRESOLVED || DollKind.standard(stack)) return false;
         UUID serial=Companions.id(stack);
         if(serial==null) return Companions.generation(stack)==0;
         String id=serial.toString();
@@ -66,11 +68,14 @@ final class CompanionRegistry {
             var item=inventory.getItem(i);
             if(item!=stack && !search.find(item).isEmpty()) return false;
         }
-        if(!search.find(player.getEnderChestInventory()).isEmpty()
-                || !search.find(player.containerMenu.getCarried()).isEmpty()) return false;
-        for(var other:CompanionSearch.onlinePlayers(level))
-            if(other!=player && new CompanionSearch(level,serial).player(other)) return false;
-        return true;
+        if(!search.find(player.getEnderChestInventory()).isEmpty() || CompanionSearch.menu(player,search.probe)) return false;
+        if(!StorageAdapters.probe(search.probe,a->a.entity(player),0).isEmpty()) return false;
+        return !search.probe.incomplete() && CompanionSearch.custody(player,serial,true)==StorageProbe.Result.ABSENT;
+    }
+
+    String owner(String id) {
+        var row=entries.getCompound(id);
+        return row.hasUUID("owner")?row.getUUID("owner").toString():"";
     }
 
     boolean owns(Player player,String id) {

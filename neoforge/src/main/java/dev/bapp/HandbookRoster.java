@@ -8,7 +8,7 @@ import net.minecraft.world.item.ItemStack;
 public final class HandbookRoster {
     public enum Filter { ALL, OWNED, MISSING, VARIANT, FAVORITES }
     public static final int PAGE=12;
-    private final List<String> all=List.copyOf(Bapp.PLUSHIES.keySet());
+    private final List<String> all=RoleLifecycle.designs();
     public final HandbookItem.Progress progress;
     private Filter filter=Filter.ALL;
     private List<String> visible=all;
@@ -61,6 +61,9 @@ public final class HandbookRoster {
     }
 
     public HandbookRoster(HandbookItem.Progress progress) { this.progress=progress; }
+    public int position() { return index; }
+    public int filteredSize() { return visible.size(); }
+    public void step(int delta) { if(!visible.isEmpty()) index=Math.floorMod(index+delta,visible.size()); }
     public int total() { return all.size(); }
     public int pages() { return Math.max(1,(visible.size()+PAGE-1)/PAGE); }
     public int page() { return index/PAGE; }
@@ -77,7 +80,7 @@ public final class HandbookRoster {
             case ALL -> true;
             case OWNED -> progress.collected().contains(id);
             case MISSING -> !progress.collected().contains(id);
-            case VARIANT -> HeldBuffs.variants().containsKey(id);
+            case VARIANT -> !base(id).equals(id);
         }).toList();
         index=before==null ? 0 : Math.max(0,visible.indexOf(before));
     }
@@ -85,7 +88,7 @@ public final class HandbookRoster {
     public void select(int cell) {
         if (cell>=0 && cell<cards().size()) index=page()*PAGE+cell;
     }
-    public String base(String id) { return HeldBuffs.variants().getOrDefault(id,id); }
+    public String base(String id) { return HeldBuffs.student(id); }
     public List<String> related() {
         String current=selected();
         if (current==null) return List.of();

@@ -15,9 +15,10 @@ final class CompanionSafety {
         this.holds=holds;
     }
 
+    int size() { return holds.size(); }
     CompoundTag save() { return holds.copy(); }
     String reason(String id) { return holds.getString(id); }
-    boolean blocked(String id) { return holds.contains(id); }
+    boolean blocked(String id) { return holds.contains(id) || ledger.journal!=null && ledger.journal.damaged(id); }
 
     void hold(String id,String reason) {
         if(blocked(id)) return;

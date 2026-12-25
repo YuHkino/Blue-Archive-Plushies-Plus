@@ -40,7 +40,7 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockState state, net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
         if (level.isClientSide || type != Bapp.TYPE.get()) return null;
         return (world, pos, block, entity) -> {
-            if (!(entity instanceof PlushEntity plush)) return;
+            if (!(entity instanceof PlushEntity plush) || plush.unreadable()) return;
             if(world instanceof net.minecraft.server.level.ServerLevel server && plush.serial()!=null
                     && CompanionLedger.get(server).retired(plush.serial().toString())
                     && !CompanionLedger.get(server).safety.blocked(plush.serial().toString())) {
@@ -50,7 +50,7 @@ public final class PlushBlock extends Block implements EntityBlock {
             plush.tickHold(world);
             if(world instanceof net.minecraft.server.level.ServerLevel server && world.getGameTime()%20==0)
                 plush.companionTick(server);
-            if ((world.getGameTime() & 1) == 0) plush.updateMusic(world);
+            if ((world.getGameTime() & 1) == 0 && RoleLifecycle.interactive(plush.target())) plush.updateMusic(world);
         };
     }
     @Override protected RenderShape getRenderShape(BlockState state) { return RenderShape.ENTITYBLOCK_ANIMATED; }
@@ -83,6 +83,10 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        if(DollKind.standard(stack)) {
+            if(level.getBlockEntity(pos) instanceof PlushEntity entity) entity.store(stack);
+            return;
+        }
         if(placer instanceof Player p && !level.isClientSide) Companions.ensureSerial(p,stack);
         if (placer instanceof Player p && !Companions.dormant(p,stack)) Companions.acquire(p,stack);
         if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
@@ -94,14 +98,17 @@ public final class PlushBlock extends Block implements EntityBlock {
 
     @Override protected void onRemove(BlockState state,Level level,BlockPos pos,BlockState next,boolean moving) {
         if(!state.is(next.getBlock()) && level instanceof net.minecraft.server.level.ServerLevel server
-                && level.getBlockEntity(pos) instanceof PlushEntity doll && doll.serial()!=null)
-            CompanionLedger.get(server).presence.forget(doll.serial().toString());
+                && level.getBlockEntity(pos) instanceof PlushEntity doll) {
+            if(doll.unreadable()) doll.preserve(server);
+            else if(doll.serial()!=null) CompanionLedger.get(server).presence.forget(doll.serial().toString());
+        }
         super.onRemove(state,level,pos,next,moving);
     }
 
     @Override protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        return List.of(params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PlushEntity entity
-                ? entity.takeCopy() : new ItemStack(this));
+        if(params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PlushEntity entity)
+            return entity.unreadable()?List.of():List.of(entity.takeCopy());
+        return List.of();
     }
 
     @Override protected InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos,

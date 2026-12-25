@@ -37,7 +37,7 @@ public final class Patterns {
         String base = BuiltInRegistries.ITEM.getKey(doll).getPath();
         for (var entry : HeldBuffs.variants().entrySet()) {
             String variant = entry.getKey();
-            if (!entry.getValue().equals(base) || known(player,variant)) continue;
+            if (!RoleLifecycle.active(variant) || !entry.getValue().equals(base) || known(player,variant)) continue;
             data(player).putBoolean("doll/"+variant,true);
             player.displayClientMessage(Component.translatable(Bapp.ID+".sew.found",
                     Bapp.PLUSHIES.get(variant).get().getDescription()),false);

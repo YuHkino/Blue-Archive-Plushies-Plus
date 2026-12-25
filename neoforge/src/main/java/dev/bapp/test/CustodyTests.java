@@ -16,7 +16,17 @@ public final class CustodyTests {
 
     @GameTest(template="empty")
     public static void futureGenerationIsNotTrash(GameTestHelper h) {
-        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        // Updating the real crafting input recomputes recipes for a ServerPlayer.
+        var player=h.makeMockServerPlayerInLevel();
+        try {
+            checkFutureGeneration(h,player);
+        } finally {
+            h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
+        h.succeed();
+    }
+
+    private static void checkFutureGeneration(GameTestHelper h,net.minecraft.server.level.ServerPlayer player) {
         var item=toy();
         Companions.sewn(player,item);
         var serial=Companions.id(item);
@@ -32,9 +42,12 @@ public final class CustodyTests {
         player.getInventory().setItem(2,before.copy());
         h.assertTrue(!CustodyRepair.reconcile(player,serial),"picked a winner automatically");
         player.getInventory().removeItemNoUpdate(2);
+        var input=player.inventoryMenu.getSlot(1);
+        input.set(before.copy());
+        h.assertTrue(!CustodyRepair.reconcile(player,serial),"ignored a second copy in crafting input");
+        input.set(ItemStack.EMPTY);
         h.assertTrue(CustodyRepair.reconcile(player,serial) && ledger.generation(serial.toString())==3
                 && ServiceDesk.permitted(player,item),"operator could not reconcile verified item");
-        h.succeed();
     }
 
     @GameTest(template="empty")
@@ -91,6 +104,8 @@ public final class CustodyTests {
     public static void unownedTemporaryCustody(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var item=toy();
+        // A dev.30 numbered doll without an enrolled owner still has temporary custody.
+        Companions.ensureSerial(p,item);
         var level=h.getLevel();
         item.getItem().inventoryTick(item,level,p,0,false);
         var drop=new ItemEntity(level,0,level.getMinBuildHeight()-40,0,item);

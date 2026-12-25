@@ -81,6 +81,75 @@ class Rules(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     self.check()
 
+    def test_lifecycle(self):
+        life=self.table['bapp/lifecycle.json']['roles']
+        life['hina']['state']='hidden'
+        self.check()
+        for row in ({'state':'legacy','revision':1},{'state':'active','revision':True},
+                    {'state':'unknown','revision':1},{'state':'active','revision':0}):
+            life['hina']=row
+            with self.assertRaises(ValueError):
+                self.check()
+        del life['hina']
+        with self.assertRaises(ValueError):
+            self.check()
+
+    def test_replacement_requires_revision(self):
+        import role_history
+        life=self.table['bapp/lifecycle.json']
+        previous=decode(role_history.BASE.read_bytes())
+        def read(path):
+            raw=(self.base/path).read_bytes()
+            return raw+b' ' if path.endswith('/block/hina.json') else raw
+        def validate_change():
+            role_history.check(read,life,self.table['bapp/plushies.json'],previous,set(),artwork=True)
+        with self.assertRaisesRegex(ValueError,'revision bump'):
+            validate_change()
+        life['roles']['hina']['revision']+=1
+        validate_change()
+        previous['hina']['state']='legacy'
+        with self.assertRaisesRegex(ValueError,'reused'):
+            validate_change()
+
+    def test_layer_revision(self):
+        import role_history
+        from copy import deepcopy
+        previous=decode(role_history.BASE.read_bytes())
+        current=deepcopy(previous)
+        def read(path):
+            return (self.base/path).read_bytes()
+        def changed(path):
+            if path.endswith('/koyuki-ice/translucent.json'):
+                return b'{"textures":{}}'
+            return read(path)
+        with self.assertRaisesRegex(ValueError,'layer without revision bump'):
+            role_history.check_layers(read,changed,previous,current)
+        current['koyuki-ice']['revision']+=1
+        role_history.check_layers(read,changed,previous,current)
+
+    def test_multi_release_lifecycle(self):
+        import role_history as history
+        from copy import deepcopy
+        life=deepcopy(self.table['bapp/lifecycle.json'])
+        baseline=decode(history.BASE.read_bytes())
+        live=dict(self.table['bapp/plushies.json'])
+        life['roles']['fixture_new']=dict(state='active',revision=1)
+        live['fixture_new']='fixture'
+        next_lock=dict(baseline,fixture_new=dict(state='active',revision=1,visual='fixture'))
+        with self.assertRaises(ValueError):
+            history.locked(next_lock,baseline)
+        history.check(None,life,live,baseline,set())
+        with self.assertRaises(ValueError):
+            history.check(None,self.table['bapp/lifecycle.json'],self.table['bapp/plushies.json'],next_lock,set())
+        life['roles']['fixture_new']['state']='legacy'
+        live.pop('fixture_new')
+        history.check(None,life,live,next_lock,set())
+        next_lock['fixture_new']['state']='legacy'
+        live['fixture_new']='unrelated'
+        life['roles']['fixture_new']['state']='active'
+        with self.assertRaises(ValueError):
+            history.check(None,life,live,next_lock,set())
+
     def test_reserved_id(self):
         self.table['bapp/plushies.json']['sewing_station']='local/model'
         self.table['bapp/colors.json']['sewing_station']='ffffff'

@@ -56,6 +56,9 @@ public final class HeldBuffs {
     private static final Map<String,String> VARIANTS = new LinkedHashMap<>();
     private static final Map<String,Buff> ALLOWED = new LinkedHashMap<>();
     public static Map<String,String> variants() { return Collections.unmodifiableMap(VARIANTS); }
+    // Some outfits already had their own paper recipe before student files existed.
+    private static final Map<String,String> STUDENTS=new LinkedHashMap<>();
+    public static String student(String id) { return STUDENTS.getOrDefault(id,VARIANTS.getOrDefault(id,id)); }
     public static List<Buff> choices() { return List.copyOf(ALLOWED.values()); }
 
     public record Buff(Holder<MobEffect> effect, int amplifier) {
@@ -96,6 +99,12 @@ public final class HeldBuffs {
                 String base = entry.getKey();
                 if (!Bapp.PLUSHIES.containsKey(base)) throw new IllegalStateException("Buff entry for unknown plush: " + base);
                 JsonObject row = entry.getValue().getAsJsonObject();
+                if(row.has("student")) {
+                    var parent=row.get("student").getAsString();
+                    if(!root.has(parent) || parent.equals(base) || root.getAsJsonObject(parent).has("student")
+                            || row.has("variants")) throw new IllegalStateException("Invalid student link "+base);
+                    STUDENTS.put(base,parent);
+                }
                 JsonElement rawEffect = row.get("effect");
                 if (rawEffect == null || !rawEffect.isJsonPrimitive()) {
                     throw new IllegalStateException("Buff entry " + base + " needs an effect id");
@@ -132,7 +141,7 @@ public final class HeldBuffs {
             throw new IllegalStateException("Unreadable held buff catalogue", e);
         }
         for (String id : Bapp.PLUSHIES.keySet()) {
-            if (!loaded.containsKey(id)) throw new IllegalStateException("Missing held buff for plush: " + id);
+            if (!RoleLifecycle.legacy(id) && !loaded.containsKey(id)) throw new IllegalStateException("Missing held buff for plush: " + id);
         }
         byDoll = Collections.unmodifiableMap(loaded);
     }
@@ -153,6 +162,7 @@ public final class HeldBuffs {
     public static void migrate(ItemStack stack, net.minecraft.nbt.CompoundTag saved) {
         if (!(stack.getItem() instanceof PlushItem) || saved.getCompound("components")
                 .getCompound("minecraft:custom_data").contains(KEY)) return;
+        DollKind.protect(stack);
         Buff old = recommended(stack);
         if (old != null) select(stack,old);
     }
@@ -167,7 +177,8 @@ public final class HeldBuffs {
         return key.equals("off") || ALLOWED.containsKey(key);
     }
 
-    public static Buff forStack(ItemStack stack) { return ALLOWED.get(choice(stack)); }
+    public static Buff forStack(ItemStack stack) { return stack.getItem() instanceof PlushItem && !RoleLifecycle.legacy(Companions.role(stack))
+            ? ALLOWED.get(choice(stack)) : null; }
 
     /** Returns the effective zero-based vanilla amplifier for a player's bond level. */
     public static int amplifier(Buff buff,int bondLevel) {

@@ -158,7 +158,7 @@ public final class HandbookTests {
             variants.addAll(roster.cards());
             roster.turn(1);
         }
-        h.assertTrue(variants.equals(catalogue.ids().stream().filter(catalogue.parents()::containsKey).toList())
+        h.assertTrue(variants.equals(catalogue.ids().stream().filter(catalogue.students()::containsKey).toList())
                 && catalogue.parents().equals(HeldBuffs.variants()),"variant filter");
         for(String id:catalogue.ids()) {
             roster.jump(id);

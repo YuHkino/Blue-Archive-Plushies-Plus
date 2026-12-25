@@ -16,19 +16,33 @@ import net.neoforged.neoforge.event.level.BlockEvent;
 public final class ServiceDesk {
     final DropTracker drops;
     private final CompoundTag rows;
+    private final Map<String,String> tickets=new HashMap<>();
+
+    private void indexTicket(String id,CompoundTag row) {
+        if(!row.contains("parcel") || !row.contains("ticket")) return;
+        var other=tickets.putIfAbsent(row.getString("ticket"),id);
+        if(other!=null && !other.equals(id)) {
+            ledger.safety.hold(other,"duplicate_ticket");
+            ledger.safety.hold(id,"duplicate_ticket");
+        }
+    }
     private final CompanionLedger ledger;
     ServiceDesk(CompanionLedger ledger,CompoundTag data) {
         this.ledger=ledger;
         rows=data;
         drops=new DropTracker(ledger,rows);
+        for(String id:rows.getAllKeys()) indexTicket(id,rows.getCompound(id));
     }
+    int size() { return rows.size(); }
     CompoundTag save() { return rows.copy(); }
     void migrate(CompoundTag pending,net.minecraft.core.RegistryAccess registries) {
         LegacyCustody.migrate(ledger,rows,pending,registries);
+        tickets.clear();
+        for(var key:rows.getAllKeys()) indexTicket(key,rows.getCompound(key));
     }
     public static ServiceDesk of(Player p) { return CompanionLedger.get((ServerLevel)p.level()).desk; }
     static boolean permitted(Player p,ItemStack stack) {
-        if(!(stack.getItem() instanceof PlushItem) || p.level().isClientSide) return true;
+        if(!(stack.getItem() instanceof PlushItem) || p.level().isClientSide || DollKind.standard(stack)) return true;
         var ledger=CompanionLedger.get((ServerLevel)p.level());
         var serial=Companions.id(stack);
         if(!ledger.registry.matches(stack) || serial!=null && ledger.reserved(serial.toString())) return false;
@@ -56,7 +70,7 @@ public final class ServiceDesk {
     }
     public static void joined(EntityJoinLevelEvent event) {
         if(event.getLevel() instanceof ServerLevel level && event.getEntity() instanceof ItemEntity drop
-                && drop.getItem().getItem() instanceof PlushItem) {
+                && drop.getItem().getItem() instanceof PlushItem && !DollKind.standard(drop.getItem())) {
             var ledger=CompanionLedger.get(level);
             ledger.transit.checkAnchor(Companions.id(drop.getItem()));
             ledger.desk.drops.watch(drop,drop.getItem(),owner(drop));
@@ -64,7 +78,7 @@ public final class ServiceDesk {
     }
     public static void pickup(ItemEntityPickupEvent.Pre e) {
         var stack=e.getItemEntity().getItem();
-        if(!(stack.getItem() instanceof PlushItem)) return;
+        if(!(stack.getItem() instanceof PlushItem) || DollKind.standard(stack)) return;
         if(!permitted(e.getPlayer(),stack))
             e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
         else Companions.ensureSerial(e.getPlayer(),stack);
@@ -75,6 +89,7 @@ public final class ServiceDesk {
     }
     static String key(ItemStack s) { return String.valueOf(Companions.id(s)); }
     void acquired(ItemStack stack) {
+        if(Companions.id(stack)==null) return;
         String id=key(stack);
         if(!rows.contains(id) || !ledger.registry.matches(stack)) return;
         var row=rows.getCompound(id);
@@ -91,7 +106,7 @@ public final class ServiceDesk {
     public static void expire(net.neoforged.neoforge.event.entity.item.ItemExpireEvent event) {
         var drop=event.getEntity();
         if(event.getExtraLife()>0 || !(drop.level() instanceof ServerLevel level)
-                || !(drop.getItem().getItem() instanceof PlushItem)) return;
+                || !(drop.getItem().getItem() instanceof PlushItem) || DollKind.standard(drop.getItem())) return;
         var ledger=CompanionLedger.get(level);
         UUID owner=owner(drop);
         if(owner==null) return;
@@ -101,7 +116,7 @@ public final class ServiceDesk {
     }
     public static void leave(EntityLeaveLevelEvent e) {
         if(e.getLevel() instanceof ServerLevel level && e.getEntity() instanceof ItemEntity drop
-                && (drop.getItem().getItem() instanceof PlushItem || drop.getItem().isEmpty()))
+                && !DollKind.standard(drop.getItem()) && (drop.getItem().getItem() instanceof PlushItem || drop.getItem().isEmpty()))
             CompanionLedger.get(level).desk.drops.leave(level,drop);
     }
     static String name(Player p) { return p.getGameProfile().getName(); }
@@ -139,54 +154,60 @@ public final class ServiceDesk {
         from.getInventory().getItem(box).shrink(1);
         from.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,ItemStack.EMPTY);
         rows.put(expected,row);
+        indexTicket(expected,row);
         ledger.journal.commit(expected,from);
         to.displayClientMessage(Component.translatable(Bapp.ID+".album.arrival",name(from)),false);
         return true;
     }
     public boolean handle(Player p,String ticket,String action) {
         if(!p.isAlive() || p.isSpectator() || ticket.length()!=36) return false;
-        for(String id:rows.getAllKeys()) {
-            var r=rows.getCompound(id);
-            if(!ticket.equals(r.getString("ticket")) || !r.contains("parcel")
-                    || ledger.safety.blocked(id) || "unknown".equals(r.getString("state"))) continue;
-            boolean owner=p.getStringUUID().equals(r.getString("owner"));
-            boolean recipient=p.getStringUUID().equals(r.getString("to"));
-            if(ledger.returns.contains(id) || ledger.retired(id) || !(owner || recipient)) return false;
-            if("gift".equals(r.getString("state")) && !validGift(r)) return false;
-            if("decline".equals(action) && recipient && "gift".equals(r.getString("state"))) {
-                r.remove("to");
-                r.putString("state","declined");
-                r.putString("ticket",UUID.randomUUID().toString());
-                ledger.setDirty();
-                return true;
-            }
-            if(!"claim".equals(action)) return false;
-            var s=CompanionRecovery.checked(ledger,p,id,r,"parcel");
-            if(s.isEmpty() || CompanionSearch.carried(p,id) || ledger.presence.offline(id)
-                    || ledger.presence.anchored((ServerLevel)p.level(),Companions.id(s))) return false;
-            if(recipient && !"gift".equals(r.getString("state"))) return false;
-            if(r.getBoolean("restored")) discardOldCopies(p,id);
-            int slot=p.getInventory().getFreeSlot();
-            if(slot<0 || !ledger.journal.begin(id,recipient?"accept":"claim",p.getUUID(),r.getCompound("parcel"))) return false;
-            rows.remove(id);
+        String id=tickets.get(ticket);
+        if(id==null) return false;
+        var r=rows.getCompound(id);
+        if(!ticket.equals(r.getString("ticket")) || !r.contains("parcel")
+                || ledger.safety.blocked(id) || "unknown".equals(r.getString("state"))) return false;
+        boolean owner=p.getStringUUID().equals(r.getString("owner"));
+        boolean recipient=p.getStringUUID().equals(r.getString("to"));
+        if(ledger.returns.contains(id) || ledger.retired(id) || !(owner || recipient)) return false;
+        if("gift".equals(r.getString("state")) && !validGift(r)) return false;
+        if("decline".equals(action) && recipient && "gift".equals(r.getString("state"))) {
+            r.remove("to");
+            r.putString("state","declined");
+            tickets.remove(ticket);
+            r.putString("ticket",UUID.randomUUID().toString());
+            indexTicket(id,r);
             ledger.setDirty();
-            if(recipient) {
+            return true;
+        }
+        if(!"claim".equals(action)) return false;
+        var s=CompanionRecovery.checked(ledger,p,id,r,"parcel");
+        if(s.isEmpty() || !SourceWitness.clear(p,id,r,ledger) || CompanionSearch.carried(p,id) || ledger.presence.offline(id)
+                || ledger.presence.anchored((ServerLevel)p.level(),Companions.id(s))) return false;
+        if(recipient && !"gift".equals(r.getString("state"))) return false;
+        if(r.getBoolean("restored")) discardOldCopies(p,id);
+        int slot=p.getInventory().getFreeSlot();
+        if(slot<0 || !ledger.journal.begin(id,recipient?"accept":"claim",p.getUUID(),r.getCompound("parcel"),
+                recipient?Companions.afterTransfer(p,s):null)) return false;
+        tickets.remove(ticket);
+        rows.remove(id);
+        ledger.setDirty();
+        if(recipient) {
+            var total=ledger.edit(id);
+            if(CompanionEvents.history()) {
                 var stamp=new CompoundTag();
                 for(String k:List.of("day","fromName","toName","color","note","owner","to")) stamp.put(k,r.get(k).copy());
-                var total=ledger.edit(id);
                 var history=total.getList("gifts",Tag.TAG_COMPOUND);
                 history.add(stamp);
                 total.put("gifts",history);
-                Companions.transfer(p,s);
-            }
-            p.getInventory().setItem(slot,s);
-            ledger.journal.commit(id,p);
-            Companions.acquire(p,s);
-            if(recipient) Companions.event(p,s,"gift");
-            else if(!r.contains("fromName")) Companions.event(p,s,"returned");
-            return true;
+            } else total.putInt("unlistedGifts",total.getInt("unlistedGifts")+1);
+            Companions.transfer(p,s);
         }
-        return false;
+        p.getInventory().setItem(slot,s);
+        ledger.journal.commit(id,p,recipient);
+        Companions.acquire(p,s);
+        if(recipient) Companions.event(p,s,"gift");
+        else if(!r.contains("fromName")) Companions.event(p,s,"returned");
+        return true;
     }
     private static boolean validGift(CompoundTag row) {
         for(String key:List.of("owner","to","note","fromName","toName"))
@@ -207,9 +228,12 @@ public final class ServiceDesk {
         row.putString("ticket",UUID.randomUUID().toString());
         row.put("parcel",s.save(drop.level().registryAccess()));
         DropTracker.locate(row,drop);
+        SourceWitness.mark(row,drop);
         if(!ledger.journal.begin(key(s),"deposit",owner,row.getCompound("parcel"))) return false;
         rows.put(key(s),row);
+        indexTicket(key(s),row);
         ledger.journal.commit(key(s),null);
+        ledger.journal.source(key(s),drop.getUUID());
         drop.setItem(ItemStack.EMPTY);
         drop.discard();
         return true;
@@ -217,6 +241,16 @@ public final class ServiceDesk {
     public List<CompoundTag> snapshot(Player p) {
         return page(p,0).rows();
     }
+    int messageCount(Player player) {
+        int count=ledger.returns.deathCount(player);
+        var user=player.getStringUUID();
+        for(String id:rows.getAllKeys()) {
+            var row=rows.getCompound(id);
+            if(user.equals(row.getString("to")) || user.equals(row.getString("owner"))) count++;
+        }
+        return count;
+    }
+
     HandbookItem.Page page(Player p,int requested) {
         var list=new ArrayList<CompoundTag>();
         for(String id:rows.getAllKeys()) {
@@ -252,6 +286,7 @@ public final class ServiceDesk {
         row.put("backup",stack.save(player.registryAccess()));
         if(!CompanionRecovery.restore(ledger,player,id,row)) return false;
         rows.put(id,row);
+        indexTicket(id,row);
         ledger.setDirty();
         return true;
     }
@@ -272,6 +307,9 @@ public final class ServiceDesk {
         }
     }
     public boolean restore(Player p,String id) {
-        return CompanionRecovery.restore(ledger,p,id,rows.getCompound(id));
+        var entry=rows.getCompound(id);
+        if(!CompanionRecovery.restore(ledger,p,id,entry)) return false;
+        indexTicket(id,entry);
+        return true;
     }
 }

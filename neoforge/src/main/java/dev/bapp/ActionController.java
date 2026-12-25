@@ -19,8 +19,9 @@ public final class ActionController extends Item {
         if(!player.isAlive() || player.isSpectator() || !player.mayBuild()
                 || !player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get())) return false;
         if(entity==null) return player.getOffhandItem().getItem() instanceof PlushItem
+                && RoleLifecycle.interactive(Motions.target(player.getOffhandItem()))
                 && player.getOffhandItem().getCount()==1 && ServiceDesk.permitted(player,player.getOffhandItem());
-        return entity.getLevel()==player.level() && !entity.isRemoved()
+        return RoleLifecycle.interactive(entity.target()) && entity.getLevel()==player.level() && !entity.isRemoved()
                 && player.canInteractWithBlock(entity.getBlockPos(),0)
                 && player.level().mayInteract(player,entity.getBlockPos()) && entity.allowed(player);
     }

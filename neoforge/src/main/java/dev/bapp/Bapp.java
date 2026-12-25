@@ -64,6 +64,9 @@ public final class Bapp {
         events.addListener(ServiceDesk::leave);
         events.addListener(ServiceDesk::picked);
         events.addListener(CustodyCommands::register);
+        events.addListener(SaveFormat::preflight);
+        events.addListener(StorageCommands::tick);
+        events.addListener(StorageCommands::stop);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::pickup);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::breaking);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST,ServiceDesk::expire);
@@ -96,7 +99,7 @@ public final class Bapp {
         } catch (IOException e) { throw new IllegalStateException("Unreadable theme colors",e); }
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/plushies.json"));
              var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
-            for (String id : JsonParser.parseReader(reader).getAsJsonObject().keySet()) {
+            for (String id : RoleLifecycle.load(JsonParser.parseReader(reader).getAsJsonObject().keySet())) {
                 COLORS.putIfAbsent(id,0x78dafa);
                 Supplier<PlushBlock> block = BLOCKS.register(id, () -> new PlushBlock());
                 BLOCK_LIST.add(block);
@@ -111,7 +114,7 @@ public final class Bapp {
         events.addListener(HeldBuffs::external);
         TABS.register("plushies", () -> CreativeModeTab.builder()
             .title(Component.translatable(ID + ".title"))
-            .icon(() -> PLUSHIES.values().iterator().next().get().getDefaultInstance())
+            .icon(() -> PLUSHIES.get(RoleLifecycle.designs().getFirst()).get().getDefaultInstance())
             .displayItems((params, out) -> {
                 out.accept(MACHINE.get());
                 out.accept(PATTERN.get());
@@ -123,7 +126,7 @@ public final class Bapp {
                     out.accept(BOND_MINUS.get());
                 }
                 out.accept(ACTION_CONTROLLER.get());
-                PLUSHIES.values().forEach(item -> out.accept(item.get()));
+                RoleLifecycle.designs().forEach(id -> out.accept(PLUSHIES.get(id).get()));
             })
             .build());
         BLOCKS.register(bus);

@@ -1,0 +1,57 @@
+{
+  "version": 1,
+  "fields": [
+    {
+      "id": "club",
+      "label": "blue_archive_plushies_plus.album.file.club",
+      "value": "blue_archive_plushies_plus.album.file.maid"
+    },
+    {
+      "id": "job",
+      "label": "blue_archive_plushies_plus.album.file.job",
+      "value": "blue_archive_plushies_plus.album.file.job.asuna"
+    },
+    {
+      "id": "year",
+      "label": "blue_archive_plushies_plus.album.file.year",
+      "value": "blue_archive_plushies_plus.album.file.third"
+    },
+    {
+      "id": "age",
+      "label": "blue_archive_plushies_plus.album.file.age",
+      "value": "blue_archive_plushies_plus.album.file.age.asuna"
+    },
+    {
+      "id": "birthday",
+      "label": "blue_archive_plushies_plus.album.file.birthday",
+      "value": "blue_archive_plushies_plus.album.file.birthday.asuna"
+    },
+    {
+      "id": "height",
+      "label": "blue_archive_plushies_plus.album.file.height",
+      "value": "blue_archive_plushies_plus.album.file.height.asuna"
+    },
+    {
+      "id": "cv",
+      "label": "blue_archive_plushies_plus.album.file.cv",
+      "value": "blue_archive_plushies_plus.album.file.cv.asuna"
+    },
+    {
+      "id": "hobby",
+      "label": "blue_archive_plushies_plus.album.file.hobby",
+      "value": "blue_archive_plushies_plus.album.file.hobby.asuna"
+    }
+  ],
+  "sections": [
+    {
+      "id": "story",
+      "label": "blue_archive_plushies_plus.album.file.story",
+      "value": "blue_archive_plushies_plus.album.file.bio.asuna"
+    },
+    {
+      "id": "sensei",
+      "label": "blue_archive_plushies_plus.album.file.sensei",
+      "value": "blue_archive_plushies_plus.album.file.sensei.asuna"
+    }
+  ]
+}

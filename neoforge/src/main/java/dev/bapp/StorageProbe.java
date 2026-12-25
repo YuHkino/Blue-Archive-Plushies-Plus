@@ -14,11 +14,20 @@ import net.neoforged.neoforge.items.IItemHandler;
 final class StorageProbe {
     private static final int MAX_DEPTH=3, MAX_SLOTS=2048, BUDGET=16384;
     private final Predicate<ItemStack> match;
-    private int remaining=BUDGET;
+    enum Result { FOUND, ABSENT, UNKNOWN }
+    Result result(boolean found) { return found?Result.FOUND:incomplete()?Result.UNKNOWN:Result.ABSENT; }
+    void unknown() { incomplete=true; }
+    private int remaining;
+    int used() { return initial-remaining; }
+    private final int initial;
     private boolean incomplete;
 
-    StorageProbe(Predicate<ItemStack> match) { this.match=match; }
-    boolean incomplete() { return incomplete; }
+    StorageProbe(Predicate<ItemStack> match) { this(match,BUDGET); }
+    StorageProbe(Predicate<ItemStack> match,int budget) {
+        this.match=match;
+        initial=remaining=Math.min(BUDGET,budget);
+    }
+    boolean incomplete() { return incomplete || exhausted(); }
     boolean exhausted() { return remaining<=0; }
 
     ItemStack read(Supplier<ItemStack> access) {
@@ -48,8 +57,11 @@ final class StorageProbe {
                 var found=item(child,depth+1);
                 if(!found.isEmpty() || exhausted()) return found;
             }
-        } else if(!(stack.getItem() instanceof PlushItem)) {
-            return handler(stack.getCapability(Capabilities.ItemHandler.ITEM),depth+1);
+        }
+        if(!(stack.getItem() instanceof PlushItem)) {
+            var found=handler(stack.getCapability(Capabilities.ItemHandler.ITEM),depth+1);
+            if(!found.isEmpty()) return found;
+            return StorageAdapters.probe(this,a->a.item(stack),depth+1);
         }
         return ItemStack.EMPTY;
     }
@@ -85,11 +97,13 @@ final class StorageProbe {
 
     ItemStack block(BlockEntity block) {
         if(block==null || block.getLevel()==null) return ItemStack.EMPTY;
-        return read(()->handler(block.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
+        var found=read(()->handler(block.getLevel().getCapability(Capabilities.ItemHandler.BLOCK,
                 block.getBlockPos(),block.getBlockState(),block,null),0));
+        return found.isEmpty()?StorageAdapters.probe(this,a->a.block(block),0):found;
     }
 
     ItemStack entity(Entity entity) {
-        return read(()->handler(entity.getCapability(Capabilities.ItemHandler.ENTITY),0));
+        var found=read(()->handler(entity.getCapability(Capabilities.ItemHandler.ENTITY),0));
+        return found.isEmpty()?StorageAdapters.probe(this,a->a.entity(entity),0):found;
     }
 }

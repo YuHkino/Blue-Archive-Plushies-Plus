@@ -24,7 +24,7 @@ final class CompanionRecovery {
         if(!"unknown".equals(row.getString("state")) || !player.getStringUUID().equals(row.getString("owner"))
                 || !row.contains("backup") || ledger.reserved(id) || !player.isAlive() || player.isSpectator()) return false;
         var stack=checked(ledger,player,id,row,"backup");
-        if(stack.isEmpty() || ledger.presence.offline(id) || CompanionSearch.unsafeToRestore(player,Companions.id(stack))) return false;
+        if(stack.isEmpty() || ledger.presence.partialCount()>0 || ledger.presence.offline(id) || CompanionSearch.unsafeToRestore(player,Companions.id(stack))) return false;
         if(ledger.presence.anchored((ServerLevel)player.level(),Companions.id(stack))
                 || !clear(player,Companions.id(stack),row)) return false;
 
@@ -33,7 +33,7 @@ final class CompanionRecovery {
         if(current==Long.MAX_VALUE) return false;
         Companions.setGeneration(stack,current+1);
         var parcel=stack.save(player.registryAccess());
-        if(!ledger.journal.begin(id,"restore",player.getUUID(),row.getCompound("backup"))) return false;
+        if(!ledger.journal.begin(id,"restore",player.getUUID(),row.getCompound("backup"),(CompoundTag)parcel)) return false;
         ledger.advance(id);
         ledger.registry.observe(stack);
         row.putBoolean("restored",true);
