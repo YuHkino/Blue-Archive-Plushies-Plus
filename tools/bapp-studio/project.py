@@ -154,6 +154,14 @@ class Project:
     def resources(self):
         return self.root / "src/main/resources"
 
+    def locate(self, kind, name):
+        """Path of one role file below resources. Content snapshots override this mapping."""
+        if kind == "texture":
+            return f"{ASSETS}/textures/{name}.png"
+        folder = dict(state="blockstates/{}", item="models/item/{}", model="models/block/{}",
+                      layer="models/block/layers/{}/translucent")[kind]
+        return f"{ASSETS}/{folder.format(name)}.json"
+
     def ordered(self):
         for doll in self.dolls.values():
             if not doll.parent:
@@ -305,23 +313,23 @@ def load_model(project, doll, rules):
     folder = project.resources
     key = doll.id
 
-    def asset(path):
-        doll.files.append(f"{ASSETS}/{path}.json")
+    def asset(kind):
+        doll.files.append(project.locate(kind, key))
         return obj(folder, doll.files[-1])
 
-    state = asset(f"blockstates/{key}")
+    state = asset("state")
     if state["variants"][""]["model"] != f"{NS}:block/{key}":
         doll.issues.append(msg("方块状态引用与 ID 不符"))
-    item = asset(f"models/item/{key}")
+    item = asset("item")
     if (item.get("parent") != "minecraft:builtin/entity" or item.get("gui_light") != "front"
             or "head" not in item.get("display", {})):
         doll.issues.append(msg("检查物品 parent、gui_light 或 display.head"))
-    body = asset(f"models/block/{key}")
+    body = asset("model")
     for slot, loc in body["textures"].items():
         if not isinstance(loc, str) or not re.fullmatch(NS + r":[a-z0-9_/-]+", loc):
             raise ProjectError(msg("非法纹理引用 #{}：{}", slot, loc))
-        path = f"{ASSETS}/textures/{loc.split(':')[1]}.png"
-        file = inside(project.root, f"src/main/resources/{path}")
+        path = project.locate("texture", loc.split(":")[1])
+        file = inside(folder.resolve(), path)
         if not file.is_file():
             doll.issues.append(msg("缺失贴图：{}", path))
         doll.textures[slot] = file
@@ -334,7 +342,7 @@ def load_model(project, doll, rules):
         raise ProjectError(msg("半透明槽为空、重复或格式错误"))
     parts = {"cutout": body}
     if slots:
-        parts["translucent"] = asset(f"models/block/layers/{key}/translucent")
+        parts["translucent"] = asset("layer")
     for layer, part in parts.items():
         if part["textures"] != body["textures"] or part["render_type"] != f"minecraft:{layer}":
             raise ProjectError(msg("{} 层纹理或渲染类型不一致", layer))

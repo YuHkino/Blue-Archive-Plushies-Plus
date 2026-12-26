@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QPixmap, QColor
 from PySide6.QtWidgets import (
     QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, QLineEdit, QComboBox, QPlainTextEdit,
-    QFileDialog, QMessageBox, QColorDialog, QTableWidget, QTableWidgetItem, QScrollArea, QMenu,
+    QCheckBox, QFileDialog, QMessageBox, QColorDialog, QTableWidget, QTableWidgetItem, QScrollArea, QMenu,
 )
 import author
 from material_editor import MaterialSlots
@@ -14,9 +14,38 @@ from widgets import box, label, button, TEAL, MUTED
 from storage import check, restore
 
 
+class ModBackend:
+    """Mod project resources. content_editor offers the same functions for content workspaces."""
+    @staticmethod
+    def draft(w, doll):
+        return author.draft(w.project, doll)
+
+    @staticmethod
+    def schools(w):
+        return "dev26-writable" in w.project.capabilities and not w.project.read_only_reason
+
+    @staticmethod
+    def details(w, doll):
+        base = w.project.resources
+        return ({lang: obj(base, f"{ASSETS}/lang/{lang}.json")[f"block.{NS}.{doll.id}"] for lang in LANGS},
+                obj(base, f"{ASSETS}/models/item/{doll.id}.json")["display"])
+
+    @staticmethod
+    def prepare(w, rows, preview):
+        return author.prepare(w.project.root, w.baseline, rows, w.effects, preview)
+
+
+def backend(w):
+    if w.is_content():
+        import content_editor
+        return content_editor
+    return ModBackend
+
+
 def confirm(w, plan, image=None):
     t = w.bi
-    if plan.removed:
+    content = w.is_content()
+    if plan.removed and not content:
         plan.verify_removal()
     d = QDialog(w)
     d.setWindowTitle(t("确认文件变更", "Confirm file changes"))
@@ -28,11 +57,13 @@ def confirm(w, plan, image=None):
         layout.addWidget(label(t("恢复来源：","Restore from: ")+plan.source,13,MUTED))
     if plan.removed:
         ids = ", ".join(plan.removed)
-        warning = label(t("删除注册 ID 会影响旧存档。仅确认从未发布、无需迁移的角色。删除前备份将自动锁定。",
+        warning = label(plan.warning if content else t("删除注册 ID 会影响旧存档。仅确认从未发布、无需迁移的角色。删除前备份将自动锁定。",
                           "Removing registry IDs can break existing saves. Only remove unpublished characters that need no migration. Backup will be locked."),13,"#bc5a30",600)
         warning.setWordWrap(True)
         layout.addWidget(warning)
-        summary = t("移除：","Remove: ")+ids+"\n"+t("保留的共享或来源不明贴图：","Shared or unowned textures kept: ")+(", ".join(plan.kept) or "—")
+        summary = t("移除：","Remove: ")+ids
+        if not content:
+            summary += "\n"+t("保留的共享或来源不明贴图：","Shared or unowned textures kept: ")+(", ".join(plan.kept) or "—")
         details = label(summary,13)
         details.setWordWrap(True)
         layout.addWidget(details)
@@ -66,12 +97,13 @@ def confirm(w, plan, image=None):
     layout.addLayout(actions)
     if d.exec():
         check(not plan.removed or typed.text()==ids,t("ID 不匹配","ID mismatch"))
-        if (plan.root/'.git').exists():
+        if not content and (plan.root/'.git').exists():
             import access
             access.require(plan.root)
         backup = plan.commit()
         w.refresh()
-        w.message(t("已保存 · 备份位置","Saved · Backup folder"),str(backup))
+        w.message(t("已保存 · 记录编号","Saved · Record") if content else
+                  t("已保存 · 备份位置","Saved · Backup folder"),str(backup))
         return True
     return False
 
@@ -109,16 +141,23 @@ class DraftDialog(QDialog):
                 QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes:
             super().reject()
 
+    def plan(self):
+        """Return the plan, an optional preview image and the design to select after saving."""
+        rows = self.rows()
+        images = []
+        plan = backend(self.w).prepare(self.w, rows,
+                                       lambda d: images.append(thumbnail(d)) if len(rows)==1 else None)
+        return plan, images[0] if images else None, rows[0]["id"] if len(rows)==1 else None
+
     def review(self):
+        self.error.setText("")
+        self.error.setToolTip("")
         try:
-            rows = self.rows()
-            images = []
-            plan = author.prepare(self.w.project.root, self.w.baseline, rows, self.w.effects,
-                                  lambda d: images.append(thumbnail(d)) if len(rows)==1 else None)
-            if confirm(self.w,plan,images[0] if images else None):
+            plan, image, key = self.plan()
+            if confirm(self.w,plan,image):
                 self.accept()
-                if len(rows)==1 and rows[0]["id"] in self.w.project.dolls:
-                    self.w.jump(rows[0]["id"])
+                if key in self.w.project.dolls:
+                    self.w.jump(key)
         except Exception as exc:
             self.error.setText(str(exc)[:240])
             self.error.setToolTip(str(exc))
@@ -132,7 +171,8 @@ class Editor(DraftDialog):
         super().__init__(w,title)
         self.mode = mode
         self.doll = d = w.current if mode != "new" else None
-        data = author.draft(w.project,d) if d else dict(color="72cdd0")
+        self.content = w.is_content()
+        data = backend(w).draft(w,d) if d else dict(color="72cdd0")
         if mode == "copy":
             data["id"] = ""
         area = QScrollArea()
@@ -160,8 +200,8 @@ class Editor(DraftDialog):
             return edit
 
         entry("id", t("注册 ID","Registry ID")).setReadOnly(mode=="edit")
-        if not d:
-            entry("file",t("模型","Model"),button(t("选择 JSON / ZIP","Browse JSON / ZIP"),
+        if not d or (self.content and mode == "edit"):
+            entry("file",t("替换模型","Replace model") if d else t("模型","Model"),button(t("选择 JSON / ZIP","Browse JSON / ZIP"),
                                                     self.choose,kind="outline"))
         entry("source",t("模型来源","Source")).setReadOnly(bool(d))
         for lang, name in zip(LANGS,["简体中文","English","日本語","한국어"]):
@@ -176,6 +216,21 @@ class Editor(DraftDialog):
                     self.parent_box.addItem(x.title(w.locale_id)+" · "+x.id,x.id)
         self.parent_box.setCurrentIndex(self.parent_box.findData(data.get("parent","")))
         form.addRow(t("继承自","Inherits from"),self.parent_box)
+        self.own = QCheckBox(t("独立款式：归属该学生，但使用自己的推荐强化",
+                               "Independent design of this student with its own buff"))
+        self.state = QComboBox()
+        if self.content:
+            self.own.setChecked(data.get("kind") == "student")
+            self.own.toggled.connect(self.inherit)
+            self.own.toggled.connect(self.changed)
+            form.addRow(self.own)
+        if self.content and mode == "edit":
+            for value, title in (("active", t("开放", "Active")), ("hidden", t("隐藏，可恢复", "Hidden, reversible")),
+                                 ("retired", t("退役，不可撤销", "Retired, final"))):
+                self.state.addItem(title, value)
+            self.state.setCurrentIndex(self.state.findData(data["state"]))
+            self.state.currentIndexChanged.connect(self.changed)
+            form.addRow(t("生命周期", "Lifecycle"), self.state)
         self.effect = QComboBox()
         for key, title in w.effects.items():
             self.effect.addItem(title + "  I",key)
@@ -183,14 +238,15 @@ class Editor(DraftDialog):
             self.effect.setCurrentIndex(self.effect.findData(d.effect))
         self.effect.currentIndexChanged.connect(self.changed)
         self.school = QComboBox()
-        self.school_available = ("dev26-writable" in w.project.capabilities
-                                 and not w.project.read_only_reason)
+        self.school_available = backend(w).schools(w)
         if self.school_available:
             for school, zh, en in zip(author.SCHOOL_IDS,
                     ("阿拜多斯", "格黑娜", "千年", "阿里乌斯", "其他"),
                     ("Abydos", "Gehenna", "Millennium", "Arius", "Other")):
                 self.school.addItem(t(zh, en), school)
             self.school_choice = w.project.schools.get((d.parent or d.id) if d else "", "other")
+            for school in sorted(set(w.project.schools.values()) - set(author.SCHOOL_IDS)):
+                self.school.addItem(school, school)  # Newer than this Studio. Selectable but not explained.
             self.school.setCurrentIndex(self.school.findData(self.school_choice))
         else:
             self.school.addItem(t("当前项目不支持学院配置", "School editing unavailable"), None)
@@ -227,12 +283,15 @@ class Editor(DraftDialog):
         self.overrides = {}
         self.transforms = {}
         if mode=="edit":
-            self.full_names = {lang:obj(w.project.resources,f"{ASSETS}/lang/{lang}.json")[f"block.{NS}.{d.id}"]
-                               for lang in LANGS}
-            self.display = obj(w.project.resources,f"{ASSETS}/models/item/{d.id}.json")["display"]
+            self.full_names, self.display = backend(w).details(w, d)
             form.addRow(button(t("完整名称与显示变换…","Full names and display transforms…"),
                                self.advanced,kind="outline"))
-        if mode != "edit":
+        if mode != "edit" and self.content:
+            note = label(t("仅使用获授权资源。新 ID 需由本体维护者审核历史锁后才能打包。",
+                           "Authorized assets only. The Mod maintainer must review new ids before packaging."),12,MUTED)
+            note.setWordWrap(True)
+            form.addRow(note)
+        elif mode != "edit":
             warning = label(t("仅使用获授权资源。新增会改变 JEI 数量；变体变化可能影响花名册测试。请保留原包，独立 JSON 不支持旧脚本全量重导。",
                               "Authorized assets only. New IDs change JEI counts. Variants may affect roster tests. Keep originals: loose JSON cannot be rebuilt by the legacy pack script."),12,MUTED)
             warning.setWordWrap(True)
@@ -303,10 +362,12 @@ class Editor(DraftDialog):
         col.addWidget(button(t("应用到草稿","Apply to draft"),save,kind="primary"))
         dialog.exec()
 
-    def inherit(self):
+    def inherit(self, *_):
         parent = self.parent_box.currentData()
-        self.effect.setEnabled(not parent)
-        if parent:
+        own = self.content and self.own.isChecked()
+        self.own.setEnabled(bool(parent))
+        self.effect.setEnabled(not parent or own)
+        if parent and not own:
             self.effect.setCurrentIndex(self.effect.findData(self.w.project.dolls[parent].effect))
         self.school.setEnabled(self.school_available and not parent)
         if self.school_available:
@@ -376,6 +437,9 @@ class Editor(DraftDialog):
             if self.mode != "edit" or self.school.currentData() != self.w.project.schools.get(row["id"], "other"):
                 row["school"] = self.school.currentData()
         row.update(transforms=self.transforms,full_names=self.overrides)
+        if self.content:
+            row["kind"] = "base" if not row["parent"] else "student" if self.own.isChecked() else "variant"
+            row["state"] = self.state.currentData()
         if self.mode=="copy":
             row["copy"] = self.doll.id
         return [row]
@@ -386,7 +450,7 @@ class Batch(DraftDialog):
         super().__init__(w, w.bi("批量维护","Batch editor"))
         self.resize(min(1050,w.width()),620)
         self.keys = ["id",*LANGS,"color","source","file","slots","parent","effect"]
-        self.initial = [author.draft(w.project,d) for d in w.project.ordered()]
+        self.initial = [backend(w).draft(w,d) for d in w.project.ordered()]
         self.grid = QTableWidget(0,len(self.keys))
         self.grid.setHorizontalHeaderLabels(self.keys)
         self.grid.setAlternatingRowColors(True)
@@ -421,7 +485,7 @@ class Batch(DraftDialog):
             row = {k:self.grid.item(i,j).text().strip() for j,k in enumerate(self.keys)}
             if i>=len(self.initial):
                 row["new"] = True
-            elif all(row[k]==v for k,v in self.initial[i].items()):
+            elif all(row[k]==v for k,v in self.initial[i].items() if k in row):
                 continue
             changed.append(row)
         return changed
@@ -430,7 +494,9 @@ class Batch(DraftDialog):
 def delete_character(w,key):
     import removal
     try:
-        check(w.baseline is not None,w.bi("只读项目","Read-only project"))
+        check(w.editable,w.bi("只读项目","Read-only project"))
+        if w.is_content():
+            return confirm(w, backend(w).remove(w, key))
         plan = removal.prepare(w.project.root,w.baseline,key)
         return confirm(w,plan)
     except Exception as exc:
@@ -440,7 +506,7 @@ def delete_character(w,key):
 
 def character_menu(w,point):
     item = w.list.itemAt(point)
-    if not item or w.baseline is None:
+    if not item or not w.editable:
         return
     key = item.data(Qt.ItemDataRole.UserRole)
     w.list.setCurrentItem(item)

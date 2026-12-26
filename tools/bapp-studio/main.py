@@ -17,6 +17,8 @@ import storage
 import motion
 import viewport
 import access
+import content_ui
+import content_view
 from extras import actions, theme
 from i18n import LANGUAGES, Message, diagnostic, msg, translate
 from model_geometry import texture
@@ -352,19 +354,41 @@ class Window(QMainWindow):
     def refresh(self):
         return self.open_project(self.project.root if self.project else ROOT)
 
+    def is_content(self):
+        return isinstance(self.project, content_view.ContentProject)
+
+    @property
+    def editable(self):
+        if self.is_content():
+            space = self.project.workspace
+            return space is not None and space.writable
+        return self.baseline is not None
+
+    def load_content(self, root):
+        """Open a content snapshot. No Git, loader or Mod version takes part in the decision."""
+        if (root/content_view.META).is_file() and not content_ui.recover(self, root):
+            raise ValueError(self.bi("保存尚未恢复，未载入", "Not loaded. The interrupted save was not recovered"))
+        return content_view.open_content(root)
+
     def open_project(self, root):
         try:
             root = Path(root).resolve()
+            content = content_view.recognised(root) is not None
+            if content:
+                loaded = self.load_content(root)
             if self.project and self.project.root != root:
                 access.revoke(self.project.root)
                 self.baseline = None
                 self.edit_btn.setEnabled(False)
                 self.new_btn.setEnabled(False)
-            writable = (Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio"
+            writable = (not content and root == ROOT and project.branch(ROOT) == "feature/bapp-studio"
                         and not any((ROOT/".local/bapp-studio/backups").glob("*/pending")))
-            baseline = storage.snapshot(root)
-            loaded = project.load(root)
-            if writable:
+            baseline = None if content else storage.snapshot(root)
+            if not content:
+                loaded = project.load(root)
+            if content:
+                pass  # Saves go through the content workspace, never through a Mod project grant.
+            elif writable:
                 access.grant(root, ROOT, baseline)
             else:
                 try:
@@ -417,14 +441,14 @@ class Window(QMainWindow):
 
     def project_labels(self):
         loaded = self.project
-        self.more.setText(self.bi("工作台 ▾","Tools ▾") if self.baseline is not None
+        self.more.setText(self.bi("工作台 ▾","Tools ▾") if self.editable
                           else self.bi("只读 ▾","Read-only ▾"))
-        self.new_btn.setEnabled(self.baseline is not None)
+        self.new_btn.setEnabled(self.editable)
         self.folder.setText(loaded.root.name + "   ▾")
         self.folder.setToolTip(str(loaded.root) + "\n" + self.t("切换项目  Ctrl+O"))
         version = self.t(loaded.version) if isinstance(loaded.version, Message) else loaded.version
         schema = "legacy" if loaded.schema is None else f"resource schema {loaded.schema}"
-        self.release.setText(f"{version}  ·  {schema}")
+        self.release.setText(f"{version}  ·  {loaded.sha256[:12]}" if self.is_content() else f"{version}  ·  {schema}")
         self.target.setText(loaded.target + "     ")
         branch = self.t(loaded.git) if isinstance(loaded.git, Message) else loaded.git
         self.branch.setText(branch)
@@ -438,6 +462,10 @@ class Window(QMainWindow):
             self.watcher.removePaths(old)
         root = self.project.root
         base = self.project.resources
+        if self.is_content():
+            paths = [base, *base.rglob("*")]
+            self.watcher.addPaths([str(p) for p in paths])
+            return
         files = {root/"gradle.properties", root/"build.gradle", base/"META-INF/neoforge.mods.toml",
                  base/f"data/{project.NS}/tags/item/plushies.json"}
         files.update(base/f"bapp/{k}.json" for k in ("plushies","materials","colors","buffs"))
@@ -458,6 +486,8 @@ class Window(QMainWindow):
             self.watcher.addPaths(paths)
 
     def changed(self, _):
+        if self.is_content() and content_view.unchanged(self.project):
+            return  # A late notice about Studio's own save.
         if self.baseline is not None:
             try:
                 access.require(self.project.root)
@@ -481,6 +511,9 @@ class Window(QMainWindow):
 
     def validate(self):
         if not self.refresh():
+            return
+        if self.is_content():
+            content_ui.show_report(self)
             return
         dolls = self.project.dolls
         files = {p for d in dolls.values() for p in d.textures.values()}
@@ -616,7 +649,7 @@ class Window(QMainWindow):
         self.title.setText(d.title(self.locale_id) if d else self.t("选择角色"))
         self.title.setToolTip(d.title(self.locale_id) if d else "")
         self.kind.setVisible(bool(d))
-        self.edit_btn.setEnabled(bool(d) and self.baseline is not None)
+        self.edit_btn.setEnabled(bool(d) and self.editable)
         self.kind.setText(self.t("变体款" if d and d.parent else "基础款"))
         self.slots.blockSignals(True)
         self.slots.clear()
@@ -687,7 +720,7 @@ class Window(QMainWindow):
                 continue
             if doll.id in action["targets"] or "*" in action["targets"]:
                 try:
-                    model = self.project.resources / project.ASSETS / f"models/block/{doll.id}.json"
+                    model = self.project.resources / self.project.locate("model", doll.id)
                     models = self.project.motion_models.get(key)
                     expected = models.get(doll.id) if isinstance(models, dict) else None
                     motion.validate(action, doll, expected, model.read_bytes())
@@ -794,11 +827,14 @@ class Window(QMainWindow):
                 col.addWidget(warn)
         if self.section.checkedId() == 1:
             heading("角色资源","folder")
-            col.addWidget(label(self.t("相对于 src/main/resources · 点击复制完整路径"),11,MUTED))
+            col.addWidget(label(self.bi("相对于内容目录 · 点击复制完整路径", "Relative to the content folder · click to copy")
+                                if self.is_content() else self.t("相对于 src/main/resources · 点击复制完整路径"),11,MUTED))
             paths = d.files + [f"bapp/{x}.json" for x in ("plushies","colors","buffs","materials")]
             paths += [f"{project.ASSETS}/lang/{lang}.json" for lang in project.LANGS]
             paths += [f"data/{project.NS}/tags/item/plushies.json"]
-            if self.project.schema == 1:
+            if self.is_content():
+                paths = d.files + self.project.shared_files()
+            elif self.project.schema == 1:
                 paths += ["bapp/format.json", "bapp/effects.json", "bapp/schools.json",
                           "bapp/speakers.json", f"data/{project.NS}/sewing.json"]
                 if self.project.sources:
@@ -854,6 +890,8 @@ class Window(QMainWindow):
             row.layout().addWidget(stretch_text(btn),1)
             col.addWidget(row)
         field("渲染层","  +  ".join(d.layers),mono=True)
+        if self.is_content():
+            self.content_details(d, heading, field, separate, col)
         related = [d.parent] if d.parent else d.children
         if related:
             separate()
@@ -862,6 +900,62 @@ class Window(QMainWindow):
                 target = self.project.dolls[key]
                 col.addWidget(button(target.title(self.locale_id),lambda _,key=key:self.jump(key),"child","link"))
         col.addStretch()
+
+    def content_details(self, d, heading, field, separate, col):
+        import content_forms as forms
+        try:
+            rows, unlock, cost = forms.summary(self.project, d.id, self.bi, self.locale_id)
+        except (ValueError, KeyError, TypeError, AttributeError):
+            return  # Broken tables are listed by the compatibility report.
+        separate()
+        heading(self.bi("学生档案", "Student file"), "roster")
+        for title, text in rows:
+            field(title, text)
+        if not rows:
+            field(self.bi("状态", "Status"), self.bi("未填写", "Empty"))
+        if self.editable:
+            col.addWidget(button(self.bi("编辑学生档案", "Edit student file"),
+                                 lambda: forms.ProfileForm(self, d.id).exec(), kind="outline"))
+        separate()
+        heading(self.bi("获取方式与材料", "Unlock and materials"), "lock")
+        field(self.bi("解锁", "Unlock"), unlock)
+        field(self.bi("材料", "Materials"), cost)
+        if self.editable:
+            col.addWidget(button(self.bi("编辑获取方式与材料", "Edit unlock and materials"),
+                                 lambda: forms.AcquireForm(self, d.id).exec(), kind="outline"))
+        if self.project.workspace is None:
+            return
+        import content_motion_ui as motion_ui
+        separate()
+        heading(self.bi("动作", "Motions"), "layers")
+        try:
+            shown = motion_ui.summary(self.project, d.id, self.bi)
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:
+            shown = [({}, self.bi("状态", "Status"), str(exc))]
+        for titles, name, state in shown:
+            field(titles.get(self.locale_id) or name, state)
+        if not shown:
+            field(self.bi("专属动作", "Own motions"), self.bi("无，使用默认舞蹈", "None, uses the default dance"))
+        if self.editable:
+            col.addWidget(button(self.bi("管理动作", "Manage motions"),
+                                 lambda: motion_ui.MotionForm(self, shown[0][1] if shown else None).exec(), kind="outline"))
+        import content_voice_ui as voices
+        separate()
+        heading(self.bi("语音（仅本地）", "Voices (local only)"), "roster")
+        try:
+            order, pools, count = voices.summary(self.project.workspace, d.id, self.bi)
+            field(self.bi("说话人", "Speaker"), order)
+            field(self.bi("播放", "Plays"), pools)
+            field(self.bi("鉴赏", "Gallery"), str(count))
+        except (ValueError, KeyError, TypeError, AttributeError, OSError) as exc:
+            field(self.bi("状态", "Status"), str(exc))
+        if self.editable:
+            def edit_voices():
+                try:
+                    voices.VoiceForm(self, d.id).exec()
+                except (ValueError, OSError) as exc:
+                    self.message(self.bi("操作未完成", "Operation failed"), str(exc))
+            col.addWidget(button(self.bi("编辑语音与鉴赏", "Edit voices and gallery"), edit_voices, kind="outline"))
 
     def show_texture(self, slot):
         self.slots.setCurrentIndex(self.slots.findData(slot))
@@ -873,6 +967,8 @@ class Window(QMainWindow):
 
 
 if __name__ == "__main__":
+    from audio_tools import extend_path
+    extend_path()
     app = QApplication(sys.argv)
     if "--preview-smoke-test" in sys.argv:
         from hashlib import sha256

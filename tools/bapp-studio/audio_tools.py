@@ -5,6 +5,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 import zipfile
 from contextlib import redirect_stdout
@@ -35,7 +36,7 @@ def convert(file, dest):
     result = subprocess.run([binary("ffmpeg"),"-nostdin","-v","error","-n","-protocol_whitelist","file",
                              "-i",str(file),"-map","0:a:0","-vn","-map_metadata","-1","-ac","1",
                              "-ar","24000","-c:a","libvorbis","-t","12.1",str(dest)],
-                            creationflags=NO_WINDOW,capture_output=True,timeout=30)
+                            creationflags=NO_WINDOW,capture_output=True,timeout=90)
     check(not result.returncode,result.stderr.decode("utf8","replace"))
     data = dest.read_bytes()
     end = data.rfind(b"OggS")+6
@@ -43,6 +44,47 @@ def convert(file, dest):
     check(data.startswith(b"OggS") and data[29:35]==b"vorbis" and data[39]==1 and
           int.from_bytes(data[40:44],"little")==24000 and .3<duration<12,
           f"{file.name} · mono Vorbis 24 kHz · 0.3 < {duration:.2f} < 12 s")
+
+
+def extend_path():
+    """Programs started from the Finder do not inherit the shell's PATH."""
+    if sys.platform == "darwin":
+        known = os.environ.get("PATH","").split(os.pathsep)
+        extra = [p for p in ("/opt/homebrew/bin","/opt/homebrew/opt/ffmpeg-full/bin","/usr/local/bin","/usr/local/opt/ffmpeg-full/bin")
+                 if p not in known and Path(p).is_dir()]
+        os.environ["PATH"] = os.pathsep.join(known+extra)
+
+
+def recording(file, folder):
+    """Bytes the game accepts. A file that already conforms is kept exactly as it is."""
+    from content_voice import seconds
+    file = Path(file)
+    check(file.is_file() and file.stat().st_size <= 64<<20, f"{file.name}: 64 MB")
+    data = file.read_bytes()
+    try:
+        seconds(data)
+        return data
+    except ValueError:
+        pass
+    folder.mkdir(parents=True,exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=folder,prefix="convert-") as tmp:
+        out = Path(tmp)/"out.ogg"
+        convert(file,out)
+        data = out.read_bytes()
+    seconds(data)
+    return data
+
+
+def listen(file):
+    """Start playback. Ogg needs FFmpeg's player, macOS plays the other formats by itself."""
+    try:
+        command = [binary("ffplay"),"-nodisp","-autoexit","-loglevel","error","-protocol_whitelist","file","-i",str(file)]
+    except ValueError:
+        if sys.platform != "darwin" or Path(file).suffix.lower() == ".ogg":
+            raise ValueError("试听需要 FFmpeg（ffplay） / Playback needs FFmpeg (ffplay)") from None
+        command = ["/usr/bin/afplay",str(file)]
+    return subprocess.Popen(command,creationflags=NO_WINDOW,stdin=subprocess.DEVNULL,
+                            stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
 
 
 def package(root, seed, pools):

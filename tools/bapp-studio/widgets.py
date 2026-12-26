@@ -289,8 +289,8 @@ QLineEdit {selection-background-color:#007e79;selection-color:white;}
 QListWidget {outline:none;}
 QListWidget::item {border:1px solid transparent;border-radius:9px;}
 QListWidget::item:hover {background:#f3f7f9;}
-QListWidget::item:selected {background:#e3f6f3;border-color:#bbe8e2;}
-QListWidget::item:selected:!active {background:#e3f6f3;}
+QListWidget::item:selected {background:#e3f6f3;border-color:#bbe8e2;color:#00645e;}
+QListWidget::item:selected:!active {background:#e3f6f3;color:#00645e;}
 QScrollBar:vertical {width:6px;border:0;background:transparent;margin:0;}
 QScrollBar::handle:vertical {background:#d6e0e7;border-radius:3px;min-height:30px;}
 QScrollBar::add-line:vertical,QScrollBar::sub-line:vertical {height:0;}

@@ -5,6 +5,11 @@ LANGUAGES = {"zh_cn": "简体中文", "en_us": "English"}
 EN = {
     "编辑角色": "Edit",
     "＋ 新增角色": "+ New",
+    "内容工作区": "Content workspace",
+    "内容快照 · 只读": "Content snapshot · Read only",
+    "上次保存中断，请先恢复": "Recover the interrupted save first",
+    "内容协议不完全兼容，详见“内容兼容性”": "Content protocol not fully supported. See Content compatibility",
+    "无法浏览此内容：{}": "Cannot browse this content: {}",
     "打开项目": "Open project",
     "选择项目目录  Ctrl+O": "Choose project folder  Ctrl+O",
     "切换项目  Ctrl+O": "Switch project  Ctrl+O",

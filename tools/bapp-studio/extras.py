@@ -39,7 +39,13 @@ def theme(w, toggle=False):
         QMenu::item {padding:8px 20px;}
         QMenu::item:selected {background:#008780;color:white;}
         QPushButton:disabled,QMenu::item:disabled {color:#93a0a9;}
-    """)
+    """ + ("""
+        QPushButton#outline:disabled {color:#64778b;}
+        QPushButton#primary:disabled {background:#24384c;color:#64778b;}
+    """ if w.dark else """
+        QPushButton#outline:disabled {color:#a9b4bd;}
+        QPushButton#primary:disabled {background:#dfe6eb;color:#8d9aa5;}
+    """))
     w.setProperty("night",w.dark)
     if hasattr(w, "health") and w.project and "F5" not in w.health.text() and not w.health_state.source.startswith("读取"):
         w.set_health()
@@ -63,6 +69,28 @@ def actions(w):
     def voice():
         from audio_tools import Voice
         Voice(w).exec()
+
+    if w.is_content():
+        import content_ui
+        if w.editable:
+            add(t("复制为新款","Duplicate character"),lambda:editor.Editor(w,"copy").exec(),bool(w.current))
+            add(t("批量维护","Batch editor"),lambda:editor.Batch(w).exec())
+            import content_forms as forms
+            add(t("学生档案…","Student file…"),lambda:forms.ProfileForm(w,w.current.id).exec(),bool(w.current))
+            add(t("获取方式与材料…","Unlock and materials…"),lambda:forms.AcquireForm(w,w.current.id).exec(),bool(w.current))
+            add(t("默认缝纫材料…","Default sewing materials…"),lambda:forms.DefaultCostForm(w).exec())
+            import content_voice_ui
+            content_voice_ui.add_actions(w, add)
+            import content_motion_ui
+            content_motion_ui.add_actions(w, add)
+            add(t("移除或封存角色…","Remove or archive character…"),lambda:editor.delete_character(w,w.current.id),bool(w.current))
+            menu.addSeparator()
+        content_ui.add_actions(w, add)
+        menu.addSeparator()
+        add(t("浅色主题","Light theme") if w.dark else t("深色主题","Dark theme"),lambda:theme(w,True))
+        menu.exec(w.more.mapToGlobal(w.more.rect().bottomLeft()))
+        menu.deleteLater()
+        return
 
     if not available:
         import access
