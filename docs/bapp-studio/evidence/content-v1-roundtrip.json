@@ -1,0 +1,199 @@
+{
+  "core": "7ef782633bf7e9608af2c54aab85ca71b304d7e8",
+  "baseline": "5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369",
+  "designs": 34,
+  "students": 26,
+  "variants": 8,
+  "edited": {
+    "sha256": "50b08000317570a9af2d5e0c295d60016d0cd85dd68ebccbbfa287c929f97cf9",
+    "changed": [
+      "catalog/colors.json",
+      "catalog/sewing.json",
+      "catalog/variant_unlocks.json",
+      "locales/en_us.json",
+      "locales/ja_jp.json",
+      "locales/ko_kr.json",
+      "locales/zh_cn.json",
+      "profiles/hina.json"
+    ],
+    "untouched": 172
+  },
+  "profiles_and_rules": {
+    "sha256": "8e8d5d73e6e67c6eb6ff3e2dfc3cd54e3edd34d579806145a011f6241a4da7ce",
+    "changed": [
+      "catalog/sewing.json",
+      "catalog/variant_unlocks.json",
+      "locales/en_us.json",
+      "locales/ja_jp.json",
+      "locales/ko_kr.json",
+      "locales/zh_cn.json",
+      "profiles/hina.json",
+      "profiles/koyuki-ice.json"
+    ],
+    "core_locked": true
+  },
+  "blockbench_extraction": [
+    "sakurono_haruka",
+    "sakurono_rio"
+  ],
+  "motions": {
+    "verdicts": {
+      "added": true,
+      "remodelled_and_reviewed": true,
+      "remodelled_unreviewed": false,
+      "removed": true,
+      "untitled": false,
+      "wildcard_parts": false,
+      "second_target": true,
+      "second_target_unbound": false
+    },
+    "added_passes_lock": true
+  },
+  "core_accepts_lost_interface_text": true,
+  "authoring": {
+    "new": {
+      "sha256": "837a0b946f4d8004eca44d8550701186655fdc5811755ae71137046c0b26bae5",
+      "designs": 37,
+      "core_check": true,
+      "core_locked": false,
+      "revision_raised": [],
+      "touched": []
+    },
+    "replaced": {
+      "sha256": "d28164f6d69e36b1d9ff114cebf4f2ed38e9c8a30652dea0dff8f0ccddfcc349",
+      "designs": 34,
+      "core_check": true,
+      "core_locked": false,
+      "revision_raised": [
+        "noa"
+      ],
+      "touched": [
+        "designs/noa/item.json",
+        "designs/noa/model.json",
+        "textures/ushio_noa.png"
+      ]
+    },
+    "archived": {
+      "sha256": "83b247b801a082df146282897640f725a2a4d0394f0ebfdfb86a16f790e62334",
+      "designs": 33,
+      "core_check": true,
+      "core_locked": false,
+      "revision_raised": [],
+      "touched": [
+        "profiles/beena.json",
+        "designs/beena/item.json",
+        "designs/beena/model.json",
+        "designs/beena/state.json",
+        "textures/beena.png"
+      ]
+    }
+  },
+  "cases": {
+    "new independent design": {
+      "expected": true,
+      "studio": true,
+      "core": true
+    },
+    "new variant": {
+      "expected": true,
+      "studio": true,
+      "core": true
+    },
+    "newer minor and unknown fields": {
+      "expected": true,
+      "studio": true,
+      "core": true
+    },
+    "rules cleared": {
+      "expected": true,
+      "studio": true,
+      "core": true
+    },
+    "profile extends": {
+      "expected": true,
+      "studio": true,
+      "core": true
+    },
+    "unknown module": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "major 2": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "missing translation": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "foreign language key": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "inherited rows over limit": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "remove missing row": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "biomes 33": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "offhand air": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "extra parameter": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "air ingredient": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "plush ingredient": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "single ingredient": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "duplicate key": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "model changed without revision": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "motion binding stale": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    },
+    "historic id removed": {
+      "expected": false,
+      "studio": false,
+      "core": false
+    }
+  },
+  "disagreements": []
+}

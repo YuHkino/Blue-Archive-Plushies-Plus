@@ -1,0 +1,94 @@
+{
+  "public_sha256": "b5db39bd0278cae1a9a3653f7b7955659460247cdf7449a835f31d41788469f9",
+  "public_unchanged": true,
+  "leaked": [],
+  "core_cli": true,
+  "durations": {
+    "greeting": 1.0,
+    "up": 1.5,
+    "down": 2.0,
+    "snack": 2.5,
+    "own": 3.0
+  },
+  "pools": {
+    "hina": {
+      "chat": [
+        "voice/hina/greeting"
+      ],
+      "idle": [
+        "voice/hina/greeting"
+      ],
+      "encounter": [
+        "voice/hina/greeting"
+      ],
+      "hold": [
+        "voice/hina/up"
+      ],
+      "eat": [
+        "voice/hina/snack"
+      ]
+    },
+    "beena": {
+      "chat": [
+        "voice/hina/greeting",
+        "voice/hina/snack"
+      ],
+      "hold": [
+        "voice/hina/up"
+      ],
+      "release": [
+        "voice/hina/down"
+      ]
+    },
+    "koyuki": {},
+    "koyuki-ice": {
+      "eat_moving": [
+        "voice/koyuki_ice/own"
+      ]
+    }
+  },
+  "cases": {
+    "untouched": "accepted",
+    "no_library": "accepted",
+    "empty_selection": "accepted",
+    "nested_path": "accepted",
+    "missing_recording": "selection.json · 缺少录音 / Missing recording: hina/up.ogg",
+    "stereo": "selection.json · hina/up.ogg: 需要单声道 24 kHz / Mono 24 kHz required",
+    "wrong_rate": "selection.json · hina/up.ogg: 需要单声道 24 kHz / Mono 24 kHz required",
+    "too_short": "selection.json · hina/up.ogg: 时长 0.30 秒，须在 0.3 与 12 秒之间 / Duration must be between 0.3 and 12 s",
+    "too_long": "selection.json · hina/up.ogg: 时长 12.00 秒，须在 0.3 与 12 秒之间 / Duration must be between 0.3 and 12 s",
+    "just_fits": "accepted",
+    "automatic_group": "selection.json · hina: 互动分组无效 / Invalid event groups",
+    "empty_group": "selection.json · hina.rescue: 分组为空 / Empty group",
+    "empty_speaker": "selection.json · shiroko: 互动分组无效 / Invalid event groups",
+    "unknown_speaker": "selection.json · 未知说话人 / Unknown speaker: nobody",
+    "dashed_speaker": "selection.json · 录音名无效或重复 / Invalid or duplicate name: voice/koyuki-ice/a",
+    "dashed_name": "selection.json · 录音名无效或重复 / Invalid or duplicate name: voice/hina/a-b",
+    "listed_twice": "selection.json · 录音名无效或重复 / Invalid or duplicate name: voice/hina/greeting",
+    "wrong_folder": "selection.json · 路径无效 / Invalid path: hina/up.ogg",
+    "parent_path": "selection.json · 路径无效 / Invalid path: hina/../hina/up.ogg",
+    "unknown_design": "selection.library.json · nobody · 款式不存在 / Unknown design",
+    "unknown_fields": "accepted",
+    "bool_version": "selection.library.json · hina · 鉴赏版本未支持 / Unsupported gallery version",
+    "unknown_mode": "selection.library.json · hina · 鉴赏模式无效 / Invalid gallery mode",
+    "text_sync": "selection.library.json · hina · 鉴赏模式无效 / Invalid gallery mode",
+    "missing_caption": "selection.library.json · hina · greeting: 缺少字幕 / Missing caption: ko_kr",
+    "blank_caption": "selection.library.json · hina · greeting: 缺少字幕 / Missing caption: ko_kr",
+    "caption_240": "accepted",
+    "caption_241": "selection.library.json · hina · greeting: 字幕超过 240 字 / Caption too long: ko_kr",
+    "repeated_trigger": "selection.library.json · hina · 自动场景无效或重复 / Invalid automatic scenes",
+    "direct_trigger": "selection.library.json · hina · 自动场景无效或重复 / Invalid automatic scenes",
+    "same_as_category": "selection.library.json · hina · 自动场景无效或重复 / Invalid automatic scenes",
+    "custom_category": "accepted",
+    "bad_title": "selection.library.json · hina · greeting: 分类或标题无效 / Invalid category or title",
+    "unknown_sound": "selection.library.json · hina · greeting: 缺少录音 / Missing recording",
+    "same_sound": "selection.library.json · hina · 同一录音出现多次 / The same recording appears twice",
+    "remove_unknown": "selection.library.json · beena · 移除了不存在的继承条目 / Removes an unknown inherited line: none",
+    "text_remove": "selection.library.json · hina · 条目无效 / Invalid line",
+    "repeated_line": "selection.library.json · hina · 条目 ID 无效或重复 / Invalid or duplicate line: greeting",
+    "thirty_after_inheritance": "accepted",
+    "over_thirty": "selection.library.json · beena · 继承后超过 30 条 / Over 30 lines after inheritance",
+    "cleared_gallery": "selection.library.json · beena · 移除了不存在的继承条目 / Removes an unknown inherited line: greeting"
+  },
+  "disagreements": []
+}

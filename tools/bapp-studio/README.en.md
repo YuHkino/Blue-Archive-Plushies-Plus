@@ -6,6 +6,63 @@ The current local build is `0.1.0-beta.2+dev26.3.1`, located in `.local/bapp-stu
 
 BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies Plus. This local beta lets you edit characters, import models and textures, and review changes before writing them to a BAPP project. You do not need to start Minecraft to edit resources.
 
+## Choose how to work
+
+| Mode | Use it for | Needs |
+|---|---|---|
+| **Content workspace (recommended)** | Characters, student files, unlock rules, materials, motions and local voices of BAPP Content 1.0 | One content snapshot. No Mod project, Git, Java or Gradle |
+| Older Mod project | Maintaining dev.26.3 and earlier projects | A standalone Git clone on a dedicated branch, see [Why is the project read-only?](#why-is-the-project-read-only) |
+
+> **Do not edit Mod 0.4.0-beta or newer in the older project mode.** The current program can mistake such a project for a writable one. Use a content workspace instead.
+
+## Content workspace
+
+The existing local package does not include this feature. Run Studio [from source](#run-from-source).
+
+### Get started
+
+1. Ask the Mod maintainer for a content snapshot, a folder that contains `content.json`. Maintainers create one in the Mod project with `python scripts/content.py export NEW_FOLDER`.
+2. Start Studio and press Ctrl+O (⌘O on macOS) to choose that folder, or pass its path as the first argument. Snapshots always open read-only.
+3. Choose **Read-only → Create editable workspace…** and pick a folder that does not exist yet, outside any Mod project. Studio copies the content and leaves the snapshot unchanged.
+4. Open the workspace folder directly from then on.
+
+### Edit
+
+Use the buttons at the bottom right or the **Tools** menu. They act on the character selected on the left.
+
+| Task | Where | Notes |
+|---|---|---|
+| Add a base design | **+ New** | Choose a JSON with elements or a ZIP, then enter four names, colour, buff and school |
+| Add a variant | **+ New**, then choose the student under **Inherits from** | **Independent design** keeps its own buff but still shares the student file |
+| Change the look | **Edit** | Replace the model, material slots or display transforms. Studio asks before raising the revision number |
+| Duplicate or edit many | **Duplicate character**, **Batch editor** | The batch window edits names and colours, or adds several models |
+| Student file | **Student file…** | Four languages side by side. Shared wording changes only for this student unless you tick the box |
+| Unlock and materials | **Unlock and materials…**, **Default sewing materials…** | Seven unlock rules for variants. Always two materials |
+| Motions | **Motions…** | Import a motion JSON or Blockbench project, set titles, designs and order. There is no keyframe editor |
+| Remove a character | **Remove or archive character…** | Ids from the baseline are archived and cannot be reopened. Ids you added are deleted, which can be undone |
+| Voices | **Voices and gallery (local)…** | Recordings, captions and playback. Needs FFmpeg |
+| Asset licences | **Material origins (local)…** | Author and licence notes, stored locally only |
+
+### Save and recover
+
+- **Validate and review** checks all content and lists the file differences. Nothing is written before you confirm.
+- Replacing a model invalidates its part motions. Play them and confirm each part before saving. If you back out, neither the model nor the motion is saved.
+- Studio refuses to save when another program changed the files. Discard the draft, press F5 and edit again.
+- **Undo last save…** reverts the latest save. Running it again brings that save back. The window cannot yet pick an older save.
+- After an interrupted save, Studio offers to return to the previous content when you open the workspace.
+- A workspace is an ordinary folder. Copy it as a backup before major changes.
+
+### Hand over to the Mod
+
+1. Choose **Export content snapshot…**, pick a new folder and send the displayed SHA-256 along with it.
+2. The maintainer runs `python scripts/content.py check FOLDER`. New ids, changed looks and archived characters also need the maintainer's history review before `--locked` checks and packaging pass. Studio never changes the history lock.
+
+Exports hold public content only. Recordings, captions and origin notes stay in the workspace's `private/` folder. Use **Export private voices…** to package voices on your own computer, and do not distribute them.
+
+### When it says read-only
+
+Open **Tools** (or **Read-only**) **→ Content compatibility…** for the reason. A newer major version or unknown required module, content that already had errors when imported, or a workspace inside a Mod project all open read-only. You can still browse them.
+
 ## Get an editable checkout
 
 The branch ships source, not the local EXE. GitHub ZIP downloads lack Git history and open read-only. For a fresh checkout, open PowerShell in a parent directory with free space on D: and clone into a new folder. Do not overwrite an existing worktree.
@@ -165,7 +222,7 @@ python3.12 -m venv .venv
 QT_QPA_PLATFORM=cocoa .venv/bin/python -B tools/bapp-studio/tests/check_viewport_gl.py -v
 ~~~
 
-- Voice tools need ffmpeg and ffplay on PATH. ffmpeg must include the libvorbis encoder.
+- Voice tools need ffmpeg and ffplay. ffmpeg must include the libvorbis encoder. Homebrew's plain `ffmpeg` lacks it, so install `ffmpeg-full`. Studio looks in the Homebrew folders by itself.
 - Mod builds look in JAVA_HOME, ~/Library/Java/JavaVirtualMachines and /Library/Java/JavaVirtualMachines, and accept only a JDK whose release file says 21.
 
 ### Run automated tests

@@ -1,0 +1,194 @@
+{
+ "core": "7ef782633bf7e9608af2c54aab85ca71b304d7e8",
+ "studio": "0.1.0-beta.2+dev26.3.1",
+ "studio_sources": "6b12bc259df75d87590a773b00b6f3bc2e3a212dae5d0c665457c06bc14995b0",
+ "platform": "cocoa",
+ "isolation": "sandbox: repository unreadable, no network, only Python and FFmpeg may start",
+ "baseline": "5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369",
+ "edited": "7abdf748f8ad193916751306c8493bcd54083615e659e6e3d85a9fc201d58734",
+ "restored": "5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369",
+ "changed": [
+  "catalog/buffs.json",
+  "catalog/colors.json",
+  "catalog/lifecycle.json",
+  "catalog/materials.json",
+  "catalog/plushies.json",
+  "catalog/schools.json",
+  "catalog/sewing.json",
+  "catalog/variant_unlocks.json",
+  "locales/en_us.json",
+  "locales/ja_jp.json",
+  "locales/ko_kr.json",
+  "locales/zh_cn.json",
+  "profiles/hina.json"
+ ],
+ "added": [
+  "designs/studio-nova-glass/item.json",
+  "designs/studio-nova-glass/model.json",
+  "designs/studio-nova-glass/state.json",
+  "designs/studio-nova-glass/translucent.json",
+  "designs/studio-nova/item.json",
+  "designs/studio-nova/model.json",
+  "designs/studio-nova/state.json",
+  "profiles/studio-nova.json",
+  "textures/studio-nova-glass_s0.png",
+  "textures/studio-nova-glass_s1.png",
+  "textures/studio-nova_s0.png",
+  "textures/studio-nova_s1.png"
+ ],
+ "results": {
+  "only expected files changed": true,
+  "models, textures and motions untouched": true,
+  "other designs unchanged in the core's view": true,
+  "hina differs only in its file": true,
+  "beena still shares hina's file": true,
+  "only hina's club row changed": true,
+  "club text in four languages": true,
+  "no existing wording changed": true,
+  "beena rule and materials": true,
+  "new designs": true,
+  "names in four languages": true,
+  "new ids wait for the core's history review": true,
+  "restored snapshot is byte identical": true,
+  "voices never enter the content export": true,
+  "damaged snapshots refused by Studio and core": true,
+  "nothing written on cancel, bad input or conflict": true,
+  "interrupted save recovered": true,
+  "undo and redo": true,
+  "all saves undone": true,
+  "missing recording refused": true,
+  "voice converted, content unchanged": true,
+  "status bar tells own saves from external changes": true,
+  "no program besides FFmpeg": true,
+  "baseline facts": true,
+  "no private data in exports or paths in notes": true
+ },
+ "facts": {
+  "snapshot": {
+   "designs": 34,
+   "students": 26,
+   "variants": 8,
+   "motions": 2,
+   "issues": 0,
+   "read_only": true
+  },
+  "beena": {
+   "student": "hina",
+   "mode": "extend",
+   "fields": 7,
+   "sections": 2,
+   "inherited": true,
+   "rule": {
+    "trigger": "paper"
+   },
+   "default_cost": true
+  },
+  "club_shared_by": 3,
+  "after_authoring": {
+   "designs": 36,
+   "students": 27,
+   "issues": 0
+  },
+  "own_saves_not_reported_as_external": true,
+  "row_limit": "条目已达上限",
+  "conflict_message": "外部修改，请重新加载 / External changes: reload",
+  "external_change_reported": true,
+  "nothing_written": {
+   "cancelled": true,
+   "missing translation": true,
+   "bad colour": true,
+   "existing id": true,
+   "offhand air": true,
+   "offhand not an id": true,
+   "plush as material": true,
+   "inherited rows over limit": true,
+   "conflict keeps the external edit": true
+  },
+  "undo_redo": true,
+  "programs_before_voice": [],
+  "voice": {
+   "converted": true,
+   "content_unchanged": true,
+   "selection": {
+    "hina": {
+     "chat": [
+      "hina/acceptance_tone.ogg"
+     ]
+    }
+   },
+   "missing_refused": true
+  },
+  "voice_missing_message": "selection.json · 缺少录音 / Missing recording: hina/acceptance_tone.ogg",
+  "programs": [
+   "ffmpeg"
+  ],
+  "saves_undone": 5,
+  "restored": true,
+  "damaged": {
+   "extra-parameter": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "catalog/variant_unlocks.json · beena: 参数缺失或多余 / Missing or extra parameter"
+   },
+   "inherited-rows": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "profiles/beena.json · fields: 继承后超过 16 行 / over 16 rows after inheritance"
+   },
+   "missing-texture": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "designs/beena · 缺少 PNG / Missing PNG: textures/beena.png"
+   },
+   "missing-translation": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "locales/ko_kr.json · 缺少译文 / Missing translation: blue_archive_plushies_plus.doll.hina"
+   },
+   "motion-binding": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "motions/sakurono_haruka.json · Motion model fingerprint mismatch. Review the element binding"
+   },
+   "newer-major": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "协议主版本未支持 / Unsupported major version: 2"
+   },
+   "rule-parameter": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "catalog/variant_unlocks.json · beena: count: 1–32"
+   },
+   "unknown-module": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "未知模块 / Unknown module: voices"
+   },
+   "unknown-variant": {
+    "shown": true,
+    "reported": true,
+    "writable": false,
+    "exported": false,
+    "reason": "catalog/buffs.json · 变体重复或不存在 / Duplicate or unknown variant: nobody"
+   }
+  },
+  "crash_recovered": true
+ }
+}
