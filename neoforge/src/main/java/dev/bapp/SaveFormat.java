@@ -73,7 +73,7 @@ final class SaveFormat {
         root.putInt("storage_schema",CURRENT);
         root.putInt("minimum_reader",CURRENT);
         root.putString("migration_state","complete");
-        root.putString("last_writer","dev.32");
+        root.putString("last_writer","0.4.0-beta.1");
         root.put("roles",RoleLifecycle.history());
     }
 }

@@ -2,7 +2,7 @@
 
 先读 [当前状态](../DEVELOPMENT_STATUS.md)。这里保留当时证据，文件同日时按版本和 Git 先后判断，不按文件名猜新旧。
 
-**当前开发检查点**：[dev.31–32 存档、学生档案、语音与预览（含新会话提示）](2026-12-26-dev32.md)。以下是此前的提交记录。
+**当前基线**：[0.4.0-beta.1](../DEVELOPMENT_STATUS.md) · [技术整改清单](../BETA_REVIEW.md)。最终 Alpha 记录：[dev.31–32 存档、学生档案、语音与预览（含新会话提示）](2026-12-26-dev32.md)。以下是此前的提交记录。
 
 - 最新：[dev.30 首席伙伴、星标与定位](2026-12-23-dev30.md)。此前为 [dev.29 失物恢复代次保护](2026-12-23-dev29.md)、[dev.28 手动收录](2026-12-23-dev28.md)、[dev.27 伙伴档案、展示框与客户端体验](2026-12-23-dev27.md)、[dev.26.1 整改与 Studio 交接](2026-12-22-dev261.md)及 [dev.22 资源扩展与接手续作](2026-12-22-dev22-resources.md)。dev.16–21 没有逐版报告，以状态页、[资源变更日志](../RESOURCE_CHANGELOG.md)和 `git log --oneline cd5b94c..9ab330c` 为准。
 - 历史：[dev.14 主线](2026-12-20-dev14-main.md)、[旧收藏册](2026-12-20-dev14-handbook.md)、[JEI](2026-12-20-dev13-jei.md)、[缝纫与升级](2026-12-20-dev12-sewing-buff-upgrades.md)、[Iris 提交时机](2026-12-20-iris-translucent-ice-flush-timing.md)、[测试包隔离](2026-12-20-test-build-isolation.md)。
