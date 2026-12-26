@@ -109,6 +109,23 @@ def git_status(w):
     w.message('Git',git(w.project.root,'status','-sb'))
 
 
+def java21():
+    """Locate the JDK 21 launcher. Elsewhere than Windows the release file proves the version."""
+    if os.name == "nt":
+        jdks = list(Path(os.environ["ProgramFiles"],"Java").glob("jdk-21*"))
+        java = (jdks[-1] if jdks else Path(os.getenv("JAVA_HOME","")))/"bin/java.exe"
+        check(java.is_file(),"JDK 21")
+        return java
+    homes = [Path(os.environ["JAVA_HOME"])] if os.getenv("JAVA_HOME") else []
+    for folder in (Path.home()/"Library/Java/JavaVirtualMachines",Path("/Library/Java/JavaVirtualMachines")):
+        homes += sorted(folder.glob("*/Contents/Home"),reverse=True)
+    for home in homes:
+        release, java = home/"release", home/"bin/java"
+        if java.is_file() and release.is_file() and re.search(r'^JAVA_VERSION="21[."]',release.read_text("utf8"),re.M):
+            return java
+    raise ValueError("JDK 21")
+
+
 def build(w, tests):
     root = w.project.root
     import access
@@ -118,15 +135,11 @@ def build(w, tests):
                             "\n"+str(root),defaultButton=QMessageBox.StandardButton.No)!=QMessageBox.StandardButton.Yes:
         return
     env = QProcessEnvironment.systemEnvironment()
-    for key,part in (("GRADLE_USER_HOME","gradle"),("TEMP","temp"),("TMP","temp")):
+    for key,part in (("GRADLE_USER_HOME","gradle"),("TEMP","temp"),("TMP","temp"),("TMPDIR","temp")):
         path = safe(root,".dev-cache/"+part)
         path.mkdir(parents=True,exist_ok=True)
         env.insert(key,str(path))
-    jdks = list(Path(os.environ["ProgramFiles"],"Java").glob("jdk-21*"))
-    java = Path(os.getenv("JAVA_HOME",""))/"bin/java.exe"
-    if jdks:
-        java = jdks[-1]/"bin/java.exe"
-    check(java.is_file(),"JDK 21")
+    java = java21()
     dialog = QDialog(w)
     dialog.setWindowTitle("Gradle")
     dialog.resize(840,560)

@@ -31,7 +31,7 @@ Studio stores preferences in `.local/bapp-studio/preferences.ini` in its own wor
 
 Studio opens its own BAPP project by default. Use the folder button or **Ctrl+O** to browse another trusted local project, or pass its root directory as the first command-line argument. Opening a project does not run its scripts.
 
-Studio's own `feature/bapp-studio` checkout is editable after validation. External projects open read-only. A standalone Git test clone on drive D with a dedicated branch can be enabled through **Read-only → Authorize isolated editing…**. Check the path, HEAD, version and backup location, type the folder name and select the consent checkbox. Grants last for this session and expire on project, branch, HEAD or external resource changes. `main`, `master`, `develop`, shared worktrees, unknown schemas and invalid resources remain protected. The supported target is Minecraft 1.21.1 with NeoForge 21.1.268. A failed load keeps the last successful snapshot. Schema 1 voice editing remains unavailable pending speaker fallback adaptation. Sewing recipes display the actual manifest as read-only data.
+Studio's own `feature/bapp-studio` checkout is editable after validation. External projects open read-only. A standalone Git test clone with a dedicated branch (on drive D on Windows, anywhere on macOS) can be enabled through **Read-only → Authorize isolated editing…**. Check the path, HEAD, version and backup location, type the folder name and select the consent checkbox. Grants last for this session and expire on project, branch, HEAD or external resource changes. `main`, `master`, `develop`, shared worktrees, unknown schemas and invalid resources remain protected. The supported target is Minecraft 1.21.1 with NeoForge 21.1.268. A failed load keeps the last successful snapshot. Schema 1 voice editing remains unavailable pending speaker fallback adaptation. Sewing recipes display the actual manifest as read-only data.
 
 ## Browse and inspect assets
 
@@ -152,6 +152,21 @@ Once the environment is ready, double-click [BAPP-Studio.bat](BAPP-Studio.bat). 
 ~~~powershell
 .\.venv\Scripts\python.exe -B tools/bapp-studio/main.py
 ~~~
+
+### Run from source on macOS
+
+macOS runs from source only; there is no packaged build. From the worktree root, use Python 3.12 or 3.13. PySide6 6.9.3 does not support 3.14.
+
+~~~bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r tools/bapp-studio/requirements.txt
+.venv/bin/python -B tools/bapp-studio/main.py
+.venv/bin/python -B -m unittest discover -s tools/bapp-studio/tests -v
+QT_QPA_PLATFORM=cocoa .venv/bin/python -B tools/bapp-studio/tests/check_viewport_gl.py -v
+~~~
+
+- Voice tools need ffmpeg and ffplay on PATH. ffmpeg must include the libvorbis encoder.
+- Mod builds look in JAVA_HOME, ~/Library/Java/JavaVirtualMachines and /Library/Java/JavaVirtualMachines, and accept only a JDK whose release file says 21.
 
 ### Run automated tests
 

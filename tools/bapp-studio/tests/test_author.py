@@ -1,4 +1,5 @@
 import json
+import os
 from pathlib import Path
 import shutil
 import tempfile
@@ -177,6 +178,24 @@ class AuthorTest(unittest.TestCase):
         plan = author.prepare(self.root,storage.snapshot(self.root),grid.rows()+duplicate.rows(),EFFECTS)
         plan.commit()
         self.assertIn("studio_copy",load(self.root).dolls)
+
+    @unittest.skipIf(os.name == "nt", "Uses a POSIX shell script")
+    def test_audio_binary_lookup_and_launch(self):
+        import audio_tools as audio
+        tools = self.root/"tools-bin"
+        tools.mkdir()
+        fake = tools/"ffmpeg"
+        fake.write_text("#!/bin/sh\necho studio-fake-ffmpeg >&2\nexit 3\n","utf8")
+        source = self.root/"voice.wav"
+        source.touch()
+        with patch.dict(os.environ,PATH=str(tools)):
+            fake.chmod(0o644)
+            with self.assertRaisesRegex(ValueError,"PATH: ffmpeg$"):
+                audio.binary("ffmpeg")
+            fake.chmod(0o755)
+            self.assertEqual(audio.binary("ffmpeg"),str(fake))
+            with self.assertRaisesRegex(ValueError,"studio-fake-ffmpeg"):
+                audio.convert(source,self.root/"voice.ogg")
 
     @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg not installed")
     def test_voice_artifacts(self):

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import subprocess
 
+WINDOWS = os.name == 'nt'
 _grants = {}
 
 
@@ -35,8 +36,11 @@ def eligible(root, home):
     root, home = Path(root).resolve(), Path(home).resolve()
     value = identity(root)
     if root != home:
-        if root.drive.upper() != 'D:' or not (root/'.git').is_dir():
+        # The drive rule only has meaning on Windows. Every other check applies everywhere.
+        if WINDOWS and root.drive.upper() != 'D:':
             raise ValueError('仅允许 D 盘独立测试克隆 / A standalone test clone on D is required')
+        if not (root/'.git').is_dir():
+            raise ValueError('仅允许独立测试克隆 / A standalone test clone is required')
         if (home/'.git').exists() and value[2] == identity(home)[2]:
             raise ValueError('请选择隔离克隆 / Select an isolated clone')
     return value

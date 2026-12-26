@@ -1,5 +1,6 @@
 """Write authorization is enforced below the GUI, with no global Git settings."""
 import json
+import os
 import unittest
 from unittest.mock import patch
 
@@ -128,3 +129,60 @@ class AccessTest(unittest.TestCase):
             access.authorize(w)
         with self.assertRaisesRegex(ValueError,'Authorize'):
             access.require(self.root)
+
+    @unittest.skipIf(os.name == 'nt', 'A real drive letter decides on Windows')
+    def test_drive_rule_applies_only_on_windows(self):
+        with patch.object(access,'WINDOWS',True):
+            with self.assertRaisesRegex(ValueError,'clone on D'):
+                access.eligible(self.root,ROOT)
+        with patch.object(access,'WINDOWS',False):
+            self.assertEqual(access.eligible(self.root,ROOT)[0],'studio-test/access')
+
+    def test_linked_worktree_is_rejected_on_every_platform(self):
+        linked = self.root.parent/(self.root.name+' linked')
+        access.git(self.root,'worktree','add','-b','studio-test/linked',str(linked))
+        self.addCleanup(access.git,self.root,'worktree','remove','--force',str(linked))
+        for windows in (True,False):
+            with patch.object(access,'WINDOWS',windows), self.assertRaisesRegex(ValueError,'standalone test clone'):
+                access.eligible(linked,ROOT)
+
+    def test_build_launches_wrapper_inside_project_cache(self):
+        import sys
+        from pathlib import Path
+        from types import SimpleNamespace
+        from PySide6.QtWidgets import QApplication, QMessageBox, QWidget
+        import extras
+        app = QApplication.instance() or QApplication([])
+        w = QWidget()
+        w.project, w.bi = SimpleNamespace(root=self.root), lambda zh,en: en
+        with self.assertRaisesRegex(ValueError,'Authorize'):
+            extras.build(w,False)
+        access.grant(self.root,ROOT,self.before)
+        started = []
+        def start(proc,program,args):
+            started.append((program,args,proc.processEnvironment(),proc.workingDirectory()))
+        with patch('extras.java21',return_value=Path(sys.executable)), \
+                patch('extras.QMessageBox.question',return_value=QMessageBox.StandardButton.Yes), \
+                patch('extras.QProcess.start',start), patch('extras.QDialog.exec'):
+            extras.build(w,True)
+        (program,args,env,folder), = started
+        self.assertEqual(program,str(Path(sys.executable)))
+        self.assertEqual(args[-2:],['build','runGameTestServer'])
+        self.assertEqual(Path(folder),self.root)
+        for key in ('GRADLE_USER_HOME','TEMP','TMP','TMPDIR'):
+            self.assertTrue(Path(env.value(key)).is_relative_to(self.root/'.dev-cache'),key)
+
+    @unittest.skipIf(os.name == 'nt', 'Windows keeps the ProgramFiles lookup')
+    def test_jdk_lookup_checks_the_release_file(self):
+        from pathlib import Path
+        import extras
+        homes = {}
+        for version in ('27','21.0.13','17.0.2'):
+            home = self.root/'home/Library/Java/JavaVirtualMachines'/('jdk-'+version)/'Contents/Home'
+            (home/'bin').mkdir(parents=True)
+            (home/'bin/java').touch()
+            (home/'release').write_text(f'IMPLEMENTOR="Test"\nJAVA_VERSION="{version}"\n',encoding='utf8')
+            homes[version] = home
+        with patch('extras.Path.home',return_value=self.root/'home'), \
+                patch.dict(os.environ,JAVA_HOME=str(homes['27'])):
+            self.assertEqual(extras.java21(),homes['21.0.13']/'bin/java')

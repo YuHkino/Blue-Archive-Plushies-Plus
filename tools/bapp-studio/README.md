@@ -22,7 +22,7 @@ git branch --track develop origin/develop
 ## 快速上手
 
 1. 本机运行上述最新目录包中的 BAPP-Studio.exe，保留相邻 _internal 目录。也可双击源码启动器。不要运行临时打包目录里的中间版本。
-2. 确认底部项目路径、分支。自身 feature/bapp-studio 通过检查后可编辑。外部项目默认只读，D 盘独立 Git 测试克隆在专用分支可通过「只读 → 授权本次隔离编辑…」开启。核对路径、HEAD、版本和备份位置，输入目录名并勾选。main、master、develop 及其他共享工作树拒绝授权。切换项目、分支、HEAD 或外部资源变化后重新授权。无 Git、未知规范或资源异常保持只读。
+2. 确认底部项目路径、分支。自身 feature/bapp-studio 通过检查后可编辑。外部项目默认只读，独立 Git 测试克隆（Windows 上须在 D 盘，macOS 不限位置）在专用分支可通过「只读 → 授权本次隔离编辑…」开启。核对路径、HEAD、版本和备份位置，输入目录名并勾选。main、master、develop 及其他共享工作树拒绝授权。切换项目、分支、HEAD 或外部资源变化后重新授权。无 Git、未知规范或资源异常保持只读。
 3. 右下角「编辑角色」可修改现有四语短名、RGB、推荐强化和纹理槽材质。基础款选择推荐效果，现有变体只能换基础款。已有 ID 不能改。物品全名按默认规则联动，原有自定义全名保留。高级属性可单独覆盖全名和已有 display 上下文的旋转、平移、缩放三分量，输入空格分隔的 XYZ。可能与原包不同，需游戏内复查。
 4. 「新增角色」选含 elements 的 Minecraft JSON，PNG 放同目录或按纹理相对路径放置。也可选原 ZIP，填 totem_of_undying/ 之后的路径，不含 .json，独立包用 classic/ 前缀。填小写 ID、来源、四语名称、颜色和推荐，选择基础款则生成变体。点击「读取模型纹理槽」，核对缩略图和引用，为使用中的槽位选择「裁切」或「半透明」。必须保留至少一个裁切面。工作台可复制已有款式（共享原贴图，不覆盖贴图）或批量维护（表格内修改四语及颜色，追加多个 JSON 后填写新行）。只使用有权使用的素材。
 5. 「验证并预览差异」在临时树生成，查看文件清单、文本差异及单款投影，返回可继续编辑；输入框支持 Ctrl+Z。确认后才写资源。留意删除数：取消半透明会移除对应层，恢复新增操作也会删除新增文件。确认后 F5 复查。差异按行显示，长 JSON 按结构展开，二进制显示摘要。
@@ -77,6 +77,21 @@ $env:PIP_CACHE_DIR = "$PWD\.dev-cache\pip"
 python -B -m venv .venv
 .\.venv\Scripts\python.exe -B -m pip install -r tools/bapp-studio/requirements.txt
 ~~~
+
+## 在 macOS 上从源码运行
+
+macOS 仅支持源码运行，不提供打包版。在工作树根使用 Python 3.12 或 3.13，PySide6 6.9.3 不支持 3.14：
+
+~~~bash
+python3.12 -m venv .venv
+.venv/bin/python -m pip install -r tools/bapp-studio/requirements.txt
+.venv/bin/python -B tools/bapp-studio/main.py
+.venv/bin/python -B -m unittest discover -s tools/bapp-studio/tests -v
+QT_QPA_PLATFORM=cocoa .venv/bin/python -B tools/bapp-studio/tests/check_viewport_gl.py -v
+~~~
+
+- 语音功能需要 PATH 中有 ffmpeg 和 ffplay，ffmpeg 须含 libvorbis 编码器。
+- 构建功能依次查找 JAVA_HOME、~/Library/Java/JavaVirtualMachines 和 /Library/Java/JavaVirtualMachines，只采用 release 文件标明为 21 的 JDK。
 
 ## 浏览
 

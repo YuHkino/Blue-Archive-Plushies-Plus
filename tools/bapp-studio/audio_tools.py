@@ -18,14 +18,16 @@ from project import ASSETS, obj
 import voice_pack
 
 EVENTS = ("chat","hold","release","rescue")
+EXE = ".exe" if os.name == "nt" else ""
+NO_WINDOW = getattr(subprocess,"CREATE_NO_WINDOW",0)
 
 
 def binary(name):
     for folder in os.environ.get("PATH","").split(os.pathsep):
-        candidate = Path(folder)/f"{name}.exe"
-        if candidate.is_absolute() and candidate.is_file():
+        candidate = Path(folder)/(name+EXE)
+        if candidate.is_absolute() and candidate.is_file() and os.access(candidate,os.X_OK):
             return str(candidate)
-    raise ValueError(f"PATH: {name}.exe")
+    raise ValueError(f"PATH: {name}{EXE}")
 
 
 def convert(file, dest):
@@ -33,7 +35,7 @@ def convert(file, dest):
     result = subprocess.run([binary("ffmpeg"),"-nostdin","-v","error","-n","-protocol_whitelist","file",
                              "-i",str(file),"-map","0:a:0","-vn","-map_metadata","-1","-ac","1",
                              "-ar","24000","-c:a","libvorbis","-t","12.1",str(dest)],
-                            creationflags=subprocess.CREATE_NO_WINDOW,capture_output=True,timeout=30)
+                            creationflags=NO_WINDOW,capture_output=True,timeout=30)
     check(not result.returncode,result.stderr.decode("utf8","replace"))
     data = dest.read_bytes()
     end = data.rfind(b"OggS")+6
@@ -175,7 +177,7 @@ class Voice(QDialog):
         if self.files.currentItem():
             self.stop()
             self.player = subprocess.Popen([binary("ffplay"),"-nodisp","-autoexit","-protocol_whitelist","file",
-                                            "-i",self.files.currentItem().text()],creationflags=subprocess.CREATE_NO_WINDOW)
+                                            "-i",self.files.currentItem().text()],creationflags=NO_WINDOW)
 
     def build(self):
         root = self.w.project.root
