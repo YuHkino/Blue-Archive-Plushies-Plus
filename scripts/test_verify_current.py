@@ -23,6 +23,31 @@ class CurrentBuildTests(unittest.TestCase):
         return subprocess.run([sys.executable,'-B',str(ROOT/'scripts/verify_current.py'),
                                '--build-dir',str(self.build)],capture_output=True,text=True)
 
+    def test_asset_parity(self):
+        from verify_current import verify_resources
+        from io import BytesIO
+        assets='assets/blue_archive_plushies_plus/'
+        names=[assets+suffix for suffix in ('profiles/hina.json','lang/en_us.json','textures/gui/apps/office.png')]
+        for name in names:
+            path=self.build/name
+            path.parent.mkdir(parents=True,exist_ok=True)
+            path.write_bytes(b'expected')
+        for bad in [None,'version','extra','missing',*names]:
+            with self.subTest(bad=bad), ZipFile(BytesIO(),'w') as jar:
+                version='wrong' if bad=='version' else self.version
+                jar.writestr('META-INF/neoforge.mods.toml',f'version="{version}"')
+                for name in names:
+                    if bad=='missing' and name==names[0]:
+                        continue
+                    jar.writestr(name,b'stale' if bad==name else b'expected')
+                if bad=='extra':
+                    jar.writestr(assets+'profiles/unexpected.json',b'{}')
+                if bad is None:
+                    verify_resources(jar,self.build,self.version)
+                else:
+                    with self.assertRaises(ValueError):
+                        verify_resources(jar,self.build,self.version)
+
     def test_missing(self):
         result=self.run_verifier()
         self.assertNotEqual(result.returncode,0)

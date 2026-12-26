@@ -11,10 +11,14 @@ import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.SimpleBakedModel;
+import net.neoforged.fml.ModList;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
+    private static final boolean STANDARD_RENDERER=!ModList.get().isLoaded("sodium")
+            && !ModList.get().isLoaded("embeddium") && !ModList.get().isLoaded("iris");
     private static final Dance.Samples SMOOTH=new Dance.Samples(), DISTANT=new Dance.Samples();
     PlushRenderer(Minecraft mc) { super(mc.getBlockEntityRenderDispatcher(), mc.getEntityModels()); }
 
@@ -57,10 +61,12 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             default -> Squeeze.REST;
         };
         poses.pushPose();
-        float width = (float)(1/Math.sqrt(motion.height()));
-        poses.translate(.5,0,.5);
-        poses.scale(width, motion.height(), width);
-        poses.translate(-.5,0,-.5);
+        if(motion.height()!=1) {
+            float width=(float)(1/Math.sqrt(motion.height()));
+            poses.translate(.5,0,.5);
+            poses.scale(width,motion.height(),width);
+            poses.translate(-.5,0,-.5);
+        }
         draw(item.getBlock().defaultBlockState(), poses, buffers, light, overlay, motion.radians(), context);
         poses.popPose();
     }
@@ -90,24 +96,36 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             }
         }
         var press = entity.press().squash(tick, partial);
-        poses.mulPose(Axis.YP.rotationDegrees(entity.yaw(Feedback.SPIN.get() ? pose.degrees() : 0)));
-        poses.scale(pose.width() * press.width(), pose.height() * press.height(), pose.width() * press.width());
+        float yaw=entity.yaw(Feedback.SPIN.get()?pose.degrees():0);
+        if(yaw!=0) poses.mulPose(Axis.YP.rotationDegrees(yaw));
+        float width=pose.width()*press.width(),height=pose.height()*press.height();
+        if(width!=1 || height!=1) poses.scale(width,height,width);
         poses.translate(-.5,0,-.5);
         if(time.isPresent()) {
-            MotionModels.transform(poses,action.clip().root().sample(time.getAsDouble()));
+            MotionModels.transform(poses,MotionModels.sample(action.clip().root(),time.getAsDouble()));
             if(action.clip().hasParts()) MotionModels.draw(entity.target(),action,time.getAsDouble(),poses,
                     buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),light,overlay);
             else draw(state,poses,buffers,light,overlay,0,null);
-        } else draw(state,poses,buffers,light,overlay,0,null);
+        } else {
+            boolean idle=!entity.pinned() && action==null && IdleQuads.settled(entity.clock(),entity.press(),tick);
+            draw(state,poses,buffers,light,overlay,0,null,idle);
+        }
         poses.popPose();
     }
 
     private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
             float angle, ItemDisplayContext context) {
+        draw(state,poses,buffers,light,overlay,angle,context,false);
+    }
+
+    private static void draw(BlockState state, PoseStack poses, MultiBufferSource buffers, int light, int overlay,
+            float angle, ItemDisplayContext context,boolean idle) {
         Minecraft mc = Minecraft.getInstance();
         var model = mc.getBlockRenderer().getBlockModel(state);
-        drawLayer(mc,model,poses,buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),
-                light,overlay,angle);
+        var base=buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+        if(idle && STANDARD_RENDERER && model.getClass()==SimpleBakedModel.class && base.getClass()==BufferBuilder.class)
+            IdleQuads.draw((SimpleBakedModel)model,poses.last(),(BufferBuilder)base,light,overlay);
+        else drawLayer(mc,model,poses,base,light,overlay,angle);
         var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var layer : PlushMaterials.layers(id)) {
             var extra = mc.getModelManager().getModel(layer.model());

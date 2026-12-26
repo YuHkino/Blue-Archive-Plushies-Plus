@@ -11,15 +11,17 @@ def fixture(kind):
     dest=Path(tempfile.mkdtemp(prefix='matrix-'+kind+'-',dir=repo/'.local'))
     for folder in ('common','gradle','src','neoforge','models','scripts'):
         ignore=['*.zip','__pycache__']
+        if folder=='scripts':
+            ignore.append('loader-probe')
         if folder=='models':
             ignore.append('sewing_station_noise.png')
         shutil.copytree(repo/folder,dest/folder,ignore=shutil.ignore_patterns(*ignore))
     for file in ('gradlew','gradlew.bat','gradle.properties','build.gradle','settings.gradle','CREDITS.md'):
         shutil.copyfile(repo/file,dest/file)
-    mods=repo/'build/gametest-jei/mods'
+    mods=repo/'build/schema3/gametest-jei/mods'
     if not mods.exists():
-        mods=repo/'.local/validation/current/public/build/gametest-jei/mods'
-    shutil.copytree(mods,dest/'build/gametest-jei/mods')
+        mods=repo/'.local/validation/current/public/build/schema3/gametest-jei/mods'
+    shutil.copytree(mods,dest/'build/schema3/gametest-jei/mods')
     root=dest/'src/main/resources'
     def read(p):
         return (root/p).read_bytes() if (root/p).exists() else None

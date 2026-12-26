@@ -46,11 +46,14 @@ public final class UpgradeTests {
             var kept=new ItemStack(Bapp.PLUSHIES.get("hina").get());
             Companions.sewn(actor,kept);
             actor.setItemInHand(InteractionHand.OFF_HAND,kept);
-            var unowned=new ItemStack(kept.getItem());
-            h.assertTrue(Companions.ensureSerial(actor,unowned),"legacy serial");
-            root.putUUID("legacy",Companions.id(unowned));
-            root.put("unowned",unowned.save(registries));
             root.putUUID("kept",Companions.id(kept));
+            var linked=new ItemStack(kept.getItem());
+            Companions.sewn(actor,linked);
+            actor.setItemInHand(InteractionHand.OFF_HAND,linked);
+            root.put("prior",linked.save(registries));
+            h.assertTrue(Companions.release(actor,Companions.id(linked)),"physical unlink");
+            actor.getInventory().setItem(5,actor.getOffhandItem());
+            actor.setItemInHand(InteractionHand.OFF_HAND,kept);
             root.putUUID("actor",actor.getUUID());
             root.put("data",actor.getPersistentData().copy());
             root.put("inventory",actor.getInventory().save(new ListTag()));
@@ -63,17 +66,23 @@ public final class UpgradeTests {
             actor.getInventory().load(root.getList("inventory",Tag.TAG_COMPOUND));
             ledger.journal.login(actor);
             h.assertTrue(root.getUUID("kept").equals(Companions.id(actor.getOffhandItem())),"updated model item");
-            var unowned=ItemStack.parseOptional(registries,root.getCompound("unowned"));
-            h.assertTrue(unowned.getMaxStackSize()==1 && Companions.holder(unowned)==null
-                    && root.getUUID("legacy").equals(Companions.id(unowned)),"unowned serial changed");
             var expected=ItemStack.parseOptional(registries,root.getCompound("placed"));
+            var prior=ItemStack.parseOptional(registries,root.getCompound("prior"));
+            h.assertTrue(DollKind.standard(actor.getInventory().getItem(5))
+                    && !ledger.registry.active(ServiceDesk.key(prior)) && !ledger.registry.matches(prior)
+                    && ledger.journal.evidence(ServiceDesk.key(prior)).isEmpty(),"unlink revived on restart");
             var stored=((PlushEntity)level.getBlockEntity(pos)).takeCopy();
             h.assertTrue(!stored.isEmpty() && ItemStack.matches(stored,expected)
                     && ledger.registry.matches(stored) && Companions.snapshot(actor).stream().anyMatch(row->
                     row.getString("fullSerial").equals(ServiceDesk.key(stored))
                     && row.getCompound("total").getLong("hug")==1),"lost legacy block or history");
             var serial=root.getUUID("gift").toString();
-            h.assertTrue(!ledger.safety.blocked(serial) && ledger.journal.evidence(serial).contains("item"),"journal");
+            var evidence=ledger.journal.evidence(serial);
+            var receipt=ledger.save(new CompoundTag(),registries).getCompound("receipts").getCompound(serial);
+            h.assertTrue(!ledger.safety.blocked(serial) && evidence.contains("token")
+                    && evidence.getString("token").equals(receipt.getString("token")),"journal");
+            if(!"after".equals(phase)) h.assertTrue(!evidence.contains("item") && !evidence.contains("after")
+                    && "accept".equals(evidence.getString("action")),"unexpected payload or transition");
             if("after".equals(phase)) {
                 var ticket=ledger.desk.snapshot(receiver).getFirst().getString("ticket");
                 h.assertTrue(ledger.desk.handle(receiver,ticket,"claim")
@@ -95,7 +104,9 @@ public final class UpgradeTests {
             var list=new SewingMenu(0,actor.getInventory()).designs;
             if("next".equals(phase))
                 h.assertTrue(!list.contains("hina") && ledger.registry.matches(actor.getOffhandItem()),"retired existing doll");
-            h.assertTrue(!list.contains("ayane-ii") && list.contains("fixture_new"),"catalogue");
+            if(Bapp.PLUSHIES.containsKey("fixture_new"))
+                h.assertTrue(!list.contains("ayane-ii") && list.contains("fixture_new"),"catalogue");
+            else h.assertTrue(list.contains("ayane-ii") && list.contains("hina"),"current catalogue");
         }
         h.succeed();
     }

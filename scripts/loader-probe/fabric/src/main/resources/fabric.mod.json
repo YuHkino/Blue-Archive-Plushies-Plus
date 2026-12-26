@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "id": "bapp_probe",
+  "version": "0.1.0",
+  "name": "BAPP isolated probe",
+  "environment": "*",
+  "entrypoints": {
+    "main": ["dev.bapp.probe.FabricProbe"],
+    "fabric-gametest": ["dev.bapp.probe.FabricTests"]
+  },
+  "depends": {"minecraft": "1.21.1", "java": ">=21", "fabric-api": "*"}
+}

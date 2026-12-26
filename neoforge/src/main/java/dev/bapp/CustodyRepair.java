@@ -1,7 +1,6 @@
 package dev.bapp;
 
 import java.util.*;
-import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -12,8 +11,8 @@ final class CustodyRepair {
 
     private static boolean eligible(Player player,CompanionLedger ledger,UUID serial) {
         String id=serial.toString();
-        return player.isAlive() && !player.isSpectator() && !ledger.retired(id)
-                && ledger.safety.blocked(id) && ledger.presence.partialCount()==0 && !ledger.presence.offline(id)
+        return player.isAlive() && !player.isSpectator() && ledger.registry.active(id)
+                && ledger.safety.blocked(id)
                 && !ledger.presence.anchored((ServerLevel)player.level(),serial);
     }
 
@@ -26,23 +25,21 @@ final class CustodyRepair {
             return acknowledgeParcel(player,ledger,serial);
         var chosen=player.getOffhandItem();
         if(!(chosen.getItem() instanceof PlushItem) || chosen.getCount()!=1 || !serial.equals(Companions.id(chosen))
-                || Companions.generation(chosen)<ledger.generation(id) || !ledger.registry.compatible(chosen)
+                || DollKind.of(chosen)!=DollKind.NUMBERED
+                || !ledger.registry.compatible(chosen)
                 || Companions.holder(chosen)!=null && !player.getUUID().equals(Companions.holder(chosen))) return false;
         if(!unique(player,serial)) return false;
         boolean death=ledger.safety.reason(id).equals("death_custody");
         if(ledger.reserved(id) && (!death || ledger.desk.occupied(id)
                 || !ledger.returns.identicalDeath(player,chosen,false))) return false;
 
-        var snapshot=(CompoundTag)chosen.save(player.registryAccess());
         String reason=ledger.safety.reason(id);
         ledger.safety.release(id);
-        if(!ledger.journal.begin(id,"reconcile",player.getUUID(),snapshot)) {
+        if(!ledger.journal.begin(id,"reconcile",player.getUUID())) {
             ledger.safety.hold(id,reason);
             return false;
         }
         if(death) ledger.returns.identicalDeath(player,chosen,true);
-        ledger.reconcileGeneration(id,Companions.generation(chosen));
-        ledger.registry.observe(chosen);
         ledger.desk.acquired(chosen);
         ledger.journal.commit(id,player);
         return true;
@@ -55,14 +52,13 @@ final class CustodyRepair {
                 || ledger.returns.contains(id)==ledger.desk.occupied(id)) return false;
         var parcel=ledger.desk.occupied(id)?ledger.desk.stored(player,id):ledger.returns.stored(player,id);
         if(parcel.getCount()!=1 || !(parcel.getItem() instanceof PlushItem) || !serial.equals(Companions.id(parcel))
-                || !ledger.registry.compatible(parcel) || !Companions.current(parcel,(ServerLevel)player.level())
+                || !ledger.registry.compatible(parcel)
                 || Companions.holder(parcel)!=null && !player.getUUID().equals(Companions.holder(parcel))
                 || CompanionSearch.unsafeToRestore(player,serial)) return false;
         var search=new CompanionSearch((ServerLevel)player.level(),serial);
         if(search.near(player.blockPosition(),CompanionSearch.RADIUS) || search.probe.incomplete()) return false;
-        var snapshot=(CompoundTag)parcel.save(player.registryAccess());
         ledger.safety.release(id);
-        if(!ledger.journal.begin(id,"acknowledge",player.getUUID(),snapshot)) {
+        if(!ledger.journal.begin(id,"acknowledge",player.getUUID())) {
             ledger.safety.hold(id,reason);
             return false;
         }
@@ -88,25 +84,5 @@ final class CustodyRepair {
         }
         var search=new CompanionSearch(level,serial);
         return !search.near(player.blockPosition(),CompanionSearch.RADIUS) && !search.probe.incomplete();
-    }
-
-    static boolean salvage(Player player,UUID serial) {
-        var ledger=CompanionLedger.get((ServerLevel)player.level());
-        String id=serial.toString();
-        String reason=ledger.safety.reason(id);
-        if(!eligible(player,ledger,serial) || ledger.reserved(id)
-                || !(reason.equals("journal_mismatch") || reason.equals("player_rollback"))) return false;
-        var intent=ledger.journal.evidence(id);
-        if(!intent.hasUUID("owner") || !intent.getUUID("owner").equals(player.getUUID())
-                || !intent.contains("item")) return false;
-        boolean after=intent.contains("after") && ledger.journal.applied(id,intent);
-        if(intent.getLong(after?"afterGeneration":"generation")!=ledger.generation(id)) return false;
-        var stack=ItemStack.parseOptional(player.registryAccess(),intent.getCompound(after?"after":"item"));
-        if(!serial.equals(Companions.id(stack)) || !ledger.registry.compatible(stack)
-                || Companions.holder(stack)!=null && !player.getUUID().equals(Companions.holder(stack))) return false;
-        ledger.safety.release(id);
-        if(ledger.desk.salvage(player,stack)) return true;
-        ledger.safety.hold(id,reason);
-        return false;
     }
 }

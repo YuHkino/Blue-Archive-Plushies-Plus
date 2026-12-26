@@ -10,7 +10,32 @@ from zipfile import ZipFile
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def verify_resources(jar, source, version):
+    """Check source parity, not merely the presence of the named resources."""
+    names = jar.namelist()
+    if len(set(names)) != len(names):
+        raise ValueError('Duplicate JAR entry')
+    metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf8')
+    if re.findall(r'(?m)^version="([^"]+)"$', metadata) != [version]:
+        raise ValueError('Wrong mod version')
+    assets = 'assets/blue_archive_plushies_plus/'
+    for folder in ('profiles/', 'lang/', 'textures/gui/apps/', 'voices/', 'voice_library/'):
+        prefix = assets + folder
+        expected = {p.relative_to(source).as_posix() for p in (source/prefix).rglob('*') if p.is_file()}
+        actual = {name for name in names if name.startswith(prefix) and not name.endswith('/')}
+        if actual != expected:
+            raise ValueError('Resource set mismatch: '+prefix)
+        for name in expected:
+            if jar.read(name) != (source/name).read_bytes():
+                raise ValueError('Stale asset: '+name)
+    for path in (source/'bapp').glob('*.json'):
+        if path.name != 'motions.json' and jar.read('bapp/'+path.name) != path.read_bytes():
+            raise ValueError('Stale catalogue: '+path.name)
+
+
 def main():
+    if not __debug__:
+        raise SystemExit('Run verification without Python -O')
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument('--build-dir', type=Path, default=ROOT/'build')
     cli.add_argument('--private-motions', action='store_true', help='expect local motion resources instead')
@@ -27,6 +52,7 @@ def main():
     with ZipFile(jar) as z:
         if json.loads(z.read('bapp/motions.json')) != catalogue:
             raise SystemExit('Wrong motion catalogue; check the Gradle build profile')
+        verify_resources(z, ROOT/'src/main/resources', versions[0])
         expected = {'bapp/motions/'+name+'.json' for name in catalogue['files']}
         included = {name for name in z.namelist() if name.startswith('bapp/motions/') and not name.endswith('/')}
         if expected != included or any(name.endswith(('.ogg','.zip','.bbmodel')) for name in z.namelist()):

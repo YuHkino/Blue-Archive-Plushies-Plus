@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "rules": {
+    "hoshino-wandering": {
+      "trigger": "biomes",
+      "count": 3
+    },
+    "hoshino-classic": {
+      "trigger": "dance"
+    },
+    "yuuka-motors": {
+      "trigger": "minecart"
+    },
+    "koyuki-ice": {
+      "trigger": "snow"
+    },
+    "aru-shocked": {
+      "trigger": "explosion",
+      "radius": 8
+    },
+    "mutsuki-ii": {
+      "trigger": "offhand",
+      "item": "minecraft:firework_rocket"
+    },
+    "ayane-ii": {
+      "trigger": "offhand",
+      "item": "minecraft:map"
+    },
+    "beena": {
+      "trigger": "paper"
+    }
+  }
+}

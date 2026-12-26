@@ -15,7 +15,9 @@ import net.minecraft.resources.ResourceLocation;
 final class MotionModels {
     private record Mesh(List<List<BakedQuad>> groups) {}
     private static final Map<String,Optional<Mesh>> CACHE=new HashMap<>();
-    static void reload() { CACHE.clear(); }
+    private static final MotionClip.Samples SAMPLES=new MotionClip.Samples();
+    static void reload() { CACHE.clear(); SAMPLES.clear(); }
+    static MotionClip.Pose sample(MotionClip.Track track,double time) { return SAMPLES.get(track,time); }
 
     static boolean compatible(String target,MusicWheel.Action action) {
         return !action.clip().hasParts() || mesh(target,action).isPresent();
@@ -73,10 +75,13 @@ final class MotionModels {
     static void draw(String target,MusicWheel.Action action,double time,PoseStack poses,VertexConsumer buffer,int light,int overlay) {
         var mesh=mesh(target,action).orElseThrow();
         for(int group=0;group<mesh.groups.size();group++) {
-            poses.pushPose();
-            if(group>0) transform(poses,action.clip().parts().get(group-1).track().sample(time));
+            if(mesh.groups.get(group).isEmpty()) continue;
+            if(group>0) {
+                poses.pushPose();
+                transform(poses,sample(action.clip().parts().get(group-1).track(),time));
+            }
             for(var quad:mesh.groups.get(group)) buffer.putBulkData(poses.last(),quad,1,1,1,1,light,overlay);
-            poses.popPose();
+            if(group>0) poses.popPose();
         }
     }
     private MotionModels() {}

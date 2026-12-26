@@ -93,26 +93,55 @@ final class MailPage {
             if(inbox) ui.cardButton(g,255,190,95,tr("decline"),false);
         }
     }
-    void enter() { new TabletAction("mail","","","",0).submit(); }
+    private static int sequence;
+    private TabletAction pending;
+
+    private void submit(String action,String ticket,String target,String note,int color) {
+        if(++sequence==0) ++sequence;
+        pending=new TabletAction(action,ticket,target,note,color,sequence);
+        pending.submit();
+    }
+
+    boolean accepts(HandbookItem.Progress data) {
+        if(pending==null || pending.request()!=data.cursor().request()) return false;
+        var sent=pending;
+        pending=null;
+        if(data.reply()==Reply.BUSY) {
+            var player=Minecraft.getInstance().player;
+            if(player!=null) player.displayClientMessage(tr("failed"),true);
+            return false;
+        }
+        if(!sent.expects(data.reply(),data.cursor().request())) return false;
+        if(sent.action().equals("send")) return ui.composing && sent.target().equals(ui.target.getValue().strip())
+            && sent.message().equals(ui.note.getValue()) && sent.color()==ui.color;
+        if(sent.action().equals("refresh")) return true;
+        if(ui.composing) return false;
+        if(sent.action().equals("mail")) return true;
+        var rows=ui.progress.desk();
+        return ui.rowIndex<rows.size() && sent.ticket().equals(rows.get(ui.rowIndex).getString("ticket"));
+    }
+
+    void cancel() { pending=null; }
+    void enter() { submit("mail","","","",0); }
     void deskTurn(int step) {
         var cursor=ui.progress.cursor();
         if(ui.composing || ui.progress.desk().isEmpty() || cursor.messages()==0) return;
         int next=Math.floorMod(cursor.mail()/128*128+ui.rowIndex+step,cursor.messages());
-        if(next/128==cursor.mail()/128) ui.rowIndex=next%128;
-        else new TabletAction("mail","","","",next).submit();
+        if(next/128==cursor.mail()/128) { pending=null; ui.rowIndex=next%128; }
+        else submit("mail","","","",next);
     }
     boolean deskClick(int button) {
         ui.target.setFocused(false);
         ui.note.setFocused(false);
         boolean ready=ui.confirm;
         ui.confirm=false;
-        if(ui.hit(9,235,98,17)) { ui.desk=false; ui.composing=false; }
+        if(ui.hit(9,235,98,17)) { cancel(); ui.desk=false; ui.composing=false; }
         else if(ui.hit(111,5,100,17)) {
             ui.composing=false;
             enter();
         }
-        else if(ui.hit(216,5,98,17)) ui.composing=true;
-        else if(ui.hit(319,5,45,17)) new TabletAction("refresh","","","",0).submit();
+        else if(ui.hit(216,5,98,17)) { pending=null; ui.composing=true; }
+        else if(ui.hit(319,5,45,17)) submit("refresh","","","",0);
         else if(ui.composing) {
             for(var field:List.of(ui.target,ui.note)) if(field.isMouseOver(ui.mx,ui.my)) {
                 field.setFocused(true);
@@ -122,7 +151,7 @@ final class MailPage {
             for(int i=0;i<4;i++) if(ui.hit(156+50*i,131,44,17)) ui.color=i;
             if(button==0 && ui.hit(161,188,184,17) && ui.progress.offhand().length()==36 && !ui.target.getValue().isBlank()) {
                 if(!ready) ui.confirm=true;
-                else new TabletAction("send",ui.progress.offhand(),ui.target.getValue().strip(),ui.note.getValue(),ui.color).submit();
+                else submit("send",ui.progress.offhand(),ui.target.getValue().strip(),ui.note.getValue(),ui.color);
             }
         } else if(!ui.progress.desk().isEmpty() && button==0) {
             var r=ui.progress.desk().get(ui.rowIndex);
@@ -133,9 +162,9 @@ final class MailPage {
                 boolean incoming=r.getString("state").equals("inbox");
                 if(ui.hit(157,190,incoming?93:193,17)) {
                     String ticket=r.getString("ticket");
-                    new TabletAction("claim",ticket,"","",0).submit();
+                    submit("claim",ticket,"","",0);
                 }
-                else if(incoming && ui.hit(255,190,95,17)) new TabletAction("decline",r.getString("ticket"),"","",0).submit();
+                else if(incoming && ui.hit(255,190,95,17)) submit("decline",r.getString("ticket"),"","",0);
             }
         }
         return true;

@@ -86,9 +86,10 @@ final class DirectoryPage {
         if (ui.hit(272,93,85,25)) ui.tip=Component.translatable(Bapp.ID+".sew.recommend",buff.label());
         ui.label(g,Component.translatable(Bapp.ID+".guide"),201,131,92,WHITE);
         ui.label(g,tr(variant ? "variant" : "normal"),295,131,64,variant ? 0xffffde66 : 0xff84ebff);
-        var hint=HeldBuffs.variants().containsKey(id) ? tr("dance",ui.name(ui.roster.base(id))) :
+        var hint=VariantUnlocks.special(id) ? VariantUnlocks.hint(id) :
                 tr(learned ? "repeat" : "learn");
         ui.paragraph(g,hint,197,148,161,46);
+        if(ui.hit(197,148,161,46)) ui.tip=hint;
         g.renderItem(ui.station,195,201);
         var cost=CostSync.clientBook().forId(id);
         long tick=Minecraft.getInstance().player.tickCount;

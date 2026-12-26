@@ -1,0 +1,16 @@
+// Read-only inputs; this script is never applied to the NeoForge project.
+sourceSets.main.java {
+    srcDir '../shared/java'
+    srcDir '../../../common/src/main/java'
+    include 'dev/bapp/probe/**', 'dev/bapp/core/Press.java', 'dev/bapp/core/Squeeze.java'
+}
+sourceSets.main.resources.srcDir '../shared/resources'
+tasks.named('processResources') {
+    from('../../../src/main/resources') {
+        include 'assets/blue_archive_plushies_plus/models/block/hina.json'
+        include 'assets/blue_archive_plushies_plus/textures/block/plush/sorasaki_hina.png'
+    }
+    from('../../../src/main/resources/data/blue_archive_plushies_plus/structure/empty.nbt') {
+        into 'data/bapp_probe/structure'
+    }
+}

@@ -47,6 +47,29 @@ public record MotionClip(double seconds, Track root, List<Part> parts) {
             return new Pose(pivot, at(position,time,ZERO), at(rotation,time,ZERO), at(scale,time,ONE));
         }
     }
+    /** Render thread only. Same immutable track and exact clip time, never entity or world state. */
+    public static final class Samples {
+        private static final int LIMIT=256;
+        private static final class Last {
+            double time;
+            Pose pose;
+        }
+        private final IdentityHashMap<Track,Last> recent=new IdentityHashMap<>();
+
+        public Pose get(Track track,double time) {
+            Last slot=recent.get(track);
+            if(slot==null) {
+                if(recent.size()>=LIMIT) return track.sample(time);
+                recent.put(track,slot=new Last());
+            } else if(slot.time==time) return slot.pose;
+            slot.pose=track.sample(time);
+            slot.time=time;
+            return slot.pose;
+        }
+
+        public void clear() { recent.clear(); }
+    }
+
     public record Part(int first, int end, Track track) {}
     public MotionClip {
         if (!(seconds>0 && seconds<=120)) throw new IllegalArgumentException("Invalid duration");

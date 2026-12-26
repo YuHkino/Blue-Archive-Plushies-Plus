@@ -44,7 +44,7 @@ final class LocateClient {
         return Minecraft.getInstance().level==world?active:null;
     }
     static boolean matches(ItemStack stack) {
-        return serial!=null && active!=null && Companions.contains(stack,serial,active.generation());
+        return serial!=null && active!=null && Companions.contains(stack,serial);
     }
 
     // Foreground coordinates are already translated to the current menu. Resolve the

@@ -1,0 +1,25 @@
+// Diagnostics only. Compile official Forge signatures against named vanilla classes.
+// No Forge patches, remap, publication, mod JAR or runtime validation here.
+plugins { id 'java' }
+repositories { maven { url='https://maven.minecraftforge.net/' } }
+java.toolchain.languageVersion=JavaLanguageVersion.of(21)
+sourceSets.main.java.srcDir '../forge/src/main/java'
+apply from: '../shared.gradle'
+tasks.named('jar') { enabled=false }
+dependencies {
+    def version='1.21.1-52.1.22'
+    compileOnly "net.minecraftforge:forge:${version}:universal@jar"
+    for(def name : ['fmlloader','javafmllanguage','fmlcore']) {
+        compileOnly "net.minecraftforge:${name}:${version}@jar"
+    }
+    compileOnly 'net.minecraftforge:eventbus:6.2.33@jar'
+    compileOnly 'net.minecraftforge:forgespi:7.1.5@jar'
+    // Loom's project-local merged jar includes Fabric interfaces. Use its raw official mapping instead.
+    def raw = fileTree(new File(gradle.gradleUserHomeDir,'caches/fabric-loom/minecraftMaven/net/minecraft/minecraft-merged')) {
+        include '**/minecraft-merged-1.21.1-*.jar'
+    }.singleFile
+    compileOnly files(raw)
+    compileOnly files(file('../fabric/build/named.txt').readLines('UTF-8').findAll {
+        !new File(it).name.startsWith('minecraft-') && !it.contains('net.fabricmc')
+    })
+}

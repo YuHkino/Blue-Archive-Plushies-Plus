@@ -179,8 +179,7 @@ public final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         if (editing) cost=tr(HeldBuffs.unlocked(doll)?"freeSwitch":"upgradeCost");
         else if (menu.known(design)) cost=costLabel(menu.cost(design),minecraft.player.tickCount,copies);
         else if (menu.special(design)) {
-            String base=HeldBuffs.variants().get(menu.designs.get(design));
-            cost=tr("dance",Bapp.PLUSHIES.get(base).get().getDescription());
+            cost=VariantUnlocks.hint(menu.designs.get(design));
         } else cost=tr("patternCost");
         if (minecraft.player.isCreative()) cost=tr("creative");
         boolean purchase=editing && !minecraft.player.isCreative() && !HeldBuffs.unlocked(doll);

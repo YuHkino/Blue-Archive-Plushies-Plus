@@ -32,7 +32,6 @@ final class DropTracker {
             ledger.safety.hold(id,"returned_source");
             return;
         }
-        ledger.registry.observe(stack);
         var row=rows.getCompound(id);
         drop.getPersistentData().putString(TRACKED_ID,id);
         boolean first=!"ground".equals(row.getString("state")) || !drop.getStringUUID().equals(row.getString("entity"));
@@ -44,23 +43,10 @@ final class DropTracker {
             row.putString("owner",owner.toString());
             row.putString("role",Companions.role(stack));
             row.putString("state","ground");
-            row.put("backup",stack.save(drop.level().registryAccess()));
             rows.put(id,row);
         }
         locate(row,drop);
         ledger.setDirty();
-    }
-
-    void invalidate(ServerLevel level,UUID serial) {
-        String entity=rows.getCompound(serial.toString()).getString("entity");
-        if(!JournalFiles.canonical(entity)) return;
-        for(var world:level.getServer().getAllLevels()) {
-            if(world.getEntity(UUID.fromString(entity)) instanceof ItemEntity drop
-                    && serial.equals(Companions.id(drop.getItem()))) {
-                drop.setItem(ItemStack.EMPTY);
-                drop.discard();
-            }
-        }
     }
 
     void transition(String id,String entity,String state) {
@@ -79,15 +65,13 @@ final class DropTracker {
         var stack=drop.getItem();
         boolean emptied=stack.isEmpty();
         String id=emptied ? drop.getPersistentData().getString(TRACKED_ID) : key(stack);
-        if(id.isEmpty() || "null".equals(id) || ledger.reserved(id) || ledger.retired(id)) return;
+        if(id.isEmpty() || "null".equals(id) || ledger.reserved(id) || !ledger.registry.active(id)) return;
         var row=rows.getCompound(id);
         boolean tracked=drop.getStringUUID().equals(row.getString("entity"));
         if(!tracked && (emptied || row.contains("entity"))) return;
         if(emptied) {
-            if(!row.contains("backup")) return;
-            stack=ItemStack.parseOptional(level.registryAccess(),row.getCompound("backup"));
-        }
-        if(!ledger.registry.matches(stack) || !id.equals(key(stack))) return;
+            if(!tracked || ledger.safety.blocked(id)) return;
+        } else if(!ledger.registry.matches(stack) || !id.equals(key(stack))) return;
         if(CompanionSearch.transferred(level,id,drop.blockPosition())) {
             if(tracked) {
                 rows.remove(id);
@@ -98,14 +82,13 @@ final class DropTracker {
         if(!emptied) {
             UUID owner=ServiceDesk.owner(drop);
             if(owner==null) return;
-            ledger.registry.observe(stack);
             row.putString("entity",drop.getStringUUID());
             row.putString("owner",owner.toString());
             row.putString("role",Companions.role(stack));
-            row.put("backup",stack.save(level.registryAccess()));
         }
         row.putString("state","unknown");
-        if(!row.contains("ticket")) row.putString("ticket",UUID.randomUUID().toString());
+        row.remove("ticket");
+        row.remove("backup");
         locate(row,drop);
         rows.put(id,row);
         ledger.setDirty();

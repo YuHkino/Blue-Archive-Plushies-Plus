@@ -1,0 +1,13 @@
+{
+  "protocol": "bapp-content",
+  "major": 1,
+  "minor": 0,
+  "requires": {
+    "catalog": 1,
+    "elements": 1,
+    "profiles": 1,
+    "motions": 1,
+    "variant_unlocks": 1,
+    "sewing": 1
+  }
+}

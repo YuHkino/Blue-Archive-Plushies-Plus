@@ -9,7 +9,6 @@ import static dev.bapp.JournalFiles.*;
 
 /** Only the journal worker may change its reserved shard. Server-side readers see concurrent indexes. */
 final class JournalIndex {
-    final Set<String> singles=ConcurrentHashMap.newKeySet();
     final Set<Integer> damaged=ConcurrentHashMap.newKeySet();
     final Set<Integer> packs=ConcurrentHashMap.newKeySet();
     final Map<String,Integer> locations=new ConcurrentHashMap<>();
@@ -21,7 +20,6 @@ final class JournalIndex {
     }
 
     void scan(Path directory,BiConsumer<String,String> verify) throws IOException {
-        singles.clear();
         packs.clear();
         conflicts.clear();
         locations.clear();
@@ -31,8 +29,8 @@ final class JournalIndex {
             for(Path path:files) {
                 String name=path.getFileName().toString();
                 String id=name.substring(0,name.length()-4);
-                if(canonical(id)) singles.add(id);
-                else if(id.startsWith("pack-")) {
+                if(!id.startsWith("pack-")) throw new IOException("Unexpected journal file "+path);
+                {
                     int number=Integer.parseInt(id.substring(5));
                     if(number<0 || number>=SHARDS+65536 || !name.equals("pack-"+number+".nbt"))
                         throw new IOException("Unknown journal layout "+path);
@@ -50,20 +48,6 @@ final class JournalIndex {
                     }
                 }
             }
-        }
-        for(String id:singles) {
-            String token="";
-            try {
-                var row=read(directory.resolve(id+".nbt"));
-                if(id.equals(row.getString("id")) && canonical(row.getString("token"))) token=row.getString("token");
-                Integer pack=locations.get(id);
-                if(pack!=null && !row.equals(bucket(directory.resolve("pack-"+pack+".nbt"),pack).get(id)))
-                    conflicts.add(id);
-            } catch(IOException | RuntimeException corrupt) {
-                conflicts.add(id);
-            }
-            if(token.isEmpty()) conflicts.add(id);
-            verify.accept(id,conflicts.contains(id)?"":token);
         }
         for(String id:conflicts) verify.accept(id,"");
     }

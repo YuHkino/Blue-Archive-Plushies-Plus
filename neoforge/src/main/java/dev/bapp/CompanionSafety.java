@@ -32,16 +32,4 @@ final class CompanionSafety {
         ledger.setDirty();
     }
 
-    boolean obsolete(ItemStack stack) {
-        var serial=Companions.id(stack);
-        if(serial==null) return false;
-        String id=serial.toString();
-        if(blocked(id)) return false;
-        long actual=Companions.generation(stack);
-        if(actual<0 || actual>ledger.generation(id)) {
-            hold(id,"generation_ahead");
-            return false;
-        }
-        return ledger.retired(id) || actual<ledger.generation(id);
-    }
 }

@@ -63,8 +63,22 @@ public class TabletInputCheck extends BaseScreen {
         boolean matches(int key,int scan) { return this.key==key; }
     }
     static class Options { Binding keyInventory=new Binding(); }
-    static class Minecraft { Options options=new Options(); }
-    static class PartnerPage { int requests; void request(int page) { requests++; } }
+    static class Minecraft {
+        Options options=new Options();
+        static Minecraft getInstance() { return new Minecraft(); }
+        Minecraft player=this;
+        void displayClientMessage(String text,boolean bar) { notice=text; }
+    }
+    static String notice;
+    static String tr(String key) { return key; }
+    record Pending(String action) { Pending sent() { return this; } }
+    class PartnerPage {
+        final TabletInputCheck ui=TabletInputCheck.this;
+        int requests;
+        Pending waiting;
+        void request(int page) { requests++; }
+        // LEAVE_PENDING
+    }
     static class MailPage { int turns; void deskTurn(int step) { turns+=step; } }
     boolean home,desk,composing,partners,help,closed,history,stamps;
     int mx,memoryPage;
@@ -101,6 +115,22 @@ public class TabletInputCheck extends BaseScreen {
     }
     public static void main(String[] args) {
         switch(args[0]) {
+            case "pending" -> {
+                for(String action:new String[]{"prepare","erase","confirm","adopt"}) {
+                    var screen=new TabletInputCheck();
+                    screen.partners=true;
+                    screen.partnerPage.waiting=new Pending(action);
+                    if(action.equals("adopt")) screen.adoptionMode=2;
+                    else screen.deleteMode=action.equals("prepare")?3:5;
+                    screen.deleteTicket="old";
+                    notice=null;
+                    screen.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);
+                    check(screen.partnerPage.waiting==null && screen.deleteTicket.isEmpty()
+                            && screen.adoptionMode==0 && screen.deleteMode==0,"stuck pending dialog");
+                    check(action.equals("prepare") ? !screen.closed && notice==null
+                            : screen.closed && "checkResult".equals(notice),"missing verification notice");
+                }
+            }
             case "partners" -> {
                 var screen=new TabletInputCheck();
                 screen.partners=true;
@@ -263,7 +293,10 @@ class TabletInputTests(unittest.TestCase):
         source = SCREEN.read_text(encoding='utf8')
         methods = '\n'.join(handler(source, name) for name in ('keyPressed','charTyped','mouseScrolled'))
         test = cls.folder/'TabletInputCheck.java'
-        test.write_text(HARNESS.replace('// HANDLERS', methods), encoding='utf8')
+        page = SCREEN.with_name('PartnerPage.java').read_text(encoding='utf8')
+        start = page.index('boolean leavePending()')
+        leave = page[start:page.index('\n    }', start)+6]
+        test.write_text(HARNESS.replace('// HANDLERS', methods).replace('// LEAVE_PENDING', leave), encoding='utf8')
         details = SCREEN.with_name('StudentDetails.java').read_text(encoding='utf8')
         document = cls.folder/'DetailsCheck.java'
         document.write_text(DETAILS.replace('// DOCUMENT', 'static '+details[details.index('final class StudentDetails'):]),
@@ -279,6 +312,7 @@ class TabletInputTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
 
     def test_partner_search(self): self.run_case('partners')
+    def test_pending_escape(self): self.run_case('pending')
     def test_directory_search(self): self.run_case('directory')
     def test_mail_fields(self): self.run_case('mail')
     def test_unfocused_shortcuts(self): self.run_case('shortcuts')

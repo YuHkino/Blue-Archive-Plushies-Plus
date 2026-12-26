@@ -42,11 +42,65 @@ public final class LifecycleSafetyTests {
         h.succeed();
     }
 
+    private static void expectRefusal(GameTestHelper h,CompoundTag data,String fault) {
+        var before=data.copy();
+        try { new CompanionLedger(data); }
+        catch(IllegalStateException expected) {
+            h.assertTrue(before.equals(data),"mutated rejected ledger: "+fault);
+            return;
+        }
+        h.fail("loaded unsafe schema: "+fault);
+    }
+
+    @GameTest(template="empty")
+    public static void requiredLedgerFields(GameTestHelper h) {
+        var data=new CompanionLedger().save(new CompoundTag(),h.getLevel().registryAccess());
+        SaveFormat.check(data);
+        for(String key:data.getAllKeys()) {
+            var broken=data.copy();
+            broken.remove(key);
+            expectRefusal(h,broken,key);
+        }
+        for(String key:List.of("identities","desk","receipts","holds")) {
+            var broken=data.copy();
+            broken.getCompound(key).putInt("bad",1);
+            expectRefusal(h,broken,key);
+        }
+        expectRefusal(h,new CompoundTag(),"unstamped");
+        data.putInt("storage_schema",2);
+        expectRefusal(h,data,"unsupported test schema");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void schemaThreeCompatibility(GameTestHelper h) {
+        var access=h.getLevel().registryAccess();
+        var prior=new CompanionLedger().save(new CompoundTag(),access);
+        prior.putString("last_writer","0.4.0-beta.3-dev.3");
+        var before=prior.copy();
+        var updated=new CompanionLedger(prior).save(new CompoundTag(),access);
+        h.assertTrue(before.equals(prior) && updated.getString("last_writer").equals(System.getProperty("bapp.expectedVersion")),
+            "writer does not match Gradle or old input mutated");
+        updated.putString("last_writer",before.getString("last_writer"));
+        h.assertTrue(before.equals(updated),"schema 3 round trip");
+        var future=prior.copy();
+        future.putInt("minimum_reader",4);
+        expectRefusal(h,future,"requires future reader");
+        var broken=prior.copy();
+        broken.getCompound("roles").getCompound("hina").putString("state","typo");
+        expectRefusal(h,broken,"invalid role");
+        var unknown=prior.copy();
+        var row=Companions.child(unknown.getCompound("identities"),UUID.randomUUID().toString());
+        row.putUUID("owner",UUID.randomUUID());
+        row.putString("role","missing_role");
+        expectRefusal(h,unknown,"unregistered role");
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void rejectFutureOrReusedRole(GameTestHelper h) {
         for(String fault:List.of("future","truncated","pending","legacy","missing","type")) {
-            var data=new CompoundTag();
-            SaveFormat.stamp(data);
+            var data=new CompanionLedger().save(new CompoundTag(),h.getLevel().registryAccess());
             switch(fault) {
                 case "future" -> data.putInt("storage_schema",999);
                 case "truncated" -> data.remove("storage_schema");
@@ -55,9 +109,7 @@ public final class LifecycleSafetyTests {
                 case "missing" -> data.getCompound("roles").put("absent_future_role",data.getCompound("roles").getCompound("hina"));
                 case "type" -> data.putInt("receipts",1);
             }
-            boolean refused=false;
-            try { SaveFormat.check(data); } catch(IllegalStateException expected) { refused=true; }
-            h.assertTrue(refused,"loaded unsafe schema "+fault);
+            expectRefusal(h,data,fault);
         }
         h.succeed();
     }
@@ -71,6 +123,7 @@ public final class LifecycleSafetyTests {
         for(var player:List.of(p,p,q)) {
             var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
             Companions.sewn(player,stack);
+            ledger.registry.assign(stack);
             var drop=new net.minecraft.world.entity.item.ItemEntity(h.getLevel(),0,0,0,stack);
             h.assertTrue(ledger.recover(drop,player.getUUID(),"returned"),"queue setup");
             ledger.returns.schedule(player);
@@ -125,9 +178,9 @@ public final class LifecycleSafetyTests {
             aux.setStackInSlot(0,ItemStack.EMPTY);
             h.assertTrue(CompanionSearch.custody(p,Companions.id(stack),false)==StorageProbe.Result.UNKNOWN
                     && !ledger.desk.handle(p,ticket,"claim"),"incomplete probe allowed release");
-            ledger.presence.remember(p);
-            h.assertTrue(ledger.presence.offline(id),"lost partial offline marker");
-        } finally { ledger.presence.clear(p); }
+            CompanionPresence.logout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(p));
+            h.assertTrue(!ledger.save(new CompoundTag(),p.registryAccess()).contains("offline"),"offline index");
+        }
         h.assertTrue(ledger.desk.handle(p,ticket,"claim") && !ledger.desk.handle(p,ticket,"claim"),"retry failed");
         h.succeed();
     }
@@ -148,21 +201,19 @@ public final class LifecycleSafetyTests {
         var ticket=ledger.desk.snapshot(q).getFirst().getString("ticket");
         h.assertTrue(ledger.desk.handle(q,ticket,"claim"),"claim");
         var evidence=ledger.journal.evidence(id);
-        h.assertTrue(p.getUUID().equals(Companions.holder(ItemStack.parseOptional(p.registryAccess(),evidence.getCompound("item"))))
-                && q.getUUID().equals(Companions.holder(ItemStack.parseOptional(q.registryAccess(),evidence.getCompound("after")))),
-                "lost participant snapshot");
+        h.assertTrue(p.getUUID().equals(evidence.getUUID("registered"))
+                && q.getUUID().equals(evidence.getUUID("owner")) && !evidence.contains("item")
+                && !evidence.contains("after"),"wrong participants or duplicated payload");
         var copy=new CompanionLedger(ledger.save(new CompoundTag(),level.registryAccess()));
         Patterns.data(p).getCompound("custodyReceipts").remove(id);
         copy.journal.login(p);
         h.assertTrue(copy.safety.reason(id).equals("sender_rollback"),"sender rollback missed");
         Patterns.data(q).getCompound("custodyReceipts").remove(id);
         ledger.journal.login(q);
-        h.assertTrue(ledger.safety.blocked(id) && !CustodyRepair.salvage(q,serial),"duplicate rollback recovery");
+        h.assertTrue(ledger.safety.blocked(id) && !CustodyRepair.reconcile(p,serial),"sender reclaimed receipt");
         q.getInventory().removeItemNoUpdate(0);
-        var pos=h.absolutePos(BlockPos.ZERO);
-        q.setPos(pos.getX(),pos.getY(),pos.getZ());
-        h.assertTrue(!CustodyRepair.salvage(p,serial) && CustodyRepair.salvage(q,serial)
-                && !CustodyRepair.salvage(q,serial) && ledger.generation(id)==1,"receiver recovery");
+        h.assertTrue(!CustodyRepair.reconcile(q,serial) && ledger.safety.blocked(id)
+                && !ledger.reserved(id),"receipt minted a new item");
         h.succeed();
     }
 

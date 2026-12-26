@@ -4,7 +4,6 @@ import com.google.gson.*;
 import dev.bapp.*;
 import dev.bapp.StudentCatalog.*;
 import java.io.*;
-import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 import net.minecraft.resources.ResourceLocation;
@@ -31,9 +30,7 @@ final class StudentResources {
             var resource=resources.getResource(ResourceLocation.fromNamespaceAndPath(Bapp.ID,file+".json"));
             if(resource.isEmpty()) return fallback;
             try(var stream=resource.get().open()) {
-                byte[] bytes=stream.readNBytes(131073);
-                if(bytes.length>131072) throw new IOException("Oversized student manifest");
-                return decoder.apply(JsonParser.parseString(new String(bytes,StandardCharsets.UTF_8)).getAsJsonObject());
+                return decoder.apply(StudentCatalog.read(stream));
             }
         } catch(IOException | RuntimeException invalid) {
             com.mojang.logging.LogUtils.getLogger().warn("Ignored invalid student resource {}",file,invalid);

@@ -64,6 +64,26 @@ public final class DollKindTests {
     }
 
     @GameTest(template="empty")
+    public static void consecutiveAdoptions(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.OFF_HAND,standard(2));
+        var home=HandbookItem.Progress.home(p);
+        var first=home.offhand();
+        h.assertTrue(Registration.preview(p).equals(first) && Registration.confirm(p,first),"first adoption");
+        var filter=new Companions.Query("no_such_role",java.util.Set.of(),Companions.Order.RECENT,false,false);
+        var view=HandbookItem.Progress.partners(p,0,filter,1).mergePage(home);
+        h.assertTrue(view.cursor().partners()==0 && view.cursor().homeTotal()==1
+            && view.collected().size()==1 && !view.cursor().featured().isEmpty(),"filtered summary");
+        var second=view.offhand();
+        h.assertTrue(!second.equals(first) && !Registration.confirm(p,first)
+            && Registration.confirm(p,second) && !Registration.confirm(p,second),"replay consumed current offer");
+        var updated=HandbookItem.Progress.partners(p,0,Companions.Query.DEFAULT,2).mergePage(view);
+        h.assertTrue(updated.cursor().homeTotal()==2 && updated.offhand().equals(ServiceDesk.key(p.getOffhandItem())),
+            "offhand or summary out of date");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void plainScale(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var ledger=CompanionLedger.get(h.getLevel());
@@ -72,7 +92,7 @@ public final class DollKindTests {
         for(int i=0;i<10000;i++) {
             var stack=standard(1+i%16);
             stack.getItem().inventoryTick(stack,h.getLevel(),p,0,false);
-            h.assertTrue(Companions.id(stack)==null && Companions.custodian(stack)==null,"auto numbered");
+            h.assertTrue(Companions.id(stack)==null,"auto numbered");
         }
         com.mojang.logging.LogUtils.getLogger().info("BAPP plainScale 10000 stacks {} ms",(System.nanoTime()-start)/1000000);
         var single=standard(1);

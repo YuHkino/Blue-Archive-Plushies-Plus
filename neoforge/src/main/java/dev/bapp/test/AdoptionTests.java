@@ -20,6 +20,10 @@ public final class AdoptionTests {
         h.assertTrue(!Companions.adopt(p,invalid) && Companions.id(invalid)==null,"stacked plush was enrolled");
         Companions.sewn(p,stack);
         var serial=Companions.id(stack);
+        var restored=ItemStack.parseOptional(p.registryAccess(),(net.minecraft.nbt.CompoundTag)stack.save(p.registryAccess()));
+        var data=restored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+        h.assertTrue(data.getString(Bapp.ID+":maker").equals(p.getGameProfile().getName())
+                && !data.getString(Bapp.ID+":made").isEmpty(),"missing portable provenance");
         Companions.acquire(p,stack);
         Companions.event(p,stack,"hug");
         Companions.second(p,stack,Bond.Mode.HELD,1);

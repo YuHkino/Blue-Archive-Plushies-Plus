@@ -19,6 +19,31 @@ import java.util.List;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class SewingTests {
+    @GameTest(template="empty")
+    public static void protectedIngredients(GameTestHelper h) throws Exception {
+        var cost=new SewingCosts.Cost(new SewingCosts.Need(List.of(Items.SHULKER_BOX),1),
+                new SewingCosts.Need(List.of(Items.STRING),1));
+        var full=new ItemStack(Items.SHULKER_BOX);
+        full.set(DataComponents.CONTAINER,net.minecraft.world.item.component.ItemContainerContents
+                .fromItems(List.of(new ItemStack(Items.DIAMOND))));
+        var empty=new ItemStack(Items.SHULKER_BOX);
+        var thread=new ItemStack(Items.STRING,2);
+        var slots=List.of(full,empty,thread);
+        h.assertTrue(!cost.pay(slots,false,2) && !cost.pay(slots,true,2)
+                && !empty.isEmpty() && thread.getCount()==2,"partial batch charged");
+        try(var ignored=StorageAdapters.register(new StorageAdapters.Adapter() {
+            @Override public net.neoforged.neoforge.items.IItemHandler item(ItemStack item) {
+                if(item==empty) throw new IllegalStateException("unreadable");
+                return null;
+            }
+        })) {
+            h.assertTrue(cost.allocate(slots)==null && !cost.pay(slots,true),"unknown storage consumed");
+        }
+        h.assertTrue(cost.pay(slots,true) && empty.isEmpty() && !full.isEmpty() && thread.getCount()==1,
+                "wrong container charged");
+        h.succeed();
+    }
+
     private static SewingMenu open(GameTestHelper h,Player player) {
         var pos=h.absolutePos(new BlockPos(2,1,2));
         var level=h.getLevel();
@@ -45,7 +70,7 @@ public final class SewingTests {
                 h.assertTrue(ids.add(entry.id()),"duplicate viewer id");
                 var outputs=entry.outputs();
                 if (kind==SewingRecipes.Kind.SEW) {
-                    var base=HeldBuffs.variants().get(entry.design());
+                    var base=VariantUnlocks.special(entry.design())?HeldBuffs.student(entry.design()):null;
                     h.assertTrue(entry.unlockHint().is(base==null ? Bapp.PATTERN.get() : Bapp.PLUSHIES.get(base).get()),"unlock");
                     h.assertTrue(outputs.size()==1 && outputs.getFirst().is(Bapp.PLUSHIES.get(entry.design()).get()),"design");
                     continue;
@@ -288,12 +313,11 @@ public final class SewingTests {
         var pos=h.absolutePos(new BlockPos(2,1,2));
         var level=h.getLevel();
         level.setBlockAndUpdate(pos.below(),Blocks.STONE.defaultBlockState());
-        for (var entry:HeldBuffs.variants().entrySet()) {
-            if (Patterns.known(player,entry.getKey())) continue;
-            level.setBlockAndUpdate(pos,Bapp.PLUSHIES.get(entry.getValue()).get().getBlock().defaultBlockState());
+        for (var base:new java.util.HashSet<>(HeldBuffs.variants().values())) {
+            level.setBlockAndUpdate(pos,Bapp.PLUSHIES.get(base).get().getBlock().defaultBlockState());
             var entity=(PlushEntity)level.getBlockEntity(pos);
             entity.startPress(player,10);
-            h.assertTrue(!Patterns.known(player,entry.getKey()),"silent unlock");
+            h.assertTrue(!Patterns.known(player,"hoshino-wandering"),"silent unlock");
             entity.stopPress(player,11);
             var playing=new CompoundTag();
             playing.putLong("start",1);
@@ -301,10 +325,10 @@ public final class SewingTests {
             playing.putLong("stop",-1);
             entity.loadWithComponents(playing,level.registryAccess());
             entity.startPress(player,15);
-            h.assertTrue(Patterns.known(player,entry.getKey()),"dance unlock failed");
+            if(base.equals("hoshino")) h.assertTrue(Patterns.known(player,"hoshino-classic"),"dance unlock");
             level.removeBlock(pos,false);
         }
-        h.assertTrue(HeldBuffs.variants().keySet().stream().allMatch(id -> Patterns.known(player,id)),"variants missing");
+        h.assertTrue(Patterns.known(player,"hoshino-classic") && !Patterns.known(player,"hoshino-wandering"),"separate patterns");
         h.succeed();
     }
 
@@ -339,7 +363,7 @@ public final class SewingTests {
     }
 
     @GameTest(template="empty")
-    public static void migration(GameTestHelper h) {
+    public static void missingComponents(GameTestHelper h) {
         var regs=h.getLevel().registryAccess();
         for (var entry:Bapp.PLUSHIES.entrySet()) {
             var fresh=new ItemStack(entry.getValue().get());
@@ -347,8 +371,7 @@ public final class SewingTests {
             h.assertTrue(!HeldBuffs.unlocked(ItemStack.parse(regs,saved).orElseThrow()),"new stack migrated");
             saved.remove("components");
             var migrated=ItemStack.parse(regs,saved).orElseThrow();
-            h.assertTrue(HeldBuffs.forDoll(entry.getKey()).equals(HeldBuffs.forStack(migrated)),"lost legacy buff");
-            h.assertTrue(ItemStack.matches(migrated,ItemStack.parse(regs,migrated.save(regs)).orElseThrow()),"migration not stable");
+            h.assertTrue(!HeldBuffs.unlocked(migrated),"missing data granted an upgrade");
         }
         h.succeed();
     }

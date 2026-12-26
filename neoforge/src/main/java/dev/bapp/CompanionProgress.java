@@ -1,7 +1,6 @@
 package dev.bapp;
 
 import dev.bapp.core.Bond;
-import java.util.List;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.player.Player;
@@ -81,9 +80,7 @@ final class CompanionProgress {
         long now=p.level().getGameTime();
         if(r.contains("second") && now-r.getLong("second")<20) return;
         r.putLong("second",now);
-        var total=CompanionEvents.history()?ledger(p).edit(id(stack).toString()):null;
         r.putLong("time",r.getLong("time")+1);
-        if(total!=null) total.putLong("time",total.getLong("time")+1);
         gain(p,r,mode.units);
         if(mode==Bond.Mode.WORN) remember(p,r,"wear",5);
         long seconds=r.getLong("time");
@@ -91,12 +88,17 @@ final class CompanionProgress {
         if(mode==Bond.Mode.NEARBY) return;
         double d=Bond.distance(distance);
         if(d>0) {
-            for(var t:total==null?List.of(r):List.of(r,total)) t.putDouble("meters",t.getDouble("meters")+d);
+            r.putDouble("meters",r.getDouble("meters")+d);
             for(int km:new int[]{1,10,100}) if(r.getDouble("meters")>=km*1000) remember(p,r,"km"+km,10);
         }
         var dim=p.level().dimension();
         String name=dim.location().toString();
-        if(total!=null) child(total,"worlds").putBoolean(name,true);
+        if(CompanionEvents.history()) {
+            var book=ledger(p);
+            String serial=id(stack).toString();
+            if(!book.view(serial).getCompound("worlds").contains(name))
+                child(book.edit(serial),"worlds").putBoolean(name,true);
+        }
         var worlds=child(r,"worlds");
         if(!worlds.contains(name)) {
             worlds.putBoolean(name,true);

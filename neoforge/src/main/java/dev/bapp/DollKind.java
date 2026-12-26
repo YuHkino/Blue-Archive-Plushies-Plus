@@ -8,15 +8,14 @@ import net.minecraft.world.item.component.CustomData;
 
 /** Identity is a property of the stack, never of the role. Missing evidence is not consent to downgrade. */
 public enum DollKind {
-    STANDARD, NUMBERED, LEGACY, UNRESOLVED;
+    STANDARD, NUMBERED, UNRESOLVED;
 
     private static final String P=Bapp.ID+":", PLAIN=P+"plain", ID=P+"serial";
-    private static final String[] PEOPLE={P+"holder",P+"custodian",P+"erased_for"};
+    private static final String[] PEOPLE={P+"holder",P+"erased_for"};
 
     static void initialize(ItemStack stack) {
         var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        // Older saved stacks already have an ability, or are recognized by the legacy parse hook.
-        if(!data.contains(P+"ability") && !data.contains(ID) && !data.contains(P+"generation")
+        if(!data.contains(P+"ability") && !data.contains(ID)
                 && !data.contains(P+"charged") && !hasPerson(data))
             CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putBoolean(PLAIN,true));
         HeldBuffs.initialize(stack);
@@ -30,17 +29,15 @@ public enum DollKind {
 
     public static DollKind of(ItemStack stack) {
         var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        if(tag.contains(P+"generation") && (!tag.contains(P+"generation",Tag.TAG_LONG)
-                || tag.getLong(P+"generation")<0)) return UNRESOLVED;
         if(tag.contains(ID)) {
-            if(!tag.hasUUID(ID) || stack.getCount()!=1) return UNRESOLVED;
+            if(!tag.hasUUID(ID) || !tag.hasUUID(P+"holder") || stack.getCount()!=1) return UNRESOLVED;
             for(String key:PEOPLE) if(tag.contains(key) && !tag.hasUUID(key)) return UNRESOLVED;
             return NUMBERED;
         }
-        if(hasPerson(tag) || tag.contains(P+"generation")) return UNRESOLVED;
+        if(hasPerson(tag)) return UNRESOLVED;
         if(tag.getBoolean(PLAIN) && !tag.contains(P+"charged") && "locked".equals(tag.getString(P+"ability")))
             return STANDARD;
-        return stack.getCount()==1 ? LEGACY : UNRESOLVED;
+        return UNRESOLVED;
     }
 
     public static boolean standard(ItemStack stack) {
@@ -50,7 +47,7 @@ public enum DollKind {
     public static boolean upgradeable(ItemStack stack) {
         if(!(stack.getItem() instanceof PlushItem) || RoleLifecycle.legacy(Companions.role(stack))) return false;
         var kind=of(stack);
-        return kind==NUMBERED || kind==LEGACY;
+        return kind==NUMBERED;
     }
 
     static void protect(ItemStack stack) {

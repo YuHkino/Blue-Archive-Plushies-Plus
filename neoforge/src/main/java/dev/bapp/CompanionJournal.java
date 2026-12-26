@@ -17,16 +17,15 @@ final class CompanionJournal {
     private final Map<UUID,Set<String>> byPlayer=new HashMap<>();
     private JournalStore store;
     private boolean unavailable;
-    private JournalMaintenance maintenance;
     private DeliveryWrite delivery;
 
     boolean persistent() { return store!=null; }
     DeliveryWrite delivery() { return delivery; }
 
     void stageDelivery(String id,UUID owner,int slot,CompoundTag entry) {
-        if(delivery!=null || unavailable || maintenance.reserved(id) || pending.containsKey(id)
+        if(delivery!=null || unavailable || pending.containsKey(id)
                 || ledger.safety.blocked(id)) return;
-        var data=intent(id,"deliver",owner,entry.getCompound("item"),null);
+        var data=intent(id,"deliver",owner);
         delivery=DeliveryWrite.stage(store,data,owner,slot,entry);
     }
 
@@ -53,26 +52,20 @@ final class CompanionJournal {
     }
 
     String stats() {
-        return "receipts="+receipts.size()+" singles="+store.singles()+" packs="+store.packs()
-                +" available="+!unavailable+maintenance.stats();
+        return "receipts="+receipts.size()+" packs="+store.packs()
+                +" available="+!unavailable+" damaged="+store.damaged()+" conflicts="+store.conflicts();
     }
 
-    boolean compact() { return !unavailable && maintenance.start(); }
     boolean damaged(String id) { return unavailable || store!=null && store.blocked(id); }
 
-    void step() {
-        if(!unavailable && delivery==null && maintenance.active()) maintenance.advance(
-                id->!ledger.safety.blocked(id) && !pending.containsKey(id),
-                id->receipts.getCompound(id).getString("token"),ledger.safety);
-    }
-    void finish() { releaseDelivery(); if(maintenance!=null) maintenance.finish(ledger.safety); }
+    void finish() { releaseDelivery(); }
 
     int audit() {
         int errors=0;
         for(String id:receipts.getAllKeys()) {
             var token=receipts.getCompound(id).getString("token");
             if(!JournalFiles.canonical(token) || !JournalFiles.canonical(id)
-                    || ledger.retired(id) && ledger.reserved(id)) errors++;
+                    || !ledger.registry.active(id) && ledger.reserved(id)) errors++;
         }
         return errors;
     }
@@ -102,7 +95,6 @@ final class CompanionJournal {
 
     void open(Path directory) {
         store=new JournalStore(directory);
-        maintenance=new JournalMaintenance(store);
         try {
             var missing=new HashSet<>(receipts.getAllKeys());
             store.check((id,token)->{
@@ -111,38 +103,30 @@ final class CompanionJournal {
                     ledger.safety.hold(id,"journal_mismatch");
             });
             for(String id:missing) ledger.safety.hold(id,"journal_missing");
-            maintenance.resume();
         } catch(IOException | RuntimeException ex) {
             unavailable=true;
             LogUtils.getLogger().error("BAPP cannot verify custody journal; transfers paused",ex);
         }
     }
 
-    boolean begin(String id,String action,UUID owner,CompoundTag item) {
-        return begin(id,action,owner,item,null);
-    }
-
-    private CompoundTag intent(String id,String action,UUID owner,CompoundTag item,CompoundTag after) {
+    // A receipt identifies a transition, not a second representation of the item.
+    private CompoundTag intent(String id,String action,UUID owner) {
         var token=UUID.randomUUID().toString();
         var intent=new CompoundTag();
         intent.putString("phase","prepared");
         intent.putString("token",token);
-        if(after!=null) {
-            intent.put("after",after.copy());
-            intent.putLong("afterGeneration",ledger.generation(id)+(action.equals("restore")?1:0));
-        }
+        String previous=ledger.registry.owner(id);
+        if(!previous.isEmpty()) intent.putUUID("registered",UUID.fromString(previous));
         intent.putString("action",action);
         intent.putString("id",id);
         intent.putUUID("owner",owner);
-        intent.putLong("generation",ledger.generation(id));
-        if(!item.isEmpty()) intent.put("item",item.copy());
         return intent;
     }
 
-    boolean begin(String id,String action,UUID owner,CompoundTag item,CompoundTag after) {
+    boolean begin(String id,String action,UUID owner) {
         if(unavailable || ledger.safety.blocked(id) || pending.containsKey(id)
-                || delivery!=null && delivery.reserves(id) || maintenance!=null && maintenance.reserved(id)) return false;
-        var intent=intent(id,action,owner,item,after);
+                || delivery!=null && delivery.reserves(id)) return false;
+        var intent=intent(id,action,owner);
         try {
             if(store!=null) store.write(id,intent);
         } catch(IOException | RuntimeException ex) {
@@ -233,7 +217,7 @@ final class CompanionJournal {
 
     CompoundTag evidence(String id) {
         try {
-            if(store!=null && !maintenance.reserved(id)) {
+            if(store!=null) {
                 var record=store.read(id);
                 if(id.equals(record.getString("id"))) return record;
             }

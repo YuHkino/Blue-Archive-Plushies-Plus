@@ -15,28 +15,28 @@ public final class CustodyTests {
     private static ItemStack toy() { return new ItemStack(Bapp.PLUSHIES.get("hina").get()); }
 
     @GameTest(template="empty")
-    public static void futureGenerationIsNotTrash(GameTestHelper h) {
+    public static void heldItemIsNotTrash(GameTestHelper h) {
         // Updating the real crafting input recomputes recipes for a ServerPlayer.
         var player=h.makeMockServerPlayerInLevel();
         try {
-            checkFutureGeneration(h,player);
+            checkHeldItem(h,player);
         } finally {
             h.getLevel().removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         }
         h.succeed();
     }
 
-    private static void checkFutureGeneration(GameTestHelper h,net.minecraft.server.level.ServerPlayer player) {
+    private static void checkHeldItem(GameTestHelper h,net.minecraft.server.level.ServerPlayer player) {
         var item=toy();
         Companions.sewn(player,item);
         var serial=Companions.id(item);
         var ledger=CompanionLedger.get(h.getLevel());
         player.setItemInHand(InteractionHand.OFF_HAND,item);
-        Companions.setGeneration(item,3);
+        ledger.safety.hold(serial.toString(),"duplicate_inventory");
         var before=item.copy();
         item.getItem().inventoryTick(item,h.getLevel(),player,40,false);
         h.assertTrue(ItemStack.matches(before,item) && !ServiceDesk.permitted(player,item)
-                && !Companions.retire(player,serial),"newer generation not quarantined");
+                && !Companions.release(player,serial),"duplicate not quarantined");
         var saved=ledger.save(new CompoundTag(),player.registryAccess());
         h.assertTrue(new CompanionLedger(saved).safety.blocked(serial.toString()),"lost hold on reboot");
         player.getInventory().setItem(2,before.copy());
@@ -46,7 +46,7 @@ public final class CustodyTests {
         input.set(before.copy());
         h.assertTrue(!CustodyRepair.reconcile(player,serial),"ignored a second copy in crafting input");
         input.set(ItemStack.EMPTY);
-        h.assertTrue(CustodyRepair.reconcile(player,serial) && ledger.generation(serial.toString())==3
+        h.assertTrue(CustodyRepair.reconcile(player,serial)
                 && ServiceDesk.permitted(player,item),"operator could not reconcile verified item");
     }
 
@@ -66,7 +66,7 @@ public final class CustodyTests {
         var restored=new CompanionLedger(saved.copy());
         restored.journal.attach(level);
         restored.journal.login(p);
-        h.assertTrue(!restored.safety.blocked(id) && restored.journal.evidence(id).contains("item"),"clean receipt rejected");
+        h.assertTrue(!restored.safety.blocked(id) && restored.journal.evidence(id).getString("action").equals("send"),"clean receipt rejected");
         saved.getCompound("receipts").remove(id);
         var torn=new CompanionLedger(saved);
         torn.journal.attach(level);
@@ -78,7 +78,7 @@ public final class CustodyTests {
     }
 
     @GameTest(template="empty")
-    public static void legacyReturnToActualHolder(GameTestHelper h) {
+    public static void mismatchedParcelOnRestart(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var q=h.makeMockPlayer(GameType.SURVIVAL);
         var item=toy();
@@ -88,32 +88,26 @@ public final class CustodyTests {
         var drop=new ItemEntity(level,0,0,0,item);
         h.assertTrue(ledger.desk.deposit(drop,p.getUUID()),"deposit");
         var saved=ledger.save(new CompoundTag(),level.registryAccess());
-        saved.remove("identities");
         var row=saved.getCompound("desk").getCompound(ServiceDesk.key(item));
         row.putString("owner",q.getStringUUID());
         String ticket=row.getString("ticket");
-        var legacy=new CompanionLedger(saved);
-        legacy.returns.index(level.registryAccess());
-        var migrated=legacy.desk.snapshot(p).getFirst();
-        h.assertTrue(legacy.desk.snapshot(q).isEmpty() && !ticket.equals(migrated.getString("ticket"))
-                && !legacy.desk.handle(q,ticket,"claim"),"legacy thrower retained old ticket");
+        var reloaded=new CompanionLedger(saved);
+        reloaded.returns.index(level.registryAccess());
+        h.assertTrue(reloaded.safety.blocked(ServiceDesk.key(item)) && !reloaded.desk.handle(q,ticket,"claim"),
+                "mismatched parcel released");
         h.succeed();
     }
 
     @GameTest(template="empty")
-    public static void unownedTemporaryCustody(GameTestHelper h) {
+    public static void orphanHasNoRights(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var item=toy();
-        // A dev.30 numbered doll without an enrolled owner still has temporary custody.
-        Companions.ensureSerial(p,item);
-        var level=h.getLevel();
-        item.getItem().inventoryTick(item,level,p,0,false);
-        var drop=new ItemEntity(level,0,level.getMinBuildHeight()-40,0,item);
-        drop.tick();
-        CompanionLedger.get(level).deliver(p);
-        h.assertTrue(drop.isRemoved() && Companions.id(item).equals(Companions.id(p.getMainHandItem()))
-                && Companions.holder(p.getMainHandItem())==null && Companions.snapshot(p).isEmpty(),
-                "temporary protection enrolled or lost the item");
+        Companions.sewn(p,item);
+        var ledger=CompanionLedger.get(h.getLevel());
+        ledger.registry.forget(ServiceDesk.key(item));
+        item.getItem().inventoryTick(item,h.getLevel(),p,0,false);
+        h.assertTrue(!ServiceDesk.permitted(p,item) && !Companions.adopt(p,item)
+            && item.getCount()==1 && Companions.snapshot(p).isEmpty(),"unregistered item gained rights");
         h.succeed();
     }
 
@@ -122,15 +116,9 @@ public final class CustodyTests {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var item=toy();
         Companions.sewn(p,item);
-        var presence=CompanionLedger.get(h.getLevel()).presence;
         p.containerMenu.setCarried(item);
-        presence.remember(p);
-        h.assertTrue(!presence.offline(ServiceDesk.key(item)),"closing cursor permanently reserved");
-        p.containerMenu.setCarried(ItemStack.EMPTY);
-        p.getInventory().setItem(0,item);
-        presence.remember(p);
-        h.assertTrue(presence.offline(ServiceDesk.key(item)),"real offline item missing");
-        presence.clear(p);
+        CompanionPresence.logout(new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(p));
+        h.assertTrue(!CompanionLedger.get(h.getLevel()).reserved(ServiceDesk.key(item)),"cursor reserved");
         h.succeed();
     }
 

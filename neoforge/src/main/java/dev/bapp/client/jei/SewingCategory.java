@@ -54,8 +54,7 @@ record SewingCategory(RecipeType<Entry> type,IDrawable icon) implements IRecipeC
         g.fill(88,14,108,16,0xff17679b);
         for (int i=0;i<5;i++) g.fill(104+i,10+i,106+i,20-i,0xff17679b);
         Component hint=switch (entry.kind()) {
-            case SEW -> HeldBuffs.variants().containsKey(entry.design())
-                    ? Component.translatable(Bapp.ID+".sew.dance",entry.unlockHint().getHoverName()) : tr("standard");
+            case SEW -> VariantUnlocks.special(entry.design()) ? VariantUnlocks.hint(entry.design()) : tr("standard");
             case UPGRADE -> tr("choice",entry.buff().label());
             case CHARGE -> tr("guardian");
         };

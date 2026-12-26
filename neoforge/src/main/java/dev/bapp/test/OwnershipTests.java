@@ -29,24 +29,19 @@ public final class OwnershipTests {
             a.setItemInHand(InteractionHand.OFF_HAND,stack);
             a.getInventory().setItem(4,new ItemStack(Bapp.GIFT.get()));
             h.assertTrue(!Companions.adopt(b,stack.copy()),"copied offhand displaced a live original");
-            h.assertTrue(CompanionRegistry.canRetire(a,serial) && session.valid(a,now),"owner rejected");
+            h.assertTrue(CompanionRegistry.manages(a,serial) && session.valid(a,now),"owner rejected");
             h.assertTrue(desk.send(a,b,"hello",0,serial.toString()),"gift rejected");
-            h.assertTrue(!Companions.retire(a,serial) && session.refresh(a,now).state().equals("desk")
+            h.assertTrue(!Companions.release(a,serial) && session.refresh(a,now).state().equals("desk")
                     && !Companions.adopt(b,stack.copy()),"escrow bypass");
             h.assertTrue(desk.handle(b,desk.snapshot(b).getFirst().getString("ticket"),"claim"),"claim failed");
             h.assertTrue(!session.valid(a,now) && session.refresh(a,now).state().equals("clear")
-                    && !Companions.retire(a,serial) && !Companions.snapshot(a).getFirst().getBoolean("managed"),
+                    && !Companions.release(a,serial) && !Companions.snapshot(a).getFirst().getBoolean("managed"),
                     "history retained active permissions");
-            h.assertTrue(Companions.erasePersonal(a,serial) && CompanionRegistry.canRetire(b,serial)
+            h.assertTrue(Companions.erasePersonal(a,serial) && CompanionRegistry.manages(b,serial)
                     && Companions.registered(b,serial),"personal erase affected new owner");
             var saved=CompanionLedger.get(level).save(new CompoundTag(),level.registryAccess());
             var copy=new CompanionLedger(saved);
             h.assertTrue(copy.registry.owns(b,serial.toString()) && !copy.registry.owns(a,serial.toString()),"lost ownership");
-            saved.remove("identities");
-            var migrated=new CompanionLedger(saved);
-            h.assertTrue(!migrated.registry.owns(b,serial.toString()),"history used as proof");
-            migrated.registry.observe(b.getMainHandItem());
-            h.assertTrue(migrated.registry.owns(b,serial.toString()),"legacy physical item not recognized");
         } finally { level.removePlayerImmediately(a,Entity.RemovalReason.DISCARDED); }
         h.succeed();
     }
@@ -56,7 +51,7 @@ public final class OwnershipTests {
         var a=h.makeMockPlayer(GameType.CREATIVE);
         var b=h.makeMockPlayer(GameType.CREATIVE);
         var stack=toy();
-        Companions.ensureSerial(a,stack);
+        Companions.adopt(a,stack);
         var serial=Companions.id(stack);
         var index=CompanionLedger.get(h.getLevel()).copies;
         a.getInventory().setItem(0,stack);
@@ -66,19 +61,37 @@ public final class OwnershipTests {
         index.inspect(a,copy,seen);
         var safety=CompanionLedger.get(h.getLevel()).safety;
         h.assertTrue(serial.equals(Companions.id(copy)) && safety.blocked(serial.toString())
-                && !Companions.adopt(a,stack),"unowned duplicate was legitimized");
+                && !Companions.adopt(a,stack),"held duplicate was legitimized");
         safety.release(serial.toString());
         var moved=a.getInventory().removeItemNoUpdate(0);
         b.getInventory().setItem(0,moved);
         index.inspect(b,moved,index.begin(b));
         h.assertTrue(serial.equals(Companions.id(moved)),"moving changed serial");
-        Companions.adopt(b,moved);
+        h.assertTrue(Companions.adopt(b,moved) && CompanionRegistry.manages(b,serial),"valid handover");
         var foreign=moved.copy();
         a.getInventory().setItem(0,foreign);
         index.inspect(a,foreign,index.begin(a));
         h.assertTrue(serial.equals(Companions.id(foreign)) && safety.blocked(serial.toString())
                 && !ServiceDesk.permitted(b,moved)
-                && serial.equals(Companions.id(moved)) && Companions.snapshot(a).isEmpty(),"duplicate took ownership");
+                && serial.equals(Companions.id(moved)) && !CompanionRegistry.manages(a,serial)
+            && CompanionRegistry.manages(b,serial) && Companions.registered(a,serial),"duplicate changed ownership or history");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void unlinkPreservesAmbiguousItems(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var item=toy();
+        Companions.sewn(p,item);
+        var id=Companions.id(item);
+        p.setItemInHand(InteractionHand.OFF_HAND,item);
+        p.getInventory().setItem(1,item);
+        h.assertTrue(!Companions.release(p,id),"aliased item transferred");
+        p.getInventory().removeItemNoUpdate(1);
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+            item,t->t.putString(Bapp.ID+":ability","unrecognized"));
+        h.assertTrue(!Companions.release(p,id) && CompanionRegistry.manages(p,id)
+            && p.getOffhandItem()==item,"unknown upgrade destroyed");
         h.succeed();
     }
 

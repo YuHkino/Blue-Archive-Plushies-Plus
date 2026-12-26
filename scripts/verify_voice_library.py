@@ -3,7 +3,7 @@ from pathlib import Path
 import json
 import sys
 import zipfile
-from voice_library import actions, resolve, unique
+from voice_library import actions, resolve, unique, pool_bytes, LIMIT
 
 ASSETS = 'assets/blue_archive_plushies_plus/'
 
@@ -11,7 +11,10 @@ ASSETS = 'assets/blue_archive_plushies_plus/'
 def verify(path):
     with zipfile.ZipFile(path) as jar:
         def read(name):
-            return json.loads(jar.read(name+'.json'), object_pairs_hook=unique)
+            file=name+'.json'
+            if name.startswith((ASSETS+'voice_library/', ASSETS+'voices/')) and jar.getinfo(file).file_size > LIMIT:
+                raise ValueError('Oversized manifest: '+file)
+            return json.loads(jar.read(file), object_pairs_hook=unique)
 
         files = set(jar.namelist())
         if len(files) != len(jar.namelist()) or jar.testzip() is not None:
@@ -28,9 +31,10 @@ def verify(path):
             base = parents.get(role)
             inherited = resolve(books[base], {}, sounds) if base in books else {}
             lines = resolve(books[role], inherited, sounds) if role in books else inherited
-            if not lines:
-                continue
-            counts[role] = len(lines)
+            if ASSETS+'voices/'+role+'.json' in files:
+                pool_bytes(read(ASSETS+'voices/'+role))
+            if lines:
+                counts[role] = len(lines)
             if books.get(role, {}).get('syncPools'):
                 pools = read(ASSETS+'voices/'+role)
                 expected = {}
@@ -48,7 +52,7 @@ def verify(path):
                     raise ValueError('Missing audio: '+key)
         print('Designs:', len(counts), 'lines per design:', sorted(set(counts.values())),
               'unique clips:', len(used), 'silent:', sorted(set(designs)-counts.keys()))
-        if not counts:
+        if not books:
             raise ValueError('No voice library found')
 
 

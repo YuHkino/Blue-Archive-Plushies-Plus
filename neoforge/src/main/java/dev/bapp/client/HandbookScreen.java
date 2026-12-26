@@ -28,7 +28,8 @@ final class HandbookScreen extends Screen {
     private net.minecraft.client.gui.components.EditBox search;
     net.minecraft.client.gui.components.EditBox partnerSearch;
     String partnerQuery="";
-    private int totalPartners;
+    private final String featuredRole;
+    private final int totalPartners;
     int deleteMode;
     String deleteSerial="",deleteTicket="";
     int adoptionMode;
@@ -38,6 +39,10 @@ final class HandbookScreen extends Screen {
 
     private final MailPage mailPage=new MailPage(this);
     final PartnerPage partnerPage=new PartnerPage(this);
+    @Override public void tick() {
+        super.tick();
+        partnerPage.checkTimeout();
+    }
     private final DirectoryPage directoryPage=new DirectoryPage(this);
     private final StudentPage student=new StudentPage(this);
     boolean home=true;
@@ -64,11 +69,7 @@ final class HandbookScreen extends Screen {
         label(g,literal("S C H A L E"),9,11,76,WHITE);
         label(g,title,95,11,180,0xff9df7ff);
         cardButton(g,340,6,23,literal("×"),false);
-        var starred=progress.companions().stream().filter(r->r.getBoolean("starred")).findFirst();
-        String role=starred.map(r->r.getString("role"))
-                .orElse(progress.companions().isEmpty()?"hoshino":progress.companions().getFirst().getString("role"));
-        if(!progress.cursor().featured().isEmpty()) role=progress.cursor().featured();
-        if(!Bapp.PLUSHIES.containsKey(role)) role="hoshino";
+        String role=featuredRole;
         label(g,tr("day",minecraft.level.getDayTime()/24000+1),12,48,107,0xffb0fcff);
         g.fill(16,61,115,62,0xff69cdeb);
         float elapsed=(net.minecraft.Util.getMillis()-opened)/1000f;
@@ -98,6 +99,7 @@ final class HandbookScreen extends Screen {
         label(g,tr("partners").copy().append("  "+totalPartners),182,238,180,0xff94edff);
     }
     private void goHome() {
+        mailPage.cancel();
         home=true;
         partners=desk=composing=history=stamps=confirm=false;
         search.setFocused(false);
@@ -154,16 +156,14 @@ final class HandbookScreen extends Screen {
             next.partnerIndex=data.cursor().partner()%64;
             next.partnerListStart=Math.max(0,next.partnerIndex-3);
             next.partnerPage.restore(old.partnerPage);
-            next.totalPartners=old.totalPartners;
             next.partnerQuery=old.partnerSearch.getValue();
             mc.setScreen(next);
             return;
         }
-        if(!old.desk || (data.reply()==Reply.MAIL && old.composing)) return;
+        if(!old.desk || !old.mailPage.accepts(data)) return;
         var screen=new HandbookScreen(data);
         if(data.reply()==Reply.MAIL) {
             screen.partnerPage.restore(old.partnerPage);
-            screen.totalPartners=old.totalPartners;
             screen.partnerQuery=old.partnerSearch.getValue();
         }
         screen.home=false;
@@ -226,7 +226,13 @@ final class HandbookScreen extends Screen {
     HandbookScreen(HandbookItem.Progress data) {
         super(Bapp.HANDBOOK.get().getDescription());
         progress=data;
-        totalPartners=data.cursor().partners();
+        totalPartners=data.cursor().homeTotal();
+        String role=data.cursor().featured();
+        if(role.isEmpty() && !data.companions().isEmpty()) {
+            role=data.companions().stream().filter(r->r.getBoolean("starred")).findFirst()
+                .orElse(data.companions().getFirst()).getString("role");
+        }
+        featuredRole=Bapp.PLUSHIES.containsKey(role)?role:"hoshino";
         roster=new HandbookRoster(data);
     }
 
@@ -273,7 +279,7 @@ final class HandbookScreen extends Screen {
     }
     void partnerAction(String action,String serial) {
         partnerSearch.setFocused(false);
-        new PartnerDelete(action,serial,"").submit();
+        new PartnerDelete(action,serial,"",0).submit();
     }
     private void mouse(double x,double y) {
         mx=(int)Math.floor((x-left)/scale);
@@ -523,6 +529,7 @@ final class HandbookScreen extends Screen {
         if(student.open && student.key(key)) return true;
         if(student.open) return super.keyPressed(key,scan,mods);
         if(home) return super.keyPressed(key,scan,mods);
+        if(partners && key==GLFW.GLFW_KEY_ESCAPE && partnerPage.leavePending()) return true;
         if(partners && adoptionMode>0) {
             if(key==GLFW.GLFW_KEY_ESCAPE && adoptionMode==1) { adoptionMode=0; partnerSearch.setFocused(false); }
             return true;

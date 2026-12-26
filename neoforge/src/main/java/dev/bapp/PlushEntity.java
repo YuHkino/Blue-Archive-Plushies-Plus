@@ -53,8 +53,7 @@ public final class PlushEntity extends BlockEntity {
         pressSeen = tick;
         press = new Press(tick, -1);
         interaction(player,"hug");
-        if (clock.beat() > 0 && clock.stop() < 0 && !player.isSpectator())
-            Patterns.discover(player, getBlockState().getBlock().asItem());
+        VariantUnlocks.press(player,target(),clock.beat()>0 && clock.stop()<0);
         sync();
         return true;
     }
@@ -71,11 +70,6 @@ public final class PlushEntity extends BlockEntity {
     public boolean allowed(Player p) { return !unreadable() && ServiceDesk.permitted(p,stored); }
     void companionTick(ServerLevel server) {
         if(DollKind.standard(stored)) return;
-        if(!stored.isEmpty() && Companions.discardIfStale(stored,server)) {
-            server.setBlock(worldPosition,net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(),
-                    net.minecraft.world.level.block.Block.UPDATE_ALL);
-            return;
-        }
         if(!stored.isEmpty()) CompanionEvents.nearby(server,this,stored);
     }
 
@@ -83,7 +77,7 @@ public final class PlushEntity extends BlockEntity {
         if(unreadable() || !RoleLifecycle.interactive(target()) || player.level().isClientSide || player.isSpectator()) return;
         if(stored.isEmpty()) stored=takeCopy();
         if(DollKind.standard(stored) || !allowed(player)) return;
-        boolean changed=Companions.ensureSerial(player,stored) || Companions.dormant(player,stored);
+        boolean changed=Companions.dormant(player,stored);
         Companions.reactivate(player,stored);
         if(changed) {
             setChanged();

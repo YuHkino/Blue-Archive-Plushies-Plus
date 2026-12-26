@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_ZH.md)　|　[Player guide](docs/PLAYER_GUIDE.md#english) · [Changelog](CHANGELOG.md) · [Credits](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.1**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.1**
 
 <a id="english"></a>
 
@@ -19,7 +19,7 @@ Sew a plush of your favorite student, wear it as a hat or let it dance beside a 
 | Installation | Same mod version on client and server. JEI is optional. |
 | Languages and assets | English, Simplified Chinese, Japanese and Korean. Models and textures are included. Regular builds contain no character recordings. |
 
-> **Internal Beta, not a public release.** Back up the entire world, including player data, dimensions and transfer journals. Test on a copy. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers, companion generations and custom ingredients.
+> **Internal Beta, not a public release.** Back up the entire world, including player data, dimensions and transfer journals. Use a fresh world or an isolated copy with a valid schema-3 companion ledger. Update both ends together. This exception is limited to testing; future releases must support previous release saves. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers and custom ingredients.
 
 ## Contents
 
@@ -91,7 +91,7 @@ The station and slate have shaped recipes. Other craftable items in this table a
 | Buffs, totem charges and formal gifts | Register first | Yes |
 | Lost items | Normal item rules, including fire and despawning | Conditional protection, not guaranteed recovery |
 
-**Adoption:** Put an ordinary plush in your offhand, then open **My companions → + Adopt offhand plush**. Each confirmation registers one plush. Leave a free inventory slot when splitting a stack. The rest stay ordinary. Registration is permanent and does not invent a maker or crafting date. Older numbered plushies retain their IDs and data.
+**Adoption:** Put an ordinary plush in your offhand, then open **My companions → + Adopt offhand plush**. Each confirmation registers one plush. Leave a free inventory slot when splitting a stack. The rest stay ordinary. You can register another without reopening the tablet. Registration does not invent a maker or crafting date.
 
 ![Hold Hoshino in your offhand and register her with the tablet](docs/media/adoption.png)
 
@@ -103,7 +103,7 @@ The station and slate have shaped recipes. Other craftable items in this table a
 
 **Profiles belong to students, patterns and collection entries to designs, and bond to a player and an individual plush.** Two Hoshino plushies can have different bonds even though you learned the pattern only once. Eight variants share a base student’s profile. Beena shares Hina’s profile but has a separate pattern.
 
-“Pattern” costs one blank pattern with an empty work slot. For “Press dancing…”, play music and hold Use on the dancing base plush with your main hand empty. This consumes neither the plush nor a pattern. Hoshino unlocks two variants at once. Suggested buffs are optional, not preinstalled.
+“Pattern” costs one blank pattern with an empty work slot. Press a placed base plush with an empty main hand. Holding works in either hand; biome and minecart checks run once per second. No companion registration is required. The plush and offhand item are not consumed. Learned patterns stay unlocked. The two Hoshino designs unlock separately. Suggested buffs are optional.
 
 <details>
 <summary>Show all 34 designs, item IDs, unlock methods and suggested buffs</summary>
@@ -112,27 +112,27 @@ The station and slate have shaped recipes. Other craftable items in this table a
 |---|---|---|---|---|
 | Abydos | Shiroko | `shiroko` | Pattern | Speed |
 | Abydos | Hoshino | `hoshino` | Pattern | Resistance |
-| Abydos | Hoshino-Wandering | `hoshino-wandering` | Press dancing Hoshino | Resistance |
+| Abydos | Hoshino-Wandering | `hoshino-wandering` | Hold Hoshino in 3 distinct biomes | Resistance |
 | Abydos | Hoshino-Classic | `hoshino-classic` | Press dancing Hoshino | Resistance |
 | Abydos | Serika | `serika` | Pattern | Haste |
 | Abydos | Nonomi | `nonomi` | Pattern | Strength |
 | Abydos | Ayane | `ayane` | Pattern | Night Vision |
-| Abydos | Ayane-II | `ayane-ii` | Press dancing Ayane | Night Vision |
+| Abydos | Ayane-II | `ayane-ii` | Press Ayane with an empty map in the offhand | Night Vision |
 | Gehenna | Hina | `hina` | Pattern | Strength |
 | Gehenna | Beena | `beena` | Separate pattern | Strength |
 | Gehenna | Mutsuki | `mutsuki` | Pattern | Invisibility |
-| Gehenna | Mutsuki-II | `mutsuki-ii` | Press dancing Mutsuki | Invisibility |
+| Gehenna | Mutsuki-II | `mutsuki-ii` | Press Mutsuki with a firework rocket in the offhand | Invisibility |
 | Gehenna | Haruka | `haruka` | Pattern | Fire Resistance |
 | Gehenna | Kayoko | `kayoko` | Pattern | Invisibility |
 | Gehenna | Aru | `aru` | Pattern | Strength |
-| Gehenna | Aru-Shocked | `aru-shocked` | Press dancing Aru | Strength |
+| Gehenna | Aru-Shocked | `aru-shocked` | Hold Aru within 8 blocks of an explosion | Strength |
 | Gehenna | Ako | `ako` | Pattern | Absorption |
 | Gehenna | Chinatsu | `chinatsu` | Pattern | Regeneration |
 | Gehenna | Iori | `iori` | Pattern | Night Vision |
 | Millennium | Yuuka | `yuuka` | Pattern | Haste |
-| Millennium | Yuuka-Motors | `yuuka-motors` | Press dancing Yuuka | Haste |
+| Millennium | Yuuka-Motors | `yuuka-motors` | Ride a minecart holding Yuuka | Haste |
 | Millennium | Koyuki | `koyuki` | Pattern | Luck |
-| Millennium | Koyuki-Ice | `koyuki-ice` | Press dancing Koyuki | Luck |
+| Millennium | Koyuki-Ice | `koyuki-ice` | Stand in powder snow and press Koyuki | Luck |
 | Millennium | Rio | `rio` | Pattern | Haste |
 | Millennium | Noa | `noa` | Pattern | Night Vision |
 | Millennium | Toki | `toki` | Pattern | Speed |
@@ -215,7 +215,7 @@ Timers are shared across equipment slots and designs. Playback starts a 10-secon
 
 Open **My companions** on the tablet. Search by name, nickname or serial, sort by recency, bond, time together or first meeting, and filter carried or previously gifted companions. **Profile** shows personal and lifetime history. The serial appears once, in the profile, and can be hidden, shortened or shown in full. Copying always uses the full UUID. **Memories** lists milestones by in-game day. Hover over one to see its condition. The tablet prioritizes carried companions and loads records in batches of 64. Keep paging to access later records. The service desk also supports paging across batches. Older plushies get an ID when acquired. Unknown crafting details appear as a dash.
 
-**Ownership** · Only the current registered holder can locate or retire a plush. Accepting a gift or registering the offhand plush when permitted transfers that authority. Carrying or placing a plush does not. Previous holders can still read, star or clear their own history. For a legacy record marked “History only”, bring the original into your inventory and reopen the tablet. Retirement is unavailable while a gift or return is pending.
+**Ownership** · Only the current registered holder can locate or unlink a plush. Accepting a gift or registering the offhand plush when permitted transfers that authority. Carrying or placing a plush does not. Previous holders can still read, star or clear their own history.
 
 **Stars and the home screen:** Starred companions appear first. The first starred companion appears on the home screen.
 
@@ -237,9 +237,9 @@ Bond is personal to each player and individual plush. It does not decay. These b
 
 Squeezing gives 2 extra points at most once a minute. Music gives 3 extra points at most once every five minutes. A successful totem rescue earns 50 points. Carrying a companion into a new dimension other than the Overworld earns 30 points the first time it is recorded. First-time memories can add more. At the base rate, holding a companion for 50 minutes earns 100 points.
 
-Profiles offer two removal actions. **Clear personal record** resets the current player's bond, memories and companionship statistics while keeping the plush, buffs, serial, maker details and gift history. Picking up the plush or interacting with it later starts a fresh personal record. Its maker and crafting date remain available from the shared history.
+Profiles offer two management actions. **Clear personal record** resets the current player's bond, memories and companionship statistics while keeping the plush, buffs, serial, maker details and gift history. Picking up the plush or interacting with it later starts a fresh personal record. Its maker and crafting date remain available from the shared history.
 
-**Retire plush** takes two confirmations and removes traceable item copies and world records. This cannot be undone. The world save keeps a small retirement marker for the serial so copies in unloaded chunks, containers or offline inventories cannot reappear. Those copies are invalidated when loaded, taken out or when their owner joins.
+**Unlink** requires the registered holder to keep the original in the offhand and confirm twice. A paid buff (even disabled), a charge, pending custody or a conflict blocks unlinking. The plush becomes ordinary and keeps its custom name. Its old ID, bond and shared history become inaccessible. Registering again starts fresh with a new ID. If the plush is lost, you can clear your record but cannot remotely destroy or replace the item.
 
 <a id="upgrades"></a>
 
@@ -307,7 +307,7 @@ Use companions registered to you. “Equip” means either hand or the helmet sl
 1. **Check the type.** Ordinary plushies have no locator or recovery service. Check the last known position, inventory, ender chest, frames and containers.
 2. **Locate** · Choose a companion and select **Profile → Locate** to search within 64 blocks in the same dimension for up to 60 seconds. The HUD shows the inventory location or nearby world coordinates and distance. It checks item frames, nearby players, mob equipment and readable storage subject to depth and size limits. Your ender chest, cursor, the service desk and queued returns have separate status messages. Open your inventory or the matching chest to see the highlighted slot. Recovering the plush ends the search with a brief confirmation. Unloaded chunks, offline inventories and third-party storage networks are not searched.
 3. **Check Mail & returns.** By default the registered holder can claim an expired drop for free. Void losses and eligible max-bond death drops enter the automatic return queue. Free up inventory space and revisit the indicated death location if the area is unloaded.
-4. **Recovery** · An unconfirmed loss is a lead, not a claim. Conflicting copies are put on hold. Check chests, graves, offline inventories and storage networks. Give an operator the full UUID. Back up the entire world before intervention; never roll back player files separately.
+4. **Recovery** · Only actual stored items can be returned. A last sighting or journal entry cannot recreate a lost plush. Conflicting copies are put on hold. Check chests, graves, offline inventories and storage networks. Give an operator the full UUID. Back up the entire world before intervention; never roll back player files separately.
 
 Companion drops resist fire, lava, explosions and cacti. Recovery is not guaranteed after deliberate destruction, third-party removal or a partial rollback. If a grave or inventory restoration mod handles deaths, consider turning off `keepMaxBond` to avoid two systems taking custody.
 
@@ -318,7 +318,7 @@ Companion drops resist fire, lava, explosions and cacti. Recovery is not guarant
 <details>
 <summary>Server options and bond testing stamps</summary>
 
-Server options (both on by default): `allowCompanionRegistration` controls companion sewing and registration of unowned plushies, not existing companions; see the [creative copy caveat](docs/BETA_REVIEW.md). Turning off `detailedCompanionHistory` pauses shared time, distance, dimensions and adventure dates. New gifts count without storing letters in history; previous letters are hidden, not erased. Personal bond progress and custody receipts remain.
+Server options (both on by default): `allowCompanionRegistration` controls companion sewing and registration of unowned plushies, not existing companions; see the [creative copy caveat](docs/BETA_REVIEW.md). Turning off `detailedCompanionHistory` pauses new shared dimension records and adventure dates. Time and distance belong to each player's profile, not the world ledger. New gifts count without storing letters in history; previous letters are hidden, not erased. Personal bond progress and custody receipts remain.
 
 **Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
 
@@ -390,14 +390,12 @@ COMMON (bond testing): `enableBondTools=false`, `bondToolsRequireOp=true`.
 
 Back up the whole world, load the last known area and ask the relevant players to come online. Changes are logged. Always verify ownership and physical copies yourself.
 
-- `/bapp inspect <uuid>`: check the generation, hold reason, custody and journal status without issuing an item.
-- `/bapp restore <online_player> <uuid> confirm`: convert a snapshot into a claimable parcel only after confirming the original is lost. **Success immediately invalidates the old generation, even with a full inventory.**
-- `/bapp reconcile <online_player> <uuid> confirm`: have the player hold the only trusted original in their offhand to reconcile its generation and receipt. This can also verify a single item held by the desk or return queue, or clear an identical queued copy after a grave mod returned the original.
-- `/bapp salvage <online_player> <uuid> confirm`: if the journal and save disagree and no original or parcel remains, try a journal entry matching ownership and generation. Without reliable evidence, restore the full backup instead.
+- `/bapp inspect <uuid>`: check registration, hold reason, custody and journal status without issuing an item.
+- `/bapp reconcile <online_player> <uuid> confirm`: have the player hold the only trusted original in their offhand to verify registration and receipt. This can also verify a single item held by the desk or return queue, or clear an identical queued copy after a grave mod returned the original.
 
 **Save maintenance** — Update both sides together. Back up the entire world including player files, dimensions and `data/blue_archive_plushies_plus_journal/`. Roll back the matching world and binary together. Archived designs keep their original IDs and a common appearance; they cannot be crafted. All 34 current designs are still active.
 
-At permission level 3 use `/bapp storage status` for counts, `audit` for in-memory receipt checks and retirement conflicts, and `cleanup preview` then `cleanup confirm` for stale offline witnesses and empty queues. After backup run `/bapp storage compact confirm` off peak to pack old journal files one at a time in the background. Verified originals are removed only after comparison. Check status for outstanding files and failures; reissue after restart. `partial` counts incomplete offline checks, `quarantine` records unreadable block data, and `damaged` and `conflicts` flag journal issues. Preserve backups and investigate before attempting recovery. No player inventories, third-party containers, active parcels or retirement records are purged.
+With permission level 3, use `/bapp storage status` for counts, `audit` for receipt and custody inconsistencies, and `cleanup preview` then `cleanup confirm` for empty queues. Back up first. These commands do not scan offline inventories or create items.
 
 </details>
 
@@ -412,7 +410,7 @@ At permission level 3 use `/bapp storage status` for counts, `audit` for in-memo
 | Why did my hat give a buff but not save me? | A rescue needs a charge and a plush in either hand. The helmet slot only supplies buffs. |
 | Why did adoption fail? | Leave room for a split stack and check server registration settings. Check whether it succeeded before reopening the tablet to refresh the offhand preview. |
 | Why are unlocked voices silent? | Unlocking only checks collection progress. Regular builds have no recordings. With matching resources, check voice settings, volume and category. |
-| What if a claim, record reset or retirement gets no reply? | Check the actual item and profile first. Do not repeat irreversible actions. Ask an operator to inspect the ledger if needed. |
+| What if a claim, record reset or unlink request gets no reply? | Check the actual item and profile first. Do not repeat irreversible actions. Ask an operator to inspect the ledger if needed. |
 | Can I change sewing costs? | See the [custom ingredient contract](docs/RESOURCE_CONTRACT.md#自定义缝制材料). Avoid ingredients that can hold other items in this build. |
 
 <a id="guides"></a>

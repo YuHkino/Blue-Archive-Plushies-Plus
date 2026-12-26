@@ -47,8 +47,7 @@ final class CompanionSearch {
     }
 
     boolean direct(ItemStack stack) {
-        return stack.getItem() instanceof PlushItem && serial.equals(Companions.id(stack))
-                && Companions.current(stack,level);
+        return stack.getItem() instanceof PlushItem && serial.equals(Companions.id(stack));
     }
 
     private static boolean unopened(Container container) {

@@ -109,6 +109,8 @@ public final class Bapp {
             throw new IllegalStateException("Unreadable plush catalogue", e);
         }
         HeldBuffs.load();
+        VariantUnlocks.load();
+        events.addListener(VariantUnlocks::explosion);
         Motions.catalogue();
         events.addListener(HeldBuffs::tick);
         events.addListener(HeldBuffs::external);

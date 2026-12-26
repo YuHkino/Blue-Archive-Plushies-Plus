@@ -1,10 +1,9 @@
-"""Build isolated real dev.30 -> current -> restart GameTest worlds. Never accepts a game directory."""
-import json, os, shutil, subprocess, tempfile, zipfile
+"""Isolated schema-3 restart and catalogue evolution tests. No player worlds."""
+import argparse, json, os, shutil, subprocess, tempfile
 from pathlib import Path
 from resource_rules import NS
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = '4dc0ced7abf10e8d392ecff5aa062df35ee99230'
 
 def update(file, edit):
     data=json.loads(file.read_bytes())
@@ -18,6 +17,7 @@ def changes(root):
     for name in ('plushies','colors'):
         update(root/f'bapp/{name}.json',lambda d:d.update({new:d.pop(old)}))
     update(root/'bapp/buffs.json',lambda d:d['ayane'].update(variants=[new]))
+    update(root/'bapp/variant_unlocks.json',lambda d:d['rules'].update({new:d['rules'].pop(old)}))
     update(root/'bapp/lifecycle.json',lambda d:d['roles'][old].update(state='legacy'))
     update(root/'bapp/lifecycle.json',lambda d:d['roles'].update({new:dict(state='active',revision=1)}))
     for sub in ('blockstates','models/block','models/item'):
@@ -35,27 +35,13 @@ def changes(root):
 def run(base,phase):
     folder=base/phase
     folder.mkdir()
-    if phase=='before':
-        archive=base/'baseline.zip'
-        subprocess.run(['git','archive','--format=zip','-o',str(archive),BASE],cwd=ROOT,check=True)
-        with zipfile.ZipFile(archive) as src:
-            src.extractall(folder)
-    else:
-        for name in ('common','neoforge','src','gradle','scripts'):
-            shutil.copytree(ROOT/name,folder/name,ignore=shutil.ignore_patterns('__pycache__'))
-        for name in ('gradlew','gradlew.bat','settings.gradle','build.gradle','gradle.properties','CREDITS.md'):
-            shutil.copyfile(ROOT/name,folder/name)
+    for name in ('common','neoforge','src','gradle','scripts'):
+        shutil.copytree(ROOT/name,folder/name,ignore=shutil.ignore_patterns('__pycache__','loader-probe'))
+    for name in ('gradlew','gradlew.bat','settings.gradle','build.gradle','gradle.properties','CREDITS.md'):
+        shutil.copyfile(ROOT/name,folder/name)
+    if phase=='after':
         changes(folder/'src/main/resources')
     code=(ROOT/'scripts/fixtures/UpgradeTests.java').read_text(encoding='utf8')
-    if phase!='before':
-        if code.count('var ticket=ledger.desk')!=1:
-            raise ValueError('Missing compaction test hook')
-        code=code.replace('var ticket=ledger.desk', '''h.assertTrue(ledger.journal.compact(),"compact");
-                ledger.journal.step();
-                ledger.journal.finish();
-                h.assertTrue(ledger.journal.stats().contains("singles=0") &&
-                        ledger.journal.evidence(serial).contains("item"),"lost old journal");
-                var ticket=ledger.desk''')
     (folder/'neoforge/src/main/java/dev/bapp/UpgradeTests.java').write_text(code,encoding='utf8')
     with (folder/'build.gradle').open('a',encoding='utf8') as f:
         f.write("""
@@ -65,7 +51,8 @@ neoForge.runs.gameTestServer {
     systemProperty 'bapp.phase', providers.gradleProperty('upgradePhase').get()
 }
 """)
-    for step in (['before'] if phase=='before' else ['after','restart','next']):
+    steps={'before':['before'],'after':['after','restart','next'],'current':['before','after','restart']}
+    for step in steps[phase]:
         if step=='next':
             # Simulated next catalogue, not a new release: retire an existing design, advance a model revision.
             update(folder/'src/main/resources/bapp/lifecycle.json',lambda d:d['roles']['hina'].update(state='retired',revision=3))
@@ -77,8 +64,14 @@ neoForge.runs.gameTestServer {
         print('Verified upgrade phase',step,flush=True)
 
 if __name__=='__main__':
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--current',action='store_true',help='fresh world, claim and restart with one working tree build')
+    args=parser.parse_args()
     (ROOT/'.local').mkdir(exist_ok=True)
     base=Path(tempfile.mkdtemp(dir=ROOT/'.local',prefix='upgrade-'))
     print(base,flush=True)
-    run(base,'before')
-    run(base,'after')
+    if args.current:
+        run(base,'current')
+    else:
+        run(base,'before')
+        run(base,'after')

@@ -9,32 +9,74 @@ import static dev.bapp.Companions.*;
 /** Builds a private, paginated view. Neither the identity registry nor the presence index leaves the server. */
 final class CompanionProfiles {
     private CompanionProfiles() {}
+    // Cache sort keys and home summary only, never permissions or inventory data.
+    private record PageOrder(Query query,Set<String> held,int size,long revision,boolean history,long tick,
+                             List<String> ids,int total,String featured) {}
+    private record Key(String id,boolean unstarred,boolean away,long score) {}
+    private static final Map<Player,PageOrder> orders=new WeakHashMap<>();
+    static void changed(Player player) { orders.remove(player); }
+    static void giftsChanged() { orders.values().removeIf(order->order.query.sent()); }
+
+    private static List<String> order(Player p,int requested,Query query,Set<String> held,
+                                      CompoundTag all,CompanionLedger ledger) {
+        var last=orders.get(p);
+        long now=p.level().getGameTime();
+        boolean history=CompanionEvents.history();
+        if(requested>0 && last!=null && last.query.equals(query) && last.held.equals(held)
+                && last.size==all.size() && last.revision==ledger.registry.revision() && last.history==history
+                && now>=last.tick && now-last.tick<100) return last.ids;
+        var keys=new ArrayList<Key>();
+        int total=0;
+        String featured="";
+        boolean favorite=false;
+        for(String id:all.getAllKeys()) {
+            if(!ledger.registry.active(id)) continue;
+            total++;
+            var row=all.getCompound(id);
+            boolean star=starred(row);
+            if(!favorite && (star || featured.isEmpty())) {
+                featured=row.getString("role");
+                favorite=star;
+            }
+            if(query.carried() && !held.contains(id) || !query.matches(id,row)
+                || query.sent() && (!history || !sentBy(ledger.view(id),p.getStringUUID()))) continue;
+            keys.add(new Key(id,!star,query.order()==Order.RECENT && !held.contains(id),
+                    query.score(row)));
+        }
+        keys.sort(Comparator.comparing(Key::unstarred).thenComparing(Key::away)
+                .thenComparing(Comparator.comparingLong(Key::score).reversed()).thenComparing(Key::id));
+        var ids=keys.stream().map(Key::id).toList();
+        orders.put(p,new PageOrder(query,Set.copyOf(held),all.size(),ledger.registry.revision(),history,now,ids,total,featured));
+        return ids;
+    }
 
     private static boolean sentBy(CompoundTag total,String owner) {
         var gifts=total.getList("gifts",net.minecraft.nbt.Tag.TAG_COMPOUND);
         for(int i=0;i<gifts.size();i++) if(owner.equals(gifts.getCompound(i).getString("owner"))) return true;
         return false;
     }
-    private static boolean readable(CompanionLedger ledger,String id) {
-        if(ledger.retired(id)) return false;
-        try { return UUID.fromString(id).toString().equals(id); }
-        catch(IllegalArgumentException invalid) { return false; }
-    }
     static HandbookItem.Cursor header(Player player,int messages) {
         var all=records(player);
         var ledger=ledger(player);
+        var last=orders.get(player);
         int count=0;
         String featured="";
-        boolean starred=false;
-        for(String id:all.getAllKeys()) {
-            if(!readable(ledger,id)) continue;
-            count++;
-            if(starred) continue;
-            starred=starred(player,UUID.fromString(id));
-            if(starred || featured.isEmpty()) featured=all.getCompound(id).getString("role");
+        if(last!=null && last.size==all.size() && last.revision==ledger.registry.revision()) {
+            count=last.total;
+            featured=last.featured;
+        } else {
+            boolean favorite=false;
+            for(String id:all.getAllKeys()) {
+                if(!ledger.registry.active(id)) continue;
+                count++;
+                if(favorite) continue;
+                var row=all.getCompound(id);
+                favorite=starred(row);
+                if(favorite || featured.isEmpty()) featured=row.getString("role");
+            }
         }
         if(!Bapp.PLUSHIES.containsKey(featured)) featured="";
-        return new HandbookItem.Cursor(HandbookItem.Progress.Reply.OPEN,0,count,0,messages,0,featured);
+        return new HandbookItem.Cursor(HandbookItem.Progress.Reply.OPEN,0,count,0,messages,0,featured,count);
     }
 
     static HandbookItem.Page query(Player p,int requested,Query query) {
@@ -48,32 +90,25 @@ final class CompanionProfiles {
                 String key=String.valueOf(id(stack));
                 if(all.contains(key) && p.getUUID().equals(holder(stack))) {
                     held.add(key);
-                    syncName(all.getCompound(key),stack);
+                    if(syncName(all.getCompound(key),stack)) changed(p);
                 }
             }
         }
-        var matches=all.getAllKeys().stream()
-            .filter(k->readable(ledger,k))
-            .filter(k->!query.carried() || held.contains(k))
-            .filter(k->query.matches(k,all.getCompound(k)))
-            .filter(k->!query.sent() || CompanionEvents.history() && sentBy(ledger.view(k),p.getStringUUID()))
-            .sorted(Comparator.comparing((String k)->!starred(p,UUID.fromString(k)))
-                .thenComparing(Comparator.comparing((String k)->query.order()==Order.RECENT && !held.contains(k))
-                .thenComparing(Comparator.comparingLong((String k)->query.score(all.getCompound(k))).reversed())
-                .thenComparing(k->k))).toList();
+        var matches=order(p,requested,query,held,all,ledger);
         int index=HandbookItem.index(requested,matches.size());
         long today=day(p);
-        var rows=matches.stream()
-            .skip(index/64*64).limit(64).map(k->{
-                var r=all.getCompound(k).copy();
-                r.remove("worlds");
+        int start=index/64*64;
+        var rows=matches.subList(start,Math.min(matches.size(),start+64)).stream().map(k->{
+            var original=all.getCompound(k);
+            var r=new CompoundTag();
+            for(String key:original.getAllKeys()) if(!key.equals("worlds")) r.put(key,original.get(key).copy());
                 r.putString("serial",k.substring(0,Math.min(8,k.length())));
                 r.putString("shortId",shortId(UUID.fromString(k)));
                 r.putString("fullSerial",k);
                 r.putBoolean("carried",held.contains(k));
                 r.putBoolean("managed",ledger.registry.owns(p,k));
                 r.putBoolean("canRetire",r.getBoolean("managed") && !ledger.safety.blocked(k) && !ledger.reserved(k));
-                r.putBoolean("starred",starred(p,UUID.fromString(k)));
+                r.putBoolean("starred",starred(original));
                 var milestones=Memories.anniversaries(r.getCompound("memories").getLong("met"),today);
                 if(!milestones.isEmpty()) r.putIntArray("anniversaries",milestones);
                 var source=ledger.view(k);

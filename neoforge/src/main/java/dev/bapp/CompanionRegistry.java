@@ -19,39 +19,27 @@ final class CompanionRegistry {
     int size() { return entries.size(); }
     CompoundTag save() { return entries.copy(); }
 
-    boolean live(ItemStack stack) {
-        if(!(stack.getItem() instanceof PlushItem) || stack.getCount()!=1
-                || DollKind.of(stack)==DollKind.UNRESOLVED || DollKind.standard(stack)) return false;
-        UUID serial=Companions.id(stack);
-        if(serial==null) return Companions.generation(stack)==0;
-        String id=serial.toString();
-        return !ledger.safety.blocked(id) && !ledger.retired(id) && ledger.generation(id)==Companions.generation(stack);
-    }
+    private long revision;
+    long revision() { return revision; }
+    boolean active(String id) { return entries.contains(id); }
 
-    /** Conflicting owner/role is not evidence of destruction. Block operations, don't delete the stack. */
     boolean matches(ItemStack stack) {
-        return live(stack) && compatible(stack);
+        return compatible(stack) && !ledger.safety.blocked(Companions.id(stack).toString());
     }
 
     boolean compatible(ItemStack stack) {
         UUID serial=Companions.id(stack);
-        if(serial==null || !entries.contains(serial.toString())) return true;
+        if(!(stack.getItem() instanceof PlushItem) || DollKind.of(stack)!=DollKind.NUMBERED || serial==null) return false;
         var entry=entries.getCompound(serial.toString());
         return entry.hasUUID("owner") && entry.getUUID("owner").equals(Companions.holder(stack))
                 && entry.getString("role").equals(Companions.role(stack));
-    }
-
-    /** Migrate pre-index saves only from an actual item, not from a client packet or history. */
-    void observe(ItemStack stack) {
-        UUID serial=Companions.id(stack);
-        if(serial!=null && Companions.holder(stack)!=null && !entries.contains(serial.toString()) && live(stack))
-            assign(stack);
     }
 
     void assign(ItemStack stack) {
         var entry=new CompoundTag();
         entry.putUUID("owner",Companions.holder(stack));
         entry.putString("role",Companions.role(stack));
+        revision++;
         entries.put(Companions.id(stack).toString(),entry);
         ledger.setDirty();
     }
@@ -61,12 +49,14 @@ final class CompanionRegistry {
         UUID serial=Companions.id(stack);
         if(serial==null || !matches(stack) || ledger.reserved(serial.toString())) return false;
         var level=(ServerLevel)player.level();
-        if(ledger.presence.offline(serial.toString()) || ledger.presence.anchored(level,serial)) return false;
+        if(ledger.presence.anchored(level,serial)) return false;
         var inventory=player.getInventory();
         var search=new CompanionSearch(level,serial);
+        boolean skipped=false;
         for(int i=0;i<inventory.getContainerSize();i++) {
             var item=inventory.getItem(i);
-            if(item!=stack && !search.find(item).isEmpty()) return false;
+            if(item==stack && !skipped) { skipped=true; continue; }
+            if(!search.find(item).isEmpty()) return false;
         }
         if(!search.find(player.getEnderChestInventory()).isEmpty() || CompanionSearch.menu(player,search.probe)) return false;
         if(!StorageAdapters.probe(search.probe,a->a.entity(player),0).isEmpty()) return false;
@@ -80,7 +70,7 @@ final class CompanionRegistry {
 
     boolean owns(Player player,String id) {
         var entry=entries.getCompound(id);
-        return !ledger.retired(id) && entry.hasUUID("owner") && player.getUUID().equals(entry.getUUID("owner"));
+        return entry.hasUUID("owner") && player.getUUID().equals(entry.getUUID("owner"));
     }
 
     static boolean manages(Player player,UUID serial) {
@@ -89,11 +79,5 @@ final class CompanionRegistry {
         return CompanionLedger.get(level).registry.owns(player,serial.toString());
     }
 
-    static boolean canRetire(Player player,UUID serial) {
-        if(!manages(player,serial)) return false;
-        var ledger=CompanionLedger.get((ServerLevel)player.level());
-        return !ledger.safety.blocked(serial.toString()) && !ledger.reserved(serial.toString());
-    }
-
-    void forget(String id) { entries.remove(id); }
+    void forget(String id) { entries.remove(id); revision++; }
 }

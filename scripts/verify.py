@@ -48,6 +48,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     version = re.search(r'(?m)^version="([^"]+)"$', metadata).group(1)
     assert '${' not in version and f'-{version}' in os.path.basename(sys.argv[1]), (version, sys.argv[1])
     catalogue = json.loads(jar.read('bapp/plushies.json'))
+    assert 'bapp/variant_unlocks.json' in jar.NameToInfo
     validate(lambda path: jar.read(path) if path in jar.NameToInfo else None)
     rules = json.loads(jar.read('bapp/materials.json'))
     life=json.loads(jar.read('bapp/lifecycle.json'))
@@ -80,8 +81,10 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     def read(path):
         return json.loads(jar.read(root + path + '.json'))
     assert len({r['effect'] for r in buffs.values()}) <= 14, "add effect pagination before increasing the pool"
-    assert 'PlushMigrationMixin' in json.loads(jar.read('bapp.mixins.json'))['mixins']
-    for cls in ('SewingStation','SewingMenu','Patterns','client/SewingScreen','mixin/PlushMigrationMixin'):
+    assert 'PlushMigrationMixin' not in json.loads(jar.read('bapp.mixins.json')).get('mixins', [])
+    for removed in ('mixin/PlushMigrationMixin','LegacyCustody','JournalMaintenance'):
+        assert 'dev/bapp/'+removed+'.class' not in jar.namelist(), removed
+    for cls in ('SewingStation','SewingMenu','Patterns','client/SewingScreen','SaveFormat','CompanionRegistry'):
         assert jar.read('dev/bapp/'+cls+'.class')
     for item in ('sewing_station','blank_pattern','pose_pin'):
         assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
@@ -195,6 +198,9 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert node is tree['met']
     for locale in ('zh_cn', 'en_us', 'ja_jp', 'ko_kr'):
         labels = read('lang/' + locale)
+        for trigger in ('dance','minecart','snow','explosion','offhand','biomes'):
+            key=ns+'.unlock.'+trigger
+            assert labels[key].count('%s')==(2 if trigger in ('explosion','offhand','biomes') else 1),(locale,key)
         for key,node in tree.items():
             for field in ('title','description'):
                 k=node['display'][field]['translate']

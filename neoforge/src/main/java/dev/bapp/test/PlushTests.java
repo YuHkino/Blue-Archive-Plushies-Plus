@@ -290,9 +290,9 @@ public final class PlushTests {
                 level.setBlockAndUpdate(base,support.defaultBlockState());
                 var stack = new ItemStack(item);
                 stack.set(DataComponents.CUSTOM_NAME,Component.literal("test plush"));
-                HeldBuffs.migrate(stack,new net.minecraft.nbt.CompoundTag());
-                h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
                 Companions.adopt(player,stack);
+                HeldBuffs.select(stack,HeldBuffs.recommended(stack));
+                h.assertTrue(Rescue.charge(player,stack,new ItemStack(Items.TOTEM_OF_UNDYING)), "charge failed");
                 var expected = stack.copy();
                 h.assertTrue(stack.canEquip(EquipmentSlot.HEAD,player), "not wearable");
                 player.setItemInHand(InteractionHand.MAIN_HAND,stack);
@@ -537,8 +537,10 @@ public final class PlushTests {
         var shiroko = new ItemStack(Bapp.PLUSHIES.get("shiroko").get());
         var buffed = h.makeMockPlayer(GameType.SURVIVAL);
         h.assertTrue(HeldBuffs.forStack(hoshino)==null && !HeldBuffs.unlocked(hoshino),"new plush has buff");
-        HeldBuffs.migrate(hoshino,new net.minecraft.nbt.CompoundTag());
-        HeldBuffs.migrate(shiroko,new net.minecraft.nbt.CompoundTag());
+        Companions.adopt(buffed,hoshino);
+        Companions.adopt(buffed,shiroko);
+        HeldBuffs.select(hoshino,HeldBuffs.recommended(hoshino));
+        HeldBuffs.select(shiroko,HeldBuffs.recommended(shiroko));
         buffed.setItemInHand(InteractionHand.MAIN_HAND, hoshino);
         buffed.setItemInHand(InteractionHand.OFF_HAND, shiroko);
         HeldBuffs.tick(new PlayerTickEvent.Post(buffed));
@@ -560,8 +562,9 @@ public final class PlushTests {
         h.assertTrue(HeldBuffs.DURATION > 200, "held buffs would enter Night Vision's fade window");
 
         var ayane = new ItemStack(Bapp.PLUSHIES.get("ayane").get());
-        HeldBuffs.migrate(ayane,new net.minecraft.nbt.CompoundTag());
         var scout = h.makeMockPlayer(GameType.SURVIVAL);
+        Companions.adopt(scout,ayane);
+        HeldBuffs.select(ayane,HeldBuffs.recommended(ayane));
         scout.setItemInHand(InteractionHand.MAIN_HAND, ayane);
         HeldBuffs.apply(scout);
         HeldBuffs.apply(scout);
@@ -614,7 +617,7 @@ public final class PlushTests {
             var growing=h.makeMockPlayer(GameType.SURVIVAL);
             var growingDoll=new ItemStack(Bapp.PLUSHIES.get("hoshino").get());
             Companions.adopt(growing,growingDoll);
-            HeldBuffs.migrate(growingDoll,new net.minecraft.nbt.CompoundTag());
+            HeldBuffs.select(growingDoll,HeldBuffs.recommended(growingDoll));
             growing.setItemInHand(InteractionHand.OFF_HAND,growingDoll);
             for (int i=0;i<4;i++) {
                 growing.setShiftKeyDown(true);

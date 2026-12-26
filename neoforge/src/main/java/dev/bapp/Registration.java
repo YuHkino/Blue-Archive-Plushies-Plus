@@ -11,19 +11,25 @@ final class Registration {
     private Registration() {}
 
     static String preview(Player player) {
-        offers.remove(player);
+        var previous=offers.remove(player);
         var stack=player.getOffhandItem();
         if(!DollKind.standard(stack)) return Objects.toString(Companions.id(stack),"");
         if(!CompanionEvents.registrationAllowed()) return "";
+        if(previous!=null && player.level().getGameTime()<previous.deadline && ItemStack.matches(stack,previous.source)) {
+            offers.put(player,previous);
+            return previous.token;
+        }
         String token="+"+UUID.randomUUID().toString().replace("-","");
         offers.put(player,new Offer(token,stack.copy(),player.level().getGameTime()+1200));
         return token;
     }
 
     static boolean confirm(Player player,String token) {
-        var offer=offers.remove(player);
+        var offer=offers.get(player);
+        if(offer==null || !offer.token.equals(token)) return false;
+        offers.remove(player);
         var source=player.getOffhandItem();
-        if(offer==null || !offer.token.equals(token) || player.level().getGameTime()>offer.deadline
+        if(player.level().getGameTime()>=offer.deadline
                 || !CompanionEvents.registrationAllowed() || !DollKind.standard(source)
                 || !ItemStack.matches(source,offer.source) || source.getCount()>source.getMaxStackSize()
                 || !player.containerMenu.getCarried().isEmpty()) return false;

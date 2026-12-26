@@ -13,6 +13,9 @@ public final class RoleLifecycle {
     private static final Map<String,Integer> revisions=new HashMap<>();
     private static String protocol;
     static String protocol() { return Objects.requireNonNull(protocol); }
+    static void bindUnlocks(String rules) {
+        protocol="9-"+UUID.nameUUIDFromBytes((protocol()+";"+rules).getBytes(StandardCharsets.UTF_8));
+    }
 
     private static List<String> available=List.of();
 
@@ -40,7 +43,7 @@ public final class RoleLifecycle {
         var manifest=new StringBuilder();
         for(String id:all) manifest.append(id).append(':').append(states.get(id)).append(':')
                 .append(revisions.get(id)).append(';');
-        protocol="7-"+UUID.nameUUIDFromBytes(manifest.toString().getBytes(StandardCharsets.UTF_8));
+        protocol="9-"+UUID.nameUUIDFromBytes(manifest.toString().getBytes(StandardCharsets.UTF_8));
         return all;
     }
 
@@ -58,9 +61,11 @@ public final class RoleLifecycle {
     static void validateHistory(net.minecraft.nbt.CompoundTag roles) {
         for(String id:roles.getAllKeys()) {
             var old=roles.getCompound(id);
-            var before=State.valueOf(old.getString("state"));
+            State before;
+            try { before=State.valueOf(old.getString("state")); }
+            catch(IllegalArgumentException invalid) { throw new IllegalStateException("Invalid saved role "+id,invalid); }
             var now=states.get(id);
-            if(now==null || old.getInt("revision")<1 || old.getInt("revision")>revisions.get(id)
+            if(now==null || !old.contains("revision",net.minecraft.nbt.Tag.TAG_INT) || old.getInt("revision")<1 || old.getInt("revision")>revisions.get(id)
                     || before==State.LEGACY && now!=State.LEGACY
                     || before==State.RETIRED && now!=State.RETIRED && now!=State.LEGACY)
                 throw new IllegalStateException("Missing, reactivated or downgraded historical role "+id);

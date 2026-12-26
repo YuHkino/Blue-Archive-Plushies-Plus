@@ -122,17 +122,9 @@ final class Feedback {
             var file = ResourceLocation.fromNamespaceAndPath(Bapp.ID,"voices/"+doll+".json");
             var resource = manager.getResource(file);
             if (resource.isEmpty()) continue;
-            try (var reader = resource.get().openAsReader()) {
-                var data = JsonParser.parseReader(reader).getAsJsonObject();
-                for (String action : StudentCatalog.ACTIONS) {
-                    if (!data.has(action)) continue;
-                    var clips = new ArrayList<String>();
-                    for (var value : data.getAsJsonArray(action)) {
-                        String id = value.getAsString();
-                        if (id.matches("[a-z0-9_./-]+")) clips.add(id);
-                    }
-                    if (!clips.isEmpty()) pools.put(doll+"/"+action,List.copyOf(clips));
-                }
+            try(var stream=resource.get().open()) {
+                var clips=StudentCatalog.pools(StudentCatalog.read(stream));
+                clips.forEach((action,values)->pools.put(doll+"/"+action,values));
             } catch (IOException | RuntimeException ex) {
                 LogUtils.getLogger().warn("Cannot read {}",file,ex);
             }
@@ -170,7 +162,9 @@ final class Feedback {
     }
 
     static void observe(PlushEntity entity) {
-        if (sampling && entity.clock().beat()>0 && entity.clock().stop()<0)
+        if(!sampling || entity.clock().beat()<=0 || entity.clock().stop()>=0) return;
+        var player=Minecraft.getInstance().player;
+        if(player!=null && entity.getBlockPos().closerToCenterThan(player.position(),DISTANCE.get()))
             visible.put(entity.getBlockPos(),entity);
     }
 

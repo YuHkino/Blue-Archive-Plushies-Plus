@@ -41,12 +41,6 @@ public final class PlushBlock extends Block implements EntityBlock {
         if (level.isClientSide || type != Bapp.TYPE.get()) return null;
         return (world, pos, block, entity) -> {
             if (!(entity instanceof PlushEntity plush) || plush.unreadable()) return;
-            if(world instanceof net.minecraft.server.level.ServerLevel server && plush.serial()!=null
-                    && CompanionLedger.get(server).retired(plush.serial().toString())
-                    && !CompanionLedger.get(server).safety.blocked(plush.serial().toString())) {
-                world.removeBlock(pos,false);
-                return;
-            }
             plush.tickHold(world);
             if(world instanceof net.minecraft.server.level.ServerLevel server && world.getGameTime()%20==0)
                 plush.companionTick(server);
@@ -87,7 +81,6 @@ public final class PlushBlock extends Block implements EntityBlock {
             if(level.getBlockEntity(pos) instanceof PlushEntity entity) entity.store(stack);
             return;
         }
-        if(placer instanceof Player p && !level.isClientSide) Companions.ensureSerial(p,stack);
         if (placer instanceof Player p && !Companions.dormant(p,stack)) Companions.acquire(p,stack);
         if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
             if(!level.isClientSide && placer instanceof Player p) ServiceDesk.of(p).acquired(stack);

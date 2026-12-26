@@ -50,8 +50,9 @@ public final class CompanionEvents {
         }
         var p=e.getEntity();
         if(!(p.level() instanceof ServerLevel level) || p.isSpectator() || !p.isAlive() || p.tickCount%20!=0) return;
-        Companions.purgeRetiredRecords(p,level);
-        CompanionLedger.get(level).returns.schedule(p);
+        var ledger=CompanionLedger.get(level);
+        ledger.returns.schedule(p);
+        VariantUnlocks.tick(p);
         if(history() && level.dimension()==net.minecraft.world.level.Level.END
                 && (Companions.id(p.getMainHandItem())!=null || Companions.id(p.getOffhandItem())!=null
                 || Companions.id(p.getItemBySlot(EquipmentSlot.HEAD))!=null) && level.hasChunkAt(p.blockPosition())
@@ -59,7 +60,6 @@ public final class CompanionEvents {
                     entry->entry.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY)).isValid())
             equipped(p,s->Companions.adventure(p,s,"end_city"));
         var inventory=p.getInventory();
-        var ledger=CompanionLedger.get(level);
         var seen=ledger.copies.begin(p);
         var active=new HashSet<UUID>();
         String world=level.dimension().location().toString();
@@ -69,14 +69,13 @@ public final class CompanionEvents {
                 ? last.position.distanceTo(now.position) : 0;
         for(int i=0;i<inventory.getContainerSize();i++) {
             var stack=inventory.getItem(i);
-            if(!(stack.getItem() instanceof PlushItem) || DollKind.standard(stack) || !ledger.registry.matches(stack)) continue;
+            if(!(stack.getItem() instanceof PlushItem)) continue;
             UUID serial=ledger.copies.inspect(p,stack,seen);
             if(serial==null || !ServiceDesk.permitted(p,stack)) continue;
             if(ledger.presence.confirmedAnchor(level,serial)) {
                 ledger.safety.hold(serial.toString(),"inventory_and_anchor");
                 continue;
             }
-            ledger.registry.observe(stack);
             ledger.desk.acquired(stack);
             Companions.acquire(p,stack);
             if(!p.getUUID().equals(Companions.holder(stack)) || !Companions.registered(p,serial)) continue;
@@ -128,10 +127,6 @@ public final class CompanionEvents {
     public static void drops(LivingDropsEvent e) {
         if(!(e.getEntity() instanceof Player p) || !(p.level() instanceof ServerLevel level)
                 || e.isCanceled() || level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_KEEPINVENTORY)) return;
-        for(var drop:e.getDrops()) {
-            var stack=drop.getItem();
-            if(stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) Companions.carriedBy(p,stack);
-        }
         if(!KEEP.get()) return;
         e.getDrops().removeIf(drop->drop.getItem().getItem() instanceof PlushItem &&
                 Companions.id(drop.getItem())!=null && ServiceDesk.permitted(p,drop.getItem()) && Companions.level(p,drop.getItem())==5

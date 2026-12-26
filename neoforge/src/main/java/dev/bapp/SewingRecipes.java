@@ -56,10 +56,10 @@ public final class SewingRecipes {
             return ResourceLocation.fromNamespaceAndPath(Bapp.ID,kind.id+"/"+path);
         }
 
-        /** Ordinary patterns are learned once. A variant uses a dancing base instead. */
+        /** JEI shows the base as a non-consumed catalyst for event unlocks. */
         public ItemStack unlockHint() {
             if (kind!=Kind.SEW) return ItemStack.EMPTY;
-            var base=HeldBuffs.variants().get(design);
+            var base=VariantUnlocks.special(design)?HeldBuffs.student(design):null;
             return new ItemStack(base==null ? Bapp.PATTERN.get() : Bapp.PLUSHIES.get(base).get());
         }
 

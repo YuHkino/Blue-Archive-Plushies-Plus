@@ -28,7 +28,8 @@ neoForge {
         server { server(); programArgument '--nogui' }
         gameTestServer {
             type = 'gameTestServer'
-            gameDirectory = project.layout.buildDirectory.dir(providers.gradleProperty('testWithJei').isPresent() ? 'gametest-jei' : 'gametest')
+            systemProperty 'bapp.expectedVersion', project.version.toString()
+            gameDirectory = project.layout.buildDirectory.dir(providers.gradleProperty('testWithJei').isPresent() ? 'schema3/gametest-jei' : 'schema3/gametest')
             systemProperty 'bapp.diskStress', providers.gradleProperty('diskStress').isPresent().toString()
             systemProperty 'bapp.testWithJei', providers.gradleProperty('testWithJei').isPresent().toString()
             systemProperty 'neoforge.enabledGameTestNamespaces', 'blue_archive_plushies_plus'

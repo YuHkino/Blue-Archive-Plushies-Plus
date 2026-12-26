@@ -29,7 +29,8 @@ class StudentFiles(unittest.TestCase):
                 self.assertEqual(profile.get('mode'), 'extend')
                 self.assertFalse(profile.get('fields') or profile.get('sections'))
                 continue
-            self.assertTrue({'club', 'job', 'year', 'age', 'birthday', 'height', 'cv', 'hobby'}
+            self.assertNotIn('cv', {row['id'] for row in profile['fields']}, role)
+            self.assertTrue({'club', 'job', 'year', 'age', 'birthday', 'height', 'hobby'}
                             <= {row['id'] for row in profile['fields']}, role)
             self.assertTrue({'story', 'sensei'} <= {row['id'] for row in profile['sections']}, role)
             for variant in family.get('variants', []):
@@ -82,6 +83,21 @@ class StudentFiles(unittest.TestCase):
             for invalid in ('idle', ['chat'], ['idle','idle'], ['typo'], [None]):
                 with self.assertRaises(ValueError):
                     generate(dict(entry(2), triggers=invalid))
+
+    def test_runtime_boundaries(self):
+        from voice_library import pool_bytes, LIMIT
+        self.assertEqual(pool_bytes({}), b'{}')
+        self.assertTrue(pool_bytes({'chat':['v'*192]}))
+        for path in ('v'*193, 'v'*206, 'a/../b', 'a/./b', '/v', 'a//b', 'a:b', 5):
+            with self.assertRaises(ValueError):
+                resolve(dict(version=1,entries=[dict(entry(1),sound=path)]),{}, {path})
+            with self.assertRaises(ValueError):
+                pool_bytes({'chat':[path]})
+        for data in (dict(syncPools=1),dict(entries=[dict(entry(1),remove='false')]),dict(extra='a'*LIMIT)):
+            with self.assertRaises(ValueError):
+                resolve(dict(version=1,**data),{}, {'voice/1'})
+        with self.assertRaises(ValueError):
+            pool_bytes({'chat':['x'*192]*700})
 
     def test_legacy_absent(self):
         self.assertEqual(manifests(ROOT/'absent.library.json', {}, {}, {}), ({}, {}))

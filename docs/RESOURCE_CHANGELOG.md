@@ -1,5 +1,13 @@
 # 资源接口变更记录
 
+Beta.5-dev.1 本体接收增量：协议仍为 1.0。新增只读 inspect、check --voice-selection、资料合并后上限和删除引用校验，拒绝空气材料。见[维护者接收清单](STUDIO_CONTENT.md#维护者接收清单)。此处不代表 Studio 端已适配。
+
+Beta.5-dev.1：新增独立 [bapp-content 1.0](STUDIO_CONTENT.md)，本体 schema 1 不变。档案删除 CV 行及四语专用键，继续按 id 读取，不依赖行号；不要补回旧 CV。语音、字幕和来源记录不变。
+
+Beta.4-dev.1：schema 1 不变。收紧声音路径、字节数、布尔开关与删除目标检查，显式同步空池须保留 `{}`。导出方见[清单规则](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)；未修改或验证 Studio。
+
+Beta.4-dev.3：资源 schema 1 不变，新增[变体纸样 v1](RESOURCE_CONTRACT.md#变体纸样)。旧工程导入可补空规则表；带自定义条件的工程须保留规则。见[Studio 多目标方向评估](STUDIO_BUILD_PLAN.md)，尚未实现远程构建。
+
 按 Git 历史回填可核实的节点，不代表 Studio 已支持。现行格式见 [Mod 侧清单](RESOURCE_CONTRACT.md)，测试边界见 [状态](DEVELOPMENT_STATUS.md)。
 
 | 基线 / 提交 | 变化及原因 | 兼容、迁移与 Studio 影响 |

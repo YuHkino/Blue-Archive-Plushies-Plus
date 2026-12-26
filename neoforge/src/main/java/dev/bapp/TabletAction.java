@@ -11,16 +11,17 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** Client supplies intent only. Inventory, recipient and tickets are checked on the server. */
-public record TabletAction(String action,String ticket,String target,String message,int color) implements CustomPacketPayload {
+public record TabletAction(String action,String ticket,String target,String message,int color,int request) implements CustomPacketPayload {
     private static final Type<TabletAction> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"tablet"));
-    private static final StreamCodec<RegistryFriendlyByteBuf,TabletAction> CODEC=StreamCodec.composite(
+    static final StreamCodec<RegistryFriendlyByteBuf,TabletAction> CODEC=StreamCodec.composite(
         ByteBufCodecs.stringUtf8(12),TabletAction::action,ByteBufCodecs.stringUtf8(36),TabletAction::ticket,
         ByteBufCodecs.stringUtf8(16),TabletAction::target,ByteBufCodecs.stringUtf8(80),TabletAction::message,
-        ByteBufCodecs.VAR_INT,TabletAction::color,TabletAction::new);
+        ByteBufCodecs.VAR_INT,TabletAction::color,ByteBufCodecs.VAR_INT,TabletAction::request,TabletAction::new);
     private static final Map<ServerPlayer,Integer> last=new WeakHashMap<>();
 
     // The server keeps only the newest query between polls. Mail actions have a separate budget.
     private static final Map<ServerPlayer,PartnerQuery> pending=new WeakHashMap<>();
+    private static final Map<ServerPlayer,TabletAction> mailPages=new WeakHashMap<>();
     public record PartnerQuery(String text,List<Integer> roles,int order,boolean carried,boolean sent,int page,int request)
             implements CustomPacketPayload {
         private static final Type<PartnerQuery> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"partner_query"));
@@ -53,9 +54,12 @@ public record TabletAction(String action,String ticket,String target,String mess
         return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.HANDBOOK.get());
     }
     static void poll(ServerPlayer p) {
-        if(p.tickCount%5!=0 || pending.isEmpty()) return;
+        if(p.tickCount%5!=0 || pending.isEmpty() && mailPages.isEmpty()) return;
         var query=pending.remove(p);
+        var mail=mailPages.remove(p);
+        if(!canRead(p)) return;
         if(query!=null) query.apply(p);
+        if(mail!=null) mail.reply(p,Reply.MAIL,mail.color);
     }
 
     private static boolean allowed(ServerPlayer p) {
@@ -74,11 +78,31 @@ public record TabletAction(String action,String ticket,String target,String mess
             if(ctx.player() instanceof ServerPlayer p && canRead(p)) pending.put(p,query);
         });
     }
+    private void reply(ServerPlayer p,Reply type,int page) {
+        PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,type,page).correlated(request));
+    }
+
+    public boolean expects(Reply type,int sequence) {
+        if(request==0 || sequence!=request) return false;
+        return switch(action) {
+            case "mail" -> type==Reply.MAIL;
+            case "refresh" -> type==Reply.REFRESH;
+            case "send","claim","decline" -> type==Reply.DONE || type==Reply.FAILED;
+            default -> false;
+        };
+    }
+
     private void apply(ServerPlayer p) {
-        if(!allowed(p)) return;
-        if(action.equals("partners") || action.equals("mail")) {
-            PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,
-                    action.equals("partners")?Reply.PARTNERS:Reply.MAIL,color));
+        if(!canRead(p) || request==0) return;
+        if(action.equals("mail")) {
+            mailPages.put(p,this);
+            return;
+        }
+        if(!Set.of("refresh","send","claim","decline").contains(action)) return;
+        mailPages.remove(p);
+        if(!allowed(p)) {
+            PacketDistributor.sendToPlayer(p,new HandbookItem.Progress(List.of(),List.of(),List.of(),List.of(),"",
+                new HandbookItem.Cursor(Reply.BUSY,0,0,0,0,request)));
             return;
         }
         var desk=ServiceDesk.of(p);
@@ -88,6 +112,6 @@ public record TabletAction(String action,String ticket,String target,String mess
             ok=to!=null && desk.send(p,to,message,color,ticket);
         } else ok=action.equals("refresh") || desk.handle(p,ticket,action);
         var reply=action.equals("refresh") ? Reply.REFRESH : ok ? Reply.DONE : Reply.FAILED;
-        PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,reply));
+        reply(p,reply,0);
     }
 }

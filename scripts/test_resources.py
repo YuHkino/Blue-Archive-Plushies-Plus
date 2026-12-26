@@ -29,6 +29,12 @@ class Rules(unittest.TestCase):
 
     def test_reject_invalid(self):
         samples=[
+            ('bapp/variant_unlocks.json',lambda d:d.update(version=True)),
+            ('bapp/variant_unlocks.json',lambda d:d['rules'].update(hina={'trigger':'dance'})),
+            ('bapp/variant_unlocks.json',lambda d:d['rules']['beena'].update(trigger='unknown')),
+            ('bapp/variant_unlocks.json',lambda d:d['rules']['hoshino-wandering'].update(count=True)),
+            ('bapp/variant_unlocks.json',lambda d:d['rules']['aru-shocked'].update(radius=33)),
+            ('bapp/variant_unlocks.json',lambda d:d['rules']['ayane-ii'].update(item='minecraft:air')),
             ('bapp/format.json',lambda d:d.update(resource_schema=99)),
             ('bapp/plushies.json',lambda d:d.pop('hoshino')),
             ('bapp/colors.json',lambda d:d.pop('rio')),
@@ -202,6 +208,19 @@ class Rules(unittest.TestCase):
                 z.writestr('bapp/plushies.json','{"x":"a","y":"b"}')
                 z.writestr('bapp/buffs.json','{"x":{"variants":["y"]}}')
                 z.writestr('bapp/speakers.json','{"x":"speaker"}')
+            with zipfile.ZipFile(base) as z:
+                resources = {n:z.read(n) for n in z.namelist()}
+            library = spec.with_suffix('.library.json')
+            captions = {lang:lang for lang in ('zh_cn','en_us','ja_jp','ko_kr')}
+            entry = dict(id='first',category='chat',sound='voice/speaker/chat',captions=captions)
+            library.write_text(json.dumps({'x':dict(version=1,entries=[entry])}))
+            voice_pack.check_selection(spec,resources)
+            self.assertFalse((root/'test-builds').exists())
+            invalid = dict(entry,captions=dict(captions,ko_kr=''))
+            library.write_text(json.dumps({'x':dict(version=1,entries=[invalid])}))
+            with self.assertRaisesRegex(ValueError,'Missing or long translation'):
+                voice_pack.check_selection(spec,resources)
+            library.write_text(json.dumps({'x':dict(version=1,entries=[entry])}))
             old=voice_pack.root
             try:
                 voice_pack.root=root
@@ -209,6 +228,7 @@ class Rules(unittest.TestCase):
             finally:
                 voice_pack.root=old
             with zipfile.ZipFile(next(root.rglob('*local-ja.jar'))) as z:
+                self.assertEqual(decode(z.read(ASSETS+'voice_library/x.json'))['entries'],[entry])
                 for name in ('x','y'):
                     manifest=decode(z.read(ASSETS+'voices/'+name+'.json'))
                     self.assertEqual(set(manifest),set(pools))

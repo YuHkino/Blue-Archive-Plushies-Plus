@@ -67,6 +67,33 @@ public final class StudentCatalogTests {
     }
 
     @GameTest(template="empty")
+    public static void manifestLimits(GameTestHelper h) throws java.io.IOException {
+        var pool=new com.google.gson.JsonObject();
+        pool.add("chat",new com.google.gson.JsonArray());
+        h.assertTrue(StudentCatalog.pools(pool).isEmpty(),"silent pool");
+        pool.getAsJsonArray("chat").add("v".repeat(192));
+        h.assertTrue(StudentCatalog.pools(pool).size()==1,"valid boundary");
+        for(String path:List.of("v".repeat(193),"v".repeat(206),"a/../b","a/./b","a//b")) {
+            pool.add("idle",new com.google.gson.JsonArray());
+            pool.getAsJsonArray("idle").add(path);
+            try { StudentCatalog.pools(pool); h.fail("bad pool"); }
+            catch(IllegalArgumentException expected) {}
+        }
+        var bytes=new byte[131073];
+        java.util.Arrays.fill(bytes,(byte)' ');
+        bytes[0]='{'; bytes[1]='}';
+        StudentCatalog.read(new java.io.ByteArrayInputStream(bytes,0,131072));
+        try { StudentCatalog.read(new java.io.ByteArrayInputStream(bytes)); h.fail("oversized manifest"); }
+        catch(java.io.IOException expected) {}
+        for(String json:List.of("{\"version\":1,\"syncPools\":1}",
+            "{\"version\":1,\"mode\":\"extend\",\"entries\":[{\"id\":\"x\",\"remove\":true}]}")) {
+            try { StudentCatalog.library(data(json),List.of()); h.fail("invalid flag or inherited id"); }
+            catch(IllegalArgumentException expected) {}
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void legacyLimit(GameTestHelper h) {
         var list=java.util.stream.IntStream.range(0,10000).mapToObj(i->"voice/"+i).toList();
         var voices=StudentCatalog.legacy(action->action.equals("chat")?list:List.of("voice/"+action));

@@ -18,30 +18,24 @@ final class CustodyCommands {
         root.then(Commands.literal("inspect").then(Commands.argument("serial",UuidArgument.uuid()).executes(c->{
             String id=UuidArgument.getUuid(c,"serial").toString();
             var ledger=CompanionLedger.get(c.getSource().getLevel());
-            String message="BAPP "+id+" generation="+ledger.generation(id)+" retired="+ledger.retired(id)
+        String message="BAPP "+id+" active="+ledger.registry.active(id)
                     +" desk="+ledger.desk.status(id)+" pending="+ledger.returns.contains(id)
-                    +" offline="+ledger.presence.offline(id)+" hold="+ledger.safety.reason(id)
+                    +" hold="+ledger.safety.reason(id)
                     +" journal="+ledger.journal.evidence(id).getString("action");
             c.getSource().sendSuccess(()->Component.literal(message),false);
             return 1;
         })));
-        for(String action:new String[]{"restore","reconcile","salvage"}) {
-            root.then(Commands.literal(action).then(Commands.argument("player",EntityArgument.player())
+        root.then(Commands.literal("reconcile").then(Commands.argument("player",EntityArgument.player())
                 .then(Commands.argument("serial",UuidArgument.uuid()).then(Commands.literal("confirm").executes(c->{
                     ServerPlayer p=EntityArgument.getPlayer(c,"player");
                     UUID serial=UuidArgument.getUuid(c,"serial");
-                    boolean ok=switch(action) {
-                        case "restore" -> ServiceDesk.of(p).restore(p,serial.toString());
-                        case "salvage" -> CustodyRepair.salvage(p,serial);
-                        default -> CustodyRepair.reconcile(p,serial);
-                    };
-                    LogUtils.getLogger().info("BAPP {} by {} for {} serial {} success={}",action,
+                    boolean ok=CustodyRepair.reconcile(p,serial);
+                    LogUtils.getLogger().info("BAPP reconcile by {} for {} serial {} success={}",
                             c.getSource().getTextName(),p.getUUID(),serial,ok);
                     if(ok) c.getSource().sendSuccess(()->Component.literal("BAPP + "+serial),true);
                     else c.getSource().sendFailure(Component.literal("BAPP × "+serial));
                     return ok?1:0;
                 })))));
-        }
         event.getDispatcher().register(root);
     }
 }

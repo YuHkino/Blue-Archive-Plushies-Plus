@@ -1,0 +1,13 @@
+modLoader="javafml"
+loaderVersion="[52,53)"
+license="All Rights Reserved"
+[[mods]]
+modId="bapp_probe"
+version="0.1.0"
+displayName="BAPP isolated probe"
+[[dependencies.bapp_probe]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"

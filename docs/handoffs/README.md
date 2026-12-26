@@ -1,5 +1,7 @@
 # 交接索引
 
+Beta.5-dev.1 [角色内容与构建](beta5-content.md) · Beta.4-dev.3 [变体数据与 Studio 方向](beta4-dev3.md) · Beta.5 [多加载器样例与评估](beta5.md)；Beta.4-dev.2 [静止摆件渲染专项](beta4-render.md)；Beta.4-dev.1 [性能取舍与验收](beta4-triage.md) · [性能评测](beta4-perf.md) · [资源、协议、存档与门禁](beta4.md)；Beta.3-dev.3 [伙伴交互与性能](beta3-dev3.md)；Beta.3-dev.2 [实物解绑与格式 3](beta3-dev2.md)；Beta.3 [身份轻量化](beta3.md)；Beta.2 [五批检查点](beta2.md)。
+
 先读 [当前状态](../DEVELOPMENT_STATUS.md)。这里保留当时证据，文件同日时按版本和 Git 先后判断，不按文件名猜新旧。
 
 **当前基线**：[0.4.0-beta.1](../DEVELOPMENT_STATUS.md) · [技术整改清单](../BETA_REVIEW.md)。最终 Alpha 记录：[dev.31–32 存档、学生档案、语音与预览（含新会话提示）](2026-12-26-dev32.md)。以下是此前的提交记录。

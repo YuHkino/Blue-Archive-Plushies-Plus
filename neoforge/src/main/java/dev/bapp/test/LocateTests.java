@@ -17,6 +17,30 @@ import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 @PrefixGameTestTemplate(false)
 public final class LocateTests {
     @GameTest(template="empty")
+    public static void networkBoundaries(GameTestHelper h) {
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            for(int length:new int[]{32,33,128}) {
+                var marker=new CompanionLocate.Marker(0,0,BlockPos.ZERO,"a".repeat(length));
+                var packet=new CompanionLocate(true,UUID.randomUUID().toString(),"placed","test:"+"d".repeat(256),
+                    java.util.List.of(marker));
+                CompanionLocate.CODEC.encode(buf,packet);
+                h.assertTrue(packet.equals(CompanionLocate.CODEC.decode(buf)) && !buf.isReadable(),"locator boundary");
+            }
+            var mail=new TabletAction("claim",UUID.randomUUID().toString(),"","",0,17);
+            TabletAction.CODEC.encode(buf,mail);
+            var reply=HandbookItem.Progress.Reply.DONE;
+            h.assertTrue(mail.equals(TabletAction.CODEC.decode(buf)) && mail.expects(reply,17)
+                && !mail.expects(reply,16) && !mail.expects(HandbookItem.Progress.Reply.MAIL,17),"stale mail reply");
+            var page=HandbookItem.Progress.snapshot(h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL),reply)
+                .correlated(17);
+            HandbookItem.Progress.CODEC.encode(buf,page);
+            h.assertTrue(HandbookItem.Progress.CODEC.decode(buf).cursor().request()==17 && !buf.isReadable(),"mail echo");
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void locatorInventoryAndReturn(GameTestHelper h) {
         var p=h.makeMockServerPlayerInLevel();
         try {
@@ -35,13 +59,11 @@ public final class LocateTests {
             h.assertTrue(session.valid(p,now+1199) && !session.valid(p,now+1200),"wrong lifetime");
             h.assertTrue(session.refresh(p,now).state().equals("inventory")
                     && session.refresh(p,now+10).state().equals("inventory"),"already held should stay visible");
-            var other=toy.copy();
-            Companions.setGeneration(other,1);
-            p.setItemInHand(InteractionHand.OFF_HAND,other);
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
             var same=new ItemStack(toy.getItem());
             Companions.sewn(p,same);
             p.getInventory().setItem(12,same);
-            h.assertTrue(session.refresh(p,now+20).state().equals("missing"),"matched wrong generation or serial");
+            h.assertTrue(session.refresh(p,now+20).state().equals("missing"),"matched wrong serial");
             p.getInventory().setItem(20,toy);
             h.assertTrue(session.refresh(p,now+30).state().equals("found"),"return was not acknowledged");
         } finally { h.getLevel().removePlayerImmediately(p,Entity.RemovalReason.DISCARDED); }
@@ -137,10 +159,8 @@ public final class LocateTests {
             h.assertTrue(session.serial.equals(Companions.id(frame.getItem())) && !session.serial.equals(Companions.id(toy))
                     && session.refresh(player,now+10).state().equals("frame"),"creative wall frame identity");
             var stale=frame.getItem().copy();
-            Companions.setGeneration(stale,1);
-            frame.setItem(stale);
-            h.assertTrue(!FramePlacement.invalidate(frame,level) && !frame.getItem().isEmpty()
-                    && !ServiceDesk.permitted(player,stale),"frame destroyed a newer generation");
+            CompanionLedger.get(level).safety.hold(session.serial.toString(),"duplicate_inventory");
+            h.assertTrue(!frame.getItem().isEmpty() && !ServiceDesk.permitted(player,stale),"unsafe frame");
         } finally {
             frame.discard();
             level.removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);

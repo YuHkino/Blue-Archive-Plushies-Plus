@@ -76,26 +76,29 @@ public final class JournalDiskTests {
     }
 
     @GameTest(template="empty")
-    public static void interruptedCompaction(GameTestHelper h) throws IOException {
-        for(String stage:List.of("before_write","before_force","before_replace","after_publish","before_retire")) {
+    public static void interruptedShardWrite(GameTestHelper h) throws IOException {
+        for(String stage:List.of("before_write","before_force","before_replace")) {
             var dir=temp();
-            var source=dir.resolve(key(7)+".nbt");
+            var source=dir.resolve("pack-7.nbt");
             var data=row(7);
-            JournalFiles.write(source,data);
+            new JournalStore(dir).write(key(7),data);
+            var replacement=data.copy();
+            replacement.putString("token",UUID.randomUUID().toString());
             var failing=new JournalStore(dir,phase->{
                 if(stage.equals(phase)) throw new IOException(stage);
             },2048);
             failing.check((id,t)->{});
             try {
-                failing.compact(key(7),data.getString("token"));
+                failing.write(key(7),replacement);
                 h.fail("injection not reached "+stage);
             } catch(IOException expected) {
                 h.assertTrue(stage.equals(expected.getMessage()) && Files.exists(source),"lost source "+stage);
             }
             var reboot=new JournalStore(dir);
             reboot.check((id,t)->h.assertTrue(t.equals(data.getString("token")),"torn token"));
-            h.assertTrue(reboot.compact(key(7),data.getString("token")) && reboot.read(key(7)).equals(data),
-                    "cannot resume "+stage);
+            h.assertTrue(reboot.read(key(7)).equals(data),"old intent lost "+stage);
+            reboot.write(key(7),replacement);
+            h.assertTrue(reboot.read(key(7)).equals(replacement),"retry failed "+stage);
             Files.delete(dir.resolve("pack-7.nbt"));
             Files.delete(dir);
         }

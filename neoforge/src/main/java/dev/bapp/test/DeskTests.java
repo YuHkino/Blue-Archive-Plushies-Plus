@@ -30,10 +30,6 @@ public final class DeskTests {
         return s;
     }
     private static String serial(ItemStack stack) { return Companions.id(stack).toString(); }
-    private static long generation(ItemStack stack) {
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag()
-                .getLong(Bapp.ID+":generation");
-    }
     @GameTest(template="empty")
     public static void gifts(GameTestHelper h) {
         var a=h.makeMockPlayer(GameType.SURVIVAL);
@@ -109,7 +105,7 @@ public final class DeskTests {
         h.assertTrue(!desk.snapshot(p).isEmpty(),"drop not tracked");
         h.assertTrue(net.minecraft.world.level.block.entity.HopperBlockEntity.addItem(hopper,drop)
                 && ItemStack.matches(stack,hopper.getItem(0)),"hopper transfer failed");
-        h.assertTrue(desk.snapshot(p).isEmpty() && !desk.restore(p,serial(stack)),"hopper item recoverable");
+        h.assertTrue(desk.snapshot(p).isEmpty(),"hopper item recoverable");
         h.succeed();
     }
 
@@ -126,20 +122,16 @@ public final class DeskTests {
         var event=new ItemExpireEvent(drop);
         event.addExtraLife(600);
         ServiceDesk.expire(event);
-        h.assertTrue(!drop.isRemoved() && !desk.restore(p,serial(s)),"ignored extension or allowed live restore");
+        h.assertTrue(!drop.isRemoved(),"ignored extension");
         drop.discard();
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
         var record=desk.snapshot(p).getFirst();
         h.assertTrue("unknown".equals(record.getString("state"))
                 && !record.contains("ticket") && !record.contains("parcel"),"recovery candidate");
-        h.assertTrue(desk.restore(p,serial(s)) && !desk.restore(p,serial(s)),"restore replay");
-        var ticket=desk.snapshot(p).getFirst().getString("ticket");
-        var claimed=desk.handle(p,ticket,"claim") ? p.getMainHandItem() : ItemStack.EMPTY;
-        var generationData=CompanionLedger.get((net.minecraft.server.level.ServerLevel)level)
-                .save(new CompoundTag(),level.registryAccess()).getCompound("generations");
-        h.assertTrue(!claimed.isEmpty() && serial(claimed).equals(serial(s))
-                && generation(claimed)==1 && generationData.getLong(serial(claimed))==generation(claimed),
-                "snapshot recovery generation");
+        var evidence=CompanionLedger.get(level).save(new CompoundTag(),level.registryAccess())
+                .getCompound("desk").getCompound(serial(s));
+        h.assertTrue(!evidence.isEmpty() && !evidence.contains("ticket") && !evidence.contains("backup")
+                && !evidence.contains("parcel"),"unverified loss stored a claim");
         h.succeed();
     }
     @GameTest(template="empty")
@@ -159,21 +151,12 @@ public final class DeskTests {
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
         var row=desk.snapshot(p).getFirst();
         h.assertTrue("unknown".equals(row.getString("state")) && !row.contains("ticket"),"unobserved loss recorded");
-        h.assertTrue(!desk.handle(p,UUID.randomUUID().toString(),"claim") && desk.restore(p,serial(original)),
-                "unconfirmed recovery or failed review");
+        h.assertTrue(!desk.handle(p,UUID.randomUUID().toString(),"claim"),"unconfirmed recovery");
+        h.assertTrue(RecoveryTests.deposit(p,original.copy(),center),"physical deposit");
         String ticket=desk.snapshot(p).getFirst().getString("ticket");
         h.assertTrue(desk.handle(p,ticket,"claim") && !desk.handle(p,ticket,"claim"),"reviewed inbox claim once");
         var claimed=p.getMainHandItem();
-        h.assertTrue(serial(claimed).equals(serial(original)) && generation(claimed)==1,"latest generation claimed");
-        var stale=original.copy();
-        p.getInventory().setItem(6,stale);
-        stale.getItem().inventoryTick(stale,level,p,6,false);
-        h.assertTrue(p.getInventory().getItem(6).isEmpty(),"old generation removed from inventory");
-        var oldDrop=new ItemEntity(level,0,0,0,original.copy());
-        h.assertTrue(oldDrop.getItem().getItem().onEntityItemUpdate(oldDrop.getItem(),oldDrop)
-                && oldDrop.isRemoved(),"old dropped copy removed");
-        var saved=CompanionLedger.get(level).save(new CompoundTag(),level.registryAccess());
-        h.assertTrue(saved.getCompound("generations").getLong(serial(original))==1,"generation survives reload");
+        h.assertTrue(ItemStack.matches(claimed,original),"physical parcel changed");
         h.succeed();
     }
     @GameTest(template="empty")
@@ -185,15 +168,14 @@ public final class DeskTests {
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
         var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
         var drop=new ItemEntity(level,center.x,center.y,center.z,original.copy());
-        drop.discard();
-        ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
-        h.assertTrue(desk.restore(p,serial(original)),"reviewed recovery");
+        h.assertTrue(RecoveryTests.deposit(p,drop.getItem(),center),"deposit");
         String ticket=desk.snapshot(p).getFirst().getString("ticket");
         for(int i=0;i<p.getInventory().getContainerSize();i++) p.getInventory().setItem(i,new ItemStack(Items.STONE));
         h.assertTrue(!desk.handle(p,ticket,"claim") && "safe".equals(desk.snapshot(p).getFirst().getString("state")),
                 "full inventory lost recovery parcel");
         p.getInventory().setItem(8,ItemStack.EMPTY);
-        h.assertTrue(desk.handle(p,ticket,"claim") && generation(p.getInventory().getItem(8))==1,
+        h.assertTrue(desk.handle(p,ticket,"claim")
+                && serial(original).equals(serial(p.getInventory().getItem(8))),
                 "recovery claim after making room");
         h.succeed();
     }
@@ -205,15 +187,11 @@ public final class DeskTests {
         var s=prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
         var center=h.absolutePos(new net.minecraft.core.BlockPos(1,1,1)).getCenter();
-        var drop=new ItemEntity(level,center.x,center.y,center.z,s);
-        drop.tick();
-        drop.discard();
-        ServiceDesk.leave(new EntityLeaveLevelEvent(drop,level));
-        h.assertTrue(desk.restore(p,serial(s)),"admin recovery");
+        h.assertTrue(RecoveryTests.deposit(p,s.copy(),center),"deposit");
         var ticket=desk.snapshot(p).getFirst().getString("ticket");
         p.getInventory().setItem(6,s);
-        h.assertTrue(desk.handle(p,ticket,"claim") && p.getInventory().getItem(6).isEmpty()
-                && generation(p.getMainHandItem())==1,"old copy invalidated after recovery");
+        h.assertTrue(!desk.handle(p,ticket,"claim") && !p.getInventory().getItem(6).isEmpty()
+                && p.getMainHandItem().isEmpty(),"existing copy must prevent duplicate delivery");
         h.succeed();
     }
 

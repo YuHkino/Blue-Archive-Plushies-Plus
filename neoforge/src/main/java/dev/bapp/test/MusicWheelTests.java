@@ -21,6 +21,37 @@ public final class MusicWheelTests {
             """;
 
     @GameTest(template="empty")
+    public static void sharedClipSamples(GameTestHelper h) {
+        var track=MotionDraft.read(new StringReader(SAMPLE),Map.of("rio",158)).clip().root();
+        var samples=new MotionClip.Samples();
+        var dance=new Dance.Samples();
+        var clock=new Dance(0,12,-1);
+        for(int count:new int[]{50,100,300}) {
+            int misses=0;
+            for(int frame=0;frame<120;frame++) {
+                double time=frame/60.0;
+                var expected=track.sample(time);
+                var pose=samples.get(track,time);
+                h.assertTrue(pose.equals(expected),"clip drift");
+                for(int i=0;i<count;i++) {
+                    if(samples.get(track,time)!=pose) misses++;
+                    h.assertTrue(dance.get(Dance.IDLE,frame,0)==Dance.REST,"idle pose");
+                    h.assertTrue(dance.get(clock,frame,.5f).equals(clock.sample(frame,.5f)),"dance drift");
+                }
+            }
+            h.assertTrue(misses==0,"shared clip recomputed");
+        }
+        var before=samples.get(track,.25);
+        samples.clear();
+        h.assertTrue(samples.get(track,.25)!=before && samples.get(track,.25).equals(before),"reload");
+        for(int i=0;i<300;i++) {
+            var other=new Track(track.pivot(),track.position(),track.rotation(),track.scale());
+            h.assertTrue(samples.get(other,.75).equals(other.sample(.75)),"overflow drift");
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void musicWheelChoices(GameTestHelper h) {
         var special = MotionDraft.read(new StringReader(SAMPLE), Map.of("rio",158));
         var actions = new ArrayList<MusicWheel.Action>();

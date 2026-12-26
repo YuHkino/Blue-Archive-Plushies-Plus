@@ -99,7 +99,9 @@ public final class HandbookTests {
             if(!role.isEmpty()) row.putString("role",role);
             row.putInt("bond",123);
             row.putLong("time",456);
-            partners.put(UUID.randomUUID().toString(),row);
+            var item=new ItemStack(Bapp.PLUSHIES.get("hina").get());
+            Companions.adopt(player,item);
+            partners.put(Companions.id(item).toString(),row);
             var name=HandbookRoster.name(role,null);
             h.assertTrue(role.isBlank() ? name.equals(net.minecraft.network.chat.Component.translatable(
                     Bapp.ID+".album.unknownPartner")) : name.getString().equals(role),"unknown partner label");

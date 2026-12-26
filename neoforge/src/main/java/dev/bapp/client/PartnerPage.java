@@ -30,6 +30,36 @@ final class PartnerPage {
     PartnerPage(HandbookScreen ui) { this.ui=ui; }
 
     private static int sequence;
+    private static int operation;
+    private PartnerDelete.Waiting waiting;
+    private void submit(String action,String serial,String ticket) {
+        if(++operation==0) ++operation;
+        var packet=new PartnerDelete(action,serial,ticket,operation);
+        waiting=new PartnerDelete.Waiting(packet,net.minecraft.Util.getMillis());
+        packet.submit();
+    }
+    void checkTimeout() {
+        if(waiting!=null && waiting.expired(net.minecraft.Util.getMillis())) {
+            var player=Minecraft.getInstance().player;
+            if(waiting.sent().action().equals("prepare") && player!=null)
+                player.displayClientMessage(tr("deleteFailed"),true);
+            leavePending();
+        }
+    }
+    boolean leavePending() {
+        if(waiting==null) return false;
+        boolean prepare=waiting.sent().action().equals("prepare");
+        waiting=null;
+        ui.deleteMode=ui.adoptionMode=0;
+        ui.deleteTicket="";
+        ui.partnerSearch.setFocused(false);
+        if(!prepare) {
+            ui.onClose();
+            var player=Minecraft.getInstance().player;
+            if(player!=null) player.displayClientMessage(tr("checkResult"),false);
+        }
+        return true;
+    }
     private int pending;
     private Companions.Order order=Feedback.SORT.get();
     private boolean carried=Feedback.CARRIED.get(),sent=Feedback.SENT.get();
@@ -75,10 +105,11 @@ final class PartnerPage {
         ui.partnerListStart=start;
         return start;
     }
+    private static String twoDigits(long n) { return n<10?"0"+n:Long.toString(n); }
     private String metric(net.minecraft.nbt.CompoundTag tag,String key) {
         long v=tag.getLong(key);
         return switch(key) {
-            case "time" -> String.format(Locale.ROOT,"%d:%02d:%02d",v/3600,v/60%60,v%60);
+            case "time" -> v/3600+":"+twoDigits(v/60%60)+":"+twoDigits(v%60);
             case "meters" -> v+" m";
             default -> Long.toString(v);
         };
@@ -293,17 +324,17 @@ final class PartnerPage {
 
     private boolean deleteClick() {
         if(ui.deleteMode==5) return true;
-        if(ui.hit(76,169,96,22)) { ui.deleteMode=0; ui.deleteTicket=""; return true; }
+        if(ui.hit(76,169,96,22)) { waiting=null; ui.deleteMode=0; ui.deleteTicket=""; return true; }
         if(!ui.hit(200,169,96,22)) return true;
         if(ui.deleteMode==1) {
             ui.deleteMode=5;
-            new PartnerDelete("erase",ui.deleteSerial,"").submit();
+            submit("erase",ui.deleteSerial,"");
         } else if(ui.deleteMode==2) {
             ui.deleteMode=3;
-            new PartnerDelete("prepare",ui.deleteSerial,"").submit();
+            submit("prepare",ui.deleteSerial,"");
         } else if(ui.deleteMode==4) {
             ui.deleteMode=5;
-            new PartnerDelete("confirm",ui.deleteSerial,ui.deleteTicket).submit();
+            submit("confirm",ui.deleteSerial,ui.deleteTicket);
         }
         return true;
     }
@@ -313,7 +344,7 @@ final class PartnerPage {
         if(ui.hit(76,169,96,22)) { ui.adoptionMode=0; return true; }
         if(ui.hit(200,169,96,22)) {
             ui.adoptionMode=2;
-            new PartnerDelete("adopt",ui.adoptionSerial,"").submit();
+            submit("adopt",ui.adoptionSerial,"");
         }
         return true;
     }
@@ -360,27 +391,32 @@ final class PartnerPage {
     static void deleteReply(PartnerDelete packet) {
         var mc=Minecraft.getInstance();
         boolean profileAction=switch(packet.action()) {
-            case "starred","unstarred","chiefed","unchiefed" -> true;
+            case "starred","unstarred" -> true;
             default -> false;
         };
-        if(!(mc.screen instanceof HandbookScreen ui) || !ui.partners
-                || (!profileAction && !ui.deleteSerial.equals(packet.serial()) && !ui.adoptionSerial.equals(packet.serial()))) return;
+        if(!(mc.screen instanceof HandbookScreen ui) || !ui.partners) return;
+        var page=ui.partnerPage;
+        if(!profileAction) {
+            page.checkTimeout();
+            if(page.waiting==null || !page.waiting.accepts(packet)) return;
+            page.waiting=null;
+        }
         if(packet.action().equals("adopted") || packet.action().equals("adopt_failed")) {
             if(ui.adoptionMode!=2) return;
             ui.adoptionMode=0;
             if(mc.player!=null) mc.player.displayClientMessage(
                     tr(packet.action().equals("adopted")?"adoptDone":"adoptFailed"),true);
-            if(packet.action().equals("adopted")) ui.partnerPage.request(0);
+            ui.partnerPage.request(0);
             return;
         }
         switch(packet.action()) {
-            case "starred","unstarred","chiefed","unchiefed" -> {
+            case "starred","unstarred" -> {
                 ui.partnerPage.request(0);
             }
             case "ticket" -> {
                 if(ui.deleteMode==3) { ui.deleteTicket=packet.ticket(); ui.deleteMode=4; }
             }
-            case "erased","retired" -> {
+            case "erased","released" -> {
                 if(ui.deleteMode!=5) return;
                 ui.deleteMode=0; ui.deleteTicket="";
                 ui.tip=Component.translatable(Bapp.ID+(packet.action().equals("erased")?
@@ -389,7 +425,8 @@ final class PartnerPage {
             }
             default -> {
                 if(ui.deleteMode==0) return;
-                ui.deleteMode=0; ui.tip=Component.translatable(Bapp.ID+".album.deleteFailed");
+                ui.deleteMode=0; ui.deleteTicket="";
+                if(mc.player!=null) mc.player.displayClientMessage(tr("deleteFailed"),true);
             }
         }
     }

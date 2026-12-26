@@ -8,8 +8,13 @@ import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
 /** Check before SavedData can treat an unreadable file as an empty world. Never downgrade on error. */
 final class SaveFormat {
-    private static final int CURRENT=2;
+    private static final int CURRENT=3;
     private SaveFormat() {}
+
+    private static String writer() {
+        return net.neoforged.fml.ModList.get().getModContainerById(Bapp.ID).orElseThrow()
+            .getModInfo().getVersion().toString();
+    }
 
     static void preflight(ServerAboutToStartEvent event) {
         var path=event.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
@@ -21,7 +26,10 @@ final class SaveFormat {
         try {
             var file=NbtIo.readCompressed(path,NbtAccounter.create(512L*1024*1024));
             if(!file.contains("data",Tag.TAG_COMPOUND)) throw new IOException("Missing SavedData");
-            check(file.getCompound("data"));
+            var root=file.getCompound("data");
+            check(root);
+            com.mojang.logging.LogUtils.getLogger().info("BAPP ledger schema={} writer={} reader={}",
+                CURRENT,root.getString("last_writer"),writer());
         } catch(IOException | RuntimeException ex) {
             throw new IllegalStateException("BAPP: incompatible companion data. Restore matching mod and complete backup: "+path,ex);
         }
@@ -44,28 +52,43 @@ final class SaveFormat {
         throw new IllegalStateException("Refusing an empty replacement ledger. Restore the complete BAPP world: "+path);
     }
 
+    // Future readers dispatch supported schemas here before validating current fields.
     static void check(CompoundTag root) {
-        if(root.contains("storage_schema") || root.contains("minimum_reader") || root.contains("roles")
-                || root.contains("migration_state") || root.contains("last_writer")) {
-            if(root.getInt("storage_schema")!=CURRENT || root.getInt("minimum_reader")!=CURRENT
-                    || !"complete".equals(root.getString("migration_state"))
-                    || !root.contains("roles",Tag.TAG_COMPOUND))
-                throw new IllegalStateException("Unsupported or incomplete BAPP migration");
-            if(root.getCompound("roles").isEmpty()) throw new IllegalStateException("Empty BAPP catalogue history");
-            RoleLifecycle.validateHistory(root.getCompound("roles"));
-        }
+        if(!root.contains("storage_schema",Tag.TAG_INT) || !root.contains("minimum_reader",Tag.TAG_INT)
+                || root.getInt("storage_schema")!=CURRENT || root.getInt("minimum_reader")!=CURRENT
+                || root.getString("last_writer").isBlank()
+                || !"complete".equals(root.getString("migration_state"))
+                || !root.contains("roles",Tag.TAG_COMPOUND))
+            throw new IllegalStateException("Unsupported or incomplete BAPP migration");
+        if(root.getCompound("roles").isEmpty()) throw new IllegalStateException("Empty BAPP catalogue history");
+        RoleLifecycle.validateHistory(root.getCompound("roles"));
         var pending=root.getCompound("pending");
         for(String key:pending.getAllKeys()) {
-            if(!(pending.get(key) instanceof ListTag list)
+            if(!JournalFiles.canonical(key) || !(pending.get(key) instanceof ListTag list)
                     || !list.isEmpty() && list.getElementType()!=Tag.TAG_COMPOUND)
                 throw new IllegalStateException("Unreadable BAPP return queue: "+key);
             for(int i=0;i<list.size();i++) if(!list.getCompound(i).contains("item",Tag.TAG_COMPOUND))
                 throw new IllegalStateException("Missing BAPP return item: "+key);
         }
-        for(String name:new String[]{"holds","receipts","identities","offline","anchors","totals","desk",
-                "partialOffline","pending","retired","generations","quarantine"}) {
-            if(root.contains(name) && !root.contains(name,Tag.TAG_COMPOUND))
+        for(String name:new String[]{"holds","receipts","identities","anchors","totals","desk",
+                "pending","quarantine"}) {
+            if(!root.contains(name,Tag.TAG_COMPOUND))
                 throw new IllegalStateException("Invalid ledger field "+name);
+            if(name.equals("pending")) continue;
+            int type=switch(name) {
+                case "holds" -> Tag.TAG_STRING;
+                default -> Tag.TAG_COMPOUND;
+            };
+            var entries=root.getCompound(name);
+            for(String key:entries.getAllKeys()) {
+                if(!entries.contains(key,type))
+                    throw new IllegalStateException("Invalid ledger value "+name+"/"+key);
+                if(name.equals("identities")) {
+                    var entry=entries.getCompound(key);
+                    if(!JournalFiles.canonical(key) || !entry.hasUUID("owner") || !root.getCompound("roles").contains(entry.getString("role"),Tag.TAG_COMPOUND))
+                        throw new IllegalStateException("Invalid BAPP identity "+key);
+                }
+            }
         }
     }
 
@@ -73,7 +96,7 @@ final class SaveFormat {
         root.putInt("storage_schema",CURRENT);
         root.putInt("minimum_reader",CURRENT);
         root.putString("migration_state","complete");
-        root.putString("last_writer","0.4.0-beta.1");
+        root.putString("last_writer",writer());
         root.put("roles",RoleLifecycle.history());
     }
 }

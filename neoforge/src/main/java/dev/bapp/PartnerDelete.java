@@ -7,83 +7,96 @@ import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
 /** Server-authoritative, expiring confirmation for partner record removal. */
-public record PartnerDelete(String action,String serial,String ticket) implements CustomPacketPayload {
+public record PartnerDelete(String action,String serial,String ticket,int request) implements CustomPacketPayload {
     private static final Type<PartnerDelete> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"partner_delete"));
     private static final Type<PartnerDelete> REPLY_TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"partner_delete_reply"));
-    private static final StreamCodec<RegistryFriendlyByteBuf,PartnerDelete> CODEC=StreamCodec.composite(
+    static final StreamCodec<RegistryFriendlyByteBuf,PartnerDelete> CODEC=StreamCodec.composite(
             ByteBufCodecs.stringUtf8(24),PartnerDelete::action,
             ByteBufCodecs.stringUtf8(36),PartnerDelete::serial,
-            ByteBufCodecs.stringUtf8(36),PartnerDelete::ticket,PartnerDelete::new);
+            ByteBufCodecs.stringUtf8(36),PartnerDelete::ticket,
+            ByteBufCodecs.VAR_INT,PartnerDelete::request,PartnerDelete::new);
     private static final Map<ServerPlayer,Challenge> PENDING=new WeakHashMap<>();
     public static Consumer<PartnerDelete> receive=ignored->{};
-    private record Challenge(UUID serial,String ticket,long expires) {}
+    private record Challenge(UUID serial,String ticket,long expires,ItemStack original) {}
+    public record Waiting(PartnerDelete sent,long started) {
+        public boolean expired(long now) { return now-started>=10_000; }
+        public boolean accepts(PartnerDelete response) {
+            if(sent.request==0 || response.request!=sent.request || !sent.serial.equals(response.serial)) return false;
+            return switch(sent.action) {
+                case "prepare" -> response.action.equals("ticket") || response.action.equals("failed");
+                case "erase" -> response.action.equals("erased") || response.action.equals("failed");
+                case "confirm" -> response.action.equals("released") || response.action.equals("failed");
+                case "adopt" -> response.action.equals("adopted") || response.action.equals("adopt_failed");
+                default -> false;
+            };
+        }
+    }
     @Override public Type<PartnerDelete> type() {
         return switch(action) {
-            case "ticket","erased","retired","failed","adopted","adopt_failed","starred","unstarred","chiefed","unchiefed" -> REPLY_TYPE;
+            case "ticket","erased","released","failed","adopted","adopt_failed","starred","unstarred" -> REPLY_TYPE;
             default -> TYPE;
         };
     }
     public void submit() { PacketDistributor.sendToServer(this); }
     public static void register(RegisterPayloadHandlersEvent event) {
-        event.registrar("8").playToServer(TYPE,CODEC,(packet,context)->{
+        event.registrar("10").playToServer(TYPE,CODEC,(packet,context)->{
             if(context.player() instanceof ServerPlayer player) handle(player,packet);
         });
-        event.registrar("8").playToClient(REPLY_TYPE,CODEC,(packet,context)->receive.accept(packet));
+        event.registrar("10").playToClient(REPLY_TYPE,CODEC,(packet,context)->receive.accept(packet));
     }
-    private static void send(ServerPlayer player,String action,String serial,String ticket) {
-        PacketDistributor.sendToPlayer(player,new PartnerDelete(action,serial,ticket));
+    private void reply(ServerPlayer player,String result,String token) {
+        PacketDistributor.sendToPlayer(player,new PartnerDelete(result,serial,token,request));
+    }
+    private void refuse(ServerPlayer player) {
+        reply(player,"adopt".equals(action)?"adopt_failed":"failed","");
     }
     private static boolean allowed(ServerPlayer player) {
         return player.isAlive() && !player.isSpectator() && player.isHolding(Bapp.HANDBOOK.get());
     }
     private static void handle(ServerPlayer player,PartnerDelete packet) {
-        if(!allowed(player)) return;
+        if(!allowed(player)) { packet.refuse(player); return; }
         try {
             if("adopt".equals(packet.action()) && packet.serial().startsWith("+")) {
-                send(player,Registration.confirm(player,packet.serial())?"adopted":"adopt_failed",packet.serial(),"");
+                packet.reply(player,Registration.confirm(player,packet.serial())?"adopted":"adopt_failed","");
                 return;
             }
             UUID serial=UUID.fromString(packet.serial());
             switch(packet.action()) {
-                case "erase" -> send(player,Companions.erasePersonal(player,serial)?"erased":"failed",packet.serial(),"");
+                case "erase" -> packet.reply(player,Companions.erasePersonal(player,serial)?"erased":"failed","");
                 case "prepare" -> {
-                    if(!CompanionRegistry.canRetire(player,serial)) {
-                        send(player,"failed",packet.serial(),""); return;
+                    if(!Companions.releasable(player,serial)) {
+                        packet.reply(player,"failed",""); return;
                     }
                     String ticket=UUID.randomUUID().toString();
-                    PENDING.put(player,new Challenge(serial,ticket,player.level().getGameTime()+200));
-                    send(player,"ticket",packet.serial(),ticket);
+                    PENDING.put(player,new Challenge(serial,ticket,player.level().getGameTime()+200,player.getOffhandItem().copy()));
+                    packet.reply(player,"ticket",ticket);
                 }
                 case "confirm" -> {
                     Challenge c=PENDING.remove(player);
                     if(c==null || !c.serial.equals(serial) || !c.ticket.equals(packet.ticket())
-                            || player.level().getGameTime()>c.expires) {
-                        send(player,"failed",packet.serial(),""); return;
+                            || player.level().getGameTime()>=c.expires || !ItemStack.matches(c.original,player.getOffhandItem())) {
+                        packet.reply(player,"failed",""); return;
                     }
-                    send(player,Companions.retire(player,serial)?"retired":"failed",packet.serial(),"");
+                    packet.reply(player,Companions.release(player,serial)?"released":"failed","");
                 }
                 case "adopt" -> {
                     var stack=player.getOffhandItem();
                     boolean valid=stack.getCount()==1 && stack.getItem() instanceof PlushItem
                             && serial.equals(Companions.id(stack))
-                            && !Companions.retired(player,serial) && ServiceDesk.permitted(player,stack);
-                    send(player,valid && Companions.adopt(player,stack)?"adopted":"adopt_failed",packet.serial(),"");
+                            && ServiceDesk.permitted(player,stack);
+                    packet.reply(player,valid && Companions.adopt(player,stack)?"adopted":"adopt_failed","");
                 }
                 case "star" -> {
                     boolean active=Companions.toggleStar(player,serial);
-                    send(player,Companions.registered(player,serial)?(active?"starred":"unstarred"):"failed",packet.serial(),"");
+                    packet.reply(player,Companions.registered(player,serial)?(active?"starred":"unstarred"):"failed","");
                 }
-                case "chief" -> {
-                    // Compatibility with pre-merge clients. Chief now toggles the same star flag.
-                    boolean active=Companions.toggleStar(player,serial);
-                    send(player,Companions.registered(player,serial)?(active?"starred":"unstarred"):"failed",packet.serial(),"");
-                }
-                default -> send(player,"failed",packet.serial(),"");
+                default -> packet.reply(player,"failed","");
             }
-        } catch(IllegalArgumentException ignored) { send(player,"failed","",""); }
+        } catch(IllegalArgumentException ignored) { packet.refuse(player); }
     }
 }

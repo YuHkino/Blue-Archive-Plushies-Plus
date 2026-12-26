@@ -23,7 +23,6 @@ public final class PlushItem extends BlockItem {
     @Override public boolean onEntityItemUpdate(ItemStack stack,net.minecraft.world.entity.item.ItemEntity drop) {
         if(DollKind.standard(stack)) return false;
         if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
-        if(Companions.discardIfStale(stack,server)) { drop.discard(); return true; }
         boolean lost=drop.getY()<server.getMinBuildHeight()-32;
         if(!lost && drop.tickCount%20!=0) return false;
         var ledger=CompanionLedger.get(server);
@@ -53,21 +52,12 @@ public final class PlushItem extends BlockItem {
     @Override public void inventoryTick(ItemStack stack,Level level,Entity entity,int slot,boolean selected) {
         super.inventoryTick(stack,level,entity,slot,selected);
         if (!level.isClientSide && entity instanceof Player player) {
-            if(DollKind.standard(stack) || DollKind.of(stack)==DollKind.UNRESOLVED) return;
-            Companions.ensureSerial(player,stack);
-            var serial=Companions.id(stack);
-            if(Companions.discardIfStale(stack,(net.minecraft.server.level.ServerLevel)level)) {
-                Companions.forgetRetiredRecord(player,serial);
-                return;
-            }
-            if(Companions.holder(stack)==null) Companions.carriedBy(player,stack);
+            if(DollKind.standard(stack)) return;
             Companions.acquire(player,stack);
         }
     }
 
     @Override public InteractionResult useOn(UseOnContext context) {
-        if(context.getPlayer()!=null && Companions.retired(context.getPlayer(),Companions.id(context.getItemInHand())))
-            return InteractionResult.FAIL;
         if(context.getPlayer()!=null && !ServiceDesk.permitted(context.getPlayer(),context.getItemInHand())) return InteractionResult.FAIL;
         if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
         return super.useOn(context);
@@ -75,7 +65,7 @@ public final class PlushItem extends BlockItem {
 
     @Override public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if(!RoleLifecycle.interactive(Companions.role(stack)) || Companions.retired(player,Companions.id(stack))) return InteractionResultHolder.fail(stack);
+        if(!RoleLifecycle.interactive(Companions.role(stack))) return InteractionResultHolder.fail(stack);
         if(!ServiceDesk.permitted(player,stack)) return InteractionResultHolder.fail(stack);
         var other = player.getItemInHand(hand == InteractionHand.MAIN_HAND ? InteractionHand.OFF_HAND : InteractionHand.MAIN_HAND);
         if (player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {

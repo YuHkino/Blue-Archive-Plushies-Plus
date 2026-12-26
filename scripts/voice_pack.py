@@ -5,7 +5,7 @@ from release artifacts in dist/. No downloads, no modification of the seed.
 """
 from pathlib import Path
 from collections import Counter
-from voice_library import manifests
+from voice_library import manifests, pool_bytes, valid_sound, unique, family_parents
 import json, zipfile, sys, re, shutil
 
 root = Path(__file__).resolve().parents[1]
@@ -32,26 +32,26 @@ def test_build_dir(base):
         raise SystemExit('Unexpected base JAR name (expected '+jar_prefix+'<version>.jar): '+base.name)
     return root/'test-builds'/version
 
-def build(base, selection, edition=None):
-    output = test_build_dir(base)
-    if edition is not None:
-        if not re.fullmatch('[a-z0-9_-]+', edition):
-            raise ValueError('Invalid local build label')
-        output = output/edition
-    output.mkdir(parents=True, exist_ok=True)
-    seed = output/base.name
-    if base.resolve() != seed.resolve():
-        shutil.copyfile(base, seed)
-    selected = json.loads(selection.read_text('utf8'))
+def prepare(selection, catalogue, speakers, families, *, check_only=False):
+    """Shared private input checks. Preflight discards audio instead of creating an artifact."""
+    if not __debug__:
+        raise ValueError('Run without Python -O')
+    selected = json.loads(selection.read_text('utf8'), object_pairs_hook=unique)
     counts = Counter()
     sounds, files, pools = {}, {}, {}
     for actor, groups in selected.items():
-        assert groups and set(groups)<={'chat','hold','release','rescue'}
+        if not isinstance(groups,dict) or not groups or not set(groups)<={'chat','hold','release','rescue'}:
+            raise ValueError('Invalid direct event groups: '+actor)
+        if check_only and actor not in catalogue and actor not in speakers.values():
+            raise ValueError('Unknown speaker: '+actor)
         pools[actor] = {}
         for category, recordings in groups.items():
-            assert recordings
+            if not isinstance(recordings,list) or not recordings:
+                raise ValueError('Expected recording list: '+category)
             keys = []
             for rel in recordings:
+                if not isinstance(rel,str) or Path(rel).anchor or '..' in Path(rel).parts:
+                    raise ValueError('Expected relative voice path')
                 path = (selection.parent/rel).resolve()
                 assert path.is_relative_to(selection.parent.resolve()) and path.parent.name==actor
                 data = path.read_bytes()
@@ -61,30 +61,55 @@ def build(base, selection, edition=None):
                 duration = int.from_bytes(data[end:end+8],'little')/24000
                 assert .3<duration<12, (path,duration)
                 key = 'voice/'+actor+'/'+path.stem
-                assert re.fullmatch('[a-z0-9_/]+',key) and key not in sounds
+                if not valid_sound(key) or not re.fullmatch('[a-z0-9_/]+',key) or key in sounds:
+                    raise ValueError('Invalid or duplicate voice path: '+key)
                 keys.append(key)
                 sounds[key] = {'sounds':[ns+':'+key]}
-                files[assets+'sounds/'+key+'.ogg'] = data
+                if not check_only:
+                    files[assets+'sounds/'+key+'.ogg'] = data
                 counts[category] += 1
             pools[actor][category] = keys
-    with zipfile.ZipFile(base) as jar:
-        catalogue = json.loads(jar.read('bapp/plushies.json'))
-        speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
-        families=json.loads(jar.read('bapp/buffs.json'))
-        parents={v:k for k,row in families.items() for v in row.get('variants',[])}
-        parents.update({k:row['student'] for k,row in families.items() if 'student' in row})
-        if speakers is None:
-            assert all(len(g)==4 for g in pools.values()), 'legacy voice selections require four pools'
-    books, overrides=manifests(selection.with_suffix('.library.json'), catalogue, parents, sounds)
+    parents=family_parents(families)
+    if speakers is None:
+        assert all(len(g)==4 for g in pools.values()), 'legacy voice selections require four pools'
+    library = selection.with_suffix('.library.json')
+    if library.is_symlink() or library.resolve().parent != selection.parent.resolve():
+        raise ValueError('Expected local voice library')
+    books, overrides=manifests(library, catalogue, parents, sounds)
     for role, manifest in books.items():
         files[assets+'voice_library/'+role+'.json'] = manifest
     for doll in catalogue:
         resolved=overrides[doll] if doll in overrides else resolve(doll,pools,speakers,parents)
-        if not resolved:
-            print('No recordings for', doll)
+        if not resolved and doll not in overrides:
+            if not check_only:
+                print('No recordings for', doll)
             continue
-        files[assets+'voices/'+doll+'.json'] = json.dumps(resolved).encode()
+        files[assets+'voices/'+doll+'.json'] = pool_bytes(resolved)
     files[assets+'sounds.json'] = json.dumps(sounds,separators=(',',':')).encode()
+    return files, counts, len(pools), len(sounds)
+
+
+def check_selection(selection, resources):
+    def table(name):
+        return json.loads(resources['bapp/'+name+'.json'])
+    prepare(selection,table('plushies'),table('speakers'),table('buffs'),check_only=True)
+
+
+def build(base, selection, edition=None):
+    output = test_build_dir(base)
+    if edition is not None:
+        if not re.fullmatch('[a-z0-9_-]+', edition):
+            raise ValueError('Invalid local build label')
+        output = output/edition
+    with zipfile.ZipFile(base) as jar:
+        catalogue = json.loads(jar.read('bapp/plushies.json'))
+        speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
+        families=json.loads(jar.read('bapp/buffs.json'))
+    files, counts, actor_count, sound_count = prepare(selection,catalogue,speakers,families)
+    output.mkdir(parents=True, exist_ok=True)
+    seed = output/base.name
+    if base.resolve() != seed.resolve():
+        shutil.copyfile(base, seed)
     pack = output/(base.stem+'-voices-ja.zip')
     local = output/(base.stem+'-local-ja.jar')
     shutil.copyfile(seed,local)
@@ -99,7 +124,7 @@ def build(base, selection, edition=None):
             for name,data in files.items():
                 assert z.read(name)==data
         print(artifact.relative_to(root).as_posix(),artifact.stat().st_size)
-    print(len(catalogue),len(pools),len(sounds),counts)
+    print(len(catalogue),actor_count,sound_count,counts)
 
 if __name__=='__main__':
     build(Path(sys.argv[1]),Path(sys.argv[2]), *sys.argv[3:])

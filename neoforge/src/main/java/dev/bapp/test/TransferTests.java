@@ -101,7 +101,7 @@ public final class TransferTests {
         level.addFreshEntity(drop);
         drop.remove(Entity.RemovalReason.CHANGED_DIMENSION);
         String id=ServiceDesk.key(item);
-        h.assertTrue(ledger.desk.status(id).equals("transit") && !ledger.desk.restore(p,id),"portal allowed restoration");
+        h.assertTrue(ledger.desk.status(id).equals("transit") && !ledger.reserved(id),"portal allowed restoration");
         var saved=ledger.save(new CompoundTag(),level.registryAccess());
         var restarted=new CompanionLedger(saved);
         restarted.returns.index(level.registryAccess());
@@ -126,7 +126,7 @@ public final class TransferTests {
         ledger.desk.drops.watch(destination,destination.getItem(),p.getUUID());
         var row=ledger.desk.snapshot(p).getFirst();
         h.assertTrue("minecraft:the_nether".equals(row.getString("world")) && !row.contains("ticket")
-                && !ledger.desk.restore(p,ServiceDesk.key(item)),"arrival produced claim");
+                && !ledger.reserved(ServiceDesk.key(item)),"arrival produced claim");
         h.succeed();
     }
 }

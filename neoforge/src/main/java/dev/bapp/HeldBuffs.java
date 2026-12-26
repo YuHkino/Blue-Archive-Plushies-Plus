@@ -159,18 +159,13 @@ public final class HeldBuffs {
             CustomData.update(DataComponents.CUSTOM_DATA,stack,tag -> tag.putString(KEY,"locked"));
     }
 
-    public static void migrate(ItemStack stack, net.minecraft.nbt.CompoundTag saved) {
-        if (!(stack.getItem() instanceof PlushItem) || saved.getCompound("components")
-                .getCompound("minecraft:custom_data").contains(KEY)) return;
-        DollKind.protect(stack);
-        Buff old = recommended(stack);
-        if (old != null) select(stack,old);
-    }
-
     private static String choice(ItemStack stack) {
         if (!(stack.getItem() instanceof PlushItem)) return "locked";
-        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).copyTag().getString(KEY);
+        return stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe().getString(KEY);
     }
+
+    // Unknown or malformed upgrades must not be discarded during unlinking.
+    static boolean locked(ItemStack stack) { return "locked".equals(choice(stack)); }
 
     public static boolean unlocked(ItemStack stack) {
         String key = choice(stack);
@@ -189,7 +184,7 @@ public final class HeldBuffs {
         return Math.max(buff.amplifier(),Math.min(cap,buff.amplifier()+growth));
     }
 
-    static void select(ItemStack stack, Buff buff) {
+    public static void select(ItemStack stack, Buff buff) {
         if (!(stack.getItem() instanceof PlushItem) || (buff!=null && !ALLOWED.containsValue(buff)))
             throw new IllegalArgumentException("Invalid plush upgrade");
         String key = buff==null ? "off" : buff.effect().unwrapKey().orElseThrow().location().toString();
@@ -215,9 +210,8 @@ public final class HeldBuffs {
         Buff selected = null;
         for (ItemStack candidate:List.of(player.getMainHandItem(),player.getOffhandItem(),
                 player.getItemBySlot(EquipmentSlot.HEAD))) {
-            if (!ServiceDesk.permitted(player,candidate)) continue;
             Buff candidateBuff=forStack(candidate);
-            if (candidateBuff!=null) {
+            if (candidateBuff!=null && ServiceDesk.permitted(player,candidate)) {
                 source=candidate;
                 selected=candidateBuff;
                 break;

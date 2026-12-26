@@ -35,10 +35,19 @@ public final class ServiceDesk {
     }
     int size() { return rows.size(); }
     CompoundTag save() { return rows.copy(); }
-    void migrate(CompoundTag pending,net.minecraft.core.RegistryAccess registries) {
-        LegacyCustody.migrate(ledger,rows,pending,registries);
-        tickets.clear();
-        for(var key:rows.getAllKeys()) indexTicket(key,rows.getCompound(key));
+    void validateParcels(net.minecraft.core.RegistryAccess registries) {
+        for(String id:rows.getAllKeys()) {
+            var row=rows.getCompound(id);
+            if("transit".equals(row.getString("state"))) {
+                row.putString("state","unknown");
+                ledger.setDirty();
+            }
+            if(!row.contains("parcel")) continue;
+            var item=ItemStack.parseOptional(registries,row.getCompound("parcel"));
+            if(!ledger.registry.matches(item) || !id.equals(key(item)) || !row.getString("role").equals(Companions.role(item))
+                    || !row.getString("owner").equals(String.valueOf(Companions.holder(item))))
+                ledger.safety.hold(id,"invalid_parcel");
+        }
     }
     public static ServiceDesk of(Player p) { return CompanionLedger.get((ServerLevel)p.level()).desk; }
     static boolean permitted(Player p,ItemStack stack) {
@@ -60,7 +69,6 @@ public final class ServiceDesk {
         for(int slot=0;slot<inventory.getContainerSize();slot++) {
             var stack=inventory.getItem(slot);
             if(!ItemStack.matches(original,stack) || !permitted(player,stack)) continue;
-            Companions.carriedBy(player,stack);
             Companions.reactivate(player,stack);
             Companions.acquire(player,stack);
             of(player).acquired(stack);
@@ -81,7 +89,6 @@ public final class ServiceDesk {
         if(!(stack.getItem() instanceof PlushItem) || DollKind.standard(stack)) return;
         if(!permitted(e.getPlayer(),stack))
             e.setCanPickup(net.neoforged.neoforge.common.util.TriState.FALSE);
-        else Companions.ensureSerial(e.getPlayer(),stack);
     }
     public static void breaking(BlockEvent.BreakEvent e) {
         if(e.getLevel().getBlockEntity(e.getPos()) instanceof PlushEntity plush && !plush.allowed(e.getPlayer()))
@@ -99,9 +106,7 @@ public final class ServiceDesk {
         }
     }
     static UUID owner(ItemEntity drop) {
-        var holder=Companions.holder(drop.getItem());
-        if(holder!=null) return holder;
-        return drop.getOwner() instanceof Player p ? p.getUUID() : Companions.custodian(drop.getItem());
+        return Companions.holder(drop.getItem());
     }
     public static void expire(net.neoforged.neoforge.event.entity.item.ItemExpireEvent event) {
         var drop=event.getEntity();
@@ -110,7 +115,7 @@ public final class ServiceDesk {
         var ledger=CompanionLedger.get(level);
         UUID owner=owner(drop);
         if(owner==null) return;
-        boolean stored=CompanionEvents.AUTO.get() || Companions.id(drop.getItem())==null
+        boolean stored=CompanionEvents.AUTO.get()
                 ? ledger.recover(drop,owner,"returned") : ledger.desk.deposit(drop,owner);
         if(!stored && !drop.isRemoved()) event.addExtraLife(200);
     }
@@ -135,7 +140,6 @@ public final class ServiceDesk {
                 || color<0 || color>3 || Companions.id(stack)==null || !key(stack).equals(expected)
                 || !from.getUUID().equals(Companions.holder(stack))
                 || !ledger.registry.transferable(from,stack)) return false;
-        ledger.registry.observe(stack);
         int inbox=0;
         for(String k:rows.getAllKeys()) if(to.getStringUUID().equals(rows.getCompound(k).getString("to")) && ++inbox>=24) return false;
         var row=new CompoundTag();
@@ -150,7 +154,7 @@ public final class ServiceDesk {
         row.putString("role",Companions.role(stack));
         row.putString("ticket",UUID.randomUUID().toString());
         row.put("parcel",stack.save(from.registryAccess()));
-        if(!ledger.journal.begin(expected,"send",from.getUUID(),row.getCompound("parcel"))) return false;
+        if(!ledger.journal.begin(expected,"send",from.getUUID())) return false;
         from.getInventory().getItem(box).shrink(1);
         from.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,ItemStack.EMPTY);
         rows.put(expected,row);
@@ -168,7 +172,7 @@ public final class ServiceDesk {
                 || ledger.safety.blocked(id) || "unknown".equals(r.getString("state"))) return false;
         boolean owner=p.getStringUUID().equals(r.getString("owner"));
         boolean recipient=p.getStringUUID().equals(r.getString("to"));
-        if(ledger.returns.contains(id) || ledger.retired(id) || !(owner || recipient)) return false;
+        if(ledger.returns.contains(id) || !ledger.registry.active(id) || !(owner || recipient)) return false;
         if("gift".equals(r.getString("state")) && !validGift(r)) return false;
         if("decline".equals(action) && recipient && "gift".equals(r.getString("state"))) {
             r.remove("to");
@@ -180,14 +184,11 @@ public final class ServiceDesk {
             return true;
         }
         if(!"claim".equals(action)) return false;
-        var s=CompanionRecovery.checked(ledger,p,id,r,"parcel");
-        if(s.isEmpty() || !SourceWitness.clear(p,id,r,ledger) || CompanionSearch.carried(p,id) || ledger.presence.offline(id)
-                || ledger.presence.anchored((ServerLevel)p.level(),Companions.id(s))) return false;
+        var s=CompanionRecovery.checked(ledger,p,id,r);
+        if(s.isEmpty() || !CompanionRecovery.clear(ledger,p,id,r)) return false;
         if(recipient && !"gift".equals(r.getString("state"))) return false;
-        if(r.getBoolean("restored")) discardOldCopies(p,id);
         int slot=p.getInventory().getFreeSlot();
-        if(slot<0 || !ledger.journal.begin(id,recipient?"accept":"claim",p.getUUID(),r.getCompound("parcel"),
-                recipient?Companions.afterTransfer(p,s):null)) return false;
+        if(slot<0 || !ledger.journal.begin(id,recipient?"accept":"claim",p.getUUID())) return false;
         tickets.remove(ticket);
         rows.remove(id);
         ledger.setDirty();
@@ -199,6 +200,7 @@ public final class ServiceDesk {
                 var history=total.getList("gifts",Tag.TAG_COMPOUND);
                 history.add(stamp);
                 total.put("gifts",history);
+                CompanionProfiles.giftsChanged();
             } else total.putInt("unlistedGifts",total.getInt("unlistedGifts")+1);
             Companions.transfer(p,s);
         }
@@ -220,7 +222,6 @@ public final class ServiceDesk {
         var s=drop.getItem();
         if(drop.isRemoved() || !ledger.registry.matches(s) || Companions.id(s)==null || owner==null
                 || ledger.reserved(key(s)) || Companions.holder(s)!=null && !owner.equals(Companions.holder(s))) return false;
-        ledger.registry.observe(s);
         var row=new CompoundTag();
         row.putString("state","safe");
         row.putString("owner",owner.toString());
@@ -229,7 +230,7 @@ public final class ServiceDesk {
         row.put("parcel",s.save(drop.level().registryAccess()));
         DropTracker.locate(row,drop);
         SourceWitness.mark(row,drop);
-        if(!ledger.journal.begin(key(s),"deposit",owner,row.getCompound("parcel"))) return false;
+        if(!ledger.journal.begin(key(s),"deposit",owner)) return false;
         rows.put(key(s),row);
         indexTicket(key(s),row);
         ledger.journal.commit(key(s),null);
@@ -251,46 +252,47 @@ public final class ServiceDesk {
         return count;
     }
 
-    HandbookItem.Page page(Player p,int requested) {
-        var list=new ArrayList<CompoundTag>();
-        for(String id:rows.getAllKeys()) {
-            var r=rows.getCompound(id);
-            boolean recipient=p.getStringUUID().equals(r.getString("to"));
-            if(!recipient && !p.getStringUUID().equals(r.getString("owner"))) continue;
+    // A page owns only sort keys until its 128 visible rows have been selected.
+    record Message(String id,long day,boolean actionable,CompoundTag row,String deathRole) {
+        private static final Comparator<Message> ORDER=Comparator.comparing(Message::actionable).reversed()
+            .thenComparing(Comparator.comparingLong(Message::day).reversed()).thenComparing(Message::id);
+
+        CompoundTag view(String user,CompanionSafety safety) {
             var view=new CompoundTag();
-            for(String k:List.of("role","state","day","note","color","fromName","toName","world","pos","ticket"))
-                if(r.contains(k)) view.put(k,r.get(k).copy());
             view.putString("id",id);
-            if(!r.contains("parcel") || ledger.safety.blocked(id)) view.remove("ticket");
-            if(ledger.safety.blocked(id)) view.putString("state","conflict");
-            else if(recipient) view.putString("state","inbox");
-            list.add(view);
+            if(deathRole!=null) {
+                view.putString("role",deathRole);
+                view.putString("world",row.getString("deathWorld"));
+                view.putString("pos",net.minecraft.core.BlockPos.of(row.getLong("deathPos")).toShortString());
+                view.putString("state","death");
+            } else {
+                for(String k:List.of("role","state","day","note","color","fromName","toName","world","pos"))
+                    if(row.contains(k)) view.put(k,row.get(k).copy());
+                if(actionable) view.putString("ticket",row.getString("ticket"));
+                if(user.equals(row.getString("to"))) view.putString("state","inbox");
+            }
+            if(safety.blocked(id)) view.putString("state","conflict");
+            return view;
         }
-        ledger.returns.describeDeath(p,list);
-        list.sort(Comparator.comparingInt((CompoundTag t)->t.contains("ticket") ? 0 : 1)
-                .thenComparing(t->-t.getLong("day")).thenComparing(t->t.getString("id")));
-        int index=HandbookItem.index(requested,list.size());
-        return new HandbookItem.Page(list.stream().skip(index/128*128).limit(128).toList(),index,list.size());
-    }
-    boolean salvage(Player player,ItemStack stack) {
-        String id=key(stack);
-        if(rows.contains(id)) return false;
-        var row=new CompoundTag();
-        row.putString("state","unknown");
-        row.putString("owner",player.getStringUUID());
-        row.putString("role",Companions.role(stack));
-        row.putString("world",player.level().dimension().location().toString());
-        row.putLong("block",player.blockPosition().asLong());
-        row.putString("pos",player.blockPosition().toShortString());
-        row.putString("entity",id);
-        row.put("backup",stack.save(player.registryAccess()));
-        if(!CompanionRecovery.restore(ledger,player,id,row)) return false;
-        rows.put(id,row);
-        indexTicket(id,row);
-        ledger.setDirty();
-        return true;
     }
 
+    HandbookItem.Page page(Player p,int requested) {
+        var list=new ArrayList<Message>();
+        String user=p.getStringUUID();
+        for(String id:rows.getAllKeys()) {
+            var row=rows.getCompound(id);
+            if(!user.equals(row.getString("to")) && !user.equals(row.getString("owner"))) continue;
+            boolean actionable=row.contains("parcel") && row.contains("ticket",Tag.TAG_STRING) && !ledger.safety.blocked(id);
+            list.add(new Message(id,row.getLong("day"),actionable,row,null));
+        }
+        ledger.returns.describeDeath(p,list);
+        list.sort(Message.ORDER);
+        int index=HandbookItem.index(requested,list.size());
+        int start=index/128*128;
+        var views=list.subList(start,Math.min(start+128,list.size())).stream()
+            .map(message->message.view(user,ledger.safety)).toList();
+        return new HandbookItem.Page(views,index,list.size());
+    }
     ItemStack stored(Player owner,String id) {
         var row=rows.getCompound(id);
         if(!row.contains("parcel") || !owner.getStringUUID().equals(row.getString("owner"))) return ItemStack.EMPTY;
@@ -298,18 +300,4 @@ public final class ServiceDesk {
     }
 
     String status(String id) { return rows.getCompound(id).getString("state"); }
-
-    private static void discardOldCopies(Player player,String id) {
-        var inventory=player.getInventory();
-        for(int slot=0;slot<inventory.getContainerSize();slot++) {
-            var stack=inventory.getItem(slot);
-            if(id.equals(key(stack))) Companions.discardIfStale(stack,(ServerLevel)player.level());
-        }
-    }
-    public boolean restore(Player p,String id) {
-        var entry=rows.getCompound(id);
-        if(!CompanionRecovery.restore(ledger,p,id,entry)) return false;
-        indexTicket(id,entry);
-        return true;
-    }
 }

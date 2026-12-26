@@ -59,41 +59,41 @@ public final class CompanionTests {
     }
 
     @GameTest(template="empty")
-    public static void retireOnePartner(GameTestHelper h) {
+    public static void physicalRelease(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var s=doll();
         p.getInventory().setItem(0,s);
         Companions.adopt(p,s);
         UUID id=Companions.id(s);
-        h.assertTrue(!Companions.retired(p,id) && !Companions.retired(p,null),
-                "active plush and missing serial should not be retired");
-        String serial=id.toString();
-        var oldFrame=new net.minecraft.world.entity.decoration.ItemFrame(h.getLevel(),new net.minecraft.core.BlockPos(3,2,1),
-                net.minecraft.core.Direction.NORTH);
-        var framed=doll();
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                framed,t->t.putUUID("blue_archive_plushies_plus:serial",id));
-        oldFrame.setItem(framed);
-        h.assertTrue(Companions.retire(p,id),"retire first time");
-        h.assertTrue(p.getInventory().getItem(0).isEmpty() && Companions.snapshot(p).isEmpty()
-                && Companions.retired(p,id),"retirement did not clear world record and item");
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(
-                new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(oldFrame,h.getLevel()));
-        h.assertTrue(oldFrame.getItem().isEmpty(),"retired plush left in item frame");
-        var stale=doll();
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                stale,t->t.putUUID("blue_archive_plushies_plus:serial",UUID.fromString(serial)));
-        Companions.acquire(p,stale);
-        h.assertTrue(Companions.snapshot(p).isEmpty() && stale.getCount()==1
-                && !Companions.retire(p,UUID.fromString(serial)),"retired UUID returned or second retirement succeeded");
+        h.assertTrue(!Companions.release(p,id),"remote release");
+        p.getInventory().removeItemNoUpdate(0);
+        s.set(net.minecraft.core.component.DataComponents.CUSTOM_NAME,net.minecraft.network.chat.Component.literal("Named"));
+        var copy=s.copy();
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,s);
+        h.assertTrue(Companions.release(p,id),"release failed");
+        var plain=p.getOffhandItem();
+        h.assertTrue(DollKind.standard(plain) && plain.getMaxStackSize()==16 && plain.getHoverName().getString().equals("Named")
+            && !plain.has(net.minecraft.core.component.DataComponents.FIRE_RESISTANT) && Companions.snapshot(p).isEmpty(),"plain result");
+        Companions.acquire(p,copy);
+        h.assertTrue(!Companions.adopt(p,copy) && copy.getCount()==1 && Companions.snapshot(p).isEmpty(),"orphan revived");
+        h.assertTrue(Companions.adopt(p,plain) && !id.equals(Companions.id(plain)),"reused serial");
         h.succeed();
     }
 
     @GameTest(template="empty")
-    public static void retiredLookupIsServerSafe(GameTestHelper h) {
+    public static void protectedRelease(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
-        h.assertTrue(!Companions.retired(p,java.util.UUID.randomUUID()) && !Companions.retired(p,null),
-                "unknown and missing serials should safely report active");
+        var s=doll();
+        Companions.adopt(p,s);
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,s);
+        var id=Companions.id(s);
+        var clean=s.copy();
+        HeldBuffs.select(s,null);
+        h.assertTrue(!Companions.release(p,id),"paid upgrade lost");
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,clean,
+            t->t.putBoolean(Bapp.ID+":charged",true));
+        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND,clean);
+        h.assertTrue(!Companions.release(p,id),"charge lost");
         h.succeed();
     }
 
@@ -182,7 +182,8 @@ public final class CompanionTests {
         Companions.second(b,first,Bond.Mode.NEARBY,100);
         var next=Companions.snapshot(b).getFirst();
         h.assertTrue(Companions.id(first).equals(id) && next.getInt("bond")==1 && !next.contains("hug")
-                && next.getCompound("total").getLong("hug")==2 && next.getCompound("total").getLong("time")==2,
+                && next.getCompound("total").getLong("hug")==2 && next.getLong("time")==1
+                && !next.getCompound("total").contains("time") && !next.getCompound("total").contains("meters"),
                 "personal bond and lifetime history mixed");
         h.assertTrue(Bond.distance(256)==0 && Bond.distance(Double.NaN)==0 && Bond.add(Bond.MAX,1)==Bond.MAX,"bounds");
         for(int i=0;i<5;i++) h.assertTrue(Bond.level(new int[]{0,100,350,900,2000}[i]*Bond.UNIT)==i+1,"level");

@@ -17,6 +17,36 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class RecoveryTests {
+    @GameTest(template="empty")
+    public static void partnerReplyCorrelation(GameTestHelper h) {
+        String id=UUID.randomUUID().toString();
+        var request=new PartnerDelete("confirm",id,UUID.randomUUID().toString(),42);
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            PartnerDelete.CODEC.encode(buf,request);
+            var decoded=PartnerDelete.CODEC.decode(buf);
+            var wait=new PartnerDelete.Waiting(decoded,100);
+            h.assertTrue(decoded.equals(request) && !wait.expired(10099) && wait.expired(10100)
+                    && wait.accepts(new PartnerDelete("failed",id,"",42))
+                    && wait.accepts(new PartnerDelete("released",id,"",42))
+                    && !wait.accepts(new PartnerDelete("released",id,"",41))
+                    && !wait.accepts(new PartnerDelete("released","other","",42))
+                    && !wait.accepts(new PartnerDelete("erased",id,"",42)),"misrouted partner reply");
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void malformedIdentity(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
+        Companions.sewn(p,stack);
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putInt(Bapp.ID+":holder",0));
+        stack.getItem().inventoryTick(stack,h.getLevel(),p,0,false);
+        h.assertTrue(!ServiceDesk.permitted(p,stack) && stack.getCount()==1 && !Companions.adopt(p,stack),"invalid holder accepted");
+        h.succeed();
+    }
+
     private static void loss(GameTestHelper h,net.minecraft.world.entity.player.Player owner,ItemStack original) {
         Companions.sewn(owner,original);
         var pos=h.absolutePos(new BlockPos(1,1,1)).getCenter();
@@ -26,32 +56,27 @@ public final class RecoveryTests {
         h.assertTrue(!ServiceDesk.of(owner).snapshot(owner).getFirst().contains("ticket"),"unverified claim exposed");
     }
 
+    public static boolean deposit(net.minecraft.world.entity.player.Player player,ItemStack item,
+                                  net.minecraft.world.phys.Vec3 pos) {
+        var level=(net.minecraft.server.level.ServerLevel)player.level();
+        var ledger=CompanionLedger.get(level);
+        var drop=new ItemEntity(level,pos.x,pos.y,pos.z,item);
+        return ledger.desk.deposit(drop,player.getUUID()) && drop.isRemoved();
+    }
+
     @GameTest(template="empty")
-    public static void restoredParcelSurvivesStaleDrops(GameTestHelper h) {
+    public static void exclusivePhysicalParcel(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var original=new ItemStack(Bapp.PLUSHIES.get("hina").get());
         loss(h,p,original);
         var ledger=CompanionLedger.get(h.getLevel());
         var desk=ledger.desk;
         var serial=Companions.id(original);
-        h.assertTrue(desk.restore(p,serial.toString()),"failed to restore");
+        h.assertTrue(deposit(p,original.copy(),p.position()),"physical parcel lost");
         String ticket=desk.snapshot(p).getFirst().getString("ticket");
-        var stale=new ItemEntity(h.getLevel(),0,0,0,original.copy());
-        ServiceDesk.joined(new net.neoforged.neoforge.event.entity.EntityJoinLevelEvent(stale,h.getLevel()));
-        desk.acquired(original);
-        h.assertTrue(!ledger.recover(stale,p.getUUID(),"void") && !desk.deposit(stale,p.getUUID()),"stale enqueued");
-        stale.discard();
-        ServiceDesk.leave(new EntityLeaveLevelEvent(stale,h.getLevel()));
-        h.assertTrue(desk.handle(p,ticket,"claim") && Companions.generation(p.getMainHandItem())==1,"parcel lost");
-        Companions.event(p,original,"hug");
-        h.assertTrue(!Companions.snapshot(p).getFirst().contains("hug"),"stale events earned bond");
-        h.assertTrue(Companions.retire(p,serial),"retirement failed");
-        var retired=original.copy();
-        Companions.setGeneration(retired,1);
-        var last=new ItemEntity(h.getLevel(),0,0,0,retired);
-        last.discard();
-        ServiceDesk.leave(new EntityLeaveLevelEvent(last,h.getLevel()));
-        h.assertTrue(desk.snapshot(p).isEmpty(),"retired loss ticket reappeared");
+        h.assertTrue(!deposit(p,original.copy(),p.position()),"second parcel accepted");
+        h.assertTrue(desk.handle(p,ticket,"claim") && !desk.handle(p,ticket,"claim")
+            && serial.equals(Companions.id(p.getMainHandItem())),"single-use parcel lost");
         h.succeed();
     }
 
@@ -69,19 +94,15 @@ public final class RecoveryTests {
         h.getLevel().setBlockAndUpdate(pos,Blocks.BARREL.defaultBlockState());
         var barrel=(Container)h.getLevel().getBlockEntity(pos);
         barrel.setItem(0,box);
-        h.assertTrue(!desk.restore(p,id),"nested container ignored");
+        h.assertTrue(new CompanionSearch(h.getLevel(),Companions.id(original)).near(pos,2),"nested container ignored");
         barrel.removeItemNoUpdate(0);
         p.getEnderChestInventory().setItem(1,original);
-        h.assertTrue(!desk.restore(p,id),"ender chest ignored");
-        ledger.presence.remember(p);
+        h.assertTrue(CompanionSearch.carried(p,id),"ender chest ignored");
         p.getEnderChestInventory().removeItemNoUpdate(1);
-        var saved=ledger.save(new CompoundTag(),p.registryAccess());
-        h.assertTrue(new CompanionLedger(saved).presence.offline(id) && !desk.restore(p,id),"offline witness ignored");
-        ledger.presence.clear(p);
         p.containerMenu.setCarried(original);
-        h.assertTrue(!desk.restore(p,id) && ledger.generation(id)==0,"cursor ignored or generation advanced");
+        h.assertTrue(CompanionSearch.carried(p,id),"cursor ignored");
         p.containerMenu.setCarried(ItemStack.EMPTY);
-        h.assertTrue(desk.restore(p,id) && ledger.generation(id)==1,"ticket not reusable");
+        h.assertTrue(!desk.snapshot(p).getFirst().contains("ticket") && !ledger.reserved(id),"unexpected parcel");
         h.succeed();
     }
 
@@ -99,10 +120,10 @@ public final class RecoveryTests {
         h.assertTrue(ServiceDesk.owner(first).equals(p.getUUID()) && !ledger.recover(first,q.getUUID(),"void"),
                 "thrower replaced holder");
         h.assertTrue(ledger.recover(first,p.getUUID(),"void") && !ledger.recover(second,p.getUUID(),"void")
-                && !ledger.desk.deposit(second,p.getUUID()) && !Companions.retire(p,Companions.id(original)),
+                && !ledger.desk.deposit(second,p.getUUID()) && !Companions.release(p,Companions.id(original)),
                 "double booking or destructive escrow");
         var snapshot=ledger.save(new CompoundTag(),level.registryAccess());
-        snapshot.getCompound("generations").putLong(Companions.id(original).toString(),1);
+        snapshot.getCompound("identities").remove(ServiceDesk.key(original));
         new CompanionLedger(snapshot).deliver(p);
         h.assertTrue(p.getMainHandItem().isEmpty(),"stale pending delivered");
         ledger.deliver(p);
@@ -141,10 +162,10 @@ public final class RecoveryTests {
         var pos=h.absolutePos(new BlockPos(1,1,1));
         level.setBlockAndUpdate(pos,item.getBlock().defaultBlockState());
         ((PlushEntity)level.getBlockEntity(pos)).store(original);
-        h.assertTrue(!ledger.desk.restore(p,Companions.id(original).toString()) && !Companions.adopt(q,original.copy())
-                && ledger.generation(Companions.id(original).toString())==0,"placed original superseded");
+        h.assertTrue(!Companions.adopt(q,original.copy())
+                ,"placed original superseded");
         level.removeBlock(pos,false);
-        h.assertTrue(ledger.desk.restore(p,Companions.id(original).toString()),"removed anchor stuck");
+        h.assertTrue(!ledger.presence.anchored(level,Companions.id(original)),"removed anchor stuck");
         h.succeed();
     }
 }

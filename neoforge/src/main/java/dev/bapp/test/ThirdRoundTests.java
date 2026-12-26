@@ -21,6 +21,7 @@ public final class ThirdRoundTests {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var stack=new ItemStack(Bapp.PLUSHIES.get("hina").get());
         Companions.sewn(p,stack);
+        ledger.registry.assign(stack);
         var id=ServiceDesk.key(stack);
         var drop=new ItemEntity(h.getLevel(),0,0,0,stack);
         h.assertTrue(ledger.recover(drop,p.getUUID(),"returned"),"enqueue");
@@ -31,7 +32,7 @@ public final class ThirdRoundTests {
             var write=Objects.requireNonNull(ledger.journal.delivery());
             var serial=UUID.fromString(id);
             var other=new UUID(serial.getMostSignificantBits(),serial.getLeastSignificantBits()^1024L);
-            h.assertTrue(!ledger.journal.begin(other.toString(),"send",p.getUUID(),new CompoundTag()),"shard collision");
+            h.assertTrue(!ledger.journal.begin(other.toString(),"send",p.getUUID()),"shard collision");
             write.work().get(10,java.util.concurrent.TimeUnit.SECONDS);
             h.assertTrue(original.equals(new JournalStore(dir).read(id))
                     && ledger.returns.count()==1 && p.getInventory().isEmpty(),"premature publish");
@@ -60,7 +61,7 @@ public final class ThirdRoundTests {
         String id=UUID.randomUUID().toString();
         for(var actor:List.of(a,b,b,c)) {
             boolean receive=actor!=a && !Patterns.data(actor).getCompound("custodyReceipts").contains(id);
-            h.assertTrue(ledger.journal.begin(id,receive?"accept":"send",actor.getUUID(),new CompoundTag()),"intent");
+            h.assertTrue(ledger.journal.begin(id,receive?"accept":"send",actor.getUUID()),"intent");
             ledger.journal.commit(id,actor,receive);
         }
         var recovered=new CompanionLedger(ledger.save(new CompoundTag(),h.getLevel().registryAccess()));
@@ -136,7 +137,7 @@ public final class ThirdRoundTests {
 
     @GameTest(template="empty")
     public static void malformedQueue(GameTestHelper h) {
-        var data=new CompoundTag();
+        var data=new CompanionLedger().save(new CompoundTag(),h.getLevel().registryAccess());
         var pending=new CompoundTag();
         data.put("pending",pending);
         pending.putString(UUID.randomUUID().toString(),"unreadable");

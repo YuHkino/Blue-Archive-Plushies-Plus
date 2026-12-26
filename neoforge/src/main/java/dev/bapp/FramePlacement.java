@@ -28,7 +28,7 @@ final class FramePlacement {
 
     static void joined(EntityJoinLevelEvent event) {
         if(event.getEntity() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level)
-            if(!invalidate(frame,level)) observe(frame,level);
+            observe(frame,level);
     }
 
     private static void observe(ItemFrame frame,ServerLevel level) {
@@ -36,23 +36,9 @@ final class FramePlacement {
             CompanionLedger.get(level).presence.anchored(level,frame.getItem(),frame.blockPosition(),frame);
     }
 
-    static boolean invalidate(ItemFrame frame,ServerLevel level) {
-        ItemStack stack=frame.getItem();
-        if(DollKind.standard(stack) || !(stack.getItem() instanceof PlushItem)
-                || !CompanionLedger.get(level).safety.obsolete(stack)) return false;
-        frame.setItem(ItemStack.EMPTY);
-        frame.setRotation(0);
-        return true;
-    }
-
     static void interact(PlayerInteractEvent.EntityInteract event) {
         if (event.getLevel().isClientSide() || !(event.getTarget() instanceof ItemFrame frame)) return;
         var level=(ServerLevel)event.getEntity().level();
-        if(invalidate(frame,level)) {
-            event.setCancellationResult(InteractionResult.PASS);
-            event.setCanceled(true);
-            return;
-        }
         var player=event.getEntity();
         var held=event.getItemStack();
         if(!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
@@ -62,7 +48,6 @@ final class FramePlacement {
             event.setCanceled(true);
             return;
         }
-        if(!plain) Companions.ensureSerial(player,held);
         var result=frame.interact(player,event.getHand());
         if(result!=InteractionResult.CONSUME || !(frame.getItem().getItem() instanceof PlushItem)) return;
         if(!plain) {

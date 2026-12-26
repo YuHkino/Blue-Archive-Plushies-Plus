@@ -61,7 +61,7 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     public ItemStack doll() { return work.getItem(0); }
     public boolean known(int index) { return flags.get(index)!=0; }
-    public boolean special(int index) { return HeldBuffs.variants().containsKey(designs.get(index)); }
+    public boolean special(int index) { return VariantUnlocks.special(designs.get(index)); }
 
     private void syncPatterns() {
         for (int i=0;i<designs.size();i++)

@@ -2,9 +2,7 @@ package dev.bapp;
 
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.item.Item;
 import net.minecraft.network.chat.Component;
-import net.minecraft.core.registries.BuiltInRegistries;
 
 /** Permanent unlocks live in NeoForge's death-persistent player tag, not in a particular station. */
 public final class Patterns {
@@ -32,15 +30,11 @@ public final class Patterns {
         data.putBoolean("doll/"+id,true);
     }
 
-    static void discover(Player player, Item doll) {
-        if (player.level().isClientSide) return;
-        String base = BuiltInRegistries.ITEM.getKey(doll).getPath();
-        for (var entry : HeldBuffs.variants().entrySet()) {
-            String variant = entry.getKey();
-            if (!RoleLifecycle.active(variant) || !entry.getValue().equals(base) || known(player,variant)) continue;
-            data(player).putBoolean("doll/"+variant,true);
-            player.displayClientMessage(Component.translatable(Bapp.ID+".sew.found",
-                    Bapp.PLUSHIES.get(variant).get().getDescription()),false);
-        }
+    static void discover(Player player,String variant) {
+        if(player.level().isClientSide || player.isSpectator() || !RoleLifecycle.active(variant)
+                || !VariantUnlocks.special(variant) || known(player,variant)) return;
+        learn(player,variant);
+        player.displayClientMessage(Component.translatable(Bapp.ID+".sew.found",
+                Bapp.PLUSHIES.get(variant).get().getDescription()),false);
     }
 }

@@ -23,6 +23,28 @@ def decode(data):
         return result
     return json.loads(data, object_pairs_hook=unique)
 
+def validate_unlocks(data,buffs,active):
+    require(isinstance(data,dict) and set(data)=={'version','rules'}
+            and type(data['version']) is int and data['version']==1
+            and isinstance(data['rules'],dict),'variant_unlocks.version')
+    bases={v:k for k,row in buffs.items() for v in row.get('variants',[])}
+    bases.update({k:row['student'] for k,row in buffs.items() if 'student' in row})
+    fields={'dance':None,'paper':None,'snow':None,'minecart':None,
+            'offhand':'item','explosion':'radius','biomes':'count'}
+    for key,r in data['rules'].items():
+        label='variant_unlocks.'+key
+        require(key in bases and isinstance(r,dict),label)
+        trigger=r.get('trigger')
+        require(isinstance(trigger,str) and trigger in fields,label)
+        require(trigger=='paper' or key not in active or bases[key] in active,label)
+        field=fields[trigger]
+        require(set(r)==({'trigger',field} if field else {'trigger'}),label)
+        if field=='item':
+            require(isinstance(r[field],str) and r[field]!='minecraft:air'
+                    and re.fullmatch('minecraft:[a-z0-9_.-]+',r[field]),label)
+        elif field:
+            require(type(r[field]) is int and 1<=r[field]<=32,label)
+
 def validate(read, *, repair_tag=False):
     """read(relative path) returns bytes or None. Missing format means legacy layout."""
     def load(name, fallback=None):
@@ -65,6 +87,8 @@ def validate(read, *, repair_tag=False):
             require(x not in active or key in active,'inactive base: '+key)
             covered.add(x)
     require(covered==ids.keys(), 'family coverage')
+    if read('bapp/variant_unlocks.json') is not None:
+        validate_unlocks(load('variant_unlocks'),buffs,active)
     effects = load('effects')
     if has_format:
         require(read('bapp/effects.json') is not None, 'effects required for schema 1')
@@ -104,6 +128,7 @@ def validate(read, *, repair_tag=False):
                         and 1<=need['count']<=64, 'sewing.ingredient')
                 item=need.get('item',need.get('tag'))
                 require(isinstance(item,str) and re.fullmatch('[a-z0-9_.-]+:[a-z0-9_/.-]+',item),'sewing.ingredient')
+                require(not ('item' in need and item=='minecraft:air'), 'sewing: air')
                 require(not ('item' in need and item.startswith(NS+':') and item.split(':',1)[1] in life['roles'])
                         and not ('tag' in need and item==NS+':plushies'), 'sewing: protected plush')
     return ids

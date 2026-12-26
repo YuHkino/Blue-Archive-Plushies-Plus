@@ -5,6 +5,7 @@ import com.google.gson.stream.*;
 import java.io.*;
 import java.util.*;
 import net.minecraft.core.registries.*;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.item.*;
@@ -27,6 +28,15 @@ public final class SewingCosts {
         }
         private boolean matches(ItemStack s) { return !s.isEmpty() && options.contains(s.getItem()); }
     }
+    private static boolean expendable(ItemStack stack) {
+        if(stack.has(DataComponents.BLOCK_ENTITY_DATA) || stack.has(DataComponents.CONTAINER_LOOT)
+                || stack.has(DataComponents.BUCKET_ENTITY_DATA) || stack.has(DataComponents.ENTITY_DATA)) return false;
+        var charged=stack.get(DataComponents.CHARGED_PROJECTILES);
+        if(charged!=null && !charged.isEmpty()) return false;
+        // Ignore the root, stop at the first nonempty child. Exceptions and exhausted budgets veto payment.
+        var probe=new StorageProbe(child->child!=stack);
+        return probe.item(stack).isEmpty() && !probe.incomplete();
+    }
     public record Cost(Need first,Need second) {
         public List<Need> needs() { return List.of(first,second); }
         public int[] allocate(List<ItemStack> slots) {
@@ -41,7 +51,7 @@ public final class SewingCosts {
                 for(int i=0;i<slots.size() && a+b>0;i++) {
                     var stack=slots.get(i);
                     boolean x=first.matches(stack), y=second.matches(stack);
-                    if(!(x||y) || (x&&y)!=(shared==1)) continue;
+                    if(!(x||y) || (x&&y)!=(shared==1) || !expendable(stack)) continue;
                     int takeA=x?Math.min(a,stack.getCount()):0;
                     int takeB=y?Math.min(b,stack.getCount()-takeA):0;
                     a-=takeA;
