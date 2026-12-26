@@ -17,7 +17,7 @@
 | `plushies.json` | `id → 来源路径字符串`。Bapp 取键注册同名方块和物品；导入器使用值。 | 34 款。普通源为主包 `assets/minecraft/models/item/totem_of_undying/<值>.json`；`classic/` 前缀改读独立星野包 `assets/minecraft/models/item/<去前缀值>.json`。不要重命名既有键。 |
 | `colors.json` | `id → 六位 RGB 十六进制字符串`，无 #。 | Bapp 运行时有缺色回退，成品校验仍要求每款显式给色。 |
 | `buffs.json` | 基础 id → `effect`、`amplifier`、可选 `variants` 字符串数组、`student` 名册归属。 | 每个 id 恰好作为基础款或变体出现一次。推荐效果在允许池内，等级参数 0。变体关系以此表为准，不从 ID 前缀推断。 |
-| `variant_unlocks.json` | 独立 v1，按变体 ID 指定纸样条件。 | 见[解锁规则](#变体纸样)；和学生、增益继承分开。 |
+| `variant_unlocks.json` | 独立 v1/v2，按变体 ID 指定纸样条件。 | 见[解锁规则](#变体纸样)；和学生、增益继承分开。 |
 | `materials.json` | 仅特殊 id → 材质层名 → 纹理槽数组；`koyuki-ice` 的 `translucent` 为 `["#2","#3"]`。 | 离线按面拆分，主体 cutout；客户端按层名注册。只有额外透明层已接通。新层必须联改导入、烘焙注册、渲染及验证。 |
 | `format.json` | `{"resource_schema":1}` | 无文件支持旧布局。显式 null 或未知版本校验失败。 |
 | `effects.json` | 原版效果 ID 数组，顺序即按钮顺序。 | schema 1 必须提供，保留 dev.21 的 14 项及顺序。移除某效果的最后一条推荐不会删除该选项。旧布局缺文件时按 buffs 首次出现顺序回退。 |
@@ -40,6 +40,8 @@
 区分运行时与本地打包输入。[voice_pack.py](../scripts/voice_pack.py) 读说话人 → 非空事件池 → 相对文件路径，限制在选择文件目录内、上级文件夹同说话人，单声道 24 kHz Vorbis，时长严格介于 0.3 与 12 秒，事件键唯一。有 speakers 表时，每个事件依次选择本款、显式说话人、基础款、基础款说话人，均无内容则静默。无 speakers 表时保留旧前缀映射与 beena 特例，并要求四池齐全。dev.32 支持独立鉴赏清单与本地打包输入，见下。
 
 ## 变体纸样
+
+Beta.5-dev.3 可选模块 v2 新增同次按压的 all/any 条件组合；[编辑、能力清单与约束](handoffs/beta5-dev3.md)。下表仍为兼容的 v1 规则。
 
 [清单](../src/main/resources/bapp/variant_unlocks.json)是本体构建输入，不是运行时数据包。根为 `{"version":1,"rules":{}}`，键是 buffs 里 variants 或 student 所关联的款式 ID。每条只允许 trigger 和对应参数；重复键由构建工具拒绝。普通基础款仍消耗一张空白纸样。新增子款缺少条目时，variants 默认 dance，独立 student 默认 paper；现有八款均已显式声明。历史工程可缺整表，dev.3 的成品必须带表。仅开放款能新发现，事件解锁的本体也须开放。
 
@@ -120,7 +122,7 @@
 | retired | 保留 | 永久退役，不再作为新款开放，可转封存。 |
 | legacy | 必须移出 | 保留原 ID 和数据，构建生成通用封存方块状态及物品显示，不需要原模型。不可复用。 |
 
-- 开放变体必须有开放基础款。新增变体按纸样规则发现，不因升级批量修改玩家解锁。收藏进度只计开放款，原有达标记录不回收。
+- 普通 variants 和事件解锁款要求开放基础款；student 关联的独立纸样（如 Beena）允许基础款隐藏，但不能删除其资料依赖。见[生命周期编辑](STUDIO_LIFECYCLE.md)。新增变体按纸样规则发现，不因升级批量修改玩家解锁。收藏进度只计开放款，原有达标记录不回收。
 - 封存时同步移除原模型、物品 JSON、方块状态、颜色、推荐、材质、名称、动作目标与成本等过期引用；共享贴图先查引用。保留保护标签内的历史 ID。`legacy_parcel` 为内部模型保留名。没有补偿券、批量销毁或直接操作外部仓库。
 - 模型/贴图修正不改 ID；调整 `revision`，复核展示参数、部件映射、动作指纹、材质和四语。应用时以新资源重绘，不在每只娃娃上保存模型副本。构建校验之外，成品脚本按方块状态、物品模型、主模型及其引用的贴图检查修订；指定 `--previous-jar` 时也会比较材质配置、附加层模型及其引用的贴图；动作仍需单独验证。
 - [历史基线](../scripts/compat/roles.json) 与 [dev.21 锁](../scripts/compat/dev21.json) 由本体维护，禁止 Studio 改写。在更新基线前执行 `python -B scripts/role_history.py --previous-jar <上一版成品>`，人工核对输出的增量，再将审核通过的新增 ID、修订、视觉指纹与终态纳入基线。使用 `--check --previous-jar <上一版成品>` 复验；打包时 Gradle 核对 ID、状态和修订，成品校验另核对视觉指纹。不可删历史键或用生成器掩盖未审核的同 ID 换角。语义身份不能仅靠模型指纹判定。

@@ -1,5 +1,17 @@
 # Development
 
+## Optional voice ZIP
+
+Only for material cleared for the intended use. Ordinary JAR builds require neither recordings nor a network fetch for voices. To generate **only** a client resource ZIP locally, run:
+
+```text
+python -B scripts/voice_pack.py <voice-free.jar> <private/selection.json> <fresh-label> --pack-only
+```
+
+Use a matching 1.21.1 NeoForge seed with its original file name. This produces only a ZIP under test-builds/&lt;version&gt;/&lt;fresh-label&gt;/ and prints SHA-256. It embeds the [notice](VOICE_PACK.md); review provenance per edition before any distribution. Never upload the input manifests, source audio or combined local JAR. No upload is automated.
+
+远端方案（未启用）：先核实每条素材、字幕和转码在拟分发地区及渠道的许可、确认署名和发布授权。当前社区来源未获确认，不分发。若获准，仅将复核后的 ZIP 作为独立可移除附件，标明兼容版本、包修订、校验值、来源与反馈入口；不进 Git 历史、默认构建、依赖清单或强制下载。发生争议先停入口、撤附件及受控镜像、暂停重传，复核链接失效并通知玩家停用；重验无声 JAR 可独立构建与启动。保留内部核查记录，不能承诺召回第三方缓存。重新分发需重新审核。
+
 Beta.5: [content export, compatibility checks and isolated target builds](STUDIO_CONTENT.md).
 
 Start with [AGENTS.md](../AGENTS.md) and [development status](DEVELOPMENT_STATUS.md). See [architecture](ARCHITECTURE.md), [resource interfaces](RESOURCE_CONTRACT.md) and [compatibility](COMPATIBILITY.md) before changing a boundary. The verification wrapper reads `mod_version` and fails on missing, ambiguous or mixed-profile artifacts. Run automated checks only unless the user explicitly authorizes a client run.

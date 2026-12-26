@@ -92,6 +92,15 @@ final class Feedback {
 
     static List<String> clips(String id,String action) { return pools.getOrDefault(id+"/"+action,List.of()); }
     static boolean audible() { return VOICES.get() && VOLUME.get()>0; }
+    static boolean canStartVoice() {
+        return policy.allow(ticks,playing!=null && Minecraft.getInstance().getSoundManager().isActive(playing),false);
+    }
+    static boolean playable(String role,String action) {
+        var sounds=Minecraft.getInstance().getSoundManager();
+        for(String clip:clips(role,action))
+            if(sounds.getSoundEvent(ResourceLocation.fromNamespaceAndPath(Bapp.ID,clip))!=null) return true;
+        return false;
+    }
     static boolean previewing() {
         return preview!=null && Minecraft.getInstance().getSoundManager().isActive(preview);
     }

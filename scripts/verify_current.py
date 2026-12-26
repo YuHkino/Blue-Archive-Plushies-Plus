@@ -19,6 +19,10 @@ def verify_resources(jar, source, version):
     if re.findall(r'(?m)^version="([^"]+)"$', metadata) != [version]:
         raise ValueError('Wrong mod version')
     assets = 'assets/blue_archive_plushies_plus/'
+    for name in names:
+        if not name.endswith('/') and (name.startswith((assets+'voices/',assets+'voice_library/',assets+'sounds/voice/'))
+                or name==assets+'sounds.json' or name.lower().endswith(('.ogg','.wav','.flac','.mp3','.m4a','.library.json'))):
+            raise ValueError('Private voice resource in regular build: '+name)
     for folder in ('profiles/', 'lang/', 'textures/gui/apps/', 'voices/', 'voice_library/'):
         prefix = assets + folder
         expected = {p.relative_to(source).as_posix() for p in (source/prefix).rglob('*') if p.is_file()}

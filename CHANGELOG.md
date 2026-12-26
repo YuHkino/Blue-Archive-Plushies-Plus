@@ -1,5 +1,18 @@
 # BAPP 版本记录
 
+## 0.4.0-beta.5-dev.4 — 角色维护，未发布 / Unreleased
+
+- [角色编辑与依赖检查](docs/STUDIO_LIFECYCLE.md)：预览修改、隐藏、恢复、退役与封存。现有 34 款保持开放。 / Preview edits, hiding, restoration, retirement and archival with dependency checks. All 34 designs remain active.
+
+## 0.4.0-beta.5-dev.3 — 变体事件编辑，未发布 / Unreleased
+
+- [规则编辑器](docs/handoffs/beta5-dev3.md)：支持组合按压条件及四语提示，保留八款原规则。 / Added a CLI editor and optional all/any press conditions with localized hints. The eight original rules remain unchanged.
+
+## 0.4.0-beta.5-dev.2 — 发布前收尾，未发布 / Unreleased
+
+- 修正自动语音无可用事件时的选择与冷却；补充创造模式登记关闭、格式 3 兼容测试。 / Fixed automatic voice eligibility and cooldowns; added creative registration and schema 3 regression checks.
+- 可单独生成本地语音资源 ZIP，普通 JAR 不含录音。 / Optional local voice ZIP generation; regular builds stay voice-free.
+
 ## 0.4.0-beta.5-dev.1 — 内容协议，未发布 / Unreleased
 
 - 学生档案移除日语 CV 一栏。语音、字幕和署名不变。 / Removed the JP voice actor row from profiles. Audio, captions and credits are unchanged.

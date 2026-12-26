@@ -25,7 +25,7 @@ def decode(data):
 
 def validate_unlocks(data,buffs,active):
     require(isinstance(data,dict) and set(data)=={'version','rules'}
-            and type(data['version']) is int and data['version']==1
+            and type(data['version']) is int and data['version'] in (1,2)
             and isinstance(data['rules'],dict),'variant_unlocks.version')
     bases={v:k for k,row in buffs.items() for v in row.get('variants',[])}
     bases.update({k:row['student'] for k,row in buffs.items() if 'student' in row})
@@ -35,6 +35,20 @@ def validate_unlocks(data,buffs,active):
         label='variant_unlocks.'+key
         require(key in bases and isinstance(r,dict),label)
         trigger=r.get('trigger')
+        if trigger=='press':
+            conditions=r.get('conditions')
+            require(data['version']==2 and r.get('match') in ('all','any')
+                    and isinstance(conditions,list) and 1<=len(conditions)<=5
+                    and all(c in ('music','snow','rain','night','offhand') for c in conditions)
+                    and len(set(conditions))==len(conditions),label)
+            require(key not in active or bases[key] in active,label)
+            required={'trigger','match','conditions'}
+            if 'offhand' in conditions:
+                required.add('item')
+                require(isinstance(r.get('item'),str) and r['item']!='minecraft:air'
+                        and re.fullmatch('minecraft:[a-z0-9_.-]+',r['item']),label)
+            require(set(r)==required,label)
+            continue
         require(isinstance(trigger,str) and trigger in fields,label)
         require(trigger=='paper' or key not in active or bases[key] in active,label)
         field=fields[trigger]

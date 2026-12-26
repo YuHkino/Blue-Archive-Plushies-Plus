@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_ZH.md)　|　[Player guide](docs/PLAYER_GUIDE.md#english) · [Changelog](CHANGELOG.md) · [Credits](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.1**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.4**
 
 <a id="english"></a>
 
@@ -20,6 +20,17 @@ Sew a plush of your favorite student, wear it as a hat or let it dance beside a 
 | Languages and assets | English, Simplified Chinese, Japanese and Korean. Models and textures are included. Regular builds contain no character recordings. |
 
 > **Internal Beta, not a public release.** Back up the entire world, including player data, dimensions and transfer journals. Use a fresh world or an isolated copy with a valid schema-3 companion ledger. Update both ends together. This exception is limited to testing; future releases must support previous release saves. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers and custom ingredients.
+
+**What changed in Beta.5-dev.2–4?** A missing voice line no longer starts the enemy alert cooldown. All 34 designs remain available, and the eight variant unlock rules are unchanged. The [optional voice pack](docs/VOICE_PACK.md) can be removed without replacing the mod JAR.
+
+<details>
+<summary>For content creators: variant events and safe edits</summary>
+
+The mod-side tools work on [Content 1.0 snapshots](docs/STUDIO_CONTENT.md). Use the [event editor](docs/handoffs/beta5-dev3.md) to combine conditions for pressing a plush, or [preview a design edit](docs/STUDIO_LIFECYCLE.md) to see which variants, translations and shared assets it affects. Hide a design to pause crafting temporarily. Archive it to keep its registered ID after removing its original assets.
+
+These are command-line tools, not a bundled Studio interface. Changes require a reviewed build and a restart on both ends.
+
+</details>
 
 ## Contents
 
@@ -318,7 +329,7 @@ Companion drops resist fire, lava, explosions and cacti. Recovery is not guarant
 <details>
 <summary>Server options and bond testing stamps</summary>
 
-Server options (both on by default): `allowCompanionRegistration` controls companion sewing and registration of unowned plushies, not existing companions; see the [creative copy caveat](docs/BETA_REVIEW.md). Turning off `detailedCompanionHistory` pauses new shared dimension records and adventure dates. Time and distance belong to each player's profile, not the world ledger. New gifts count without storing letters in history; previous letters are hidden, not erased. Personal bond progress and custody receipts remain.
+Server options (both on by default): `allowCompanionRegistration` controls companion sewing and registration of unowned plushies, not existing companions; when disabled, creative placement in the world or in an item frame keeps the original identity on display and leaves an ordinary plush in hand. Turning off `detailedCompanionHistory` pauses new shared dimension records and adventure dates. Time and distance belong to each player's profile, not the world ledger. New gifts count without storing letters in history; previous letters are hidden, not erased. Personal bond progress and custody receipts remain.
 
 **Servers** allow free exchange by default. Enable `bindOwner` to limit direct pickup, use, pinning, retrieval and breaking to the holder. Formal gifts still transfer ownership. This does not secure land or third-party logistics. Use `keepMaxBond` for level 5 death protection and `autoReturnExpired` for automatic expiry returns. Cleaners supporting item tags can whitelist `#blue_archive_plushies_plus:plushies`.
 
@@ -429,6 +440,6 @@ Use JDK 21 and run the wrapper from the project root. The regular JAR will be in
 
 Original plush models and textures are by the [NKYS plush team](https://x.com/hitoriyama_san). This is an unofficial fan project; Blue Archive and its characters belong to their respective owners. Please respect the original asset terms.
 
-Regular builds exclude character recordings. See [voice sources and disclaimer](CREDITS.md) and [student profile sources](docs/STUDENT_SOURCES.md).
+Regular builds exclude character recordings. See [voice sources and disclaimer](CREDITS.md) and [student profile sources](docs/STUDENT_SOURCES.md). [Optional voice ZIP: installation and removal](docs/VOICE_PACK.md).
 
 [Back to top](#blue-archive-plushies-plus) · [简体中文](README_ZH.md)

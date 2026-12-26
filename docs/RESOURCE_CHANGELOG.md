@@ -1,5 +1,9 @@
 # 资源接口变更记录
 
+Beta.5-dev.4：Content 1.0 与运行时四态不变。inspect 增加包含封存 ID 的 lifecycle 字段，新增[角色编辑与差异工具 v1](STUDIO_LIFECYCLE.md)。
+
+Beta.5-dev.3：内容主协议 1.0 不变，新增[变体解锁模块 v2 与能力清单](handoffs/beta5-dev3.md)。不升级出厂表，不改存档格式。
+
 Beta.5-dev.1 本体接收增量：协议仍为 1.0。新增只读 inspect、check --voice-selection、资料合并后上限和删除引用校验，拒绝空气材料。见[维护者接收清单](STUDIO_CONTENT.md#维护者接收清单)。此处不代表 Studio 端已适配。
 
 Beta.5-dev.1：新增独立 [bapp-content 1.0](STUDIO_CONTENT.md)，本体 schema 1 不变。档案删除 CV 行及四语专用键，继续按 id 读取，不依赖行号；不要补回旧 CV。语音、字幕和来源记录不变。

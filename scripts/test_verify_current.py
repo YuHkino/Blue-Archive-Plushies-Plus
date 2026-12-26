@@ -32,7 +32,7 @@ class CurrentBuildTests(unittest.TestCase):
             path=self.build/name
             path.parent.mkdir(parents=True,exist_ok=True)
             path.write_bytes(b'expected')
-        for bad in [None,'version','extra','missing',*names]:
+        for bad in [None,'version','extra','missing','voices/hina.json','sounds.json','source.WAV',*names]:
             with self.subTest(bad=bad), ZipFile(BytesIO(),'w') as jar:
                 version='wrong' if bad=='version' else self.version
                 jar.writestr('META-INF/neoforge.mods.toml',f'version="{version}"')
@@ -42,6 +42,8 @@ class CurrentBuildTests(unittest.TestCase):
                     jar.writestr(name,b'stale' if bad==name else b'expected')
                 if bad=='extra':
                     jar.writestr(assets+'profiles/unexpected.json',b'{}')
+                if bad in ('voices/hina.json','sounds.json','source.WAV'):
+                    jar.writestr(assets+bad,b'{}')
                 if bad is None:
                     verify_resources(jar,self.build,self.version)
                 else:

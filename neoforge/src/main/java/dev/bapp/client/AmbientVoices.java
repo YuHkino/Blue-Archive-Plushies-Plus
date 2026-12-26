@@ -30,7 +30,7 @@ final class AmbientVoices {
     private static String match(ItemStack stack,String action) {
         if(!(stack.getItem() instanceof PlushItem)) return null;
         String role=BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
-        return !RoleLifecycle.legacy(role) && !Feedback.clips(role,action).isEmpty()?role:null;
+        return !RoleLifecycle.legacy(role) && Feedback.playable(role,action)?role:null;
     }
 
     private static String equipped(LocalPlayer p,String action) {
@@ -54,9 +54,10 @@ final class AmbientVoices {
                 if(player.hasLineOfSight(mob)) { nearby=true; break; }
             }
         }
-        boolean encounter=schedule.encounter(now,nearby);
+        boolean ready=!player.isUsingItem() && Feedback.canStartVoice();
+        boolean encounter=schedule.encounter(now,nearby,ready && enemy!=null);
+        if(!ready) return;
         boolean daily=schedule.idle(now,idle==null?VoiceSchedule.Rate.OFF:rate,RANDOM);
-        if(player.isUsingItem()) return;
         if(encounter && enemy!=null) Feedback.automatic(enemy,"encounter");
         else if(daily && idle!=null) Feedback.automatic(idle,"idle");
     }
@@ -64,7 +65,7 @@ final class AmbientVoices {
     static void finished(LivingEntityUseItemEvent.Finish event) {
         if(!(event.getEntity() instanceof LocalPlayer player) || event.getItem().getUseAnimation()!=UseAnim.EAT) return;
         var mc=Minecraft.getInstance();
-        if(player!=mc.player || !enabled(mc) || !Feedback.EVENTS.get()) return;
+        if(player!=mc.player || !enabled(mc) || !Feedback.EVENTS.get() || !Feedback.canStartVoice()) return;
         String scene="eat";
         String role=equipped(player,scene);
         if(role==null && player.getDeltaMovement().horizontalDistanceSqr()>.0001) {

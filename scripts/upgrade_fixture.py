@@ -28,7 +28,7 @@ def changes(root):
         update(lang,lambda d:d.update({'block.'+NS+'.'+new:new,NS+'.doll.'+new:new}))
     update(root/f'data/{NS}/tags/item/plushies.json',lambda d:d['values'].append(NS+':'+new))
     update(assets/'models/block/hina.json',lambda d:d.update(ambientocclusion=not d.get('ambientocclusion',True)))
-    update(root/'bapp/lifecycle.json',lambda d:d['roles']['hina'].update(revision=2))
+    update(root/'bapp/lifecycle.json',lambda d:d['roles']['hina'].update(state='hidden',revision=2))
     from resource_rules import validate
     validate(lambda path:(root/path).read_bytes() if (root/path).exists() else None)
 
@@ -53,6 +53,8 @@ neoForge.runs.gameTestServer {
 """)
     steps={'before':['before'],'after':['after','restart','next'],'current':['before','after','restart']}
     for step in steps[phase]:
+        if phase=='after' and step=='restart':
+            update(folder/'src/main/resources/bapp/lifecycle.json',lambda d:d['roles']['hina'].update(state='active'))
         if step=='next':
             # Simulated next catalogue, not a new release: retire an existing design, advance a model revision.
             update(folder/'src/main/resources/bapp/lifecycle.json',lambda d:d['roles']['hina'].update(state='retired',revision=3))

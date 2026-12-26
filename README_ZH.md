@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**　|　[玩家指南](docs/PLAYER_GUIDE.md#zh-cn) · [版本记录](CHANGELOG.md) · [致谢](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.1**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.4**
 
 <a id="zh-cn"></a>
 
@@ -20,6 +20,17 @@
 | 语言与声音 | 简体中文、英语、日语、韩语。模型与贴图内置，常规构建不含角色录音 |
 
 > **内部测试，尚未公开发布。** 本测试版只接受格式 3 的伙伴台账，请先完整备份，再使用新世界或格式 3 的隔离副本。此例外仅限当前测试阶段，未来正式更新须兼容旧版存档。联机两端须同版；回退时同时恢复旧程序与匹配的世界备份（含玩家、维度和交接日志）。详见[技术复审](docs/BETA_REVIEW.md)。
+
+**Beta.5-dev.2–4 有哪些变化？** 遇敌时没有可播放的语音，不再消耗本次提醒的冷却时间。34 款娃娃仍全部开放，8 款变体的解锁条件不变。[可选语音包](docs/VOICE_PACK.md)可单独移除，无需更换模组 JAR。
+
+<details>
+<summary>内容创作者：变体事件与已有角色编辑</summary>
+
+本体工具读取 [Content 1.0 内容快照](docs/STUDIO_CONTENT.md)。可以用[事件编辑器](docs/handoffs/beta5-dev3.md)组合按压娃娃时的触发条件，也可以在[修改款式前预览](docs/STUDIO_LIFECYCLE.md)受影响的变体、译文和共享资源。暂时停止制作可选择隐藏；若要移除原始资源并保留注册 ID，则选择封存。
+
+这些是本体侧命令行工具，不包含 Studio 界面。变更须经审核、重新构建，并在客户端与服务端同步更新后重启。
+
+</details>
 
 ## 目录
 
@@ -319,7 +330,7 @@
 <details>
 <summary>服务器配置与羁绊测试印章</summary>
 
-`allowCompanionRegistration` 关闭后禁用伙伴缝制及无主普通娃娃的新登记（创造模式放置已登记伙伴时的副本分离规则另见[复审](docs/BETA_REVIEW.md)），不删除旧伙伴或中断已有归还。`detailedCompanionHistory` 关闭后暂停新增共享维度及冒险日期，时长与距离仅保存在玩家个人档案，赠送只累计次数，旧赠送明细暂不展示。个人羁绊、里程碑和安全回执仍保留。两项默认开启。
+`allowCompanionRegistration` 关闭后禁用伙伴缝制及无主普通娃娃的新登记；此时创造模式摆放或放入展示框会保留原件身份，手中副本变回普通娃娃，不删除旧伙伴或中断已有归还。`detailedCompanionHistory` 关闭后暂停新增共享维度及冒险日期，时长与距离仅保存在玩家个人档案，赠送只累计次数，旧赠送明细暂不展示。个人羁绊、里程碑和安全回执仍保留。两项默认开启。
 
 **服务器**　`bindOwner` 默认关闭，允许自由交换。开启后限制其他玩家直接拾取、使用、锁定、取回和破坏已绑定娃娃，正式赠送仍可转交。它无法代替领地保护或阻止所有外部管道搬运。可用 `keepMaxBond` 控制满级死亡保护，`autoReturnExpired` 可改为到期自动返还。清理工具支持物品标签时，可将 `#blue_archive_plushies_plus:plushies` 加入白名单。
 
@@ -430,6 +441,6 @@
 
 原始娃娃模型与贴图来自 [NKYS plush team](https://x.com/hitoriyama_san)。本项目为非官方同人作品；《蔚蓝档案》及角色权利归各自权利人所有。请尊重原资源包的使用条款。
 
-常规构建不包含角色录音。详见[语音来源与免责声明](CREDITS.md)和[学生资料依据](docs/STUDENT_SOURCES.md)。
+常规构建不包含角色录音。详见[语音来源与免责声明](CREDITS.md)和[学生资料依据](docs/STUDENT_SOURCES.md)。参见[可选语音 ZIP 安装与移除](docs/VOICE_PACK.md)。
 
 [返回顶部](#blue-archive-plushies-plus) · [English](README.md)

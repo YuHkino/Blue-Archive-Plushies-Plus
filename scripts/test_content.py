@@ -91,6 +91,48 @@ class ContentTests(unittest.TestCase):
             self.assertEqual(export(target),self.files)
         self.assertEqual(self.source,export())
 
+    def test_trigger_editor(self):
+        from variant_editor import capabilities, edit
+        catalog = capabilities()
+        for loc in LOCALES:
+            labels = catalog['labels'][loc]
+            for key in catalog['events'].keys()-{'press'}:
+                self.assertTrue(labels[key])
+            for key in catalog['events']['press']['fields']['conditions']['values']:
+                self.assertTrue(labels['condition.'+key])
+            for key in ('press_all','press_any'):
+                self.assertEqual(labels[key].count('%s'),1)
+        key='ayane-ii'
+        rule=decode((Path(__file__).parent/'fixtures/press-night.json').read_bytes())
+        result=edit(self.files,key,rule)
+        self.assertEqual({k for k in result if result[k]!=self.files[k]},
+                         {'content.json','catalog/variant_unlocks.json'})
+        self.assertEqual(inspect_content(result)['designs'][key]['unlock'],rule)
+        self.assertEqual(decode(result['content.json'])['requires']['variant_unlocks'],2)
+        with self.assertRaises(ValueError):
+            convert(result | {'content.json':self.files['content.json']})
+        reset=edit(result,key,None)
+        self.assertEqual(inspect_content(reset)['designs'][key]['unlock'],{'trigger':'dance'})
+        with TemporaryDirectory() as tmp:
+            target=Path(tmp)/'converted'
+            write_new(target,convert(result,release=True))
+            self.assertEqual(export(target),result)
+        self.assertEqual(self.files,export())
+
+    def test_reject_unsafe_conditions(self):
+        from resource_rules import validate_unlocks
+        rule=dict(trigger='press',match='any',conditions=['night','rain'])
+        def validate(rule,version=2):
+            validate_unlocks(dict(version=version,rules={'v':rule}),{'a':dict(variants=['v'])},{'a','v'})
+        validate(rule)
+        with self.assertRaises(ValueError):
+            validate(rule,1)
+        for extra in [dict(conditions=[]),dict(conditions=['snow','snow']),dict(match='not'),
+                      dict(conditions=['command']),dict(conditions=['offhand']),dict(item='minecraft:map'),
+                      dict(conditions=['offhand'],item='minecraft:air'),dict(command='say')]:
+            with self.assertRaises(ValueError):
+                validate(rule | extra)
+
     def test_effective_defaults(self):
         self.edit('catalog/variant_unlocks.json',lambda d:d.update(rules={}))
         convert(self.files)

@@ -138,6 +138,49 @@ public final class LocateTests {
     }
 
     @GameTest(template="empty")
+    public static void creativeCopiesWithRegistrationOff(GameTestHelper h) {
+        var level=h.getLevel();
+        var player=h.makeMockServerPlayerInLevel();
+        var pos=h.absolutePos(new BlockPos(1,1,1));
+        var frame=new net.minecraft.world.entity.decoration.ItemFrame(level,pos,net.minecraft.core.Direction.NORTH);
+        boolean previous=CompanionEvents.registrationAllowed();
+        try {
+            player.setPos(pos.getCenter());
+            var item=Bapp.PLUSHIES.get("hina").get();
+            var blockToy=new ItemStack(item);
+            var frameToy=new ItemStack(item);
+            Companions.sewn(player,blockToy);
+            Companions.sewn(player,frameToy);
+            var blockId=Companions.id(blockToy);
+            var frameId=Companions.id(frameToy);
+            var registry=CompanionLedger.get(level).registry;
+            int before=registry.size();
+            CompanionEvents.REGISTER.set(false);
+            player.setItemInHand(InteractionHand.MAIN_HAND,blockToy);
+            var state=item.getBlock().defaultBlockState();
+            level.setBlockAndUpdate(pos,state);
+            item.getBlock().setPlacedBy(level,pos,state,player,blockToy);
+            var placed=((PlushEntity)level.getBlockEntity(pos)).takeCopy();
+            h.assertTrue(blockId.equals(Companions.id(placed)) && registry.matches(placed)
+                    && DollKind.standard(player.getMainHandItem()),"creative block copy bypassed registration");
+            player.setItemInHand(InteractionHand.OFF_HAND,frameToy);
+            level.addFreshEntity(frame);
+            FramePlacement.interact(new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
+                    player,InteractionHand.OFF_HAND,frame));
+            h.assertTrue(frameId.equals(Companions.id(frame.getItem())) && registry.matches(frame.getItem())
+                    && DollKind.standard(player.getOffhandItem()),"creative frame copy bypassed registration");
+            h.assertTrue(before==registry.size() && Companions.records(player).getAllKeys().size()==2
+                    && Companions.registered(player,blockId) && Companions.registered(player,frameId),
+                    "registration disabled: changed existing profiles or minted extra ones");
+        } finally {
+            CompanionEvents.REGISTER.set(previous);
+            frame.discard();
+            level.removePlayerImmediately(player,Entity.RemovalReason.DISCARDED);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void locatorEnderChestAndFrame(GameTestHelper h) {
         var level=h.getLevel();
         var player=h.makeMockServerPlayerInLevel();

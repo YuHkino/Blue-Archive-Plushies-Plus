@@ -25,12 +25,17 @@ public final class VoiceSchedule {
 
     /** Require five clear seconds before another approach can count as a new encounter. */
     public boolean encounter(long now,boolean seen) {
+        return encounter(now,seen,true);
+    }
+
+    /** Threats suppress chatter and meals even when no encounter clip can play. */
+    public boolean encounter(long now,boolean seen,boolean eligible) {
         if(!seen) {
             if(now-lastSeen>=100) nearby=false;
             return false;
         }
         lastSeen=now;
-        boolean trigger=!nearby && now>=nextEncounter && now>=quietUntil;
+        boolean trigger=eligible && !nearby && now>=nextEncounter && now>=quietUntil;
         nearby=true;
         if(trigger) nextEncounter=now+900;
         return trigger;

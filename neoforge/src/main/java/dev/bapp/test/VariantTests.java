@@ -12,6 +12,26 @@ import net.neoforged.neoforge.gametest.*;
 @PrefixGameTestTemplate(false)
 public final class VariantTests {
     @GameTest(template="empty")
+    public static void customPress(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var row=com.google.gson.JsonParser.parseString("""
+            {"trigger":"press","match":"all","conditions":["offhand","music"],"item":"minecraft:map"}
+            """).getAsJsonObject();
+        var all=VariantUnlocks.pressRule(row);
+        row.addProperty("match","any");
+        var any=VariantUnlocks.pressRule(row);
+        h.assertTrue(!all.matches(p,true) && any.matches(p,true) && !any.matches(p,false),"music only");
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.MAP));
+        h.assertTrue(all.matches(p,true) && !all.matches(p,false) && any.matches(p,false)
+                && p.getOffhandItem().getCount()==1,"offhand all/any");
+        row.getAsJsonArray("conditions").add("music");
+        try {
+            VariantUnlocks.pressRule(row);
+            h.fail("duplicate condition accepted");
+        } catch(IllegalArgumentException expected) { h.succeed(); }
+    }
+
+    @GameTest(template="empty")
     public static void unlocks(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         for(String base:new String[]{"ayane","mutsuki","koyuki"}) VariantUnlocks.press(p,base,false);

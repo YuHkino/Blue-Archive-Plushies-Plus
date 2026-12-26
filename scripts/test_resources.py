@@ -224,6 +224,18 @@ class Rules(unittest.TestCase):
             old=voice_pack.root
             try:
                 voice_pack.root=root
+                seed=base.read_bytes()
+                pack=voice_pack.build(base,spec,'standalone',pack_only=True)
+                self.assertEqual(list(pack.parent.iterdir()),[pack])
+                self.assertEqual(base.read_bytes(),seed)
+                with zipfile.ZipFile(pack) as z:
+                    self.assertIn('VOICE_NOTICE.md',z.namelist())
+                    self.assertEqual(decode(z.read('pack.mcmeta'))['pack']['pack_format'],34)
+                    self.assertIn(ASSETS+'sounds/voice/speaker/chat.ogg',z.namelist())
+                    self.assertIn(ASSETS+'voice_library/x.json',z.namelist())
+                    self.assertFalse(any(n.endswith(('.class','.jar','selection.json')) for n in z.namelist()))
+                with self.assertRaises(ValueError):
+                    voice_pack.build(base,spec,'standalone',pack_only=True)
                 voice_pack.build(base,spec)
             finally:
                 voice_pack.root=old

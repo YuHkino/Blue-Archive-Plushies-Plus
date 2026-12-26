@@ -15,7 +15,58 @@ import net.neoforged.neoforge.event.level.ExplosionEvent;
 /** Built-in design rules. Discovery is server-owned and never consumes the catalyst. */
 public final class VariantUnlocks {
     private VariantUnlocks() {}
-    private record Rule(String design,String base,String trigger,int amount,Item item) {}
+    private record Rule(String design,String base,String trigger,int amount,Item item,Press press) {}
+
+    record Press(boolean all,List<String> conditions,Item catalyst) {
+        boolean matches(Player p,boolean music) {
+            for(String condition:conditions) {
+                boolean match=switch(condition) {
+                    case "music" -> music;
+                    case "snow" -> p.isInPowderSnow;
+                    case "rain" -> p.level().isRainingAt(p.blockPosition());
+                    case "night" -> p.level().isNight();
+                    case "offhand" -> p.getOffhandItem().is(catalyst);
+                    default -> throw new IllegalStateException(condition);
+                };
+                if(match!=all) return !all;
+            }
+            return all;
+        }
+
+        Component hint(Component base) {
+            var result=Component.translatable(Bapp.ID+".unlock.press_"+(all?"all":"any"),base);
+            for(int i=0;i<conditions.size();i++) {
+                if(i!=0) result.append(all?" + ":" / ");
+                String key=conditions.get(i);
+                result.append(Component.translatable(Bapp.ID+".unlock.condition."+key,
+                        catalyst==null?"":catalyst.getDescription()));
+            }
+            return result;
+        }
+    }
+
+    static Press pressRule(JsonObject row) {
+        String mode=text(row,"match");
+        if(!Set.of("all","any").contains(mode) || !text(row,"trigger").equals("press"))
+            throw new IllegalArgumentException("Invalid press mode");
+        var names=new TreeSet<String>();
+        for(var value:row.getAsJsonArray("conditions")) {
+            if(!(value instanceof JsonPrimitive v) || !v.isString()
+                    || !Set.of("music","snow","rain","night","offhand").contains(v.getAsString())
+                    || !names.add(v.getAsString())) throw new IllegalArgumentException("Invalid press condition");
+        }
+        boolean needsItem=names.contains("offhand");
+        if(names.isEmpty() || row.size()!=(needsItem?4:3)) throw new IllegalArgumentException("Invalid press fields");
+        return new Press(mode.equals("all"),List.copyOf(names),needsItem?vanilla(row):null);
+    }
+
+    private static Item vanilla(JsonObject row) {
+        String id=text(row,"item");
+        if(!id.matches("minecraft:[a-z0-9_.-]+")) throw new IllegalArgumentException("Invalid item "+id);
+        var item=BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
+        if(item==Items.AIR) throw new IllegalArgumentException("Unknown vanilla item "+id);
+        return item;
+    }
     private static final Map<String,Rule> rules=new LinkedHashMap<>();
     private static final Map<String,List<Rule>> byBase=new HashMap<>();
     private static int maxRadius;
@@ -31,7 +82,7 @@ public final class VariantUnlocks {
         throw new IllegalArgumentException("Expected 1..32 for "+key);
     }
 
-    private static Rule parse(String design,String base,JsonObject row) {
+    private static Rule parse(String design,String base,JsonObject row,int version) {
         String kind=text(row,"trigger");
         int amount=0;
         Item item=null;
@@ -39,34 +90,35 @@ public final class VariantUnlocks {
             case "paper","dance","snow","minecart" -> {}
             case "biomes" -> amount=number(row,"count");
             case "explosion" -> amount=number(row,"radius");
-            case "offhand" -> {
-                String id=text(row,"item");
-                var key=ResourceLocation.parse(id);
-                if(!id.matches("minecraft:[a-z0-9_.-]+") || !id.equals(key.toString())
-                        || (item=BuiltInRegistries.ITEM.get(key))==Items.AIR)
-                    throw new IllegalArgumentException("Unknown vanilla item "+id);
+            case "offhand" -> item=vanilla(row);
+            case "press" -> {
+                if(version!=2) throw new IllegalArgumentException("press requires v2");
+                var press=pressRule(row);
+                return new Rule(design,base,kind,0,press.catalyst,press);
             }
             default -> throw new IllegalArgumentException("Unknown trigger "+kind);
         }
         if(row.size()!=(amount>0 || item!=null ? 2 : 1)) throw new IllegalArgumentException("Unexpected fields "+design);
-        return new Rule(design,base,kind,amount,item);
+        return new Rule(design,base,kind,amount,item,null);
     }
 
     static void load() {
         try(var stream=Objects.requireNonNull(VariantUnlocks.class.getResourceAsStream("/bapp/variant_unlocks.json"));
             var reader=new InputStreamReader(stream,StandardCharsets.UTF_8)) {
             var root=JsonParser.parseReader(reader).getAsJsonObject();
-            if(root.size()!=2 || !"1".equals(String.valueOf(root.get("version")))) throw new IOException("Invalid version");
+            int version=number(root,"version");
+            if(root.size()!=2 || version>2) throw new IOException("Invalid version");
             var rows=root.getAsJsonObject("rules");
             var signature=new StringBuilder();
             for(String id:Bapp.PLUSHIES.keySet()) {
                 String base=HeldBuffs.student(id);
                 if(base.equals(id)) continue;
-                var rule=rows.has(id) ? parse(id,base,rows.getAsJsonObject(id))
-                        : new Rule(id,base,HeldBuffs.variants().containsKey(id)?"dance":"paper",0,null);
+                var rule=rows.has(id) ? parse(id,base,rows.getAsJsonObject(id),version)
+                        : new Rule(id,base,HeldBuffs.variants().containsKey(id)?"dance":"paper",0,null,null);
                 rules.put(id,rule);
                 signature.append(id).append(':').append(base).append(':').append(rule.trigger).append(':')
                         .append(rule.amount).append(':').append(rule.item==null?"":BuiltInRegistries.ITEM.getKey(rule.item)).append(';');
+                if(rule.press!=null) signature.append(rule.press.all).append(rule.press.conditions).append(';');
                 if(!special(id) || !RoleLifecycle.active(id)) continue;
                 if(!RoleLifecycle.active(base)) throw new IOException("Inactive base "+base);
                 byBase.computeIfAbsent(base,k->new ArrayList<>()).add(rule);
@@ -84,6 +136,7 @@ public final class VariantUnlocks {
 
     public static Component hint(String id) {
         var rule=rules.get(id);
+        if(rule.press!=null) return rule.press.hint(Bapp.PLUSHIES.get(rule.base).get().getDescription());
         return Component.translatable(Bapp.ID+".unlock."+rule.trigger,
                 Bapp.PLUSHIES.get(rule.base).get().getDescription(),
                 rule.item==null ? rule.amount : rule.item.getDescription());
@@ -93,6 +146,7 @@ public final class VariantUnlocks {
         if(p.level().isClientSide || p.isSpectator() || !p.isAlive()) return;
         for(var rule:byBase.getOrDefault(base,List.of())) {
             boolean match=switch(rule.trigger) {
+                case "press" -> rule.press.matches(p,music);
                 case "dance" -> music;
                 case "snow" -> p.isInPowderSnow;
                 case "offhand" -> p.getOffhandItem().is(rule.item);

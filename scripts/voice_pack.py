@@ -6,7 +6,7 @@ from release artifacts in dist/. No downloads, no modification of the seed.
 from pathlib import Path
 from collections import Counter
 from voice_library import manifests, pool_bytes, valid_sound, unique, family_parents
-import json, zipfile, sys, re, shutil
+import argparse, hashlib, json, zipfile, re, shutil, tempfile
 
 root = Path(__file__).resolve().parents[1]
 ns = 'blue_archive_plushies_plus'
@@ -95,17 +95,42 @@ def check_selection(selection, resources):
     prepare(selection,table('plushies'),table('speakers'),table('buffs'),check_only=True)
 
 
-def build(base, selection, edition=None):
+def build(base, selection, edition=None, *, pack_only=False):
     output = test_build_dir(base)
     if edition is not None:
         if not re.fullmatch('[a-z0-9_-]+', edition):
             raise ValueError('Invalid local build label')
         output = output/edition
     with zipfile.ZipFile(base) as jar:
+        if any(n.endswith('.ogg') or n==assets+'sounds.json' or n.startswith((assets+'voices/',assets+'voice_library/'))
+               for n in jar.namelist() if not n.endswith('/')):
+            raise ValueError('Expected a voice-free base JAR')
         catalogue = json.loads(jar.read('bapp/plushies.json'))
         speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
         families=json.loads(jar.read('bapp/buffs.json'))
     files, counts, actor_count, sound_count = prepare(selection,catalogue,speakers,families)
+    if pack_only:
+        if not edition or output.exists() or not sound_count:
+            raise ValueError('Use a fresh edition and at least one recording')
+        # Build outside the mod pipeline. Never copy the seed or produce a combined JAR here.
+        output.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=output.parent) as tmp:
+            stage=Path(tmp)/'pack'
+            stage.mkdir()
+            pack=stage/(base.stem+'-voices-ja.zip')
+            files['pack.mcmeta']=json.dumps({'pack':{'pack_format':34,
+                'description':'BAPP • Optional Japanese voices / 可选日语语音'}}).encode()
+            files['VOICE_NOTICE.md']=(Path(__file__).resolve().parents[1]/'docs/VOICE_PACK.md').read_bytes()
+            with zipfile.ZipFile(pack,'x',zipfile.ZIP_DEFLATED) as z:
+                for name,data in files.items():
+                    z.writestr(name,data)
+            with zipfile.ZipFile(pack) as z:
+                if set(z.namelist())!=files.keys() or any(z.read(n)!=data for n,data in files.items()):
+                    raise ValueError('Optional resource pack mismatch')
+            checksum=hashlib.sha256(pack.read_bytes()).hexdigest()
+            stage.rename(output)
+            print(pack.name,checksum)
+            return output/pack.name
     output.mkdir(parents=True, exist_ok=True)
     seed = output/base.name
     if base.resolve() != seed.resolve():
@@ -127,4 +152,10 @@ def build(base, selection, edition=None):
     print(len(catalogue),actor_count,sound_count,counts)
 
 if __name__=='__main__':
-    build(Path(sys.argv[1]),Path(sys.argv[2]), *sys.argv[3:])
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('base',type=Path)
+    cli.add_argument('selection',type=Path)
+    cli.add_argument('edition',nargs='?')
+    cli.add_argument('--pack-only',action='store_true',help='only a standalone local resource ZIP; requires fresh edition')
+    args=cli.parse_args()
+    build(args.base,args.selection,args.edition,pack_only=args.pack_only)

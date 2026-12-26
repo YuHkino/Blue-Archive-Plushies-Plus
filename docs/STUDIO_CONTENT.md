@@ -1,5 +1,9 @@
 # Studio 对接：BAPP Content 1.0
 
+Beta.5-dev.4：[已有角色编辑、依赖与安全下架](STUDIO_LIFECYCLE.md)。调用本体侧工具，Studio 无需读取 Java 或改动历史锁。
+
+Beta.5-dev.3 增量：仅 variant_unlocks 模块另支持版本 2。使用 press 时模块和表必须同为 2；v1 保持不变。见[编辑命令与 Studio 能力清单](handoffs/beta5-dev3.md)。旧工具遇 v2 仅浏览。
+
 [机器清单](../scripts/compat/content-v1.json) · [运行时字段语义](RESOURCE_CONTRACT.md) · [构建边界与远程计划](STUDIO_BUILD_PLAN.md) · [实测](handoffs/beta5-content.md)
 
 ## Studio 现在能编辑什么

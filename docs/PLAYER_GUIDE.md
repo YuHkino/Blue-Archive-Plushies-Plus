@@ -8,7 +8,7 @@
 
 Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同人模组。**26 位学生、34 款娃娃**——把喜欢的角色缝出来、摆在地上、戴在头上，或者让整群娃娃跟着音乐一起跳舞。界面支持简体中文、English、日本語和한국어。
 
-> **开发状态**　当前源码为 `0.4.0-beta.5-dev.1` 内部测试基线，尚未公开发布。请先完整备份世界，并使用新世界测试，本测试版拒绝旧格式台账；正式更新仍须兼容旧档。见[变更与已知问题](../CHANGELOG.md)。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
+> **开发状态**　当前源码为 `0.4.0-beta.5-dev.4` 内部测试基线，尚未公开发布。请先完整备份世界，并使用新世界测试，本测试版拒绝旧格式台账；正式更新仍须兼容旧档。见[变更与已知问题](../CHANGELOG.md)。默认构建包含已获分发许可的遥香和莉音动作，仍待本版客户端验收。轮盘模糊修复已获用户确认。本仓库及常规构建不包含角色录音，本地语音测试包不会上传到仓库。
 
 ### 安装
 
@@ -113,7 +113,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 Blue Archive Plushies Plus is an unofficial fan mod for Minecraft: Java Edition. It adds **34 plush designs for 26 students**: sew your favorites, place them in the world, wear one on your head, or let a whole group dance to music. The UI is available in English, Simplified Chinese, Japanese, and Korean.
 
-> **Development status**　The current source tree is the `0.4.0-beta.5-dev.1` internal test baseline, not a public release. Back up the entire world and use a new test world. This test build requires a schema-3 ledger. Future releases must support previous release saves. See the [changelog](../CHANGELOG.md). The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
+> **Development status**　The current source tree is the `0.4.0-beta.5-dev.4` internal test baseline, not a public release. Back up the entire world and use a new test world. This test build requires a schema-3 ledger. Future releases must support previous release saves. See the [changelog](../CHANGELOG.md). The default build includes Haruka and Rio animations with confirmed distribution permission. Client acceptance for this build is pending. The user has confirmed the wheel blur fix. Character recordings are not included in this repository or its regular builds. Local voiced test packages are never uploaded here.
 
 ### Installation
 

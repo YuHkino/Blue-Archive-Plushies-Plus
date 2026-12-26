@@ -73,6 +73,36 @@ public final class LifecycleSafetyTests {
     }
 
     @GameTest(template="empty")
+    public static void fixedSchemaThreeLedger(GameTestHelper h) {
+        // Independent of the current writer: a format change must confront this fixture.
+        var old=new CompoundTag();
+        old.putInt("storage_schema",3);
+        old.putInt("minimum_reader",3);
+        old.putString("migration_state","complete");
+        old.putString("last_writer","0.4.0-beta.5-dev.1");
+        for(String branch:List.of("roles","holds","receipts","identities","anchors","totals","desk","pending","quarantine"))
+            old.put(branch,new CompoundTag());
+        var role=Companions.child(old.getCompound("roles"),"hina");
+        role.putString("state","ACTIVE");
+        role.putInt("revision",1);
+        String serial="debd9226-aba6-4b71-aadc-658de505be72";
+        var identity=Companions.child(old.getCompound("identities"),serial);
+        identity.putString("role","hina");
+        identity.putUUID("owner",UUID.fromString("299ac24c-47ae-4b91-b897-a61750232bc2"));
+        old.getCompound("holds").putString(serial,"duplicate_inventory");
+        var before=old.copy();
+        var access=h.getLevel().registryAccess();
+        var saved=new CompanionLedger(old).save(new CompoundTag(),access);
+        SaveFormat.check(saved);
+        h.assertTrue(before.equals(old) && saved.getInt("storage_schema")==3
+                && saved.getInt("minimum_reader")==3 && saved.getCompound("roles").contains("hina")
+                && saved.getCompound("identities").equals(before.getCompound("identities"))
+                && saved.getCompound("holds").equals(before.getCompound("holds")),
+                "schema 3 changed identity or lost custody protection");
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
     public static void schemaThreeCompatibility(GameTestHelper h) {
         var access=h.getLevel().registryAccess();
         var prior=new CompanionLedger().save(new CompoundTag(),access);

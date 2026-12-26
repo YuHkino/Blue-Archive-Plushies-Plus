@@ -17,6 +17,10 @@ public final class StudentCatalogTests {
     public static void voiceSchedule(GameTestHelper h) {
         var schedule=new VoiceSchedule();
         var rng=new Random(123);
+        var silent=new VoiceSchedule();
+        h.assertTrue(!silent.encounter(0,true,false) && !silent.meal(1),"silent threat must suppress meals");
+        silent.encounter(100,false,false);
+        h.assertTrue(silent.encounter(101,true,true),"unplayable encounter consumed cooldown");
         h.assertTrue(schedule.encounter(0,true) && !schedule.encounter(1000,true),"repeat encounter");
         schedule.encounter(1099,false);
         h.assertTrue(!schedule.encounter(1100,true) && !schedule.meal(1101),"noisy boundary or meal");

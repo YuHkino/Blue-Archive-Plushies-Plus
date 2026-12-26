@@ -110,7 +110,8 @@ def source_paths(source=RES):
 
 def export(source=RES):
     files = {name:(source/path).read_bytes() for name,path in source_paths(source).items()}
-    files['content.json'] = encode(MANIFEST)
+    version = decode(files['catalog/variant_unlocks.json'])['version']
+    files['content.json'] = encode(dict(MANIFEST,requires=dict(MODULES,variant_unlocks=version)))
     keys = strings(decode(files['catalog/plushies.json']),decode(files['catalog/motions.json'])['files'])
     for loc in LOCALES:
         lang = decode((source/A/'lang'/f'{loc}.json').read_bytes())
@@ -176,7 +177,9 @@ def inspect_content(files):
                             unlock=rules.get(key,dict(trigger=default)), explicitUnlock=key in rules,
                             sewing=costs['overrides'].get(key,costs['default']),
                             explicitSewing=key in costs['overrides'])
-    return dict(version=1,contentSha256=digest(files),locales=LOCALES,designs=designs)
+    lifecycle = table('lifecycle')['roles']
+    return dict(version=1,contentSha256=digest(files),locales=LOCALES,designs=designs,
+                lifecycle={k:dict(state=v['state'],revision=v['revision']) for k,v in lifecycle.items()})
 
 
 def candidate(out):
@@ -193,7 +196,12 @@ def convert(files, *, release=False):
             'unsupported content protocol')
     for name in MODULES.keys() | manifest['requires'].keys():
         version = manifest['requires'].get(name)
-        require(type(version) is int and version==MODULES.get(name), 'unsupported module: '+name)
+        if name=='variant_unlocks':
+            require(type(version) is int and version in (1,2)
+                    and version==decode(files['catalog/variant_unlocks.json'])['version'],
+                    'unsupported or mismatched module: '+name)
+        else:
+            require(type(version) is int and version==MODULES.get(name), 'unsupported module: '+name)
     for name, data in files.items():
         if name.endswith('.json'):
             encode(decode(data))  # reject duplicate keys and non-finite numbers

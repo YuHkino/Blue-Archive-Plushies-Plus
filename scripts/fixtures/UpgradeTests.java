@@ -104,8 +104,14 @@ public final class UpgradeTests {
             var list=new SewingMenu(0,actor.getInventory()).designs;
             if("next".equals(phase))
                 h.assertTrue(!list.contains("hina") && ledger.registry.matches(actor.getOffhandItem()),"retired existing doll");
-            if(Bapp.PLUSHIES.containsKey("fixture_new"))
+            if(Bapp.PLUSHIES.containsKey("fixture_new")) {
+                h.assertTrue(list.contains("hina")=="restart".equals(phase) && list.contains("beena")
+                        && RoleLifecycle.interactive("hina") && ledger.registry.matches(actor.getOffhandItem()),
+                        "hidden/restored/retired identity or independent paper");
+                h.assertTrue(!RoleLifecycle.interactive("ayane-ii") && RoleLifecycle.legacy("ayane-ii"),
+                        "archived block still interactive");
                 h.assertTrue(!list.contains("ayane-ii") && list.contains("fixture_new"),"catalogue");
+            }
             else h.assertTrue(list.contains("ayane-ii") && list.contains("hina"),"current catalogue");
         }
         h.succeed();
