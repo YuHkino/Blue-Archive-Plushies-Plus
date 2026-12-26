@@ -1,5 +1,7 @@
 # BAPP Studio 开发入口
 
+新开发者或 AI 首次接手请读 [AI 开发交接 / Contributor handoff](../../docs/bapp-studio/AI_HANDOFF.md)。新克隆没有原作者的本机说明文件；以实际根目录及已核实的上游提交为准，没有本地 develop 时可用 origin/develop 的已核实 SHA。
+
 仅补充根 AGENTS.md。处理 Studio 文档时也主动读本页；从仓库根启动的会话不一定自动发现子目录规则。任何接手、换模型或上下文丢失，先恢复现场，不依据聊天记忆写入。
 
 1. 先查 `git worktree list`。定位 D 盘 feature/bapp-studio 独立树，显式在该根运行 `git rev-parse --show-toplevel HEAD`、`git status -sb -uall`。核对本机忽略文件 .local/bapp-studio/WORKSPACE.md（若有）。路径、分支或改动归属不明则停止写入。

@@ -2,7 +2,20 @@
 
 本文件是 **Studio 侧观察、提案与接收记录**，不替代由 Mod 任务维护的 docs/RESOURCE_CONTRACT.md、docs/RESOURCE_CHANGELOG.md 或 [Studio 版本日志](CHANGELOG.md)。[兼容协议](COMPATIBILITY.md) 待双方审核。只记录相对路径、提交、非敏感证据，不复制私人录音、原始资源包、用户路径或存档。
 
-## 当前台账
+## 2026-12-26 · 接收本体 076e032（待联合验证）
+
+对比 dev.26.3 的 2894d1e 与 Mod 0.4.0-beta.1 的 076e032。以 `git show 076e032:docs/RESOURCE_CONTRACT.md`、同提交 docs/RESOURCE_CHANGELOG.md 及 scripts/role_history.py 为准。此处仅记录 Studio 侧影响。
+
+| 接口 | 本体变化与 Studio 风险 | 交接要求 |
+|---|---|---|
+| 格式识别 | format.json 仍为 resource_schema 1。Studio 211a0a6 的 project.py 在旧清单齐全且无只读原因时授予 dev26-writable，未验证生命周期、学生归属和鉴赏语义。 | 这是静态发现的误放行风险，非已复现损坏。不得仅凭格式号、版本字符串或会话授权判可写。 |
+| dev.31 生命周期 | bapp/lifecycle.json 独立 version 1，roles 持有 state、revision。active、hidden、retired、legacy 不等于简单的存在/删除。removal.py 的 Git 保护不能代替历史规则。 | 保留历史键、顺序与未知字段，禁止复用或降级。模型、贴图及分层变更需判断修订与动作指纹；退役、回滚和旧备份恢复均须重新验证。scripts/compat/roles.json 和 dev21.json 只由本体审核维护。 |
+| dev.32 学生 | buffs.json 可含 student；独立纸样可以共用名册、学院与资料，不等于 variants 或 speakers。assets 下 profiles 引用四语键。 | 校验单层引用，无自指、链和悬空。保留独立纸样与效果；以现有 beena → hina 作回归样例，不硬编码。避免误删资料和未编辑翻译。 |
+| dev.32 鉴赏 | voice_library 清单及本地 .library.json 与随机语音池分开。 | 保留显式清空、移除标记和四语信息；不支持时禁止有损导出。仅用合成夹具，不发布本地录音。 |
+
+原 [MR 清单](MOD_CHANGE_REQUESTS.md)处理情况：本体已提供 MR-01～04 的目录扩容、格式号、来源及学院，MR-05～08 的效果池、说话人、缝制成本与校验接口；MR-09 已从早期 ID 保护发展到生命周期与历史锁。不能据此推断 Studio 已实现所有编辑器，亦不要求本体重复立项。需本体回执的是新增 ID、修订和退役的人工审核步骤、上版成品与测试夹具提供方式。
+
+## 历史台账 · 初始提案（状态以当时为准）
 
 本体评审入口：[修改建议、证据与验收条件](MOD_CHANGE_REQUESTS.md)。MR 编号用于分项回执，不改变 RFC 审批状态。
 
@@ -14,7 +27,7 @@
 | RFC-003 | 待单独审核 | 目录扩容影响 JEI 固定数量与花名册测试假设，不等于注册逻辑失效。 | 维护独立测试补丁与原始回归，关联 [审批项](IMPLEMENTATION_PLAN.md)。 |
 | RFC-004 | 待双方审核 | 目标识别与组合式适配，沿用 RFC-001 同一资源契约和写权限判定。 | 仅规划 1.21.1 NeoForge 基线；新增目标须附移植提交、构建入口、真实消费差异和联合验证。 |
 
-## 最近一次接口交接 · 2026-12-21
+## 历史接口交接 · 2026-12-21
 
 接收依据：本地 develop 的 f7f3ec7（Mod 代码基线 9ab330c）。仅文档与根忽略规则变化，未改四份配置、工具脚本或读取端，无迁移要求。与 Studio 审计一致：当前没有共享格式号；运行时可回退不等于发布时可缺键；包内注册、可选语音和本地选择表是不同接口。上游 roadmap 的未来情景语音、字幕并非现行字段。此次只读比对，不代表已合并、远端最新或通过联合认证。
 
