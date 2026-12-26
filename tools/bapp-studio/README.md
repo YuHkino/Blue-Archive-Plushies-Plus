@@ -1,5 +1,7 @@
 # BAPP Studio · 0.1.0-beta.2
 
+[开发者及 AI 接手指南](../../docs/bapp-studio/AI_HANDOFF.md) · Mod 0.4.0-beta.1 及未验证的新布局仅建议浏览，请勿授权写入或恢复。下述本机包与测试克隆不随 Git 分发。
+
 当前本机更新标识为 `0.1.0-beta.2+dev26.3.1`，目录包位于 `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`。启动旁边的 `Open-dev26.3.bat` 可直接打开干净的 dev.26.3 测试克隆，再从只读菜单授权。该克隆使用专用 `studio-test/dev26.3-preview` 分支，未修改原 Mod 工作目录。保留旧目录包供回退。含 JEI 与游戏内视觉验收仍待完成，因此未提升为 beta.3。
 
 **简体中文** | [English](README.en.md)

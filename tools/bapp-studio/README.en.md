@@ -1,5 +1,7 @@
 # BAPP Studio · 0.1.0-beta.2
 
+[Developer and AI handoff](../../docs/bapp-studio/AI_HANDOFF.md) · Treat Mod 0.4.0-beta.1 and newer unverified layouts as read-only. Do not authorize writes or restore backups. The local package and test clone below are not included in Git.
+
 The current local build is `0.1.0-beta.2+dev26.3.1`, located in `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`. The adjacent `Open-dev26.3.bat` opens the clean dev.26.3 test clone on `studio-test/dev26.3-preview`. Use the read-only menu to authorize editing. The original Mod checkout remains untouched. Older packages are retained. JEI integration and in-game visual acceptance remain pending, so this build has not been promoted to beta.3.
 
 [简体中文](README.md) | **English**

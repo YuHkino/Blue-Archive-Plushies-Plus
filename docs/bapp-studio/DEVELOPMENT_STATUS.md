@@ -1,5 +1,7 @@
 # BAPP Studio · 当前状态与接手入口
 
+外部开发者和 AI 从[接手指南](AI_HANDOFF.md)开始。下方工作树、未提交改动及包体描述是原开发环境的历史快照，不是新克隆的必备条件。
+
 **2026-12-26 · 仓库复核，Studio 仍为 0.1.0-beta.2+dev26.3.1。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md)。未正式发布，含 JEI 和游戏内视觉验收待完成，不提升为 beta.3。
 
 **交接结论：本体已到 0.4.0-beta.1，不是 dev.29。当前 Studio 对该版本只建议浏览，勿授权保存、删除、恢复或导出。** 这是操作限制，不代表现有程序已自动拦截。先读[接口差异](RESOURCE_CHANGELOG.md)与[近期路线](IMPLEMENTATION_PLAN.md)。
