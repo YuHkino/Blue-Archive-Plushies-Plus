@@ -1,23 +1,39 @@
 # BAPP Studio · 当前状态与接手入口
 
-**2026-12-23 · 本机更新 0.1.0-beta.2+dev26.3.1。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md)。未正式发布，含 JEI 和游戏内视觉验收待完成，不提升为 beta.3。
+**2026-12-26 · 仓库复核，Studio 仍为 0.1.0-beta.2+dev26.3.1。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md)。未正式发布，含 JEI 和游戏内视觉验收待完成，不提升为 beta.3。
+
+**交接结论：本体已到 0.4.0-beta.1，不是 dev.29。当前 Studio 对该版本只建议浏览，勿授权保存、删除、恢复或导出。** 这是操作限制，不代表现有程序已自动拦截。先读[接口差异](RESOURCE_CHANGELOG.md)与[近期路线](IMPLEMENTATION_PLAN.md)。
 
 ## 工作现场
 
 | 项目 | 核实结果 |
 |---|---|
 | Studio 分支与工作目录 | feature/bapp-studio 的 D 盘独立树根（相对路径 .）。实际绝对路径见本机忽略文件 .local/bapp-studio/WORKSPACE.md 和 git worktree list，以 git rev-parse --show-toplevel 再核对。会话默认路径不可信。 |
-| Git 基线 | Phase 0 为 5486bd5，beta.1 代码 2ccd28b，英文说明 f1f9337，beta.2 为 a4dbb2a。[本体修改建议](MOD_CHANGE_REQUESTS.md)待评审，未更改本体。 |
-| Mod 审计目标 | 远端 develop 已核对至 [dev.26.3](UPSTREAM_AUDIT_DEV26.3.md)，提交 2894d1e0。Studio 自身 Mod 代码仍为 dev.21，适配器已在独立 dev.26.3 克隆验证基础资源往返与无 JEI 构建。界面显示所选项目的实际版本。 |
+| Git 基线 | Studio 功能提交 211a0a6，审查时与远端 feature/bapp-studio 一致。与本体共同祖先 9ab330c，双方各有 18 / 15 个独有提交。未合并。 |
+| Mod 审计目标 | Studio 自带 dev.21；最近完成基础往返的目标为 [dev.26.3](UPSTREAM_AUDIT_DEV26.3.md)（2894d1e）。最新本体只做静态审查，不等于通过联测。 |
 | 目标环境 | Minecraft Java 1.21.1、NeoForge 21.1.268、JDK 21。已完成无 JEI 基线、独立新款与额外变体的隔离联测，结果见下。其他目标未适配。 |
 | 资源格式 | 支持 legacy 和 schema 1 的基础维护、现有学院、材质槽、保留未修改清单。动作仅只读预览。散装来源重导、语音回退编辑、独立配方写入及动作资源往返未完成。联合验收按测试项记录，不作全功能认证。 |
-| 上游检查 | 远端 `origin/develop` 已核对至 2894d1e0。未合并到 Studio 分支，也未写入 `D:\MC mod`。重新审计记录见 [dev.26.3 审计](UPSTREAM_AUDIT_DEV26.3.md)。 |
+| 上游检查 | 本地与远端 main、develop 同为 076e032（Mod 0.4.0-beta.1）。下次先重新核对，不默认远端跟踪引用是最新值。 |
 
 **磁盘边界：** 本机源文件、虚拟环境、Gradle/pip 缓存、临时项目、GameTest、日志及工具打包均限定在该 D 盘树。只给相关进程设置路径，执行前查可用空间及实际输出位置；详见 [测试隔离](TEST_PLAN.md)。不在 C 盘会话树或原 Mod 目录开发，不把本机绝对路径写入受控文件。本机说明丢失时先按分支定位并核实，不能凭记忆创建平行工作树。
 
 ## 最近交接与下一步
 
-### 本轮连续开发
+### 2026-12-26 · 仓库交接报告
+
+- 本轮只核对 Git、接口、实现和已有日志。工作树原有 `src/main/resources/data/blue_archive_plushies_plus/tags/item/plushies.json` 排版差异，解析后内容一致，未暂存。保留原样，不自动清理、暂存或随同步带入。
+- 可用范围：双语维护、角色及变体导入、学院与材质、差异与可逆历史、会话授权、交互 3D 和动作预览。仅按下述已验证目标使用；配方只读，Schema 1 语音窗口未开放。Windows 包仍是 dev26.3-unified，不是新版 Mod 的配套发布包。
+- [历史实测](TEST_PLAN.md)：Studio 58 通过、1 因 FFmpeg 跳过，后续授权专项 7/7；dev.26.3 无 JEI 两组各 62/62。上游 076e032 的 docs/DEVELOPMENT_STATUS.md 记录本体普通和含 JEI 各 121/121、Python 53 项通过，明确未联调 Studio。两组证据不能合并。未重跑测试，未验客户端、真实存档或干净机。
+- 首个交付应是新版只读保护的失败用例和修复，然后才讨论放开写入。旧记录中的“未推送”“上游仍为 dev.26.3”“待本体评审”均为当时状态。[原始建议书](MOD_CHANGE_REQUESTS.md)仅留作来源。
+
+### 可复制给下一位 Studio 开发者
+
+~~~text
+接手 BAPP Studio。先 git worktree list，定位 D 盘 feature/bapp-studio，核对根目录、HEAD、暂存和未提交改动；保护现有标签排版，不操作其他树。按 tools/bapp-studio/AGENTS.md 和 develop:AGENTS.md 阅读状态、接口台账、近期路线。核实 211a0a6 之后的 Studio 变化及 076e032 之后的本体接口，不凭聊天判断。
+先在 Studio 树内的隔离副本复现 schema 1 新旧布局写入权限差异，检查新增、编辑、删除、历史恢复、导出及确认后外改。先报告证据和最小补丁范围；获准开发时仅推进路线 P0，保留旧版回归。不得改本体、历史锁、存档或共享规范，不拉取合并、不推送发布。返回双方 SHA、文件范围、测试通过/失败/跳过、剩余风险与下一步。
+~~~
+
+### 历史交接 · 2026-12-23
 
 第三步在本树 .dev-cache/joint-dev26.3 的独立 Git 克隆执行真实授权、基础款与变体导入、学院修改、删除及恢复，未受影响的 234 个文件字节不变。原始 34 款基线和新增至 36 款后的 build、无 JEI GameTest 均 62/62 通过。六面合成夹具的 Windows GL 9/9 通过。测试不依赖修改 Mod 源码或弱化原断言。含 JEI 缺完整运行包，下载因自动审批认为外部二进制执行风险而拒绝，未绕行。游戏内视觉未执行。
 
