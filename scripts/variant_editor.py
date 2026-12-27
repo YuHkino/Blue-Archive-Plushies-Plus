@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 
 from content import A, LOCALES, RES, NS, convert, decode, encode, load, write_new
-from resource_rules import require
+from resource_rules import EVENTS, require
 from voice_library import family_parents
 
 CONDITIONS = ('music','snow','rain','night','offhand')
@@ -28,7 +28,7 @@ def capabilities():
         prefix = NS+'.unlock.'
         labels[loc] = {k[len(prefix):]:v for k,v in lang.items() if k.startswith(prefix)}
         labels[loc]['paper'] = lang[NS+'.sew.patternCost']
-    return dict(version=1,module='variant_unlocks',supported=[1,2],events=events,labels=labels,
+    return dict(version=1,module='variant_unlocks',supported=[1,2,3],eventRules=EVENTS,events=events,labels=labels,
                 defaults=dict(variants='dance',student='paper',base='paper'))
 
 
@@ -44,8 +44,9 @@ def edit(files, design, rule):
         doc['rules'].pop(design,None)
     else:
         require(isinstance(rule,dict),'Expected a single rule object')
-        if rule.get('trigger')=='press' and doc['version']==1:
-            doc['version'] = manifest['requires']['variant_unlocks'] = 2
+        minimum = {'press':2,'event':3}.get(rule.get('trigger'),1)
+        if doc['version']<minimum:
+            doc['version'] = manifest['requires']['variant_unlocks'] = minimum
             result['content.json'] = encode(manifest)
         doc['rules'][design] = rule
     if doc!=decode(files[name]):

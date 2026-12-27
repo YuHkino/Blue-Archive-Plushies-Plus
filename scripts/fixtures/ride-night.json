@@ -1,0 +1,7 @@
+{
+  "trigger": "event",
+  "action": "ride",
+  "value": "minecart",
+  "match": "all",
+  "conditions": {"time": "night"}
+}

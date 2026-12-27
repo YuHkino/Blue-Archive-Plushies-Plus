@@ -77,6 +77,8 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override public void setPlacedBy(Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
+        if(placer instanceof Player p && !level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity placed)
+            VariantUnlocks.signalBase(p,placed.target(),"place","");
         if(DollKind.standard(stack)) {
             if(level.getBlockEntity(pos) instanceof PlushEntity entity) entity.store(stack);
             return;
@@ -122,6 +124,7 @@ public final class PlushBlock extends Block implements EntityBlock {
             if (level.removeBlock(pos,false)) {
                 Companions.reactivate(player,stack);
                 Companions.acquire(player,stack);
+                VariantUnlocks.signalBase(player,Companions.role(stack),"retrieve","");
                 player.getInventory().placeItemBackInInventory(stack);
             }
         }

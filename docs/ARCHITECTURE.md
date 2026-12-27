@@ -11,6 +11,7 @@
 | [common](../common/src/main/java/dev/bapp/core) | `Squeeze` 手持形变、`Press` 放置压弹、`Dance` 节拍采样、`Bond` 羁绊计算、`FeedbackPolicy` 语音与粒子策略、`FrameBatch` 帧内批次。保持无 Minecraft / 加载器依赖。 |
 | [平台入口](../neoforge/src/main/java/dev/bapp) | `Bapp` 注册物品、方块、菜单、事件、网络及配置。`PlushItem/Block/Entity` 处理手持、放置与收回；`Music` 把原版事件转成共享时钟。 |
 | 制作、强化 | `Patterns` 管纸样和收集；`SewingStation/Menu` 管交互、工作槽和扣料；`SewingCosts` 解析双材料并统一分配；`CostSync` 管服务端成本快照、重载和同步；`SewingRecipes` 描述展示配方；`HeldBuffs` 和 `Rescue` 分别管理增益与救援。JEI 是可选查看器。 |
+| 变体纸样 | VariantUnlocks 按本体索引，VariantEvent 解析 v3 与判定过滤，UnlockSignals 按需注册原版事件，Patterns 沿用玩家持久数据。参见[事件契约](STUDIO_UNLOCKS.md)。 |
 | 陪伴与平板 | `CompanionEvents/Companions` 统计与进度；`CompanionLedger/ServiceDesk` 存档、寄存、返还；`HandbookItem/HandbookRoster` 快照与筛选；`TabletAction` 处理玩家意图。 |
 | [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`HandbookScreen` 协调 `DirectoryPage/PartnerPage/MailPage`，保留同一屏幕与状态；`SewingScreen` 与 `client/jei` 管制作界面。专服路径别强行加载客户端类。 |
 | [Mixin](../neoforge/src/main/java/dev/bapp/mixin) | 手部装备动画、透明层提交。移植时逐个核对注入位置、执行侧与回归测试。 |

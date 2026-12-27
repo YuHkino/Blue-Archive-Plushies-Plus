@@ -17,7 +17,15 @@ def changes(root):
     for name in ('plushies','colors'):
         update(root/f'bapp/{name}.json',lambda d:d.update({new:d.pop(old)}))
     update(root/'bapp/buffs.json',lambda d:d['ayane'].update(variants=[new]))
-    update(root/'bapp/variant_unlocks.json',lambda d:d['rules'].update({new:d['rules'].pop(old)}))
+    def unlocks(data):
+        data['version']=3
+        rules=data['rules']
+        rules[new]=rules.pop(old)
+        rules['yuuka-motors']=dict(trigger='event',action='ride',value='minecart',
+                                   match='all',conditions={'min_y':-2048})
+        rules['mutsuki-ii']=dict(trigger='event',action='craft',value='minecraft:map')
+        rules['koyuki-ice']=dict(trigger='press',match='any',conditions=['snow','rain'])
+    update(root/'bapp/variant_unlocks.json',unlocks)
     update(root/'bapp/lifecycle.json',lambda d:d['roles'][old].update(state='legacy'))
     update(root/'bapp/lifecycle.json',lambda d:d['roles'].update({new:dict(state='active',revision=1)}))
     for sub in ('blockstates','models/block','models/item'):

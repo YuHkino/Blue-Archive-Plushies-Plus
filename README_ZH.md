@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**　|　[玩家指南](docs/PLAYER_GUIDE.md#zh-cn) · [版本记录](CHANGELOG.md) · [致谢](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.6**
 
 <a id="zh-cn"></a>
 
@@ -21,7 +21,7 @@
 
 > **内部测试，尚未公开发布。** Beta.1 的格式 2 伙伴台账不能直接升级。本测试版只接受格式 3 的伙伴台账，请先完整备份，再使用新世界或格式 3 的隔离副本。此例外仅限当前测试阶段，未来正式更新须兼容旧版存档。联机两端须同版；回退时同时恢复旧程序与匹配的世界备份（含玩家、维度和交接日志）。详见[技术复审](docs/BETA_REVIEW.md)。
 
-**Beta.5 · 功能冻结。** 34 款娃娃和 8 款变体的解锁规则不变。普通 JAR 无需录音即可使用。本地测试可选普通版加[独立语音 ZIP](docs/VOICE_PACK.md)，或只装内置语音版，二者不要混装。见[本地构建说明](docs/development.md#local-integration-build)。
+**Beta.6 · 变体事件扩展。** 内容作者可[自定义行为与条件](docs/STUDIO_UNLOCKS.md)，例如手持本体在夜间乘坐矿车。 34 款娃娃和 8 款变体的解锁规则不变。普通 JAR 无需录音即可使用。本地测试可选普通版加[独立语音 ZIP](docs/VOICE_PACK.md)，或只装内置语音版，二者不要混装。见[本地构建说明](docs/development.md#local-integration-build)。
 
 <details>
 <summary>内容创作者：变体事件与已有角色编辑</summary>

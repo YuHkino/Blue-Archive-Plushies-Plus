@@ -109,6 +109,7 @@ public final class PlushItem extends BlockItem {
         if(duration>=4 && user instanceof Player player && !level.isClientSide && ServiceDesk.permitted(player,stack)) {
             Companions.reactivate(player,stack);
             Companions.event(player,stack,"hug");
+            VariantUnlocks.signalBase(player,Companions.role(stack),"squeeze","");
         }
         Cue.send(user,this,duration < 4 ? "chat" : "release");
     }

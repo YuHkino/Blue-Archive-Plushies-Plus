@@ -55,6 +55,8 @@ public final class UpgradeTests {
             actor.getInventory().setItem(5,actor.getOffhandItem());
             actor.setItemInHand(InteractionHand.OFF_HAND,kept);
             root.putUUID("actor",actor.getUUID());
+            Patterns.learn(actor,"koyuki-ice");
+            VariantUnlocks.visit(actor,"hoshino-wandering",net.minecraft.resources.ResourceLocation.withDefaultNamespace("forest"));
             root.put("data",actor.getPersistentData().copy());
             root.put("inventory",actor.getInventory().save(new ListTag()));
             NbtIo.writeCompressed(root,file);
@@ -63,6 +65,24 @@ public final class UpgradeTests {
             actor.setUUID(root.getUUID("actor"));
             receiver.setUUID(root.getUUID("receiver"));
             actor.getPersistentData().merge(root.getCompound("data"));
+            h.assertTrue(Patterns.known(actor,"koyuki-ice") && !Patterns.known(actor,"hoshino-wandering")
+                    && Patterns.data(actor).getCompound("biomes/hoshino-wandering").getBoolean("minecraft:forest"),
+                    "lost learned pattern or partial exploration");
+            if(VariantUnlocks.listens("ride")) {
+                var test=h.makeMockPlayer(GameType.SURVIVAL);
+                test.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Bapp.PLUSHIES.get("yuuka").get()));
+                VariantUnlocks.tick(test);
+                h.assertTrue(!Patterns.known(test,"yuuka-motors"),"missing minecart");
+                test.startRiding(net.minecraft.world.entity.EntityType.MINECART.create(level),true);
+                VariantUnlocks.tick(test);
+                test.stopRiding();
+                h.assertTrue(Patterns.known(test,"yuuka-motors"),"v3 ride");
+                test.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Bapp.PLUSHIES.get("mutsuki").get()));
+                VariantUnlocks.signal(test,"craft","minecraft:paper");
+                h.assertTrue(!Patterns.known(test,"mutsuki-ii"),"wrong recipe");
+                VariantUnlocks.signal(test,"craft","minecraft:map");
+                h.assertTrue(Patterns.known(test,"mutsuki-ii"),"v3 craft");
+            }
             actor.getInventory().load(root.getList("inventory",Tag.TAG_COMPOUND));
             ledger.journal.login(actor);
             h.assertTrue(root.getUUID("kept").equals(Companions.id(actor.getOffhandItem())),"updated model item");

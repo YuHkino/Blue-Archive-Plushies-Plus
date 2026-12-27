@@ -1,0 +1,292 @@
+{
+  "module": 3,
+  "trigger": "event",
+  "actions": {
+    "press": {
+      "source": "placed"
+    },
+    "ride": {
+      "source": "held",
+      "value": {
+        "type": "enum",
+        "values": [
+          "any",
+          "minecart",
+          "watercraft",
+          "boat",
+          "chest_boat",
+          "raft",
+          "chest_raft",
+          "horse",
+          "donkey",
+          "mule",
+          "skeleton_horse",
+          "zombie_horse",
+          "camel",
+          "llama",
+          "pig",
+          "strider"
+        ]
+      }
+    },
+    "swim": {
+      "source": "held"
+    },
+    "dive": {
+      "source": "held"
+    },
+    "glide": {
+      "source": "held"
+    },
+    "sprint": {
+      "source": "held"
+    },
+    "crouch": {
+      "source": "held"
+    },
+    "climb": {
+      "source": "held"
+    },
+    "burning": {
+      "source": "held"
+    },
+    "freezing": {
+      "source": "held"
+    },
+    "levitating": {
+      "source": "held"
+    },
+    "explosion": {
+      "source": "held",
+      "value": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 32
+      }
+    },
+    "hold": {
+      "source": "held"
+    },
+    "trade": {
+      "source": "held"
+    },
+    "fish": {
+      "source": "held"
+    },
+    "travel": {
+      "source": "held"
+    },
+    "craft": {
+      "source": "held",
+      "value": {
+        "type": "item"
+      }
+    },
+    "smelt": {
+      "source": "held",
+      "value": {
+        "type": "item"
+      }
+    },
+    "eat": {
+      "source": "held",
+      "value": {
+        "type": "item"
+      }
+    },
+    "drink": {
+      "source": "held",
+      "value": {
+        "type": "item"
+      }
+    },
+    "tame": {
+      "source": "held",
+      "value": {
+        "type": "entity"
+      }
+    },
+    "breed": {
+      "source": "held",
+      "value": {
+        "type": "entity"
+      }
+    },
+    "kill": {
+      "source": "held",
+      "value": {
+        "type": "entity"
+      }
+    },
+    "mine": {
+      "source": "held",
+      "value": {
+        "type": "block"
+      }
+    },
+    "squeeze": {
+      "source": "used"
+    },
+    "place": {
+      "source": "placed"
+    },
+    "pin": {
+      "source": "placed"
+    },
+    "retrieve": {
+      "source": "placed"
+    },
+    "rescue": {
+      "source": "rescuer"
+    },
+    "wear": {
+      "source": "head"
+    },
+    "bond": {
+      "source": "held",
+      "value": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 5
+      }
+    }
+  },
+  "filters": {
+    "music": {
+      "type": "flag",
+      "actions": [
+        "press"
+      ]
+    },
+    "offhand": {
+      "type": "item",
+      "actions": [
+        "press"
+      ]
+    },
+    "moving": {
+      "type": "flag",
+      "actions": [
+        "ride"
+      ]
+    },
+    "driver": {
+      "type": "flag",
+      "actions": [
+        "ride"
+      ]
+    },
+    "passenger": {
+      "type": "flag",
+      "actions": [
+        "ride"
+      ]
+    },
+    "time": {
+      "type": "enum",
+      "values": [
+        "day",
+        "night",
+        "dawn",
+        "dusk",
+        "midnight"
+      ]
+    },
+    "weather": {
+      "type": "enum",
+      "values": [
+        "clear",
+        "rain",
+        "thunder",
+        "snow"
+      ]
+    },
+    "moon": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 7
+    },
+    "sky": {
+      "type": "enum",
+      "values": [
+        "open",
+        "covered"
+      ]
+    },
+    "min_y": {
+      "type": "integer",
+      "minimum": -2048,
+      "maximum": 2047
+    },
+    "max_y": {
+      "type": "integer",
+      "minimum": -2048,
+      "maximum": 2047
+    },
+    "min_light": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "max_light": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 15
+    },
+    "fluid": {
+      "type": "enum",
+      "values": [
+        "water",
+        "lava"
+      ]
+    },
+    "powder": {
+      "type": "flag"
+    },
+    "below": {
+      "type": "block"
+    },
+    "biome": {
+      "type": "biome"
+    },
+    "biome_tag": {
+      "type": "biome_tag"
+    },
+    "dimension": {
+      "type": "dimension"
+    },
+    "neighbor": {
+      "type": "flag",
+      "actions": [
+        "press"
+      ]
+    },
+    "pinned": {
+      "type": "flag",
+      "actions": [
+        "press"
+      ]
+    },
+    "disc": {
+      "type": "item",
+      "actions": [
+        "press"
+      ]
+    }
+  },
+  "match": [
+    "all",
+    "any"
+  ],
+  "maxConditions": 5,
+  "ranges": [
+    [
+      "min_y",
+      "max_y"
+    ],
+    [
+      "min_light",
+      "max_light"
+    ]
+  ]
+}

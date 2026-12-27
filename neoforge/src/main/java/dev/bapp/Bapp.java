@@ -111,6 +111,7 @@ public final class Bapp {
         HeldBuffs.load();
         VariantUnlocks.load();
         events.addListener(VariantUnlocks::explosion);
+        UnlockSignals.register(events);
         Motions.catalogue();
         events.addListener(HeldBuffs::tick);
         events.addListener(HeldBuffs::external);

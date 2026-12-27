@@ -53,7 +53,7 @@ public final class PlushEntity extends BlockEntity {
         pressSeen = tick;
         press = new Press(tick, -1);
         interaction(player,"hug");
-        VariantUnlocks.press(player,target(),clock.beat()>0 && clock.stop()<0);
+        VariantUnlocks.press(player,target(),clock.beat()>0 && clock.stop()<0,this);
         sync();
         return true;
     }

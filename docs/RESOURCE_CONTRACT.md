@@ -1,4 +1,4 @@
-# Mod 侧资源接口现状（Beta.5）
+# Mod 侧资源接口现状（Beta.6）
 
 独立内容源及工具兼容策略见 [Studio 协议](STUDIO_CONTENT.md)。以下路径仅描述当前运行时映射，不能作为编辑器的新工作区格式。
 
@@ -17,7 +17,7 @@
 | `plushies.json` | `id → 来源路径字符串`。Bapp 取键注册同名方块和物品；导入器使用值。 | 34 款。普通源为主包 `assets/minecraft/models/item/totem_of_undying/<值>.json`；`classic/` 前缀改读独立星野包 `assets/minecraft/models/item/<去前缀值>.json`。不要重命名既有键。 |
 | `colors.json` | `id → 六位 RGB 十六进制字符串`，无 #。 | Bapp 运行时有缺色回退，成品校验仍要求每款显式给色。 |
 | `buffs.json` | 基础 id → `effect`、`amplifier`、可选 `variants` 字符串数组、`student` 名册归属。 | 每个 id 恰好作为基础款或变体出现一次。推荐效果在允许池内，等级参数 0。变体关系以此表为准，不从 ID 前缀推断。 |
-| `variant_unlocks.json` | 独立 v1/v2，按变体 ID 指定纸样条件。 | 见[解锁规则](#变体纸样)；和学生、增益继承分开。 |
+| `variant_unlocks.json` | 独立 v1/v2/v3，按变体 ID 指定纸样条件。 | 见[解锁规则](#变体纸样)；和学生、增益继承分开。 |
 | `materials.json` | 仅特殊 id → 材质层名 → 纹理槽数组；`koyuki-ice` 的 `translucent` 为 `["#2","#3"]`。 | 离线按面拆分，主体 cutout；客户端按层名注册。只有额外透明层已接通。新层必须联改导入、烘焙注册、渲染及验证。 |
 | `format.json` | `{"resource_schema":1}` | 无文件支持旧布局。显式 null 或未知版本校验失败。 |
 | `effects.json` | 原版效果 ID 数组，顺序即按钮顺序。 | schema 1 必须提供，保留 dev.21 的 14 项及顺序。移除某效果的最后一条推荐不会删除该选项。旧布局缺文件时按 buffs 首次出现顺序回退。 |
@@ -41,7 +41,7 @@
 
 ## 变体纸样
 
-Beta.5-dev.3 可选模块 v2 新增同次按压的 all/any 条件组合；[编辑、能力清单与约束](handoffs/beta5-dev3.md)。下表仍为兼容的 v1 规则。
+Beta.6 新增[解锁模块 v3 与 Studio 能力表](STUDIO_UNLOCKS.md)，保留 v1 和 [v2 press](handoffs/beta5-dev3.md)。unlock_events.json 由本体维护，不属于角色快照。下表描述出厂 v1。
 
 [清单](../src/main/resources/bapp/variant_unlocks.json)是本体构建输入，不是运行时数据包。根为 `{"version":1,"rules":{}}`，键是 buffs 里 variants 或 student 所关联的款式 ID。每条只允许 trigger 和对应参数；重复键由构建工具拒绝。普通基础款仍消耗一张空白纸样。新增子款缺少条目时，variants 默认 dance，独立 student 默认 paper；现有八款均已显式声明。历史工程可缺整表，dev.3 的成品必须带表。仅开放款能新发现，事件解锁的本体也须开放。
 

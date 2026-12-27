@@ -11,6 +11,52 @@ import net.neoforged.neoforge.gametest.*;
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class VariantTests {
+    private static VariantEvent event(String fields) {
+        return VariantEvent.parse(com.google.gson.JsonParser.parseString("{\"trigger\":\"event\","+fields+"}").getAsJsonObject());
+    }
+
+    @GameTest(template="empty")
+    public static void rideEvent(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var ride=event("\"action\":\"ride\",\"value\":\"minecart\"");
+        h.assertTrue(!ride.sampled(p,ItemStack.EMPTY),"on foot");
+        p.startRiding(EntityType.MINECART.create(h.getLevel()),true);
+        h.assertTrue(ride.sampled(p,ItemStack.EMPTY),"parked cart");
+        h.assertTrue(!event("\"action\":\"ride\",\"value\":\"boat\"").sampled(p,ItemStack.EMPTY),"wrong vehicle");
+        p.stopRiding();
+        var boat=EntityType.CHEST_BOAT.create(h.getLevel());
+        boat.setVariant(net.minecraft.world.entity.vehicle.Boat.Type.BAMBOO);
+        p.startRiding(boat,true);
+        h.assertTrue(event("\"action\":\"ride\",\"value\":\"chest_raft\"").sampled(p,ItemStack.EMPTY),"bamboo");
+        h.assertTrue(!event("\"action\":\"ride\",\"value\":\"chest_boat\"").sampled(p,ItemStack.EMPTY),"not wood");
+        p.stopRiding();
+        h.succeed();
+    }
+
+    @GameTest(template="empty")
+    public static void filters(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).getCenter());
+        String press="\"action\":\"press\",\"match\":\"all\",\"conditions\":";
+        var a=event(press+"{\"music\":true,\"offhand\":\"minecraft:map\"}");
+        var b=event(press+"{\"offhand\":\"minecraft:map\",\"music\":true}");
+        h.assertTrue(a.equals(b) && !a.matches(p,true),"order or missing catalyst");
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.MAP));
+        h.assertTrue(a.matches(p,true) && !a.matches(p,false),"music");
+        h.assertTrue(event(press.replace("all","any")+"{\"music\":true,\"offhand\":\"minecraft:map\"}")
+                .matches(p,false),"any");
+        var sky=event("\"action\":\"hold\",\"match\":\"all\",\"conditions\":{\"min_y\":-2048,\"max_light\":15}");
+        h.assertTrue(sky.sampled(p,ItemStack.EMPTY),"world filters");
+        for(String invalid: new String[]{"{\"music\":false}","{\"moon\":9}","{\"min_y\":2,\"max_y\":1}",
+                "{\"offhand\":\"minecraft:mr10_missing\"}","{\"driver\":true}"}) {
+            try {
+                event(press+invalid);
+                h.fail("accepted "+invalid);
+            } catch(IllegalArgumentException expected) {}
+        }
+        h.succeed();
+    }
+
     @GameTest(template="empty")
     public static void customPress(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);

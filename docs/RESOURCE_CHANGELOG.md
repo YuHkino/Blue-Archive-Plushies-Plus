@@ -1,5 +1,7 @@
 # 资源接口变更记录
 
+Beta.6：Content 1.0 的 [variant_unlocks v3](STUDIO_UNLOCKS.md) 新增 event 和能力清单 eventRules。旧写法保留，按需升级。默认资源仍为 v1，存档格式不变。
+
 Beta.5-dev.4：Content 1.0 与运行时四态不变。inspect 增加包含封存 ID 的 lifecycle 字段，新增[角色编辑与差异工具 v1](STUDIO_LIFECYCLE.md)。
 
 Beta.5-dev.3：内容主协议 1.0 不变，新增[变体解锁模块 v2 与能力清单](handoffs/beta5-dev3.md)。不升级出厂表，不改存档格式。

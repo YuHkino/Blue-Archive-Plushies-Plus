@@ -83,6 +83,16 @@ public final class Music {
         if (music.notes.isEmpty() && music.records.isEmpty()) LEVELS.remove(level);
     }
 
+    static boolean disc(Level level,BlockPos pos,String id) {
+        var music=LEVELS.get(level);
+        if(music!=null) for(Source source:music.records.values()) if(source.near(pos)) {
+            return level.hasChunkAt(source.pos) && level.getBlockEntity(source.pos) instanceof JukeboxBlockEntity box
+                    && box.getSongPlayer().getSong()!=null && box.getTheItem().is(
+                        net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
+        }
+        return false;
+    }
+
     public static Dance at(Level level, BlockPos pos) {
         var music = LEVELS.get(level);
         if (music != null) {

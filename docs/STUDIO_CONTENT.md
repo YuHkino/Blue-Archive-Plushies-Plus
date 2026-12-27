@@ -2,7 +2,7 @@
 
 Beta.5-dev.4：[已有角色编辑、依赖与安全下架](STUDIO_LIFECYCLE.md)。调用本体侧工具，Studio 无需读取 Java 或改动历史锁。
 
-Beta.5-dev.3 增量：仅 variant_unlocks 模块另支持版本 2。使用 press 时模块和表必须同为 2；v1 保持不变。见[编辑命令与 Studio 能力清单](handoffs/beta5-dev3.md)。旧工具遇 v2 仅浏览。
+Beta.6 支持 [variant_unlocks v3 事件与条件](STUDIO_UNLOCKS.md)。模块声明与表版本须一致，旧七类可用 v1–v3，[press](handoffs/beta5-dev3.md) 可用 v2/v3，event 仅限 v3。遇到未知模块只读保留。
 
 [机器清单](../scripts/compat/content-v1.json) · [运行时字段语义](RESOURCE_CONTRACT.md) · [构建边界与远程计划](STUDIO_BUILD_PLAN.md) · [实测](handoffs/beta5-content.md)
 

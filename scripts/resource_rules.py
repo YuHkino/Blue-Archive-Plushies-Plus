@@ -23,9 +23,51 @@ def decode(data):
         return result
     return json.loads(data, object_pairs_hook=unique)
 
+EVENTS = decode((Path(__file__).resolve().parents[1]/'src/main/resources/bapp/unlock_events.json').read_bytes())
+
+
+def event_value(spec, value, label):
+    kind = spec['type']
+    if kind=='flag':
+        require(value is True,label)
+    elif kind=='integer':
+        require(type(value) is int and spec['minimum']<=value<=spec['maximum'],label)
+    elif kind=='enum':
+        require(value in spec['values'],label)
+    elif kind in ('item','block','entity'):
+        require(isinstance(value,str) and value!='minecraft:air'
+                and re.fullmatch('minecraft:[a-z0-9_.-]+',value),label)
+    elif kind in ('biome','biome_tag','dimension'):
+        require(isinstance(value,str) and re.fullmatch('[a-z0-9_.-]+:[a-z0-9_./-]+',value),label)
+    else:
+        raise ValueError(label)
+
+
+def validate_event(row,label):
+    action = row.get('action')
+    require(isinstance(action,str) and action in EVENTS['actions'],label+'.action')
+    fields = {'trigger','action'}
+    spec = EVENTS['actions'][action]
+    if 'value' in spec:
+        fields.add('value')
+        event_value(spec['value'],row.get('value'),label+'.value')
+    if 'conditions' in row:
+        fields.update(('conditions','match'))
+        conditions = row['conditions']
+        require(row.get('match') in EVENTS['match'] and isinstance(conditions,dict)
+                and 1<=len(conditions)<=EVENTS['maxConditions'],label+'.conditions')
+        for name,value in conditions.items():
+            rule = EVENTS['filters'].get(name)
+            require(rule and action in rule.get('actions',[action]),label+'.'+name)
+            event_value(rule,value,label+'.'+name)
+        for low,high in EVENTS['ranges']:
+            require(low not in conditions or high not in conditions or conditions[low]<=conditions[high],label+'.'+low)
+    require(set(row)==fields,label)
+
+
 def validate_unlocks(data,buffs,active):
     require(isinstance(data,dict) and set(data)=={'version','rules'}
-            and type(data['version']) is int and data['version'] in (1,2)
+            and type(data['version']) is int and data['version'] in (1,2,3)
             and isinstance(data['rules'],dict),'variant_unlocks.version')
     bases={v:k for k,row in buffs.items() for v in row.get('variants',[])}
     bases.update({k:row['student'] for k,row in buffs.items() if 'student' in row})
@@ -35,9 +77,13 @@ def validate_unlocks(data,buffs,active):
         label='variant_unlocks.'+key
         require(key in bases and isinstance(r,dict),label)
         trigger=r.get('trigger')
+        if trigger=='event':
+            require(data['version']==3 and (key not in active or bases[key] in active),label)
+            validate_event(r,label)
+            continue
         if trigger=='press':
             conditions=r.get('conditions')
-            require(data['version']==2 and r.get('match') in ('all','any')
+            require(data['version']>=2 and r.get('match') in ('all','any')
                     and isinstance(conditions,list) and 1<=len(conditions)<=5
                     and all(c in ('music','snow','rain','night','offhand') for c in conditions)
                     and len(set(conditions))==len(conditions),label)

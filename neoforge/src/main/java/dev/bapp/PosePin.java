@@ -25,7 +25,10 @@ public final class PosePin extends Item {
         if (!world.isClientSide) {
             if(!plush.allowed(player)) return InteractionResult.FAIL;
             boolean pinned=plush.togglePin(world.getGameTime());
-            if(pinned) plush.interaction(player,"pin");
+            if(pinned) {
+                plush.interaction(player,"pin");
+                VariantUnlocks.signalBase(player,plush.target(),"pin","");
+            }
             player.displayClientMessage(Component.translatable(Bapp.ID+(pinned ? ".pin.lock" : ".pin.unlock")),true);
             world.playSound(null,pos,net.minecraft.sounds.SoundEvents.UI_LOOM_SELECT_PATTERN,
                     net.minecraft.sounds.SoundSource.BLOCKS,.5f,pinned ? 1.25f : .85f);

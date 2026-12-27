@@ -49,6 +49,8 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert '${' not in version and f'-{version}' in os.path.basename(sys.argv[1]), (version, sys.argv[1])
     catalogue = json.loads(jar.read('bapp/plushies.json'))
     assert 'bapp/variant_unlocks.json' in jar.NameToInfo
+    from resource_rules import EVENTS
+    assert json.loads(jar.read('bapp/unlock_events.json'))==EVENTS
     validate(lambda path: jar.read(path) if path in jar.NameToInfo else None)
     rules = json.loads(jar.read('bapp/materials.json'))
     life=json.loads(jar.read('bapp/lifecycle.json'))

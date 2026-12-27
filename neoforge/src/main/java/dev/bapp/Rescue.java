@@ -50,6 +50,7 @@ public final class Rescue {
             CustomData.update(DataComponents.CUSTOM_DATA,doll,tag -> tag.remove(KEY));
             player.setHealth(1);
             Companions.event(player,doll,"rescue");
+            VariantUnlocks.signalBase(player,Companions.role(doll),"rescue","");
             player.removeEffectsCuredBy(EffectCures.PROTECTED_BY_TOTEM);
             player.addEffect(new MobEffectInstance(MobEffects.REGENERATION,900,1));
             player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION,100,1));

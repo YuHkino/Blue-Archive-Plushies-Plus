@@ -197,7 +197,7 @@ def convert(files, *, release=False):
     for name in MODULES.keys() | manifest['requires'].keys():
         version = manifest['requires'].get(name)
         if name=='variant_unlocks':
-            require(type(version) is int and version in (1,2)
+            require(type(version) is int and version in (1,2,3)
                     and version==decode(files['catalog/variant_unlocks.json'])['version'],
                     'unsupported or mismatched module: '+name)
         else:

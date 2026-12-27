@@ -1,5 +1,7 @@
 # 交接索引
 
+Beta.6 [变体解锁与 Studio 对接](beta6.md)。
+
 Beta.5-dev.5 [整合验收与 RC 实测清单](beta5-dev5.md)。
 
 Beta.5-dev.4 [角色生命周期与隔离验收](beta5-dev4.md)。
