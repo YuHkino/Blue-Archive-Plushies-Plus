@@ -4,7 +4,7 @@
 
 ## 当前版本与检查点
 
-- 当前开发版 `0.4.0-beta.6`，按用户确认在正式版前加入[变体事件扩展](handoffs/beta6.md)。RC.1 验收资料保留，放行需重新核对 Beta.6。参见 [Studio 对接](STUDIO_UNLOCKS.md)。
+- 当前候选版 `1.0.0-rc.1`，继承封存标签 `v0.4.0-beta.6`（b5f20e6）。普通 JAR 不含角色录音。正式版 1.0.0 仍需客户端、多人和恢复验收。后续音乐联动与多加载器顺序见[路线图](ROADMAP.md)。
 - 上一功能冻结版 `0.4.0-beta.5`，见[整合验收与 RC 清单](handoffs/beta5-dev5.md)，本次测试限定格式 3，使用新世界测试，正式更新须兼容旧档；上一阶段基线 `0.4.0-beta.1`（内部测试，未公开发布），继承最终 Alpha `v0.3.0-alpha.1-dev.32`（`c3d1ab5`）。见[阶段变更](../CHANGELOG.md)和[整改清单](BETA_REVIEW.md)。原有 34 款全部开放，未删除实际角色。新增角色历史与模型修订规则见[资源约定](RESOURCE_CONTRACT.md#dev31-角色生命周期)，日志和维护边界见[架构](ARCHITECTURE.md#dev31-存档维护)。升级前完整备份并同步更新两端，不能仅降级 JAR。
 - dev.32 学生档案与语音鉴赏：26 位学生、34 款，[四语资料](STUDENT_SOURCES.md)每人 7 项基础信息和 2 段介绍，8 款变体沿用本体资料，资料公开，按款式收集后开放语音。Beena 归属日奈，仍为独立纸样。普通构建不含录音。见 [Studio 资源接口](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)。
 - 此前 main 检查点为 `0.3.0-alpha.1-dev.30`，聚焦星标、伙伴定位、创造模式 UUID 补发与娃娃生命周期整改。保留 dev.26.3 已获分发许可的遥香、莉音轨道。日常开发沿用 `develop`，同步至 `main` 不代表正式发布或客户端验收完成。
@@ -41,7 +41,7 @@
 
 ## 验证与验收
 
-Beta.6 本体五批已完成。[质量门禁](handoffs/beta6.md)通过 Python 81、普通与 JEI GameTest 各 139、成品及四阶段存档重启。夜间矿车样例隔离构建通过。客户端、多人及 Studio 联调待测。
+Beta.6 本体五批已完成。[质量门禁](handoffs/beta6.md)通过 Python 81、普通与 JEI GameTest 各 139、成品及四阶段存档重启。夜间矿车样例隔离构建通过。Studio Preview 2 对应 Beta.6 的能力清单与 682 项单条件组合核对一致。其构建目标仍固定为 b5f20e6，不能据此将产物标为 RC.1。
 
 Beta.5 功能冻结：脚本、成品校验、无/有 JEI 各 137 项通过。首次 quality_gate 在第四次启动时 Gradle 守护进程意外退出；新隔离世界单独重跑 upgrade_fixture.py，四阶段全部通过。未完成客户端、多人、真实 Studio 联调或跨格式迁移。见[验收记录](handoffs/beta5-dev5.md)。
 

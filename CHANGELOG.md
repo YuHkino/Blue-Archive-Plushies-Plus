@@ -1,5 +1,16 @@
 # BAPP 版本记录
 
+## 1.0.0-rc.1 — Release candidate / 公开候选版
+
+- First public candidate for Minecraft Java 1.21.1, NeoForge 21.1.268 and Java 21. The regular JAR includes 34 designs and four languages, with no character voice recordings. Install the same build on both ends.
+- 首个公开候选版，沿用 Beta.6 的玩法、角色、网络协议和存档格式。仅发布普通版。请先备份，使用新世界或格式 3 的独立副本。Beta.1 格式 2 台账不能直接升级。实机和多人验收尚未完成。
+- The first stable release is planned as 1.0.0. Test with a new world or a backed-up schema-3 copy. Beta.1 schema-2 ledgers cannot be upgraded directly. Client and multiplayer acceptance is pending.
+
+## 0.4.0-beta.6 — Variant events / 变体事件封存
+
+- `v0.4.0-beta.6` · b5f20e6. Optional v3 unlock rules support 31 actions and 22 filters. The eight built-in rules remain unchanged.
+- 新增[变体事件与 Studio 对接](docs/STUDIO_UNLOCKS.md)，保留 v1/v2 和已有纸样进度。
+
 ## 0.4.0-beta.5 — 功能冻结 / Feature freeze · Unreleased
 
 - 冻结 34 款娃娃及 8 款变体的默认规则，后续以缺陷修复和 [RC 验收](docs/handoffs/beta5-dev5.md)为主。 / The 34 designs and eight default variant rules are frozen. Work now focuses on fixes and RC testing.

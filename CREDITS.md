@@ -19,6 +19,10 @@ The local Japanese test clips came from the community dataset linked above. Sele
 
 Respect the original pack terms. Do not sell the assets or claim authorship. Blue Archive and its characters belong to their respective owners. This is an unofficial fan mod.
 
+The project maintainer confirmed permission to distribute the 34 adapted plush models and textures with the BAPP JAR, with attribution to the NKYS plush team. This does not authorize redistribution of the original packs or character recordings.
+
+项目维护者已确认获得上述 34 款改编模型与贴图随 BAPP 模组分发的许可。原作署名 NKYS plush team。该确认不涵盖原资源包与角色录音的再分发。
+
 The independently generated displacement fixtures under `bapp/test` share test IDs only and are not packaged.
 
 The `sakurono_haruka` and `sakurono_rio` motion tracks were extracted from the two Blockbench files supplied by the project owner. The owner confirmed that these two animations were made by developers and may be distributed. The default build includes the extracted tracks, retaining their source IDs. Original source models, textures and external accessories were not imported with these tracks. This confirmation applies to the two animations and does not grant rights to character recordings or other source assets.

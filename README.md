@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_ZH.md)　|　[Player guide](docs/PLAYER_GUIDE.md#english) · [Changelog](CHANGELOG.md) · [Credits](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.6**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 1.0.0-rc.1**
 
 <a id="english"></a>
 
@@ -19,14 +19,16 @@ Sew a plush of your favorite student, wear it as a hat or let it dance beside a 
 | Installation | Same mod version on client and server. JEI is optional. |
 | Languages and assets | English, Simplified Chinese, Japanese and Korean. Models and textures are included. Regular builds contain no character recordings. |
 
-> **Internal Beta, not a public release.** Beta.1 companion ledgers use schema 2 and cannot be opened directly in Beta.6. Back up the entire world, including player data, dimensions and transfer journals. Use a fresh world or an isolated copy with a valid schema-3 companion ledger. Update both ends together. This exception is limited to testing; future releases must support previous release saves. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers and custom ingredients.
+[Download RC.1 JAR](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/releases/download/v1.0.0-rc.1/BlueArchivePlushiesPlus-neoforge-1.21.1-1.0.0-rc.1.jar) · [Pre-release notes and checksum](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/releases/tag/v1.0.0-rc.1)
 
-**Beta.6 · Variant events.** All 34 designs and the eight default unlocks are unchanged. Content authors can [configure additional actions and conditions](docs/STUDIO_UNLOCKS.md) such as riding a minecart at night. The regular JAR works without recordings. For local tests, use it with an [optional voice ZIP](docs/VOICE_PACK.md) **or** install the voiced JAR alone. See [local build instructions](docs/development.md#local-integration-build).
+> **Release candidate under testing.** Replace any older BAPP JAR in `mods` on both client and server with this same build. Studio and voice packs are optional. Back up the whole world first. Use a fresh world or an isolated schema-3 copy. Beta.1 schema-2 companion ledgers cannot be upgraded directly. For rollback, restore the matching mod and world backup together, including player data, dimensions and transfer journals. See the [technical review](docs/BETA_REVIEW.md).
+
+**RC.1 · Variant events.** All 34 designs and the eight default unlocks are unchanged. Content authors can [configure additional actions and conditions](docs/STUDIO_UNLOCKS.md) such as riding a minecart at night. The regular JAR works without recordings. For local tests, use it with an [optional voice ZIP](docs/VOICE_PACK.md) **or** install the voiced JAR alone. See [local build instructions](docs/development.md#local-integration-build).
 
 <details>
 <summary>For content creators: variant events and safe edits</summary>
 
-The mod-side tools work on [Content 1.0 snapshots](docs/STUDIO_CONTENT.md). Use the [event editor](docs/handoffs/beta5-dev3.md) to combine conditions for pressing a plush, or [preview a design edit](docs/STUDIO_LIFECYCLE.md) to see which variants, translations and shared assets it affects. Hide a design to pause crafting temporarily. Archive it to keep its registered ID after removing its original assets.
+The mod-side tools work on [Content 1.0 snapshots](docs/STUDIO_CONTENT.md). Use the [event editor](docs/STUDIO_UNLOCKS.md) to combine conditions for pressing a plush, or [preview a design edit](docs/STUDIO_LIFECYCLE.md) to see which variants, translations and shared assets it affects. Hide a design to pause crafting temporarily. Archive it to keep its registered ID after removing its original assets.
 
 These are command-line tools, not a bundled Studio interface. Changes require a reviewed build and a restart on both ends.
 

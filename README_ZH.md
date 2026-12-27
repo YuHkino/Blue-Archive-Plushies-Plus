@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**　|　[玩家指南](docs/PLAYER_GUIDE.md#zh-cn) · [版本记录](CHANGELOG.md) · [致谢](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.6**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 1.0.0-rc.1**
 
 <a id="zh-cn"></a>
 
@@ -19,14 +19,16 @@
 | 安装位置 | 客户端与服务端均需安装相同版本；JEI 可选 |
 | 语言与声音 | 简体中文、英语、日语、韩语。模型与贴图内置，常规构建不含角色录音 |
 
-> **内部测试，尚未公开发布。** Beta.1 的格式 2 伙伴台账不能直接升级。本测试版只接受格式 3 的伙伴台账，请先完整备份，再使用新世界或格式 3 的隔离副本。此例外仅限当前测试阶段，未来正式更新须兼容旧版存档。联机两端须同版；回退时同时恢复旧程序与匹配的世界备份（含玩家、维度和交接日志）。详见[技术复审](docs/BETA_REVIEW.md)。
+[下载 RC.1 模组 JAR](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/releases/download/v1.0.0-rc.1/BlueArchivePlushiesPlus-neoforge-1.21.1-1.0.0-rc.1.jar) · [预发布说明与校验值](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/releases/tag/v1.0.0-rc.1)
 
-**Beta.6 · 变体事件扩展。** 内容作者可[自定义行为与条件](docs/STUDIO_UNLOCKS.md)，例如手持本体在夜间乘坐矿车。 34 款娃娃和 8 款变体的解锁规则不变。普通 JAR 无需录音即可使用。本地测试可选普通版加[独立语音 ZIP](docs/VOICE_PACK.md)，或只装内置语音版，二者不要混装。见[本地构建说明](docs/development.md#local-integration-build)。
+> **公开候选版，仍在验收。** 客户端和服务端均将同一份 JAR 放入 mods，移出旧版。无需安装 Studio 或语音包。先备份整个世界，使用新世界或格式 3 的隔离副本。Beta.1 格式 2 的伙伴台账不能直接升级。回退时同时恢复旧程序与匹配的世界备份（含玩家、维度和交接日志）。详见[技术复审](docs/BETA_REVIEW.md)。
+
+**RC.1 · 变体事件扩展。** 内容作者可[自定义行为与条件](docs/STUDIO_UNLOCKS.md)，例如手持本体在夜间乘坐矿车。 34 款娃娃和 8 款变体的解锁规则不变。普通 JAR 无需录音即可使用。本地测试可选普通版加[独立语音 ZIP](docs/VOICE_PACK.md)，或只装内置语音版，二者不要混装。见[本地构建说明](docs/development.md#local-integration-build)。
 
 <details>
 <summary>内容创作者：变体事件与已有角色编辑</summary>
 
-本体工具读取 [Content 1.0 内容快照](docs/STUDIO_CONTENT.md)。可以用[事件编辑器](docs/handoffs/beta5-dev3.md)组合按压娃娃时的触发条件，也可以在[修改款式前预览](docs/STUDIO_LIFECYCLE.md)受影响的变体、译文和共享资源。暂时停止制作可选择隐藏；若要移除原始资源并保留注册 ID，则选择封存。
+本体工具读取 [Content 1.0 内容快照](docs/STUDIO_CONTENT.md)。可以用[事件编辑器](docs/STUDIO_UNLOCKS.md)组合按压娃娃时的触发条件，也可以在[修改款式前预览](docs/STUDIO_LIFECYCLE.md)受影响的变体、译文和共享资源。暂时停止制作可选择隐藏；若要移除原始资源并保留注册 ID，则选择封存。
 
 这些是本体侧命令行工具，不包含 Studio 界面。变更须经审核、重新构建，并在客户端与服务端同步更新后重启。
 
