@@ -81,7 +81,7 @@ class Center(QDialog):
         col.setContentsMargins(24, 18, 24, 18)
         col.setSpacing(10)
         col.addWidget(label(t("本地构建与验证", "Local builds and checks"), 20, weight=650))
-        col.addWidget(label("NeoForge 1.21.1   /   Beta.5   ·   " + REV[:7] + "   ·   " +
+        col.addWidget(label("NeoForge 1.21.1   /   Beta.6   ·   " + REV[:7] + "   ·   " +
                             t("仅本地，不发布", "Local only, no publishing"), 13, MUTED))
         form = QFormLayout()
         col.addLayout(form)

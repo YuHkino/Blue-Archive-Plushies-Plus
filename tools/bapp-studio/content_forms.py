@@ -1,5 +1,8 @@
 """Dialogs for student files, unlock rules and sewing costs in a content workspace."""
 import copy
+import json
+from unlock_ui import Events
+from unlock_catalog import CAT, hint
 
 from PySide6.QtWidgets import (
     QCheckBox, QComboBox, QFormLayout, QHBoxLayout, QInputDialog, QLineEdit, QListWidget, QListWidgetItem,
@@ -263,7 +266,8 @@ class AcquireForm(Form):
     def __init__(self, w, key):
         super().__init__(w, w.bi("获取方式与材料", "Unlock and materials") + " · " + w.project.dolls[key].title(w.locale_id), key)
         t = self.t
-        self.resize(620, 560)
+        area_size = w.screen().availableGeometry()
+        self.resize(min(980, area_size.width() - 32), min(730, area_size.height() - 72))
         draft = self.space.draft()
         buffs = draft.json("catalog/buffs.json")
         self.variant = key in parents(buffs)
@@ -272,13 +276,30 @@ class AcquireForm(Form):
         costs = draft.json("catalog/sewing.json")
         self.stored_cost, self.default_cost = costs["overrides"].get(key), costs["default"]
 
-        self.col.addWidget(label(t("纸样解锁", "Pattern unlock"), 15, weight=600))
-        self.rule_default = QCheckBox(t("使用默认条件：", "Use the default: ") + acquire.describe_rule(self.default_rule, t))
+        self.version = draft.json("catalog/variant_unlocks.json")["version"]
+        self.base = w.project.dolls[parents(buffs).get(key, key)]
+        body = QHBoxLayout()
+        self.col.addLayout(body, 1)
+
+        def panel(style):
+            area = QScrollArea()
+            area.setWidgetResizable(True)
+            frame = box(True, gap=10, margins=(14, 14, 14, 14), name=style)
+            area.setWidget(frame)
+            body.addWidget(area, 1)
+            return frame.layout()
+
+        left = panel("")
+        right = panel("tile")
+        left.addWidget(label(t("纸样解锁", "Pattern unlock"), 15, weight=600))
+        self.rule_default = QCheckBox(t("使用默认条件", "Use default unlock"))
+        self.rule_default.setToolTip(acquire.describe_rule(self.default_rule, t))
         self.trigger = QComboBox()
+        self.trigger.addItem(t("自定义事件", "Custom event"), "event")
         for name in TRIGGERS:
             text = acquire.describe_rule({"trigger": name, TRIGGERS[name]: "…"}, t)
             self.trigger.addItem(text, name)
-        self.trigger.addItem(t("高级按压 · 升级解锁模块至 v2", "Advanced press · upgrade unlocks to v2"), "press")
+        self.trigger.addItem(t("兼容按压 · v2", "Legacy press · v2"), "press")
         self.number, self.item = QSpinBox(), QLineEdit()
         self.number.setRange(1, 32)
         self.item.setPlaceholderText("minecraft:map")
@@ -288,36 +309,59 @@ class AcquireForm(Form):
         self.match.addItem(t("任一满足", "Match any"), "any")
         self.match.setCurrentIndex(self.match.findData(rule.get("match", "all")))
         self.options = {}
-        choices = QHBoxLayout()
+        choices = QVBoxLayout()
         for key_id, text in acquire.conditions(t).items():
             option = QCheckBox(text)
-            option.setChecked(key_id in rule.get("conditions", []))
+            option.setChecked(rule["trigger"] == "press" and key_id in rule["conditions"])
             self.options[key_id] = option
             choices.addWidget(option)
             option.toggled.connect(self.update_state)
         self.match.currentIndexChanged.connect(self.update_state)
-        self.trigger.setCurrentIndex(self.trigger.findData(rule["trigger"]))
+        self.trigger.setCurrentIndex(self.trigger.findData(rule["trigger"]) if self.stored_rule else 0)
         self.number.setValue(rule.get("count", rule.get("radius", 3)))
         self.item.setText(rule.get("item", ""))
         self.rule_default.setChecked(self.stored_rule is None)
+        self.events = Events(t, rule, self.update_state)
         self.meaning = note("")
+        self.legacy = QCheckBox(t("显示旧版规则", "Show legacy rules"))
+        self.legacy.toggled.connect(self.update_state)
         if self.variant:
-            for widget in (self.rule_default, self.trigger, self.match):
-                self.col.addWidget(widget)
-            self.col.addLayout(choices)
-            for widget in (self.number, self.item, self.meaning):
-                self.col.addWidget(widget)
+            for widget in (self.rule_default, self.trigger, self.legacy, self.events, self.match):
+                left.addWidget(widget)
+            left.addLayout(choices)
+            for widget in (self.number, self.item):
+                left.addWidget(widget)
         else:
-            self.col.addWidget(note(t("学生本体固定消耗一张空白纸样。", "Base students always use one blank pattern.")))
-        self.col.addWidget(label(t("缝纫材料", "Sewing materials"), 15, weight=600))
-        self.cost_default = QCheckBox(t("使用默认材料：", "Use the default: ") + acquire.describe_cost(self.default_cost))
+            left.addWidget(note(t("学生本体固定消耗一张空白纸样。", "Base students always use one blank pattern.")))
+        right.addWidget(label(t("解锁提示预览", "Unlock preview"), 15, weight=600))
+        self.hints = {}
+        for locale, title in LANGUAGE.items():
+            right.addWidget(label(title, 12, MUTED))
+            self.hints[locale] = label()
+            self.hints[locale].setWordWrap(True)
+            right.addWidget(self.hints[locale])
+        right.addWidget(self.meaning)
+        self.json_toggle = QCheckBox(t("高级 · 查看 JSON", "Advanced · Show JSON"))
+        self.raw = QPlainTextEdit()
+        self.raw.setReadOnly(True)
+        self.raw.setMinimumHeight(170)
+        self.raw.hide()
+        self.json_toggle.toggled.connect(self.raw.setVisible)
+        right.addWidget(self.json_toggle)
+        right.addWidget(self.raw)
+        right.addWidget(note(t("仅检查格式。注册 ID 为可搜索示例，未验证存在性和玩法可达性。僵尸马等可能无法在生存中获取。",
+                               "IDs are searchable examples. Registry existence and reachability are unverified. Zombie horses may be unavailable in survival.")))
+        right.addStretch()
+        left.addWidget(label(t("缝纫材料", "Sewing materials"), 15, weight=600))
+        self.cost_default = QCheckBox(t("使用默认材料", "Use default materials"))
         self.cost_default.setChecked(self.stored_cost is None)
-        self.col.addWidget(self.cost_default)
+        left.addWidget(self.cost_default)
+        left.addWidget(note(acquire.describe_cost(self.default_cost)))
         self.cost = CostEditor(t, self.stored_cost or self.default_cost, self.update_state)
-        self.col.addLayout(self.cost)
-        self.col.addWidget(note(t("此处只检查格式。物品和标签是否存在、标签是否含玩偶，由游戏读取时判断。",
+        left.addLayout(self.cost)
+        left.addWidget(note(t("此处只检查格式。物品和标签是否存在、标签是否含玩偶，由游戏读取时判断。",
                                   "Only the format is checked here. The game decides whether items and tags exist and whether a tag contains plushies.")))
-        self.col.addStretch()
+        left.addStretch()
         self.footer()
         self.trigger.currentIndexChanged.connect(self.update_state)
         self.number.valueChanged.connect(self.update_state)
@@ -331,8 +375,10 @@ class AcquireForm(Form):
         if self.rule_default.isChecked():
             return None
         name = self.trigger.currentData()
+        if name == "event":
+            return self.events.rule()
         if name == "press":
-            original = (self.stored_rule or {}).get("conditions", [])
+            original = self.stored_rule["conditions"] if (self.stored_rule or {}).get("trigger") == "press" else []
             keys = [k for k in dict.fromkeys([*original, *self.options]) if self.options[k].isChecked()]
             result = dict(trigger=name, match=self.match.currentData(), conditions=keys)
             if "offhand" in keys:
@@ -353,7 +399,32 @@ class AcquireForm(Form):
         self.trigger.setEnabled(custom)
         self.number.setVisible(self.variant and param in ("count", "radius"))
         self.item.setVisible(self.variant and (param == "item" or advanced and self.options["offhand"].isChecked()))
-        self.meaning.setText(acquire.describe_rule(self.rule() or self.default_rule, self.t))
+        self.events.setVisible(self.variant and custom and self.trigger.currentData() == "event")
+        self.legacy.setVisible(self.variant and custom)
+        self.trigger.setVisible(self.variant and custom)
+        for i in range(self.trigger.count()):
+            visible = self.legacy.isChecked() or self.trigger.itemData(i) in ("event", "paper", "biomes", self.trigger.currentData())
+            self.trigger.view().setRowHidden(i, not visible)
+        rule = self.rule() or self.default_rule
+        self.raw.setPlainText(json.dumps(rule, ensure_ascii=False, indent=2) if custom else
+                              self.t("无覆盖条目（使用默认规则）", "No override entry (using default)"))
+        event = rule["trigger"] == "event"
+        problem = acquire.unlock_error(rule)
+        self.error.setText(problem)
+        minimum = CAT["eventRules"]["module"] if event else CAT["events"][rule["trigger"]]["module"]
+        for locale, text in self.hints.items():
+            text.setText("—" if problem else hint(rule, locale, self.base.title(locale)))
+        if not custom:
+            status = self.t("默认条件 · 无覆盖", "Default · no override")
+        elif minimum > self.version:
+            status = self.t("确认后同步升级两份声明", "Upgrade both declarations on confirmation")
+            status += f" · v{self.version} → v{minimum}"
+        else:
+            status = f"variant_unlocks · v{self.version}"
+        if event and rule.get("match") == "any":
+            status += self.t(" · 上下界分别参与任一匹配，区间请选全部满足。",
+                             " · Bounds are independent. Use All for an interval.")
+        self.meaning.setText(status)
         self.cost.enable(not self.cost_default.isChecked())
         self.changed()
 

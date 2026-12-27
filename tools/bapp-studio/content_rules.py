@@ -8,6 +8,7 @@ import zlib
 from types import SimpleNamespace
 
 from content_json import decode
+from unlock_catalog import CAT, SUPPORTED, event_error
 import motion
 
 PROTOCOL, MAJOR = "bapp-content", 1
@@ -20,8 +21,8 @@ FILE = NS + ".album.file."
 KEY = re.compile(r"[a-z0-9_.-]{1,160}")
 ID = re.compile(r"[a-z0-9_-]{1,128}")
 STATES = ("active", "hidden", "retired", "legacy")
-TRIGGERS = dict(paper=None, dance=None, snow=None, minecart=None, offhand="item", biomes="count", explosion="radius")
-PRESS = ("music", "snow", "rain", "night", "offhand")
+TRIGGERS = {k: next(iter(v["fields"]), None) for k, v in CAT["events"].items() if v["module"] == 1}
+PRESS = tuple(CAT["events"]["press"]["fields"]["conditions"]["values"])
 PROFILE_ROWS = dict(fields=16, sections=12)
 # Owned by the Mod core and absent from the snapshot. Unknown values only warn (see CONTENT_INTERFACE_REQUESTS).
 SCHOOLS = ("abydos", "gehenna", "millennium", "arius", "other")
@@ -71,7 +72,7 @@ def compatibility(files):
                 reasons.append(f"缺少必需模块 / Missing module: {name}")
             elif name not in MODULES:
                 reasons.append(f"未知模块 / Unknown module: {name}")
-            elif name == "variant_unlocks" and type(value) is int and value in (1, 2):
+            elif name == "variant_unlocks" and type(value) is int and value in SUPPORTED:
                 version = decode(files["catalog/variant_unlocks.json"]).get("version")
                 if type(version) is not int or version != value:
                     reasons.append("解锁声明与文件版本不符 / Unlock module version mismatch")
@@ -128,11 +129,15 @@ def merge_profile(name, doc, inherited, used):
     return result
 
 
-def unlock_error(rule, version=2):
+def unlock_error(rule, version=max(SUPPORTED)):
     trigger = rule.get("trigger") if isinstance(rule, dict) else None
+    if type(version) is not int or version not in SUPPORTED:
+        return "不支持的解锁版本 / Unsupported unlock version"
+    if trigger == "event":
+        return event_error(rule, version)
     if trigger == "press":
         choices = rule.get("conditions")
-        if (version != 2 or rule.get("match") not in ("all", "any") or not isinstance(choices, list)
+        if (version < 2 or rule.get("match") not in ("all", "any") or not isinstance(choices, list)
                 or not choices or not all(x in PRESS for x in choices) or len(set(choices)) != len(choices)):
             return "需要 v2、匹配方式和不重复的按压条件 / Choose v2, match mode and unique conditions"
         hand = "offhand" in choices
@@ -352,7 +357,8 @@ def validate(files, previous=None):
 
     def unlocks():
         data = tables["variant_unlocks"]
-        require(set(data) == {"version", "rules"} and type(data["version"]) is int and data["version"] in (1, 2)
+        require(set(data) == {"version", "rules"} and isinstance(data["rules"], dict)
+                and type(data["version"]) is int and data["version"] in SUPPORTED
                 and data["version"] == decode(files["content.json"])["requires"]["variant_unlocks"],
                 "版本或字段未支持 / Unsupported version or fields")
         for key, rule in data["rules"].items():

@@ -1,4 +1,6 @@
-# BAPP Studio · 0.1.0-beta.4.1
+# BAPP Studio · 0.1.0-beta.5-preview.2
+
+**Mod Beta.6 preview.** This checkout and Studio Preview 2 support unlocks v1–v3. The older beta.4.1 EXE supports v1/v2 only. The branch contains source, not local binaries.
 
 Dropdowns open beside the field. Button menus can open upward near the screen edge. Scroll long lists or press Esc to dismiss without selecting.
 
@@ -21,13 +23,13 @@ BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies P
 
 ## Content workspace
 
-Included in the beta.4.1 portable build. You may also [run from source](#run-from-source). Default Content 1.0 modules are supported. Unlock v1 and v2 are editable. Unknown modules stay read-only.
+Use [Run from source](#run-from-source). This revision supports Content 1.0 with unlock modules v1–v3. Unknown modules stay read-only.
 
-### beta.4.1 · Validate before building
+### Mod Beta.6 source preview · Validate before building
 
-Open **Tools → Build center and checks…** in an editable workspace. Normal content editing still needs no external Python, Git or Java. Integration targets **BAPP 0.4.0-beta.5 / Minecraft 1.21.1 NeoForge** only. Fabric is a one-design probe; Forge is blocked. Content versions are not world storage versions.
+Open **Tools → Build center and checks…** in an editable workspace. Normal content editing still needs no external Python, Git or Java. Integration targets **BAPP 0.4.0-beta.6 / Minecraft 1.21.1 NeoForge** only. Fabric is a one-design probe; Forge is blocked. Content versions are not world storage versions.
 
-1. Choose a trusted local Git checkout containing frozen commit 68348d5 (the Studio repository can work) and an external Python 3.13 interpreter. Git must be on PATH. Review any suggested paths. Studio checks the archive digest and uses an isolated copy, not working files or scripts from the content folder. Missing revision? Check your local history. Studio does not fetch.
+1. Choose a trusted local Git checkout containing frozen commit b5f20e6 (the Studio repository can work) and an external Python 3.13 interpreter. Git must be on PATH. Review any suggested paths. Studio checks the archive digest and uses an isolated copy, not working files or scripts from the content folder. Missing revision? Check your local history. Studio does not fetch.
 2. Use an output outside workspaces and repositories, e.g. D:\BAPP-Builds. Building additionally requires JDK 21 and a trusted warm offline Gradle 9.2.1 / NeoForge cache. Select the GRADLE_USER_HOME root, not its caches child. Ask the core maintainer to prepare it first. Paths are local preferences; global settings are unchanged.
 3. Select **Validate public content**. Local checks, actual conversion and history approval are separate. New IDs, revised looks and state changes may be editable but not eligible for packaging until reviewed. Never bypass the lock. To check audio, select **Validate with private voices** and confirm local usage rights.
 4. Choose **Plain JAR**, **Voice ZIP only**, or **Plain JAR + voiced JAR + ZIP**. Supply a fresh edition (1–48 lowercase letters, digits, underscores or hyphens). Click **Run task**. It uses saved files. Avoid editing, moving files or quitting during a job. Follow the log, then **Open artifacts**. **Past builds** lists local output without reverifying checksums.
@@ -36,7 +38,9 @@ Open **Tools → Build center and checks…** in an editable workspace. Normal c
 ### Dependencies, unlocks and audio
 
 - **Tools → Design dependencies…** → verify paths and run. Inspect the history lock, deletion blockers, variants, profiles, speakers, textures and motions. Private audio is not scanned. Design edit and removal diffs also show current dependencies.
-- **Unlock and materials…** for a variant → uncheck default → **Advanced press**. Match all or any of music, powder snow, rain, night and offhand. Pick at least one. Offhand requires a non-air vanilla ID such as minecraft:map. Confirming the diff upgrades both the manifest and unlock table. Resetting a rule does not downgrade the module. Older Studio builds open v2 read-only.
+- Save a new variant or independent design before editing it. Select **Tools → Unlock and materials…**. Clear **Use default unlock**, choose **Custom event**, then choose an action. Base students always use a blank pattern.
+- For a rainy night at sea choose **Vehicle · Ride → any boat or raft**. Add Time (Night), Weather (In rain), Biome tag (minecraft:is_ocean). Match All. Remove a filter with ×. Up to five unique filters are allowed. Any still requires the action. With zero filters only the action matters.
+- Review the four hints and optional JSON. IDs are examples, not a registry check. Review changes before saving. The first event upgrades both declarations to v3. Use **Show legacy rules** for v1 and v2 press. Returning to the default deletes only this override, without downgrading. Back up before editing. Rebuild and use matching client and server artifacts.
 - **Voice coverage and checks…** counts effective playback after inheritance and gallery sync. Search or filter by silence, missing direct events or missing captions. Double-click to edit. Uncaptioned clips are distinct playable sounds without a complete four-language gallery entry. Invalid manifests show errors first. Conversion and playback still require FFmpeg and ffplay.
 
 ### Get started
@@ -103,7 +107,7 @@ The last two commands create local history references for deletion checks withou
 
 Instructions about Git, the legacy history and deletion tools, and JARs apply only to older Mod projects, not independent workspaces.
 
-1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.4.1/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
+1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.5-preview.2/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
 2. The first launch uses Simplified Chinese. Open the **简体中文** menu at the top right and select **English**. To change the theme, open **Tools → Dark theme** or **Light theme**.
 3. Check the project path and branch in the status bar before editing. Back up important files and avoid editing the same resources in other applications.
 
@@ -266,7 +270,7 @@ Use the isolated environment above. Choose a fresh output directory if the examp
 ~~~powershell
 $env:PYINSTALLER_CONFIG_DIR = "$PWD\.dev-cache\pyinstaller"
 .\.venv\Scripts\python.exe -B -m pip install PyInstaller==6.22.3
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4.1 --workpath .dev-cache/beta41/freeze-0.1.0-beta.4.1 --specpath .dev-cache/beta41 tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths "$PWD/scripts" --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.5-preview.2 --workpath .dev-cache/preview2/freeze-0.1.0-beta.5-preview.2 --specpath .dev-cache/preview2/spec "$PWD/tools/bapp-studio/main.py"
 ~~~
 
 This local folder package is not an installer. It includes Python, Qt, and two reviewed script modules, but not the Mod assets, project checkout, FFmpeg, or JDK. Rebuild the package after changing the bundled scripts.

@@ -1,4 +1,4 @@
-"""Offline Beta.5 adapter. Only the reviewed tree can supply executable code."""
+"""Offline build adapter. Only the reviewed tree can supply executable code."""
 import hashlib
 import io
 import json
@@ -13,8 +13,8 @@ import zipfile
 from content_store import check, check_location, digest
 from content_voice import Vault, outside_git
 
-REV = "68348d544ad9c3d4b625b723df363284b2d794c0"
-TREE = "1854ef00fa38a348af1412a729f41d27600d47a3e5f4ee855c85c082008979b7"
+REV = "b5f20e6915521adad01bc8830ed14fb6d165e949"
+TREE = "e4721d412d04080e38751a3a464f56b721f7752155ccf83efaad6fe20dbfc88c"
 TARGET = "neoforge-1.21.1"
 HIDDEN = getattr(subprocess, "CREATE_NO_WINDOW", 0)
 
@@ -25,7 +25,7 @@ def trusted_core(repo, job, env):
     check(git and (repo / ".git").exists(), "选择可信 Git 仓库并安装 Git / Trusted Git checkout and Git required")
     result = subprocess.run([git, "--no-replace-objects", "-C", str(repo), "archive", "--format=zip", REV],
                             cwd=job, capture_output=True, creationflags=HIDDEN, env=env, timeout=90)
-    check(result.returncode == 0, "本地仓库缺少冻结提交 / Missing local Beta.5 commit: " + REV)
+    check(result.returncode == 0, "本地仓库缺少冻结提交 / Missing local commit: " + REV)
     with zipfile.ZipFile(io.BytesIO(result.stdout)) as z:
         files = {k: z.read(k) for k in z.namelist() if not k.endswith("/")}
     check(digest(files) == TREE, "本体校验不符，拒绝执行 / Unverified core; execution refused")

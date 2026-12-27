@@ -251,6 +251,31 @@ class EditorTests(Base):
             dialog.review()
         self.assertEqual(dialog.error.text(), "")
 
+    def test_batch_rows_ignore_system_accent(self):
+        from PySide6.QtGui import QColor, QPalette
+        from extras import theme
+        previous = self.app.palette()
+        self.addCleanup(self.app.setPalette, previous)
+        palette = QPalette(previous)
+        palette.setColor(QPalette.AlternateBase, QColor("#540f17"))
+        self.app.setPalette(palette)
+        for dark in (False, True):
+            self.w.dark = dark
+            theme(self.w)
+            batch = editor.Batch(self.w)
+            batch.show()
+            self.app.processEvents()
+            grid = batch.grid
+            image = grid.viewport().grab().toImage()
+            rect = grid.visualItemRect(grid.item(1, 1))
+            sample = rect.topRight()
+            sample.setX(sample.x() - 5)
+            sample.setY(sample.y() + 5)
+            self.assertEqual(image.pixelColor(sample * image.devicePixelRatio()).name(),
+                             "#21334a" if dark else "#f2f7fb")
+            self.assertEqual(batch.rows(), [])
+            batch.accept()
+
     def test_edit_dialog(self):
         w = self.w
         self.assertTrue(w.editable and w.new_btn.isEnabled())

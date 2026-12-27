@@ -15,6 +15,20 @@
 !/neoforge/
 !/scripts/
 !/docs/
+# Track only the new Studio unlock sources, reviewed catalog and tests.
+!/tools/
+/tools/*
+!/tools/bapp-studio/
+/tools/bapp-studio/*
+!/tools/bapp-studio/unlock_catalog.py
+!/tools/bapp-studio/unlock_ui.py
+!/tools/bapp-studio/assets/
+/tools/bapp-studio/assets/*
+!/tools/bapp-studio/assets/unlocks.json
+!/tools/bapp-studio/tests/
+/tools/bapp-studio/tests/*
+!/tools/bapp-studio/tests/test_content_events.py
+!/tools/bapp-studio/tests/check_event_roundtrip.py
 !/models/
 !/test-builds/
 /test-builds/*

@@ -457,8 +457,16 @@ class Batch(DraftDialog):
         self.grid = QTableWidget(0,len(self.keys))
         self.grid.setHorizontalHeaderLabels(self.keys)
         self.grid.setAlternatingRowColors(True)
+        self.grid.setWordWrap(False)
+        self.grid.verticalHeader().setDefaultSectionSize(36)
+        self.grid.setHorizontalScrollMode(QTableWidget.ScrollPerPixel)
         for row in self.initial:
             self.add(row)
+        metrics = self.grid.fontMetrics()
+        for i, key in enumerate(self.keys):
+            minimum = 90 if key in ("color", "slots") else 124
+            width = max((metrics.horizontalAdvance(row.get(key, "")) for row in self.initial), default=0)
+            self.grid.setColumnWidth(i, min(260, max(minimum, width + 28)))
         self.grid.itemChanged.connect(self.changed)
         self.col.addWidget(self.grid)
         self.col.addWidget(button(w.bi("追加多个 JSON 模型","Append JSON models"),self.files,kind="outline"))
@@ -473,6 +481,7 @@ class Batch(DraftDialog):
             cell = QTableWidgetItem(row.get(key,""))
             if (i<len(self.initial) and key not in (*LANGS,"color")) or key=="file":
                 cell.setFlags(cell.flags() & ~Qt.ItemFlag.ItemIsEditable)
+                cell.setToolTip(cell.text())
             self.grid.setItem(i,col,cell)
 
     def files(self):

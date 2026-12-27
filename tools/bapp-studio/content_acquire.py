@@ -1,6 +1,7 @@
 """How a design is obtained: variant unlock rules and sewing costs."""
 from content_rules import TRIGGERS, cost_error, parents, unlock_error
 from content_store import check
+from unlock_catalog import CAT, SUPPORTED, hint
 
 
 def identifier(text):
@@ -10,22 +11,31 @@ def identifier(text):
 
 
 def default_rule(buffs, key):
-    return dict(trigger="paper" if key in buffs else "dance")
+    kind = ("student" if "student" in buffs[key] else "base") if key in buffs else "variants"
+    return dict(trigger=CAT["defaults"][kind])
 
 
 def set_rule(draft, key, rule):
     """rule None returns to the protocol default. An explicit rule equal to the default is kept as written."""
     buffs = draft.json("catalog/buffs.json")
     check(key in parents(buffs), "只有变体和独立款式可设解锁条件 / Only variants have unlock rules")
-    rules = draft.json("catalog/variant_unlocks.json")["rules"]
+    doc = draft.json("catalog/variant_unlocks.json")
+    version = doc["version"]
+    required = draft.json("content.json")["requires"]["variant_unlocks"]
+    check(type(version) is int and type(required) is int and version in SUPPORTED and version == required,
+          "解锁版本不兼容 / Incompatible unlock module")
+    rules = doc["rules"]
+    if key in rules:
+        check(not unlock_error(rules[key], version), "未知规则不可覆盖 / Cannot overwrite unknown rule")
     if rule is None:
         if key in rules:
             draft.edit("catalog/variant_unlocks.json", lambda d: d["rules"].pop(key))
         return
     check(not unlock_error(rule), unlock_error(rule))
-    if rule["trigger"] == "press" and draft.json("catalog/variant_unlocks.json")["version"] == 1:
-        draft.edit("catalog/variant_unlocks.json", lambda d: d.update(version=2))
-        draft.edit("content.json", lambda d: d["requires"].update(variant_unlocks=2))
+    minimum = (CAT["eventRules"] if rule["trigger"] == "event" else CAT["events"][rule["trigger"]])["module"]
+    if version < minimum:
+        draft.edit("catalog/variant_unlocks.json", lambda d: d.update(version=minimum))
+        draft.edit("content.json", lambda d: d["requires"].update(variant_unlocks=minimum))
     if rules.get(key) != rule:
         draft.edit("catalog/variant_unlocks.json", lambda d: d["rules"].update({key: rule}))
 
@@ -56,6 +66,8 @@ def conditions(t):
 
 def describe_rule(rule, t):
     trigger = rule["trigger"]
+    if trigger == "event":
+        return hint(rule, t("zh_cn", "en_us"), "")
     if trigger == "press":
         names = conditions(t)
         parts = [names[k] for k in rule["conditions"]]

@@ -81,6 +81,14 @@ def prepare(w, rows, preview=None):
         seen.add(row["id"])
         if "kind" not in row:
             row = dict(row, kind=draft_kind(work, row))
+        if not row.get("new") and row["kind"] in ("student", "variant"):
+            key = row["id"]
+            previous, _ = author.relation(author.table(work, "buffs"), key)
+            if (previous in ("student", "variant") and previous != row["kind"]
+                    and key not in author.table(work, "variant_unlocks")["rules"]):
+                check(ask(w, key, w.bi("更换归属会改变默认解锁。是否明确写入原条件以保留玩法？取消将停止本次修改。",
+                                       "The new relation changes the default. Write the previous rule explicitly? No cancels this edit.")),
+                      "已取消 / Cancelled")
         author.apply(work, row)
     plan = finish(w, space, work, [row["id"] for row in rows], preview)
     plan.impact = impact(space, [row["id"] for row in rows], w.bi)

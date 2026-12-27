@@ -464,6 +464,10 @@ class Workspace(Store):
         except ValueError as exc:
             self.reasons = self.reasons + [str(exc)]
         self.issues = validate(self.files, self.history)
+        # External edits can introduce semantics newer than the imported baseline.
+        for issue in errors(self.issues):
+            if issue.path == "catalog/variant_unlocks.json":
+                self.reasons.append(str(issue))
 
     @staticmethod
     def is_workspace(folder):

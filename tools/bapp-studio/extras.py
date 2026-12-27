@@ -25,7 +25,10 @@ def theme(w, toggle=False):
         QLabel[tone="#bc5a30"],QLabel[tone="#c45a33"] {color:#ffb78f;}
         QMainWindow,QDialog,QFrame#bar,QScrollArea,QScrollArea > QWidget > QWidget,QListWidget,
         QMenu,QTableWidget,QHeaderView::section,QSpinBox {background:#192738; color:#e2ebf5;alternate-background-color:#21334a;border-color:#394c64;}
-        QHeaderView::section,QSplitter::handle {background:#273b50;}
+        QHeaderView,QHeaderView::section,QTableCornerButton::section,QSplitter::handle {background:#273b50;}
+        QTableWidget {gridline-color:#394c64;selection-background-color:#225059;selection-color:#cefff9;}
+        QTableWidget QLineEdit {background:#101e30;color:#e2ebf5;border-color:#76e3d6;}
+        QTableWidget::item:focus {border-color:#76e3d6;}
         QComboBox::drop-down,QSpinBox::up-button,QSpinBox::down-button {background:#a6cbce;}
         QTableWidget::item:selected,QTableWidget::item:selected:!active {background:#225059;color:#cefff9;}
         QFrame#preview,QFrame#tile,QFrame#tabs,QLineEdit,QComboBox,QPlainTextEdit,

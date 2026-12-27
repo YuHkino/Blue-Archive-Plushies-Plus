@@ -1,6 +1,6 @@
 # BAPP Studio → Mod 本体：修改建议与验收条件
 
-当前交接仅评审 **MR-10**。下方 MR-01 至 MR-09 及原回执顺序为 Studio beta.2（a4dbb2a）、Mod 9ab330c 的历史请求，不据此重开旧任务。
+MR-10 已由本体 Beta.6（b5f20e6）交付。下方为原始请求，保留供追溯。Studio 适配结果见[验收记录](TEST_PLAN.md)。
 
 这是[接口台账](RESOURCE_CHANGELOG.md)的评审清单，不是新资源规范。以本体维护的 docs/RESOURCE_CONTRACT.md 和 docs/RESOURCE_CHANGELOG.md 为准。以下格式均为讨论示例，不应据此写入项目。Mod 构建和运行不依赖 Studio。
 

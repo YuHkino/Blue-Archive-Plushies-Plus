@@ -1,5 +1,17 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 本体 Beta.6 解锁专项 · Studio 源码
+
+目标 b5f20e6915521adad01bc8830ed14fb6d165e949。Windows x64，JDK 21.0.11，Minecraft 1.21.1 NeoForge，Gradle 9.2.1 离线。Studio 工作树起点 ca0b364。以 git archive 隔离目标，避免读取或执行用户内容目录中的脚本。旧版 EXE 不包含这些变更。
+
+1. 在目标副本执行 scripts/variant_editor.py catalog，按 JSON 比较内置快照，eventRules 对照 unlock_events.json。清单版本 1 与解锁模块 1–3 分开。脚本测试 test_variant_events.py 5/5。逐对向 Studio unlock_error 和目标 resource_rules.validate_unlocks 输入相同值，31×22 的 682 对均一致，其中允许 442，拒绝 240。此为单过滤组合，不涵盖全部多条件排列。
+2. Studio unittest discover 指向 tools/bapp-studio/tests，按 test_content*.py 运行 115 项，114 通过，符号链接权限跳过 1 项。test_build.py 4/4。test_content_events.py 包括控件回填、非法值、互斥上下文、上限、默认及显式规则、只改材料、取消、重开、新建变体、未知语义与重置。
+3. 目标 scripts/content.py export 导出锁定快照。Studio tests/check_event_roundtrip.py 接受公开快照和全新目录两个参数。Windows 中英和明暗主题各留一张长提示截图。实测夜间矿车、雨夜海洋船筏、下界炽足兽、高度限制滑翔、吃苹果、喝牛奶、驯狼、指定唱片与相邻娃娃及定姿、羁绊、救援，含 all 和 any。旧 v1 原样导出，v2 press 保留，v1 直接升级与 v2 升级均验证。
+4. 本机 .dev-cache/unlock6 下 round/v1、round/v2、night、round/events0、round/events7、round/reset 经过目标 content.convert(release=True)、write_new、content.export 反向读取，逐文件比较每份 180 个输入文件全部相同。Windows GUI 进程因 ACL 另用 .dev-cache/u6win 隔离归档，trial 与 final 的两份事件导出逐字节相同。final 存截图。测试数据只用于隔离验证。
+5. Studio studio_build.run plain 对两组样本执行目标 content check、历史锁、本地离线构建、verify_current 和 resource-parity。核对 JAR 内 bapp/variant_unlocks.json 字节、unlock_events.json 内容及四语 unlock 模板。output/events0 JAR SHA256 6f8e9821996fa83477a717bc21501dd6a10e7c5e10e46e10fda15374fbbc2ca3，output/events7 为 bdda4c275884e8d90da6d3d5d27e4bdf867bad522d0e32faf45bf82a23c3a8aa。
+
+本轮没有运行客户端、多人、GameTest 或 JEI 实机。ID 建议为本地示例，动态注册、真实触发、联机签名及存档进度需另验。未发现需修改本体协议的阻塞。
+
 ## 2026-12-27 · beta.4.1 弹层
 
 使用 Windows Qt 平台，从树根运行 .venv/Scripts/python.exe -B tools/bapp-studio/tests/check_popups.py <公开快照目录> <新证据目录>。临时目录指向 D 盘树内。每档新进程，QT_SCALE_FACTOR 为目标倍率除以系统倍率，本机 125% 下取 0.8、1、1.2。按实际 DPR 分目录留图。

@@ -307,6 +307,9 @@ QScrollBar::handle:horizontal {background:#c6d6df;border-radius:4px;min-width:30
 QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0;}
 QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {background:transparent;}
 QTableWidget, QSpinBox {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:6px;}
+QTableWidget {alternate-background-color:#f2f7fb;gridline-color:#dce5ed;selection-background-color:#d6f4ee;selection-color:#00645e;}
+QHeaderView,QTableCornerButton::section {background:#f1f6fa;border:0;}
+QTableWidget QLineEdit {padding:0 4px;border:1px solid #008780;border-radius:3px;background:white;color:#18293c;}
 QMenu {menu-scrollable:1;background:white;color:#18293c;border:1px solid #cfdee7;padding:4px;}
 QMenu::item {padding:5px 16px;border-radius:4px;}
 QMenu::item:selected {background:#d6f4ee;color:#00645e;}
@@ -314,6 +317,7 @@ QMenu::separator {height:1px;margin:3px 8px;background:#dce4eb;}
 QSpinBox {padding:5px 8px;min-width:70px;}
 QHeaderView::section {background:#f1f6fa;color:#465c73;font-weight:600;padding:8px;border:0;}
 QTableWidget::item {padding:4px 6px;}
+QTableWidget::item:focus {border:1px solid #008780;}
 QTableWidget::item:selected,QTableWidget::item:selected:!active {background:#d6f4ee;color:#00645e;}
 QSplitter::handle {background:#e1e8ef;}
 QLabel[tone="#627589"] {color:#627589;}
