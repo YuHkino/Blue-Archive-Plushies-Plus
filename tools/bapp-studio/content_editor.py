@@ -23,6 +23,28 @@ def ask(w, title, text):
     return QMessageBox.question(w, title, text, defaultButton=QMessageBox.StandardButton.No) == QMessageBox.StandardButton.Yes
 
 
+def impact(space, keys, t):
+    """Local references before a change. The trusted core supplies the release verdict."""
+    before = space.draft()
+    users = author.references(before)
+    family = author.parents(author.table(before, "buffs"))
+    actors = author.table(before, "speakers")
+    moves = {name: before.json(f"motions/{name}.json")["action"]["targets"]
+             for name in author.table(before, "motions")["files"]}
+    lines = []
+    for key in keys:
+        refs = [
+            (t("变体", "Variants"), [k for k, parent in family.items() if parent == key]),
+            (t("共用档案", "Profile users"), author.profile.affected(space.files, key)),
+            (t("复用说话人", "Speaker users"), [k for k, who in actors.items() if who == key and k != key]),
+            (t("共享贴图", "Shared texture users"), sorted({k for ids in users.values() if key in ids for k in ids if k != key})),
+            (t("动作", "Motions"), [m for m, targets in moves.items() if key in targets or "*" in targets])]
+        info = [title + ": " + ", ".join(ids) for title, ids in refs if ids]
+        if info:
+            lines.append(key + "  ·  " + "  /  ".join(info))
+    return "\n".join(lines)
+
+
 def finish(w, space, work, keys=(), preview=None):
     """Validate the whole draft. Revisions and motion bindings change only with consent."""
     try:
@@ -61,6 +83,7 @@ def prepare(w, rows, preview=None):
             row = dict(row, kind=draft_kind(work, row))
         author.apply(work, row)
     plan = finish(w, space, work, [row["id"] for row in rows], preview)
+    plan.impact = impact(space, [row["id"] for row in rows], w.bi)
     import content_motion_ui as motion_ui
     import content_sources as sources
     motion_ui.keep_sources(w, plan, {sources.key("design", row["id"]): sources.entry(row["file"]) for row in rows if row.get("file")})
@@ -80,6 +103,7 @@ def remove(w, key):
     published = key in space.history
     author.remove(work, key, published)
     plan = finish(w, space, work)
+    plan.impact = impact(space, [key], w.bi)
     plan.warning = (w.bi("该 ID 已在基线中，将转为封存：保留 ID 供旧存档识别，移除模型、名称和配置。封存不可撤销为开放款。",
                          "This id is part of the baseline. It becomes archived: the id stays for existing saves while model, names and settings are removed. It cannot be reopened later.")
                     if published else

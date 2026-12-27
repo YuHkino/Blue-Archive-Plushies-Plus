@@ -575,6 +575,8 @@ def purge(w):
 def add_actions(w, add):
     t = w.bi
     private = (w.project.workspace.root / "private").is_dir()
+    from voice_overview import Overview
+    add(t("语音覆盖与检查…", "Voice coverage and checks…"), lambda: Overview(w).exec())
     add(t("语音与鉴赏（本地）…", "Voices and gallery (local)…"), lambda: VoiceForm(w, w.current.id).exec(), bool(w.current))
     add(t("说话人…", "Speaker…"), lambda: SpeakerForm(w, w.current.id).exec(), bool(w.current))
     add(t("导出私有语音…", "Export private voices…"), lambda: export(w), private)

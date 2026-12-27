@@ -26,6 +26,7 @@ def theme(w, toggle=False):
         QMainWindow,QDialog,QFrame#bar,QScrollArea,QScrollArea > QWidget > QWidget,QListWidget,
         QMenu,QTableWidget,QHeaderView::section,QSpinBox {background:#192738; color:#e2ebf5;alternate-background-color:#21334a;border-color:#394c64;}
         QHeaderView::section,QSplitter::handle {background:#273b50;}
+        QComboBox::drop-down,QSpinBox::up-button,QSpinBox::down-button {background:#a6cbce;}
         QTableWidget::item:selected,QTableWidget::item:selected:!active {background:#225059;color:#cefff9;}
         QFrame#preview,QFrame#tile,QFrame#tabs,QLineEdit,QComboBox,QPlainTextEdit,
         QComboBox QAbstractItemView {background:#101e30;color:#e2ebf5;border-color:#394c64;}
@@ -34,6 +35,12 @@ def theme(w, toggle=False):
         QPushButton#seg:checked,QPushButton#link,QPushButton:hover,QMenu::item:selected,
         QListWidget::item:selected,QListWidget::item:selected:!active,QListWidget::item:hover {background:#225059;color:#cefff9;}
         QPushButton#primary {background:#007c76;color:white;}
+        QDialogButtonBox QPushButton,QMessageBox QPushButton,QToolButton {background:#24384c;color:#e0edf5;border-color:#435470;}
+        QDialogButtonBox QPushButton:hover,QMessageBox QPushButton:hover,QToolButton:hover {background:#225059;}
+        QDialogButtonBox QPushButton:default,QMessageBox QPushButton:default {background:#007c76;color:white;}
+        QCheckBox::indicator:unchecked,QRadioButton::indicator:unchecked {background:#192738;border-color:#637a90;}
+        QCheckBox:focus,QRadioButton:focus {color:#76e3d6;}
+        QScrollBar::handle:horizontal,QScrollBar::handle:vertical {background:#486078;}
     """ if w.dark else "") + """
         QMenu {padding:6px;}
         QMenu::item {padding:8px 20px;}
@@ -54,6 +61,7 @@ def theme(w, toggle=False):
 def actions(w):
     t = w.bi
     menu = QMenu(w)
+    menu.setStyleSheet("QMenu {menu-scrollable: 1;} QMenu::item {padding:5px 16px;}")
     available = w.baseline is not None
 
     def add(title, fn, enabled=True):
@@ -73,6 +81,10 @@ def actions(w):
     if w.is_content():
         import content_ui
         if w.editable:
+            from build_center import Center
+            add(t("构建中心与联合验证…", "Build center and checks…"), lambda: Center(w).exec())
+            add(t("角色依赖分析…", "Design dependencies…"), lambda: Center(w, True).exec(), bool(w.current))
+            menu.addSeparator()
             add(t("复制为新款","Duplicate character"),lambda:editor.Editor(w,"copy").exec(),bool(w.current))
             add(t("批量维护","Batch editor"),lambda:editor.Batch(w).exec())
             import content_forms as forms

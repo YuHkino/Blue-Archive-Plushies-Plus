@@ -131,6 +131,20 @@ class AcquireTests(Base):
             with self.assertRaises(ValueError):
                 acquire.set_rule(self.space.draft(), key, rule)
 
+    def test_press_rules_fail_closed(self):
+        rule = dict(trigger="press", match="any", conditions=["music", "snow", "rain", "night"])
+        for invalid in (dict(match="one"), dict(conditions=[]), dict(conditions=["rain", "rain"]),
+                        dict(conditions=["sun"]), dict(conditions=["offhand"]), dict(item="minecraft:map"),
+                        dict(conditions=["offhand"], item="minecraft:air"), dict(extra="unexpected")):
+            with self.assertRaises(ValueError):
+                acquire.set_rule(self.space.draft(), "carol", rule | invalid)
+        draft = self.space.draft()
+        acquire.set_rule(draft, "carol", rule)
+        self.assertEqual(set(self.space.plan(draft).delta), {"content.json", "catalog/variant_unlocks.json"})
+        acquire.set_rule(draft, "carol", None)
+        self.assertEqual(draft.json("content.json")["requires"]["variant_unlocks"], 2)
+        self.assertEqual(draft.json("catalog/variant_unlocks.json")["version"], 2)
+
     def test_costs(self):
         cost = [dict(item="minecraft:diamond", count=1), dict(tag="minecraft:wool", count=64)]
         draft = self.space.draft()
@@ -204,6 +218,17 @@ class FormTests(Base):
             form.texts[lang].setPlainText(TEXTS[lang])
         self.accept(form)
         self.assertEqual(profile.rows(self.files(), "bob")[2].titles["en_us"], "Likes")
+
+    def test_press_controls_roundtrip(self):
+        form = forms.AcquireForm(self.w, "carol")
+        form.trigger.setCurrentIndex(form.trigger.findData("press"))
+        form.options["night"].setChecked(True)
+        form.options["offhand"].setChecked(True)
+        form.item.setText("map")
+        self.accept(form)
+        rule = dict(trigger="press", match="all", conditions=["night", "offhand"], item="minecraft:map")
+        self.assertEqual(effective(self.files())["carol"]["unlock"], rule)
+        self.assertEqual(forms.AcquireForm(self.w, "carol").rule(), rule)
 
     def test_acquire_form(self):
         form = forms.AcquireForm(self.w, "carol")

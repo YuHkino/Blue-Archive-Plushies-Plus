@@ -59,6 +59,17 @@ class VoiceBase(Base):
 
 
 class VoiceTests(VoiceBase):
+    def test_effective_coverage_and_missing_captions(self):
+        from voice_overview import coverage
+        draft = self.vault.draft()
+        self.add(draft, event="release")
+        self.commit(draft)
+        rows = {key: (counts, missing) for key, counts, _, missing in coverage(self.space.files, self.vault.files)}
+        self.assertEqual(rows["bob"], rows["carol"])
+        self.assertEqual(rows["bob"][0][2], 1)
+        self.assertEqual(rows["bob"][1], 1)
+        self.assertFalse(any(rows["alice"][0]))
+
     def test_format_limits(self):
         self.assertAlmostEqual(voice.seconds(ogg(2)), 2)
         for bad in (ogg(.3), ogg(12), ogg(channels=2), ogg(rate=48000), b"RIFF" + bytes(80), b"", ogg()[:40]):

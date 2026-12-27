@@ -1,5 +1,7 @@
 """Shared controls and static, zoomable image canvas for the read-only browser."""
 from functools import lru_cache
+from pathlib import Path
+from PySide6.QtCore import QDir
 from i18n import diagnostic
 
 from PySide6.QtCore import Qt, QSize, QPoint, QRectF
@@ -251,7 +253,29 @@ class Canvas(QWidget):
             p.drawImage(QRectF(-x/2, -y/2, x, y), self.image)
 
 
+QDir.addSearchPath("studio", str(Path(__file__).resolve().parent / "assets"))
+
 STYLE = """
+QCheckBox, QRadioButton {spacing:7px;padding:3px 0;}
+QCheckBox::indicator,QRadioButton::indicator {width:14px;height:14px;border:1px solid #91a6b6;border-radius:5px;background:#f4f7fa;}
+QRadioButton::indicator {border-radius:8px;}
+QCheckBox::indicator:checked,QRadioButton::indicator:checked {background:#008780;border:3px solid #a1dfd5;width:10px;height:10px;}
+QCheckBox::indicator:hover,QRadioButton::indicator:hover {border-color:#008780;}
+QCheckBox::indicator:disabled,QRadioButton::indicator:disabled {border-color:#bcc9d2;background:#e6eef2;}
+QCheckBox::indicator:disabled:checked,QRadioButton::indicator:disabled:checked {background:#699b9a;}
+QCheckBox:disabled,QRadioButton:disabled {color:#8395a5;}
+QCheckBox:focus,QRadioButton:focus {color:#008780;}
+QDialogButtonBox QPushButton,QMessageBox QPushButton,QToolButton {
+  min-height:30px;border-radius:7px;border:1px solid #cfdee7;background:#f7fafc;padding:0 12px;color:#265065;}
+QDialogButtonBox QPushButton:hover,QMessageBox QPushButton:hover,QToolButton:hover {background:#def4ef;border-color:#80c4ba;}
+QDialogButtonBox QPushButton:default,QMessageBox QPushButton:default {background:#008780;color:white;border-color:#008780;}
+QSlider::groove:horizontal {height:5px;background:#dce5eb;border-radius:2px;}
+QSlider::sub-page:horizontal {background:#008780;border-radius:2px;}
+QSlider::handle:horizontal {width:12px;background:#008780;border:2px solid white;border-radius:8px;margin:-5px 0;}
+QScrollBar:horizontal {height:8px;background:transparent;}
+QScrollBar::handle:horizontal {background:#c6d6df;border-radius:4px;min-width:30px;}
+QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0;}
+QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {background:transparent;}
 QTableWidget, QSpinBox, QMenu {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:6px;}
 QSpinBox {padding:5px 8px;min-width:70px;}
 QHeaderView::section {background:#f1f6fa;color:#465c73;font-weight:600;padding:8px;border:0;}
@@ -284,6 +308,15 @@ QPushButton#link:hover {background:#ddf3f1;}
 QLineEdit {background:#f7f9fb;border:1px solid #dde5eb;border-radius:8px;padding:6px;color:#1a2a3a;}
 QLineEdit:focus {border-color:#39aaa4;}
 QComboBox, QPlainTextEdit {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:7px;padding:5px 9px;}
+QComboBox {padding-right:24px;}
+QComboBox::drop-down {border:none;width:22px;background:#e6f3f3;border-top-right-radius:6px;border-bottom-right-radius:6px;}
+QSpinBox::up-button,QSpinBox::down-button {background:#e6f3f3;border:0;width:18px;}
+QSpinBox::up-button {border-top-right-radius:6px;}
+QSpinBox::down-button {border-bottom-right-radius:6px;}
+QComboBox::drop-down:hover,QSpinBox::up-button:hover,QSpinBox::down-button:hover {background:#b1dfd8;}
+QComboBox::down-arrow,QSpinBox::down-arrow {image:url(studio:down.svg);width:12px;height:8px;}
+QSpinBox::up-arrow {image:url(studio:up.svg);width:12px;height:8px;}
+QComboBox:focus,QSpinBox:focus,QPlainTextEdit:focus {border-color:#39aaa4;}
 QComboBox QAbstractItemView {background:white;color:#18293c;selection-background-color:#d6f4ee;selection-color:#006e6a;}
 QLineEdit {selection-background-color:#007e79;selection-color:white;}
 QListWidget {outline:none;}

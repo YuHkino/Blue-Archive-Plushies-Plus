@@ -2,28 +2,28 @@
 
 外部开发者和 AI 从[接手指南](AI_HANDOFF.md)开始。下方工作树、未提交改动及包体描述是原开发环境的历史快照，不是新克隆的必备条件。
 
-**2026-12-27 · Studio 0.1.0-beta.3，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
+**2026-12-27 · Studio 0.1.0-beta.4，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
 
-**交接结论：新版 Mod 工程只读；编辑入口为公开 Content 1.0 快照 → 新建工作区 → 预览并保存 → 导出到新目录 → 本体复验。** 不直接写 develop，不把快照当可编辑目录。
+**交接结论：新版 Mod 工程只读；编辑 Content 工作区 → 保存 → 构建中心联合验证 → 本地离线构建。** 编辑、内容有效、历史审核通过是不同状态。
 
 ## 工作现场
 
 | 项目 | 核实结果 |
 |---|---|
 | Studio 分支与工作目录 | feature/bapp-studio 的 D 盘独立树根（相对路径 .）。实际绝对路径见本机忽略文件 .local/bapp-studio/WORKSPACE.md 和 git worktree list，以 git rev-parse --show-toplevel 再核对。会话默认路径不可信。 |
-| Git 基线 | 本轮从 feature/bapp-studio 2195732 起步；用 git log -1 -- tools/bapp-studio/version.py 定位版本提交。保留现场原有物品标签差异，不纳入提交。 |
-| Mod 审计目标 | Studio 树内 dev.21；旧工程联测见下方 dev.26.3 历史。新联测用独立克隆 989b0b2（0.4.0-beta.5-dev.4），不是把本体分支合进 Studio。 |
-| 目标环境 | Windows x64；面向 Minecraft 1.21.1 NeoForge。仅验证内容接口与桌面程序，不代表游戏内、JEI 或其他加载器通过。 |
-| 资源格式 | Content 1.0 默认解锁规则 v1；未知协议与解锁 v2 不开放写入。旧工程另走版本和布局检测。 |
-| 上游检查 | 本轮核对 develop 与 origin/develop 为 989b0b2，下次重新检查接口变化。 |
+| Git 基线 | 本轮从 feature/bapp-studio cad6e71 起步；用 git log -1 -- tools/bapp-studio/version.py 定位版本提交。保留现场原有物品标签差异，不纳入提交。 |
+| Mod 审计目标 | Studio 树内 dev.21；旧工程联测见下方 dev.26.3 历史。新联测用独立克隆 68348d5（0.4.0-beta.5），不是把本体分支合进 Studio。 |
+| 目标环境 | Windows x64，Minecraft 1.21.1 NeoForge / JDK 21；已验证离线 JAR 和语音 ZIP。不是客户端、JEI 或其他加载器认证。 |
+| 资源格式 | Content 1.0，解锁 v1/v2。未知或声明不一致只读；不改存档、历史锁及旧工程边界。 |
+| 上游检查 | 开始时 main、develop 与 v0.4.0-beta.5 指向 68348d5；远端 Studio 2195732。下一轮重新核查。 |
 
 **磁盘边界：** 本机源文件、虚拟环境、Gradle/pip 缓存、临时项目、GameTest、日志及工具打包均限定在该 D 盘树。只给相关进程设置路径，执行前查可用空间及实际输出位置；详见 [测试隔离](TEST_PLAN.md)。不在 C 盘会话树或原 Mod 目录开发，不把本机绝对路径写入受控文件。本机说明丢失时先按分支定位并核实，不能凭记忆创建平行工作树。
 
 ## 最近交接与下一步
 
-本地 .local/bapp-studio/ 下的 BAPP-Studio-0.1.0-beta.3-windows-x64.zip 含双语说明；0.1.0-beta.3/Content-1.0 是单独校验的公开数据副本，不在 ZIP 和 Git 中。构建物不含语音或开发环境。启动后 Ctrl+O。已补齐历史逆向恢复、锁定和归档、保存重试、生命周期及 PNG 校验，详见 [变更记录](CHANGELOG.md)。
+本地 .local/bapp-studio/BAPP-Studio-0.1.0-beta.4-windows-x64.zip 含双语说明和控件图标；不含本体、Git、外部构建解释器、JDK、音频及快照。此前公开 Content 1.0 快照可继续使用。构建中心、角色依赖、语音覆盖、v2 与主题已落地，见 [变更记录](CHANGELOG.md)。
 
-下一步：维护者手验独立机、缩放与双语流程；与本体团队确认解锁 v2 和注册历史审核后再排写入支持。发布、推送和本体修改需单独授权。
+下一步：干净机器实测路径、DPI 和游戏内流程，补充断电后临时目录提示。升级冻结提交需重新审核本体和构建验收；暂不启用新加载器。未授权发布、推送、改共享规范或本体。
 
 ## 历史记录（以下状态与提示词仅对应当时提交，勿作为当前指令）
 

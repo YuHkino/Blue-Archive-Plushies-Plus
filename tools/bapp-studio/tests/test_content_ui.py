@@ -56,6 +56,27 @@ class ContentWindowTests(unittest.TestCase):
         self.assertIn(w.project.sha256, self.messages[-1][1])
         self.assertEqual(load(self.source), snapshot())
 
+    def test_beta4_dashboards(self):
+        from build_center import Center
+        from voice_overview import Overview
+        from content_editor import impact
+        w = self.window(Workspace.create(self.home / "work", self.source).root)
+        w.jump("bob")
+        self.assertIn("carol", impact(w.project.workspace, ["bob"], w.bi))
+        for index in (0, 1):
+            w.switch_language(index)
+            center = Center(w, True)
+            self.assertEqual(center.mode.currentData(), "dependencies")
+            self.assertEqual(center.key, "bob")
+            center.close()
+            overview = Overview(w)
+            overview.query.setText("nobody")
+            self.assertFalse(overview.go.isEnabled())
+            overview.query.setText("bob")
+            overview.filter.setCurrentIndex(1)
+            self.assertTrue(overview.go.isEnabled())
+            overview.close()
+
     def test_workspace_menu_flow(self):
         w = self.window(self.source)
         with patch.object(content_ui, "new_folder", lambda *a: self.home / "work"):

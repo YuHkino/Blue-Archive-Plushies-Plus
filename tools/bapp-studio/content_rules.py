@@ -21,6 +21,7 @@ KEY = re.compile(r"[a-z0-9_.-]{1,160}")
 ID = re.compile(r"[a-z0-9_-]{1,128}")
 STATES = ("active", "hidden", "retired", "legacy")
 TRIGGERS = dict(paper=None, dance=None, snow=None, minecart=None, offhand="item", biomes="count", explosion="radius")
+PRESS = ("music", "snow", "rain", "night", "offhand")
 PROFILE_ROWS = dict(fields=16, sections=12)
 # Owned by the Mod core and absent from the snapshot. Unknown values only warn (see CONTENT_INTERFACE_REQUESTS).
 SCHOOLS = ("abydos", "gehenna", "millennium", "arius", "other")
@@ -70,6 +71,10 @@ def compatibility(files):
                 reasons.append(f"缺少必需模块 / Missing module: {name}")
             elif name not in MODULES:
                 reasons.append(f"未知模块 / Unknown module: {name}")
+            elif name == "variant_unlocks" and type(value) is int and value in (1, 2):
+                version = decode(files["catalog/variant_unlocks.json"]).get("version")
+                if type(version) is not int or version != value:
+                    reasons.append("解锁声明与文件版本不符 / Unlock module version mismatch")
             elif type(value) is not int or value != MODULES[name]:
                 reasons.append(f"模块版本未支持 / Unsupported module version: {name} {value}")
     except FAILURES as exc:
@@ -123,9 +128,18 @@ def merge_profile(name, doc, inherited, used):
     return result
 
 
-def unlock_error(rule):
+def unlock_error(rule, version=2):
     trigger = rule.get("trigger") if isinstance(rule, dict) else None
-    if trigger not in TRIGGERS:
+    if trigger == "press":
+        choices = rule.get("conditions")
+        if (version != 2 or rule.get("match") not in ("all", "any") or not isinstance(choices, list)
+                or not choices or not all(x in PRESS for x in choices) or len(set(choices)) != len(choices)):
+            return "需要 v2、匹配方式和不重复的按压条件 / Choose v2, match mode and unique conditions"
+        hand = "offhand" in choices
+        if set(rule) != ({"trigger", "match", "conditions"} | ({"item"} if hand else set())):
+            return "副手条件与物品不匹配 / Offhand condition and item mismatch"
+        return unlock_error(dict(trigger="offhand", item=rule["item"])) if hand else ""
+    if not isinstance(trigger, str) or trigger not in TRIGGERS:
         return "未知触发器 / Unknown trigger"
     field = TRIGGERS[trigger]
     if set(rule) != ({"trigger", field} if field else {"trigger"}):
@@ -338,11 +352,12 @@ def validate(files, previous=None):
 
     def unlocks():
         data = tables["variant_unlocks"]
-        require(set(data) == {"version", "rules"} and type(data["version"]) is int and data["version"] == 1,
+        require(set(data) == {"version", "rules"} and type(data["version"]) is int and data["version"] in (1, 2)
+                and data["version"] == decode(files["content.json"])["requires"]["variant_unlocks"],
                 "版本或字段未支持 / Unsupported version or fields")
         for key, rule in data["rules"].items():
             require(key in family, f"只有变体可设条件 / Only variants may have rules: {key}")
-            require(not unlock_error(rule), f"{key}: {unlock_error(rule)}")
+            require(not unlock_error(rule, data["version"]), f"{key}: {unlock_error(rule, data['version'])}")
             require(rule["trigger"] == "paper" or key not in active or family[key] in active,
                     f"事件解锁需要开放基础款 / Active base required: {key}")
     guard("catalog/variant_unlocks.json", unlocks)

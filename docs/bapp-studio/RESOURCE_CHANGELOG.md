@@ -2,6 +2,12 @@
 
 本文件是 **Studio 侧观察、提案与接收记录**，不替代由 Mod 任务维护的 docs/RESOURCE_CONTRACT.md、docs/RESOURCE_CHANGELOG.md 或 [Studio 版本日志](CHANGELOG.md)。[兼容协议](COMPATIBILITY.md) 待双方审核。只记录相对路径、提交、非敏感证据，不复制私人录音、原始资源包、用户路径或存档。
 
+## 2026-12-27 · Studio beta.4 / Beta.5 冻结接口 68348d5
+
+- 对比 989b0b2：公开资源、Content 1.0 和 Java 未变；构建目标声明、local_bundle、语音打包与测试门槛更新。存档格式 3 不是资源格式。冻结提交有标签，不代表批准公开发布。
+- 本版开放 variant_unlocks 2 的 press（本体现有能力）。match=all/any，非空去重 conditions 为 music/snow/rain/night/offhand 的子集；仅 offhand 必须有合法非空气 minecraft 物品。沿用开放本体要求。首次使用时同步更新 content.json.requires.variant_unlocks 和 catalog/variant_unlocks.json.version；声明不符或未知版本只读。
+- 公开资源与私有录音分开检查。role_editor dependencies 只读；content check 通过不代表 --locked 通过；后者未通过需交本体维护者。构建前核对 --targets，只允许运行完整 NeoForge 目标。升级前复审可信树、版本清单、校验算法与生成范围；不能从标签或包名自行推断兼容。
+
 ## 2026-12-27 · Studio beta.3 接收 989b0b2（内容接口）
 
 - 目标 0.4.0-beta.5-dev.4 的 content.py export --locked 生成 182 个公开资源，内容摘要 5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369。它是复验样本，不是编辑器白名单。

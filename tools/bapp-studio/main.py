@@ -1000,6 +1000,12 @@ def content_smoke(app, source):
             return 11
         key = window.current.id
         window.language.setCurrentIndex(1)
+        from build_center import Center
+        from voice_overview import Overview
+        for dialog in (Center(window), Overview(window)):
+            if dialog.grab().isNull():
+                return 13
+            dialog.close()
         for form in (ProfileForm(window, key), AcquireForm(window, key)):
             form.close()
         summary(window.project, key, window.bi)
@@ -1020,6 +1026,7 @@ if __name__ == "__main__":
     from audio_tools import extend_path
     extend_path()
     app = QApplication(sys.argv)
+    app.setStyle("Fusion")
     if "--content-smoke-test" in sys.argv:
         sys.exit(content_smoke(app, Path(sys.argv[2]).resolve()))
     if "--preview-smoke-test" in sys.argv:

@@ -23,6 +23,9 @@ def set_rule(draft, key, rule):
             draft.edit("catalog/variant_unlocks.json", lambda d: d["rules"].pop(key))
         return
     check(not unlock_error(rule), unlock_error(rule))
+    if rule["trigger"] == "press" and draft.json("catalog/variant_unlocks.json")["version"] == 1:
+        draft.edit("catalog/variant_unlocks.json", lambda d: d.update(version=2))
+        draft.edit("content.json", lambda d: d["requires"].update(variant_unlocks=2))
     if rules.get(key) != rule:
         draft.edit("catalog/variant_unlocks.json", lambda d: d["rules"].update({key: rule}))
 
@@ -46,8 +49,18 @@ def set_cost(draft, key, cost):
         draft.edit("catalog/sewing.json", lambda d: d["overrides"].update({key: cost}))
 
 
+def conditions(t):
+    return dict(music=t("音乐", "Music"), snow=t("细雪", "Powder snow"), rain=t("雨天", "Rain"),
+                night=t("夜晚", "Night"), offhand=t("副手", "Offhand"))
+
+
 def describe_rule(rule, t):
     trigger = rule["trigger"]
+    if trigger == "press":
+        names = conditions(t)
+        parts = [names[k] for k in rule["conditions"]]
+        mode = t("全部", "All") if rule["match"] == "all" else t("任一", "Any")
+        return t("按压", "Press") + " · " + mode + ": " + ", ".join(parts) + " " + rule.get("item", "")
     text = dict(
         paper=t("消耗一张空白纸样", "Uses one blank pattern"),
         dance=t("音乐响起时，空手按压已放置的本体", "Press the placed base while music plays, empty-handed"),

@@ -1,5 +1,15 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 2026-12-27 · beta.4 Windows x64 验收
+
+Studio 从 cad6e71 开发，冻结本体 68348d5，D 盘 .dev-cache/beta4 隔离数据；不读用户录音、不写真实工作区。Python 3.13.12 / PySide6 Essentials 6.9.3 / PyInstaller 6.22.3 / JDK 21 / Gradle 9.2.1。运行方式见 [交接](AI_HANDOFF.md) 与 [使用说明](../../tools/bapp-studio/README.md)。
+
+- test_*.py 分组与复跑去重：177 项，173 通过，3 项平台条件和 1 项符号链接权限跳过。新增 v2 正反例、声明不符只读、继承语音统计、双语窗口、目录保护、伪造归档和损坏产物。沙箱中一次 Qt 测试进程提前退出，独立重跑该组 66 项通过 65、跳过 1；最后再跑构建和工作区界面 11/11。材质 3/3，Windows GL 9/9。
+- 独立应用副本运行 check_studio_acceptance.py 25/25（acceptA/report.json），check_content_roundtrip.py 21/21 和 8 个动作判定符合预期，check_voice_roundtrip.py 41/41，公开导出不含私有数据。输入公开摘要 5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369。
+- 实际新建副本，使用 AcquireForm 保存 ayane-ii 的 press/all/night + offhand/minecraft:map；仅改两份解锁声明/规则文件。在 Qt 事件循环执行 Center 依赖、公开检查与 plain，JAR 四语和资源校验通过，直接读 bapp/variant_unlocks.json 确认 version=2 和规则一致、无 OGG。原先轮询测试因线程饥饿中止，改用 QEventLoop 等待完成。测试环境不得用持续 QTest.qWait 轮询工作线程。
+- 合成声样本工作区验证 check_voice、pack、voices。检查独立 ZIP 权利声明、三件套产物清单与哈希；同名目录拒绝覆盖。本轮未执行客户端、JEI、GameTest、跨平台或干净机器认证，未打包真实语音。
+- 人工检查 Windows Qt 后端的中英文、明暗主题（解锁、语音、构建）。离屏字体不能当作 Windows 视觉证据。包内核对两份说明、两枚 SVG；无语音和 JAR。ZIP SHA-256 1961cff8bc0bc15886de0e610eeddcd5acb2d3f77ccd4df35e51acb632159b92。独立解压，仅系统 PATH：--content-smoke-test 对 v1/v2 导出快照均返回 0，--preview-smoke-test 对 v2 返回 0。传入可写工作区的 content 子目录会被识别为工作区，非预期的只读输入（退出 10）。这些自检不等于通过 EXE 手动构建；真实构建联测运行的是同源 Python 代码。
+
 ## 2026-12-27 · beta.3 Windows 本地验收
 
 以 feature/bapp-studio 2195732 上的 beta.3 修改、Python 3.13.12、PySide6 Essentials 6.9.3 和独立本体克隆 989b0b2 为准。下方其他版本数字为历史记录。

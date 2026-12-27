@@ -279,17 +279,34 @@ class AcquireForm(Form):
         for name in TRIGGERS:
             text = acquire.describe_rule({"trigger": name, TRIGGERS[name]: "…"}, t)
             self.trigger.addItem(text, name)
+        self.trigger.addItem(t("高级按压 · 升级解锁模块至 v2", "Advanced press · upgrade unlocks to v2"), "press")
         self.number, self.item = QSpinBox(), QLineEdit()
         self.number.setRange(1, 32)
         self.item.setPlaceholderText("minecraft:map")
         rule = self.stored_rule or self.default_rule
+        self.match = QComboBox()
+        self.match.addItem(t("全部满足", "Match all"), "all")
+        self.match.addItem(t("任一满足", "Match any"), "any")
+        self.match.setCurrentIndex(self.match.findData(rule.get("match", "all")))
+        self.options = {}
+        choices = QHBoxLayout()
+        for key_id, text in acquire.conditions(t).items():
+            option = QCheckBox(text)
+            option.setChecked(key_id in rule.get("conditions", []))
+            self.options[key_id] = option
+            choices.addWidget(option)
+            option.toggled.connect(self.update_state)
+        self.match.currentIndexChanged.connect(self.update_state)
         self.trigger.setCurrentIndex(self.trigger.findData(rule["trigger"]))
         self.number.setValue(rule.get("count", rule.get("radius", 3)))
         self.item.setText(rule.get("item", ""))
         self.rule_default.setChecked(self.stored_rule is None)
         self.meaning = note("")
         if self.variant:
-            for widget in (self.rule_default, self.trigger, self.number, self.item, self.meaning):
+            for widget in (self.rule_default, self.trigger, self.match):
+                self.col.addWidget(widget)
+            self.col.addLayout(choices)
+            for widget in (self.number, self.item, self.meaning):
                 self.col.addWidget(widget)
         else:
             self.col.addWidget(note(t("学生本体固定消耗一张空白纸样。", "Base students always use one blank pattern.")))
@@ -305,7 +322,7 @@ class AcquireForm(Form):
         self.footer()
         self.trigger.currentIndexChanged.connect(self.update_state)
         self.number.valueChanged.connect(self.update_state)
-        self.item.textEdited.connect(self.update_state)
+        self.item.textChanged.connect(self.update_state)
         self.rule_default.toggled.connect(self.update_state)
         self.cost_default.toggled.connect(self.update_state)
         self.update_state()
@@ -315,6 +332,13 @@ class AcquireForm(Form):
         if self.rule_default.isChecked():
             return None
         name = self.trigger.currentData()
+        if name == "press":
+            original = (self.stored_rule or {}).get("conditions", [])
+            keys = [k for k in dict.fromkeys([*original, *self.options]) if self.options[k].isChecked()]
+            result = dict(trigger=name, match=self.match.currentData(), conditions=keys)
+            if "offhand" in keys:
+                result["item"] = acquire.identifier(self.item.text())
+            return result
         param = TRIGGERS[name]
         value = {"trigger": name}
         if param:
@@ -323,10 +347,13 @@ class AcquireForm(Form):
 
     def update_state(self, *_):
         custom = not self.rule_default.isChecked()
-        param = TRIGGERS[self.trigger.currentData()] if custom else None
+        advanced = self.variant and custom and self.trigger.currentData() == "press"
+        for widget in (self.match, *self.options.values()):
+            widget.setVisible(advanced)
+        param = TRIGGERS.get(self.trigger.currentData()) if custom else None
         self.trigger.setEnabled(custom)
         self.number.setVisible(self.variant and param in ("count", "radius"))
-        self.item.setVisible(self.variant and param == "item")
+        self.item.setVisible(self.variant and (param == "item" or advanced and self.options["offhand"].isChecked()))
         self.meaning.setText(acquire.describe_rule(self.rule() or self.default_rule, self.t))
         self.cost.enable(not self.cost_default.isChecked())
         self.changed()

@@ -2,7 +2,7 @@
 
 首次接手先读本文，再查[当前状态](DEVELOPMENT_STATUS.md)、[接口差异](RESOURCE_CHANGELOG.md)和[近期路线](IMPLEMENTATION_PLAN.md)。本文负责导航和复现，不替代开发权限、实时 Git 状态或测试报告。中文接手提示词在文末。
 
-**Safety first:** Studio 0.1.0-beta.3 is a local Windows candidate, not a release. Do not write newer Mod trees directly. The legacy guard now checks version and layout. For Content 1.0, open a public snapshot with Ctrl+O, create a fresh workspace, review changes and export to a new directory. Unsupported module versions (including unlock v2) stay read-only.
+**Safety first:** Studio 0.1.0-beta.4 is a local Windows candidate. Keep modern Mod projects read-only. Open a public Content 1.0 snapshot and create a disposable workspace. Unlock modules 1 and 2 are editable; unknown or mismatched versions stay read-only. No original project, real workspace, player data or private recordings for tests.
 
 ## 1. Identify the checkout
 
@@ -32,7 +32,8 @@ Read root AGENTS.md if present and [Studio rules](../../tools/bapp-studio/AGENTS
 
 | Reference | What it proves |
 |---|---|
-| 2195732 | Pre-stabilization Studio base, bundled Mod dev.21. Locate beta.3 with git log -1 -- tools/bapp-studio/version.py. |
+| cad6e71 | Previous Studio beta.3. Locate beta.4 with git log -1 -- tools/bapp-studio/version.py. |
+| 68348d5 | Beta.5 frozen core. Only full NeoForge 1.21.1; JVM 21; Content 1.0; world schema 3 is separate. |
 | 989b0b2 | Mod 0.4.0-beta.5-dev.4, isolated Content 1.0 default snapshot and CLI checks only. |
 | 2894d1e | Separate Mod dev.26.3 target with prior **limited** round-trip tests. See [test evidence](TEST_PLAN.md). |
 | 076e032 | Mod 0.4.0-beta.1 reviewed statically. Its own GameTests do not certify Studio output. |
@@ -56,7 +57,11 @@ Paths below are relative to [tools/bapp-studio](../../tools/bapp-studio/). Start
 
 Treat selected projects as data, never load their Python into Studio. Preserve unknown fields, order, stable IDs and unaffected bytes. Plan → validate → diff → explicit confirmation → recheck identity and snapshots → recoverable write → verify. A restore is another write and keeps a pre-restore backup. An authorized session does not prove format compatibility.
 
-## 4. Regression priorities after beta.3
+## 4. Regression priorities after beta.4
+
+The optional build center (build_center.py → studio_build.py) snapshots saved content in a disposable directory. It reads a pinned Git archive and verifies the complete tree before running external Python. Never execute scripts from the opened folder. New targets require source review, fresh archive digest, CLI/manifest contract tests, negative cases and a real isolated build; never just relax a hash check. Public checks and ordinary builds must not open the private vault. Voice jobs require explicit local permission, test with generated tones only. The Qt job must run with an event loop; do not busy-wait.
+
+Use tests/test_build.py, test_content_forms.py, test_content_ui.py and test_content_voice.py. Check advanced press through the built JAR, check that unknown modules are not writable, and verify ordinary and private outputs independently. The dependency report is read-only; blocked IDs go back to the Mod owner. Keep assets/*.svg in the PyInstaller command.
 
 Both target generations report resource_schema 1. Check how project.py grants dev26-writable and how every writer handles a changed project. The newer contract includes bapp/lifecycle.json, buffs.student, profiles and voice_library. Never reconstruct history from the visible roster. Registration, variant, student and speaker are different identities. Never edit scripts/compat/roles.json, dev21.json, world data or the Mod team's shared specifications.
 
@@ -84,5 +89,5 @@ Before handoff: inspect status and staged diff, run git diff --check, and check 
 ## 可复制给接手 AI 的提示词
 
 ~~~text
-请接手 BAPP Studio beta.3，先按 docs/bapp-studio/AI_HANDOFF.md 核实实际工作树、HEAD、上游接口和测试记录。区分树内 dev.21、旧工程 dev.26.3 与 Content 1.0 联测目标 989b0b2。只在隔离副本复现，检查旧工程写保护、工作区历史与交付校验。先报告上游差异及未验证项，尤其解锁 v2、游戏内视觉和独立机验收。保留已有用户改动；未经确认不改本体、历史锁、存档或其他工作树，不合并、推送或发布。
+请接手 Studio beta.4，按 AI_HANDOFF.md 核实工作树、版本提交、测试和最新远端。本体构建适配基线 68348d5，解锁 v1/v2 已接入。先核对本体接口和归档摘要变化，再用 D 盘临时快照与合成语音复验。不要写原项目、现有工作区、存档和共享历史锁，不上传任何语音，不合并、推送或发布。报告实际测试证据与未验范围。
 ~~~

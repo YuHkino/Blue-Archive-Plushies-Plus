@@ -530,6 +530,7 @@ def main(core, home, expected):
     # Studio itself: its own Python files plus the two helper modules it ships with. No Mod, no Git, no Gradle.
     studio = home / "app/tools/bapp-studio"
     (studio / "tests").mkdir(parents=True)
+    shutil.copytree(HERE.parents[1] / "assets", studio / "assets")
     (home / "app/scripts").mkdir()
     for file in sorted(HERE.parents[1].glob("*.py")):
         shutil.copyfile(file, studio / file.name)

@@ -1,4 +1,4 @@
-# BAPP Studio · 0.1.0-beta.3
+# BAPP Studio · 0.1.0-beta.4
 
 [开发者及 AI 接手指南](../../docs/bapp-studio/AI_HANDOFF.md) · Windows x64 本地测试版，未公开发布。
 
@@ -19,7 +19,23 @@
 
 ## 内容工作区
 
-beta.3 便携包已包含此功能，也可从[Windows](#首次准备环境) 或 [macOS](#在-macos-上从源码运行) 源码启动。可读写 Content 1.0 默认模块；解锁模块 v2 仅供只读检查，不自动降级。
+beta.4 便携包已包含此功能，也可从[Windows](#首次准备环境) 或 [macOS](#在-macos-上从源码运行) 源码启动。可读写 Content 1.0 默认模块；支持解锁 v1 和 v2，未知模块只读。
+
+### beta.4 · 先验证，再构建
+
+在可编辑工作区打开「工作台 → 构建中心与联合验证…」。普通内容编辑仍无需 Git、Python 或 JDK。这里的验证与构建是可选的本机维护工具，目标为 **BAPP 0.4.0-beta.5 / Minecraft 1.21.1 NeoForge**。Fabric 仅单款技术样例，Forge 不可用。不要把内容协议版本当作存档版本。
+
+1. 选择可信的本地 Git 仓库（须已有 68348d5 冻结提交，可选 Studio 仓库）和外部 Python 3.13 的 python.exe。系统 PATH 需要 Git。仓库位于 Studio 安装目录上层时可能自动建议路径；执行前核对。Studio 校验指定提交的归档摘要，**不运行所选工作区或仓库工作目录中的脚本**。目标不匹配时请核查本地历史，不会自动联网拉取。
+2. 输出目录放在工作区及仓库之外，例如 D:\BAPP-Builds。构建另需 JDK 21 和已准备 Gradle 9.2.1、NeoForge 依赖的可信离线缓存，选择 GRADLE_USER_HOME 根目录而非 caches 子目录；首次使用请让本体维护者准备。路径仅保存在本机偏好中。不改全局变量。
+3. 先选「联合验证 · 公开资源」。本地验证、实际本体转换与历史锁分开判断。可保存不等于可打包：新增 ID、外观修订、状态变化等需本体审核。不要修改历史锁绕过检查。若需验证语音，明确选择「联合验证 · 含私有语音」并确认使用权。
+4. 选择「普通 JAR」「独立语音 ZIP」或「本地语音三件套」。填写新版本目录名（1–48 位小写字母、数字、连字符、下划线），点「执行任务」。任务使用已保存内容；运行期间请勿编辑、退出或移动文件。查看实时日志，失败时处理原因后重试。成功后「打开产物」；「历史构建」仅列出输出目录中的记录，不重新校验。
+5. 普通包及三件套包含 manifest.json 与 SHA256SUMS.txt，三件套增加含语音 JAR 和语音 ZIP。独立 ZIP 模式也会临时构建并验证无声底包，最终只交付 ZIP。不要同时装两个 JAR；语音测试用普通 JAR 加 ZIP 或只装语音 JAR。含语音内容仅供本地使用，不提交、不分享。异常断电若留下 .job- 临时目录，也应视为私有。程序不安装到游戏目录。
+
+### 依赖、解锁与语音
+
+- 选角色 →「工作台 → 角色依赖分析…」→ 检查路径后执行。报告列出历史锁、删除阻止项、关联变体、档案、说话人、共享贴图和动作，不扫描私有录音。编辑和移除差异预览也会提示现有依赖。
+- 变体 →「获取方式与材料…」→ 取消默认条件 →「高级按压」。选择全部或任一，至少选择音乐、细雪、雨天、夜晚、副手之一。副手必须填非空气的原版物品，如 minecraft:map。确认差异后才同步升级 content.json 与解锁清单；恢复默认不会自动降级。旧版 Studio 对 v2 只读。
+- 「语音覆盖与检查…」统计继承和同步后的实际播放池。可搜索、筛静默、缺互动或无字幕款式，双击行进入语音编辑。无字幕按可播放但没有完整四语鉴赏条目的录音去重；损坏的清单先显示校验错误。素材试听与转换仍需 FFmpeg / ffplay。
 
 ### 开始
 
@@ -39,7 +55,7 @@ beta.3 便携包已包含此功能，也可从[Windows](#首次准备环境) 或
 | 修改外观 | 编辑角色 | 可换模型、材质槽和显示变换。外观变化时会询问是否提升修订号 |
 | 复制、批量维护 | 复制为新款、批量维护 | 批量窗口可修改名称和颜色，或追加多个模型 |
 | 学生档案 | 学生档案… | 四种语言同屏编辑。共用词条默认只改当前学生，勾选后才影响其他学生 |
-| 解锁与材料 | 获取方式与材料…、默认缝纫材料… | 变体可选七种解锁条件。材料固定两项 |
+| 解锁与材料 | 获取方式与材料…、默认缝纫材料… | 变体可选七种基础规则或高级按压。材料固定两项 |
 | 动作 | 动作管理… | 导入动作 JSON 或 Blockbench 工程，设置名称、款式和顺序。不能编辑关键帧 |
 | 移除角色 | 移除或封存角色… | 基线中已有的 ID 转为封存，不能重新开放。自己新增的 ID 会彻底删除，可撤销 |
 | 语音 | 语音与鉴赏（本地）… | 导入录音、字幕和播放场景。需要 FFmpeg |
@@ -199,7 +215,7 @@ $env:QT_QPA_PLATFORM = "windows"
 在上述隔离环境设置 PYINSTALLER_CONFIG_DIR 指向工作树 .dev-cache/pyinstaller，安装开发依赖 PyInstaller 6.22.3。输出选择新目录，勿覆盖使用中的包。从 Studio 树根运行：
 
 ~~~powershell
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.3 --workpath .dev-cache/beta3/freeze-0.1.0-beta.3 --specpath .dev-cache/beta3 tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4 --workpath .dev-cache/beta4/freeze-0.1.0-beta.4 --specpath .dev-cache/beta4 tools/bapp-studio/main.py
 ~~~
 
 这是本地使用的目录包，不是安装程序。包内含 Qt、Python 和两个已审查的脚本模块，不捆绑 Mod 素材、开发项目、FFmpeg 或 JDK。更换脚本后须重新打包。权利说明见 [CREDITS](../../CREDITS.md)。

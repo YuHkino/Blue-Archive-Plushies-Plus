@@ -75,7 +75,9 @@ def confirm(w, plan, image=None):
     diff = QPlainTextEdit()
     diff.setReadOnly(True)
     diff.setLineWrapMode(QPlainTextEdit.LineWrapMode.NoWrap)
-    diff.setPlainText(plan.diff())
+    impact = getattr(plan, "impact", "")
+    prefix = t("修改前的关联资源", "Existing dependencies") + "\n" + impact + "\n\n" if impact else ""
+    diff.setPlainText(prefix + plan.diff())
     body.addWidget(diff,1)
     layout.addLayout(body,1)
     actions = QHBoxLayout()
@@ -409,7 +411,8 @@ class Editor(DraftDialog):
 
     def color(self):
         field = self.fields["color"]
-        result = QColorDialog.getColor(QColor("#"+field.text().lstrip("#")),self)
+        result = QColorDialog.getColor(QColor("#"+field.text().lstrip("#")), self,
+                                       options=QColorDialog.ColorDialogOption.DontUseNativeDialog)
         if result.isValid():
             field.setText(result.name()[1:])
 

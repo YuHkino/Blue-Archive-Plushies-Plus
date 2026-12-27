@@ -174,7 +174,7 @@ class RuleTests(unittest.TestCase):
             with self.subTest(length=len(data)):
                 self.bad(self.files | {"textures/bob.png": data}, "textures/bob.png")
 
-    def test_unlock_v2_is_read_only(self):
+    def test_mismatched_unlock_v2_is_read_only(self):
         files = change(self.files, "content.json", lambda v: v["requires"].update(variant_unlocks=2))
         self.assertTrue(compatibility(files))
 
