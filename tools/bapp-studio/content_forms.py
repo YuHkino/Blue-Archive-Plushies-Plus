@@ -12,7 +12,7 @@ import content_profile as profile
 from content_json import decode
 from content_rules import KEY, LOCALES, PROFILE_ROWS, TRIGGERS, parents
 from editor import DraftDialog
-from widgets import MUTED, box, button, label
+from widgets import MUTED, box, button, label, open_menu
 
 LANGUAGE = dict(zh_cn="简体中文", en_us="English", ja_jp="日本語", ko_kr="한국어")
 
@@ -186,8 +186,7 @@ class ProfileForm(Form):
         menu.addSeparator()
         for section, title in (("fields", self.t("自定义条目…", "Custom row…")), ("sections", self.t("自定义段落…", "Custom section…"))):
             menu.addAction(title).triggered.connect(lambda _=False, section=section: self.add_custom(section))
-        menu.exec(self.add_btn.mapToGlobal(self.add_btn.rect().bottomLeft()))
-        menu.deleteLater()
+        open_menu(menu, self.add_btn)
 
     def add_custom(self, section):
         text, ok = QInputDialog.getText(self, self.t("自定义条目", "Custom row"),

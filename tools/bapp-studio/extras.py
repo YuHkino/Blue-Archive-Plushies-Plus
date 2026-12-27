@@ -8,7 +8,7 @@ from PySide6.QtCore import QProcess, QProcessEnvironment
 from PySide6.QtWidgets import QMenu, QDialog, QPlainTextEdit, QVBoxLayout, QMessageBox
 import editor
 from history_ui import History
-from widgets import STYLE
+from widgets import STYLE, open_menu
 from project import branch
 from storage import check, safe
 
@@ -32,6 +32,9 @@ def theme(w, toggle=False):
         QComboBox QAbstractItemView {background:#101e30;color:#e2ebf5;border-color:#394c64;}
         QPushButton,QPushButton#outline,QPushButton#seg,QPushButton#link {color:#e0edf5;border-color:#435470;}
         QPushButton#outline {background:#24384c;}
+        QPushButton#outline:hover,QPushButton#link:hover,QPushButton#seg:hover {background:#30475c;}
+        QComboBox QAbstractItemView {selection-background-color:#225059;selection-color:#cefff9;}
+        QMenu::separator {background:#394c64;}
         QPushButton#seg:checked,QPushButton#link,QPushButton:hover,QMenu::item:selected,
         QListWidget::item:selected,QListWidget::item:selected:!active,QListWidget::item:hover {background:#225059;color:#cefff9;}
         QPushButton#primary {background:#007c76;color:white;}
@@ -42,9 +45,6 @@ def theme(w, toggle=False):
         QCheckBox:focus,QRadioButton:focus {color:#76e3d6;}
         QScrollBar::handle:horizontal,QScrollBar::handle:vertical {background:#486078;}
     """ if w.dark else "") + """
-        QMenu {padding:6px;}
-        QMenu::item {padding:8px 20px;}
-        QMenu::item:selected {background:#008780;color:white;}
         QPushButton:disabled,QMenu::item:disabled {color:#93a0a9;}
     """ + ("""
         QPushButton#outline:disabled {color:#64778b;}
@@ -61,7 +61,6 @@ def theme(w, toggle=False):
 def actions(w):
     t = w.bi
     menu = QMenu(w)
-    menu.setStyleSheet("QMenu {menu-scrollable: 1;} QMenu::item {padding:5px 16px;}")
     available = w.baseline is not None
 
     def add(title, fn, enabled=True):
@@ -100,8 +99,7 @@ def actions(w):
         content_ui.add_actions(w, add)
         menu.addSeparator()
         add(t("浅色主题","Light theme") if w.dark else t("深色主题","Dark theme"),lambda:theme(w,True))
-        menu.exec(w.more.mapToGlobal(w.more.rect().bottomLeft()))
-        menu.deleteLater()
+        open_menu(menu, w.more)
         return
 
     if not available and w.project.read_only_reason is None:
@@ -121,8 +119,7 @@ def actions(w):
     add(t("构建并运行 GameTest","Build and run GameTest"),lambda:build(w,True),available)
     menu.addSeparator()
     add(t("浅色主题","Light theme") if w.dark else t("深色主题","Dark theme"),lambda:theme(w,True))
-    menu.exec(w.more.mapToGlobal(w.more.rect().bottomLeft()))
-    menu.deleteLater()
+    open_menu(menu, w.more)
 
 
 def recipes(w):

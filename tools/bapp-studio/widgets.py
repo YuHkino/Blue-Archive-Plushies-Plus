@@ -1,7 +1,7 @@
 """Shared controls and static, zoomable image canvas for the read-only browser."""
 from functools import lru_cache
 from pathlib import Path
-from PySide6.QtCore import QDir
+from PySide6.QtCore import QDir, QEvent, QObject
 from i18n import diagnostic
 
 from PySide6.QtCore import Qt, QSize, QPoint, QRectF
@@ -255,6 +255,36 @@ class Canvas(QWidget):
 
 QDir.addSearchPath("studio", str(Path(__file__).resolve().parent / "assets"))
 
+class _MenuPosition(QObject):
+    # Qt may clamp a scrolling menu using its full, unconstrained height.
+    def eventFilter(self, menu, event):
+        if event.type() == QEvent.Show:
+            menu.move(self.point)
+        return False
+
+
+def open_menu(menu, anchor):
+    """Use the roomier side when a menu cannot fit below its button."""
+    bounds = anchor.screen().availableGeometry()
+    point = anchor.mapToGlobal(QPoint(0, 0))
+    below = point.y() + anchor.height() + 3
+    down = bounds.bottom() + 1 - below
+    up = point.y() - 3 - bounds.top()
+    menu.ensurePolished()
+    size = menu.sizeHint()
+    above = down < size.height() and up > down
+    height = min(size.height(), max(1, up if above else down))
+    menu.setMaximumHeight(height)
+    x = max(bounds.left(), min(point.x(), bounds.right() + 1 - size.width()))
+    position = _MenuPosition(menu)
+    position.point = QPoint(x, point.y() - 3 - height if above else below)
+    menu.installEventFilter(position)
+    try:
+        return menu.exec(position.point)
+    finally:
+        menu.deleteLater()
+
+
 STYLE = """
 QCheckBox, QRadioButton {spacing:7px;padding:3px 0;}
 QCheckBox::indicator,QRadioButton::indicator {width:14px;height:14px;border:1px solid #91a6b6;border-radius:5px;background:#f4f7fa;}
@@ -276,7 +306,11 @@ QScrollBar:horizontal {height:8px;background:transparent;}
 QScrollBar::handle:horizontal {background:#c6d6df;border-radius:4px;min-width:30px;}
 QScrollBar::add-line:horizontal,QScrollBar::sub-line:horizontal {width:0;}
 QScrollBar::add-page:horizontal,QScrollBar::sub-page:horizontal {background:transparent;}
-QTableWidget, QSpinBox, QMenu {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:6px;}
+QTableWidget, QSpinBox {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:6px;}
+QMenu {menu-scrollable:1;background:white;color:#18293c;border:1px solid #cfdee7;padding:4px;}
+QMenu::item {padding:5px 16px;border-radius:4px;}
+QMenu::item:selected {background:#d6f4ee;color:#00645e;}
+QMenu::separator {height:1px;margin:3px 8px;background:#dce4eb;}
 QSpinBox {padding:5px 8px;min-width:70px;}
 QHeaderView::section {background:#f1f6fa;color:#465c73;font-weight:600;padding:8px;border:0;}
 QTableWidget::item {padding:4px 6px;}
@@ -308,7 +342,8 @@ QPushButton#link:hover {background:#ddf3f1;}
 QLineEdit {background:#f7f9fb;border:1px solid #dde5eb;border-radius:8px;padding:6px;color:#1a2a3a;}
 QLineEdit:focus {border-color:#39aaa4;}
 QComboBox, QPlainTextEdit {background:white;color:#18293c;border:1px solid #dce4eb;border-radius:7px;padding:5px 9px;}
-QComboBox {padding-right:24px;}
+/* Use a list below the field. Fusion menu mode centers the active row on it. */
+QComboBox {combobox-popup:0;qproperty-maxVisibleItems:10;padding-right:24px;}
 QComboBox::drop-down {border:none;width:22px;background:#e6f3f3;border-top-right-radius:6px;border-bottom-right-radius:6px;}
 QSpinBox::up-button,QSpinBox::down-button {background:#e6f3f3;border:0;width:18px;}
 QSpinBox::up-button {border-top-right-radius:6px;}
@@ -317,7 +352,8 @@ QComboBox::drop-down:hover,QSpinBox::up-button:hover,QSpinBox::down-button:hover
 QComboBox::down-arrow,QSpinBox::down-arrow {image:url(studio:down.svg);width:12px;height:8px;}
 QSpinBox::up-arrow {image:url(studio:up.svg);width:12px;height:8px;}
 QComboBox:focus,QSpinBox:focus,QPlainTextEdit:focus {border-color:#39aaa4;}
-QComboBox QAbstractItemView {background:white;color:#18293c;selection-background-color:#d6f4ee;selection-color:#006e6a;}
+QComboBox QAbstractItemView {background:white;color:#18293c;border:1px solid #cfdee7;outline:none;selection-background-color:#d6f4ee;selection-color:#006e6a;}
+QComboBox QAbstractItemView::item {padding:5px 9px;}
 QLineEdit {selection-background-color:#007e79;selection-color:white;}
 QListWidget {outline:none;}
 QListWidget::item {border:1px solid transparent;border-radius:9px;}

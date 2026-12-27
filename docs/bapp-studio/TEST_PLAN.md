@@ -1,5 +1,14 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 2026-12-27 · beta.4.1 弹层
+
+使用 Windows Qt 平台，从树根运行 .venv/Scripts/python.exe -B tools/bapp-studio/tests/check_popups.py <公开快照目录> <新证据目录>。临时目录指向 D 盘树内。每档新进程，QT_SCALE_FACTOR 为目标倍率除以系统倍率，本机 125% 下取 0.8、1、1.2。按实际 DPR 分目录留图。
+
+- 中英 × 浅深 × 100/125/150% × 11 个视图共 132 张。语言、工作台、角色右键、档案添加、语音空列表、长下拉、输入框、向上菜单、确认框、颜色选择和 60 项菜单。实开 Qt 控件，检查弹层上下边缘中点，带锚点时核对屏幕边界和重叠不超过 1 逻辑像素。人工核对三张总览。初测超长菜单覆盖按钮，修复后全矩阵通过。
+- 截取控件并按实际坐标合成，关闭测试动画。未覆盖 Windows 合成器阴影、系统文件选择器、混合 DPI 多屏和全部业务数据。Qt 内置对话框的部分按钮沿用 Qt 默认英文。
+- test_content*.py 运行 108 项，107 通过，符号链接权限不足跳过 1。未重跑 Mod 构建。
+- Windows x64 ZIP 解压后 EXE 哈希与原件一致。仅保留系统 PATH，两个公开样本分别运行 --content-smoke-test，解锁 v1/v2 均退出 0，临时副本保存、恢复与导出摘要检查通过。ZIP SHA256 为 0CD657A5D347BCBAD978E8B675FFFA64DD14E7E9482BDAB5A6F66D5226949390。
+
 ## 2026-12-27 · beta.4 Windows x64 验收
 
 Studio 从 cad6e71 开发，冻结本体 68348d5，D 盘 .dev-cache/beta4 隔离数据；不读用户录音、不写真实工作区。Python 3.13.12 / PySide6 Essentials 6.9.3 / PyInstaller 6.22.3 / JDK 21 / Gradle 9.2.1。运行方式见 [交接](AI_HANDOFF.md) 与 [使用说明](../../tools/bapp-studio/README.md)。

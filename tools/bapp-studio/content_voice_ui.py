@@ -16,7 +16,7 @@ from content_json import decode
 from content_rules import FAILURES, LOCALES, parents
 from content_store import check
 from editor import DraftDialog
-from widgets import MUTED, box, button, label
+from widgets import MUTED, box, button, label, open_menu
 
 FORMATS = "Audio (*.wav *.ogg *.flac *.mp3 *.m4a)"
 
@@ -468,8 +468,7 @@ class VoiceForm(DraftDialog):
             menu.addAction(self.t("没有未收录的录音", "No recordings left")).setEnabled(False)
         for clip in clips:
             menu.addAction(clip.key.removeprefix("voice/")).triggered.connect(lambda _=False, clip=clip: self.add_lines([clip]))
-        menu.exec(self.add_btn.mapToGlobal(self.add_btn.rect().bottomLeft()))
-        menu.deleteLater()
+        open_menu(menu, self.add_btn)
 
     def add_lines(self, clips):
         def action():

@@ -2,7 +2,9 @@
 
 外部开发者和 AI 从[接手指南](AI_HANDOFF.md)开始。下方工作树、未提交改动及包体描述是原开发环境的历史快照，不是新克隆的必备条件。
 
-**2026-12-27 · Studio 0.1.0-beta.4，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
+**2026-12-27 · Studio 0.1.0-beta.4.1，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
+
+本轮从 2845247 修复 Qt 弹层样式与定位。Windows 三档缩放共 132 个视图，Content 回归通过 107 项、跳过 1 项。仅改 Studio UI，沿用 beta.4 的格式与本体联测基线。下方 beta.4 记录保留为历史。下一步在多屏混合 DPI 环境复验。
 
 **交接结论：新版 Mod 工程只读；编辑 Content 工作区 → 保存 → 构建中心联合验证 → 本地离线构建。** 编辑、内容有效、历史审核通过是不同状态。
 

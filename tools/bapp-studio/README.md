@@ -1,4 +1,6 @@
-# BAPP Studio · 0.1.0-beta.4
+# BAPP Studio · 0.1.0-beta.4.1
+
+下拉列表沿输入框边缘展开。靠近屏幕底部时按钮菜单可向上展开。长列表可以滚动，按 Esc 可取消选择并收起。
 
 [开发者及 AI 接手指南](../../docs/bapp-studio/AI_HANDOFF.md) · Windows x64 本地测试版，未公开发布。
 
@@ -19,9 +21,9 @@
 
 ## 内容工作区
 
-beta.4 便携包已包含此功能，也可从[Windows](#首次准备环境) 或 [macOS](#在-macos-上从源码运行) 源码启动。可读写 Content 1.0 默认模块；支持解锁 v1 和 v2，未知模块只读。
+beta.4.1 便携包已包含此功能，也可从[Windows](#首次准备环境) 或 [macOS](#在-macos-上从源码运行) 源码启动。可读写 Content 1.0 默认模块；支持解锁 v1 和 v2，未知模块只读。
 
-### beta.4 · 先验证，再构建
+### beta.4.1 · 先验证，再构建
 
 在可编辑工作区打开「工作台 → 构建中心与联合验证…」。普通内容编辑仍无需 Git、Python 或 JDK。这里的验证与构建是可选的本机维护工具，目标为 **BAPP 0.4.0-beta.5 / Minecraft 1.21.1 NeoForge**。Fabric 仅单款技术样例，Forge 不可用。不要把内容协议版本当作存档版本。
 
@@ -215,7 +217,7 @@ $env:QT_QPA_PLATFORM = "windows"
 在上述隔离环境设置 PYINSTALLER_CONFIG_DIR 指向工作树 .dev-cache/pyinstaller，安装开发依赖 PyInstaller 6.22.3。输出选择新目录，勿覆盖使用中的包。从 Studio 树根运行：
 
 ~~~powershell
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4 --workpath .dev-cache/beta4/freeze-0.1.0-beta.4 --specpath .dev-cache/beta4 tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4.1 --workpath .dev-cache/beta41/freeze-0.1.0-beta.4.1 --specpath .dev-cache/beta41 tools/bapp-studio/main.py
 ~~~
 
 这是本地使用的目录包，不是安装程序。包内含 Qt、Python 和两个已审查的脚本模块，不捆绑 Mod 素材、开发项目、FFmpeg 或 JDK。更换脚本后须重新打包。权利说明见 [CREDITS](../../CREDITS.md)。

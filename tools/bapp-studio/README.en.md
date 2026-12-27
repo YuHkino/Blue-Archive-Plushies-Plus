@@ -1,4 +1,6 @@
-# BAPP Studio · 0.1.0-beta.4
+# BAPP Studio · 0.1.0-beta.4.1
+
+Dropdowns open beside the field. Button menus can open upward near the screen edge. Scroll long lists or press Esc to dismiss without selecting.
 
 [Developer and AI handoff](../../docs/bapp-studio/AI_HANDOFF.md) · Windows x64 local test build, not a public release.
 
@@ -19,9 +21,9 @@ BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies P
 
 ## Content workspace
 
-Included in the beta.4 portable build. You may also [run from source](#run-from-source). Default Content 1.0 modules are supported. Unlock v1 and v2 are editable. Unknown modules stay read-only.
+Included in the beta.4.1 portable build. You may also [run from source](#run-from-source). Default Content 1.0 modules are supported. Unlock v1 and v2 are editable. Unknown modules stay read-only.
 
-### beta.4 · Validate before building
+### beta.4.1 · Validate before building
 
 Open **Tools → Build center and checks…** in an editable workspace. Normal content editing still needs no external Python, Git or Java. Integration targets **BAPP 0.4.0-beta.5 / Minecraft 1.21.1 NeoForge** only. Fabric is a one-design probe; Forge is blocked. Content versions are not world storage versions.
 
@@ -101,7 +103,7 @@ The last two commands create local history references for deletion checks withou
 
 Instructions about Git, the legacy history and deletion tools, and JARs apply only to older Mod projects, not independent workspaces.
 
-1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.4/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
+1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.4.1/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
 2. The first launch uses Simplified Chinese. Open the **简体中文** menu at the top right and select **English**. To change the theme, open **Tools → Dark theme** or **Light theme**.
 3. Check the project path and branch in the status bar before editing. Back up important files and avoid editing the same resources in other applications.
 
@@ -264,7 +266,7 @@ Use the isolated environment above. Choose a fresh output directory if the examp
 ~~~powershell
 $env:PYINSTALLER_CONFIG_DIR = "$PWD\.dev-cache\pyinstaller"
 .\.venv\Scripts\python.exe -B -m pip install PyInstaller==6.22.3
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4 --workpath .dev-cache/beta4/freeze-0.1.0-beta.4 --specpath .dev-cache/beta4 tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --add-data "$PWD/tools/bapp-studio/assets:assets" --distpath .local/bapp-studio/0.1.0-beta.4.1 --workpath .dev-cache/beta41/freeze-0.1.0-beta.4.1 --specpath .dev-cache/beta41 tools/bapp-studio/main.py
 ~~~
 
 This local folder package is not an installer. It includes Python, Qt, and two reviewed script modules, but not the Mod assets, project checkout, FFmpeg, or JDK. Rebuild the package after changing the bundled scripts.
