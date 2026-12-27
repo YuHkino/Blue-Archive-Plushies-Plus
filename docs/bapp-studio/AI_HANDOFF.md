@@ -1,5 +1,7 @@
 # BAPP Studio · AI 开发者交接 / Contributor handoff
 
+Future compatibility work starts at BAPP 0.4.0-beta.5 (68348d5). Verify each successor before enabling writes or builds. Earlier targets are historical. See [scope](REQUIREMENTS.md).
+
 首次接手先读本文，再查[当前状态](DEVELOPMENT_STATUS.md)、[接口差异](RESOURCE_CHANGELOG.md)和[近期路线](IMPLEMENTATION_PLAN.md)。本文负责导航和复现，不替代开发权限、实时 Git 状态或测试报告。中文接手提示词在文末。
 
 **Safety first:** Studio 0.1.0-beta.4.1 is a local Windows candidate. Keep modern Mod projects read-only. Open a public Content 1.0 snapshot and create a disposable workspace. Unlock modules 1 and 2 are editable; unknown or mismatched versions stay read-only. No original project, real workspace, player data or private recordings for tests.

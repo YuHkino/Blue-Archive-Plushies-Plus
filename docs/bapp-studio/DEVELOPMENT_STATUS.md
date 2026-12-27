@@ -1,5 +1,7 @@
 # BAPP Studio · 当前状态与接手入口
 
+**已确认的维护范围**：从本体 0.4.0-beta.5（68348d5）起向后适配，见[需求](REQUIREMENTS.md)。此次仅调整维护范围，未改变 beta.4.1 的实际读写和构建能力。
+
 外部开发者和 AI 从[接手指南](AI_HANDOFF.md)开始。下方工作树、未提交改动及包体描述是原开发环境的历史快照，不是新克隆的必备条件。
 
 **2026-12-27 · Studio 0.1.0-beta.4.1，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
