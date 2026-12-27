@@ -9,7 +9,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT/'.local/validation/current/public'
 BUILD = PROFILE/'build'
-MIN_TESTS = 134
+MIN_TESTS = 137
 
 
 def check_log(log, version, jei):
@@ -38,7 +38,7 @@ def main():
     version, = re.findall(r'(?m)^mod_version=(\S+)$', (ROOT/'gradle.properties').read_text('utf8'))
     suite = unittest.defaultTestLoader.discover(str(ROOT/'scripts'), pattern='test_*.py')
     result = unittest.TextTestRunner().run(suite)
-    if not result.wasSuccessful() or result.skipped or result.testsRun < 58:
+    if not result.wasSuccessful() or result.skipped or result.testsRun < 76:
         raise SystemExit('Incomplete Python suite; check failures and optional fixtures')
     gradle = ['gradlew.bat'] if os.name=='nt' else ['sh','gradlew']
     gradle += ['--offline','--project-cache-dir',str(PROFILE/'cache'),'--init-script',

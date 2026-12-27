@@ -237,6 +237,19 @@ class Rules(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     voice_pack.build(base,spec,'standalone',pack_only=True)
                 voice_pack.build(base,spec)
+                from local_bundle import NEO, assemble, sha
+                report=dict(target=NEO,scope='full',sha256=sha(base),contentSha256='sample',checks=[])
+                for selection,expected in [(None,1),(spec,3)]:
+                    folder=root/('plain' if selection is None else 'complete')
+                    assemble(folder,base,selection,report,{'major':1})
+                    self.assertEqual(len(decode((folder/'manifest.json').read_bytes())['artifacts']),expected)
+                    for line in (folder/'SHA256SUMS.txt').read_text().splitlines():
+                        checksum,name=line.split('  ')
+                        self.assertEqual(checksum,sha(folder/name))
+                    with self.assertRaises(FileExistsError):
+                        assemble(folder,base,selection,report,{'major':1})
+                with self.assertRaises(ValueError):
+                    assemble(root/'wrong',base,None,dict(report,sha256='bad'),{})
             finally:
                 voice_pack.root=old
             with zipfile.ZipFile(next(root.rglob('*local-ja.jar'))) as z:

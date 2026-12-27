@@ -85,7 +85,7 @@ class RoleTests(unittest.TestCase):
                 plan(self.base,'edit','hina',patch)
         self.assertEqual(export(),self.base.files)
 
-    def test_shared_texture_and_draft(self):
+    def new_design(self):
         files = self.base.files.copy()
         for name in ('item','model','state'):
             path = 'designs/shiroko/'+name+'.json'
@@ -98,13 +98,35 @@ class RoleTests(unittest.TestCase):
         for loc in LOCALES:
             name = 'locales/'+loc+'.json'
             files[name] = encode(decode(files[name]) | {NS+'.doll.draft':'x','block.'+NS+'.draft':'y'})
-        draft = Index(files)
+        return Index(files)
+
+    def test_shared_texture_and_draft(self):
+        draft = self.new_design()
         self.assertTrue(any('shiroko' in owners for owners in draft.report('draft')['textures'].values()))
         with self.assertRaises(ValueError):
             plan(draft,'delete','draft')
         result,_ = plan(draft,'delete','draft',unpublished=True)
         self.assertEqual(Index(result).rows,self.base.rows)
         self.assertEqual(set(result),set(self.base.files))
+
+    def test_snapshot_workflow(self):
+        from variant_editor import edit
+        draft = self.new_design()
+        self.assertIn('draft',compare(self.base,draft)['reviewRequired'])
+        files,_ = plan(draft,'edit','draft',dict(names={loc:'Preview '+loc for loc in LOCALES}))
+        rule = decode((Path(__file__).parent/'fixtures/press-night.json').read_bytes())
+        files = edit(files,'ayane-ii',rule)
+        for action,state in [('hide','hidden'),('restore','active'),('retire','retired'),('archive','legacy')]:
+            files,report = plan(Index(files),action,'draft')
+            self.assertEqual(report['after']['state'],state)
+            with TemporaryDirectory() as tmp:
+                target = Path(tmp)/'runtime'
+                write_new(target,convert(files))
+                self.assertEqual(export(target),files)
+        self.assertEqual(table(files,'variant_unlocks')['rules']['ayane-ii'],rule)
+        with self.assertRaisesRegex(ValueError,'Unreviewed'):
+            convert(files,release=True)
+        self.assertEqual(self.base.files,export())
 
     def test_visual_and_reparent(self):
         moved,report = plan(self.base,'edit','ayane-ii',dict(parent='hina'))

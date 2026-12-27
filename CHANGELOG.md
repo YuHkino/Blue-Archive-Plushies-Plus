@@ -1,5 +1,15 @@
 # BAPP 版本记录
 
+## 0.4.0-beta.5 — 功能冻结 / Feature freeze · Unreleased
+
+- 冻结 34 款娃娃及 8 款变体的默认规则，后续以缺陷修复和 [RC 验收](docs/handoffs/beta5-dev5.md)为主。 / The 34 designs and eight default variant rules are frozen. Work now focuses on fixes and RC testing.
+- 仅限 Minecraft 1.21.1 NeoForge 内部测试。请使用新世界或格式 3 的隔离副本，先完整备份。 / Internal testing on Minecraft 1.21.1 NeoForge only. Back up first and use a fresh world or isolated schema-3 copy.
+
+## 0.4.0-beta.5-dev.5 — 整合验收，未发布 / Unreleased
+
+- [本地构建](docs/development.md#local-integration-build)：普通 JAR 可单独构建；可选内置语音 JAR、独立 ZIP、兼容性清单与 SHA-256。 / Build the regular JAR independently or add a local voiced JAR and voice ZIP. Both modes include a manifest and checksums.
+- 新增角色编辑与事件联合往返测试，提高回归门槛。未新增加载器、未更改玩法或存档格式。 / Tested lifecycle and event edits together and raised regression thresholds. No new loader, gameplay or save format changes.
+
 ## 0.4.0-beta.5-dev.4 — 角色维护，未发布 / Unreleased
 
 - [角色编辑与依赖检查](docs/STUDIO_LIFECYCLE.md)：预览修改、隐藏、恢复、退役与封存。现有 34 款保持开放。 / Preview edits, hiding, restoration, retirement and archival with dependency checks. All 34 designs remain active.

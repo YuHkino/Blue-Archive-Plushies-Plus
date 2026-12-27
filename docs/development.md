@@ -1,5 +1,22 @@
 # Development
 
+## Local integration build
+
+Run from the repository root with Python, JDK 21 and the populated offline Gradle cache described below. No client, Studio checkout, download of recordings or upload is involved.
+
+```text
+python -B scripts/local_bundle.py --targets
+python -B scripts/local_bundle.py plain01
+python -B scripts/local_bundle.py local01 --voices voices/listened32.json
+python -B scripts/local_bundle.py preview01 --source reviewed-snapshot
+```
+
+Use a new lowercase label (letters, digits, hyphens and underscores). Input defaults to the current catalogue. --source accepts a complete reviewed [Content snapshot](STUDIO_CONTENT.md); the same history lock applies. --voices is optional and may be combined with --source. A private selection and its adjacent library must match the catalogue. Omit --voices if recordings are absent; a failed explicit voice request does not silently produce a partial set.
+
+Look in test-builds/&lt;version&gt;/&lt;label&gt;/. The default output is the ordinary JAR with manifest.json (target, Java, storage schema, content requirements and digest, checks and artifact hashes) and SHA256SUMS.txt (including the manifest). With --voices the same directory also contains a local voiced JAR and a client resource ZIP. Use only **one** mod JAR: regular alone, regular plus enabled resource ZIP, or local voiced alone. Do not publish the folder. See [voice terms](VOICE_PACK.md).
+
+Only NeoForge 1.21.1 is a full target. The Fabric sample and blocked Forge tooling are not packaged. The isolated build verifies the JAR and converted resources, **not** GameTests, multiplayer or release readiness. Compare hashes with the manifest from the same build; language key ordering can differ from a direct Gradle build.
+
 ## Optional voice ZIP
 
 Only for material cleared for the intended use. Ordinary JAR builds require neither recordings nor a network fetch for voices. To generate **only** a client resource ZIP locally, run:
@@ -37,7 +54,7 @@ Default builds include the checked-in Haruka and Rio tracks with distribution pe
 
 Run `python -B scripts/quality_gate.py` from the repository root with JDK 21, an absolute GRADLE_USER_HOME populated for offline builds, and no motion overrides or Python optimization. Provide the local source ZIP fixtures and FFmpeg or the local OGG fixture required by test_resources. Install matching JEI and Mezz Config under `.local/validation/current/public/build/schema3/gametest-jei/mods/`. Missing fixtures or skipped tests block the full gate.
 
-The gate runs the Python suite (at least 58), ordinary and JEI builds with fresh logs (matching runtime version, expected JEI presence, equal counts of at least 134 required passes), checks each public JAR against sources, then runs the four-start catalogue fixture in an isolated directory under .local. This is not a client test, release job or cross-schema migration test.
+The gate runs the Python suite (at least 76), ordinary and JEI builds with fresh logs (matching runtime version, expected JEI presence, equal counts of at least 137 required passes), checks each public JAR against sources, then runs the four-start catalogue fixture in an isolated directory under .local. This is not a client test, release job or cross-schema migration test.
 
 ### Individual checks
 

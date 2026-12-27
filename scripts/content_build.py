@@ -14,6 +14,7 @@ from resource_rules import require
 
 NEO = 'neoforge-1.21.1'
 FABRIC = 'fabric-1.21.1-hina-probe'
+TARGETS = {NEO:'full', FABRIC:'hina-probe-only', 'forge-1.21.1':'blocked'}
 PROBE = 'scripts/loader-probe'
 SAMPLE = (A+'models/block/hina.json', A+'textures/block/plush/sorasaki_hina.png')
 
@@ -81,7 +82,7 @@ def build(source, target, output, gradle=None, offline=False):
             for name, data in selected.items():
                 require(z.read(name)==data, 'artifact mismatch: '+name)
         data = jar.read_bytes()
-        report = dict(target=target, scope='full' if target==NEO else 'hina-probe-only',
+        report = dict(target=target, scope=TARGETS[target],
                       checks=['verify_current','resource-parity'] if target==NEO else ['gametest','sample-parity'],
                       contentSha256=digest(files), artifact=jar.name, sha256=hashlib.sha256(data).hexdigest())
         write_new(output,{jar.name:data,'report.json':encode(report)})

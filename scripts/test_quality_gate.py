@@ -14,6 +14,8 @@ class GateTests(unittest.TestCase):
             check_log(self.log, 'old', False)
 
     def test_incomplete(self):
+        with self.assertRaises(ValueError):
+            check_log(self.log.replace(str(MIN_TESTS),str(MIN_TESTS-1)), 'test', False)
         for log in ('', self.log*2, self.log+'\nfailed at pos', self.log.replace(str(MIN_TESTS),'1')):
             with self.assertRaises(ValueError):
                 check_log(log, 'test', False)

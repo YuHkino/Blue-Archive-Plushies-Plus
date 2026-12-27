@@ -42,7 +42,7 @@ def prepare(selection, catalogue, speakers, families, *, check_only=False):
     for actor, groups in selected.items():
         if not isinstance(groups,dict) or not groups or not set(groups)<={'chat','hold','release','rescue'}:
             raise ValueError('Invalid direct event groups: '+actor)
-        if check_only and actor not in catalogue and actor not in speakers.values():
+        if speakers is not None and actor not in catalogue and actor not in speakers.values():
             raise ValueError('Unknown speaker: '+actor)
         pools[actor] = {}
         for category, recordings in groups.items():
@@ -95,7 +95,13 @@ def check_selection(selection, resources):
     prepare(selection,table('plushies'),table('speakers'),table('buffs'),check_only=True)
 
 
-def build(base, selection, edition=None, *, pack_only=False):
+def pack_metadata():
+    return {'pack.mcmeta':json.dumps({'pack':{'pack_format':34,
+            'description':'BAPP • Optional Japanese voices / 可选日语语音'}}).encode(),
+            'VOICE_NOTICE.md':(Path(__file__).resolve().parents[1]/'docs/VOICE_PACK.md').read_bytes()}
+
+
+def build(base, selection, edition=None, *, pack_only=False, staging=None):
     output = test_build_dir(base)
     if edition is not None:
         if not re.fullmatch('[a-z0-9_-]+', edition):
@@ -109,6 +115,11 @@ def build(base, selection, edition=None, *, pack_only=False):
         speakers=json.loads(jar.read('bapp/speakers.json')) if 'bapp/speakers.json' in jar.namelist() else None
         families=json.loads(jar.read('bapp/buffs.json'))
     files, counts, actor_count, sound_count = prepare(selection,catalogue,speakers,families)
+    if staging is not None:
+        if edition or pack_only or not sound_count:
+            raise ValueError('Expected recordings for a fresh local bundle')
+        staging.mkdir()
+        output = staging
     if pack_only:
         if not edition or output.exists() or not sound_count:
             raise ValueError('Use a fresh edition and at least one recording')
@@ -118,9 +129,7 @@ def build(base, selection, edition=None, *, pack_only=False):
             stage=Path(tmp)/'pack'
             stage.mkdir()
             pack=stage/(base.stem+'-voices-ja.zip')
-            files['pack.mcmeta']=json.dumps({'pack':{'pack_format':34,
-                'description':'BAPP • Optional Japanese voices / 可选日语语音'}}).encode()
-            files['VOICE_NOTICE.md']=(Path(__file__).resolve().parents[1]/'docs/VOICE_PACK.md').read_bytes()
+            files.update(pack_metadata())
             with zipfile.ZipFile(pack,'x',zipfile.ZIP_DEFLATED) as z:
                 for name,data in files.items():
                     z.writestr(name,data)
@@ -139,7 +148,10 @@ def build(base, selection, edition=None, *, pack_only=False):
     local = output/(base.stem+'-local-ja.jar')
     shutil.copyfile(seed,local)
     with zipfile.ZipFile(pack,'w',zipfile.ZIP_DEFLATED) as z, zipfile.ZipFile(local,'a',zipfile.ZIP_DEFLATED) as jar:
-        z.writestr('pack.mcmeta',json.dumps({'pack':{'pack_format':34,'description':'Blue Archive Plushies Plus • Japanese voices (local preview)'}}))
+        for name,data in pack_metadata().items():
+            z.writestr(name,data)
+            if name=='VOICE_NOTICE.md':
+                jar.writestr(name,data)
         for name,data in files.items():
             z.writestr(name,data)
             jar.writestr(name,data)
@@ -148,7 +160,7 @@ def build(base, selection, edition=None, *, pack_only=False):
             assert z.testzip() is None and len(set(z.namelist()))==len(z.namelist())
             for name,data in files.items():
                 assert z.read(name)==data
-        print(artifact.relative_to(root).as_posix(),artifact.stat().st_size)
+        print(artifact.name,artifact.stat().st_size)
     print(len(catalogue),actor_count,sound_count,counts)
 
 if __name__=='__main__':

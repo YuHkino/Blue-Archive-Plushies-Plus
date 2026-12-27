@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README_ZH.md)　|　[Player guide](docs/PLAYER_GUIDE.md#english) · [Changelog](CHANGELOG.md) · [Credits](CREDITS.md)
 
-**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5-dev.4**
+**Minecraft Java 1.21.1 · NeoForge 21.1.x · Java 21 · 0.4.0-beta.5**
 
 <a id="english"></a>
 
@@ -19,9 +19,9 @@ Sew a plush of your favorite student, wear it as a hat or let it dance beside a 
 | Installation | Same mod version on client and server. JEI is optional. |
 | Languages and assets | English, Simplified Chinese, Japanese and Korean. Models and textures are included. Regular builds contain no character recordings. |
 
-> **Internal Beta, not a public release.** Back up the entire world, including player data, dimensions and transfer journals. Use a fresh world or an isolated copy with a valid schema-3 companion ledger. Update both ends together. This exception is limited to testing; future releases must support previous release saves. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers and custom ingredients.
+> **Internal Beta, not a public release.** Beta.1 companion ledgers use schema 2 and cannot be opened directly in Beta.5. Back up the entire world, including player data, dimensions and transfer journals. Use a fresh world or an isolated copy with a valid schema-3 companion ledger. Update both ends together. This exception is limited to testing; future releases must support previous release saves. To roll back, restore the matching world backup and mod version together. See the [technical review](docs/BETA_REVIEW.md) for known risks involving incomplete ledgers and custom ingredients.
 
-**What changed in Beta.5-dev.2–4?** A missing voice line no longer starts the enemy alert cooldown. All 34 designs remain available, and the eight variant unlock rules are unchanged. The [optional voice pack](docs/VOICE_PACK.md) can be removed without replacing the mod JAR.
+**Beta.5 · Feature freeze.** All 34 designs and eight variant unlock rules are frozen for RC testing. The regular JAR works without recordings. For local tests, use it with an [optional voice ZIP](docs/VOICE_PACK.md) **or** install the voiced JAR alone. See [local build instructions](docs/development.md#local-integration-build).
 
 <details>
 <summary>For content creators: variant events and safe edits</summary>
