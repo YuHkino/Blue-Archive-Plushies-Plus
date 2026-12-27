@@ -189,6 +189,21 @@ def identify(root):
                    f"Minecraft {mc[1]}   /   NeoForge {neo[1]}", branch(root))
 
 
+LEGACY_ONLY = "此工程超出旧编辑器支持范围，只读。请打开 BAPP Content 快照。"
+
+
+def legacy_layout(root):
+    """Even recovery must not bypass the legacy adapter's compatibility limit."""
+    base = root / "src/main/resources"
+    props = read(root, "gradle.properties")
+    match = re.search(r"(?m)^\s*mod_version\s*=\s*0\.3\.0-alpha\.1-dev\.(\d+)(?:\.(\d+))?\s*$", props)
+    if not match or (int(match[1]), int(match[2] or 0)) > (26, 3):
+        return False
+    markers = ["bapp/lifecycle.json", "bapp/variant_unlocks.json",
+               f"{ASSETS}/profiles", f"{ASSETS}/voice_library"]
+    return not any((base / name).exists() for name in markers)
+
+
 def load_manifests(project):
     base = project.resources
     format_data, has_format = optional_obj(base, "bapp/format.json")
@@ -295,6 +310,8 @@ def load_manifests(project):
                     project.motion_actions[filename] = action["action"]
                     project.motion_models[filename] = action.get("models", {})
 
+    if not legacy_layout(project.root):
+        project.read_only_reason = msg(LEGACY_ONLY)
     if project.schema == 1:
         project.capabilities.update({"schema1", "effects", "schools", "speakers", "sewing", "sources", "motions"})
         required = {"format", "bapp/effects.json", "bapp/schools.json",

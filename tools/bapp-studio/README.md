@@ -1,8 +1,8 @@
-# BAPP Studio · 0.1.0-beta.2
+# BAPP Studio · 0.1.0-beta.3
 
-[开发者及 AI 接手指南](../../docs/bapp-studio/AI_HANDOFF.md) · Mod 0.4.0-beta.1 及未验证的新布局仅建议浏览，请勿授权写入或恢复。下述本机包与测试克隆不随 Git 分发。
+[开发者及 AI 接手指南](../../docs/bapp-studio/AI_HANDOFF.md) · Windows x64 本地测试版，未公开发布。
 
-当前本机更新标识为 `0.1.0-beta.2+dev26.3.1`，目录包位于 `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`。启动旁边的 `Open-dev26.3.bat` 可直接打开干净的 dev.26.3 测试克隆，再从只读菜单授权。该克隆使用专用 `studio-test/dev26.3-preview` 分支，未修改原 Mod 工作目录。保留旧目录包供回退。含 JEI 与游戏内视觉验收仍待完成，因此未提升为 beta.3。
+**Windows 快速启动**：完整解压便携包到可写目录，双击 `BAPP-Studio.exe`，保留相邻 `_internal`。无需安装 Python、Git 或 Java。首次打开为空白工作台，按 Ctrl+O 选择含 `content.json` 的文件夹。可从右上角切换 English。偏好保存在程序目录下的 `.local/bapp-studio`。需要转换或试听音频时，另行安装 FFmpeg（含 ffplay）并确保程序启动时能在 PATH 找到它。
 
 **简体中文** | [English](README.en.md)
 
@@ -15,11 +15,11 @@
 | **内容工作区（推荐）** | 编辑 BAPP Content 1.0 的角色、资料、解锁、材料、动作和本地语音 | 只需要一份内容快照。不需要 Mod 工程、Git、Java 或 Gradle |
 | 旧版 Mod 工程 | 维护 dev.26.3 及更早的工程 | 独立 Git 克隆和专用分支，见[快速上手](#快速上手) |
 
-> **不要用旧版工程方式编辑 0.4.0-beta 或更新的 Mod。** 当前程序可能把它误判为可写。请改用内容工作区。
+> 旧工程写入仅限已识别的 0.3.0-alpha.1 开发布局（不晚于 dev.26.3）。生命周期、学生档案、语音鉴赏或新版解锁清单会阻止旧路径写入，不能用恢复绕过。新版 Mod 请使用独立快照。
 
 ## 内容工作区
 
-当前本机目录包不含此功能，请从源码启动（[Windows](#首次准备环境)、[macOS](#在-macos-上从源码运行)）。
+beta.3 便携包已包含此功能，也可从[Windows](#首次准备环境) 或 [macOS](#在-macos-上从源码运行) 源码启动。可读写 Content 1.0 默认模块；解锁模块 v2 仅供只读检查，不自动降级。
 
 ### 开始
 
@@ -50,13 +50,16 @@
 - 每次点击「验证并预览差异」都会先检查全部内容，再列出文件差异。确认前不会写入。
 - 换模型后，绑定它的部件动作会失效，保存前需要播放并逐个部件确认。放弃复核则模型和动作都不保存。
 - 其他程序改过文件时会拒绝保存。先放弃草稿，按 F5 重新加载后再改。
-- 「撤销最近一次保存…」可撤销上一次保存，再执行一次会恢复它。目前窗口中不能挑选更早的记录。
+- 「撤销最近一次保存…」反转最近一次操作，再执行可重做；「内容历史与恢复…」可选择更早记录、查看受影响文件、预览反向差异和确认。后续已改动的文件有冲突时不会覆盖。恢复会生成新的记录。移除款式需输入完整 ID。
+- 历史锁定防止归档，不阻止恢复。归档只把记录移到 `.studio/archived`，不删除共享数据或释放磁盘；需要找回时关闭 Studio，确认原位置没有同名文件后将该记录移回 `.studio/history`。私有语音使用独立历史。
+- 暂时下架请选择隐藏。已保存的退役不可恢复为开放或隐藏，封存后不可重新开放；中断回滚仅恢复未完成的事务。不要通过旧快照覆盖已审核的历史。
 - 保存中途退出后，再次打开会询问是否回退到保存前。
 - 工作区是普通文件夹，重要修改前可整体复制备份。
 
 ### 交给本体
 
-1. 选择「导出内容快照…」，保存到一个新文件夹，并把窗口显示的 SHA-256 一并交给维护者。
+1. 「备份内容（保留未知文件）…」生成新工作区副本，含公开内容及原始基线，不含私有素材和操作历史。需要完整备份请关闭应用后复制整个工作区，不要公开该副本。
+   「导出内容快照…」仅用于交付，全部错误和警告（含多余文件）都须先处理。PNG 必须可解码、校验和正确，单边不超过 4096，总像素不超过 8,388,608。此限制由 Studio 实施。导出至新目录，并将 SHA-256 一并交给维护者。
 2. 维护者运行 `python scripts/content.py check 文件夹`。新增 ID、换过的外观和封存的角色还需要本体审核历史记录，之后 `--locked` 检查和打包才会通过。Studio 不会修改历史锁。
 
 导出只含公开内容。录音、字幕和素材来源保存在工作区的 `private/`，不会随内容导出。需要在本机打包语音时使用「导出私有语音…」，不要公开分发。
@@ -67,7 +70,7 @@
 
 ## 从远端获取可编辑副本
 
-分支提供源码，不含本机 EXE。GitHub 的 ZIP 不含 Git 历史，只能浏览。首次安装请在 D 盘空闲位置打开 PowerShell，使用 Git 完整克隆到新目录，不要覆盖已有工作树：
+分支提供源码，不含本机 EXE。GitHub 的 ZIP 不含 Git 历史，旧工程只能浏览，独立内容工作区仍可编辑。首次安装请在 D 盘空闲位置打开 PowerShell，使用 Git 完整克隆到新目录，不要覆盖已有工作树：
 
 ~~~powershell
 git clone --branch feature/bapp-studio https://github.com/YuHkino/Blue-Archive-Plushies-Plus.git BAPP-Studio
@@ -79,6 +82,8 @@ git branch --track develop origin/develop
 最后两行仅在新克隆中为删除保护建立本地历史引用，不切换分支。已克隆过请勿重复执行。继续按[首次准备环境](#首次准备环境)安装，再双击 [BAPP-Studio.bat](BAPP-Studio.bat)。
 
 ## 快速上手
+
+以下涉及源码树、Git 授权、旧版删除/历史或 JAR 的说明仅适用于旧工程模式，不适用于独立内容工作区。
 
 1. 本机运行上述最新目录包中的 BAPP-Studio.exe，保留相邻 _internal 目录。也可双击源码启动器。不要运行临时打包目录里的中间版本。
 2. 确认底部项目路径、分支。自身 feature/bapp-studio 通过检查后可编辑。外部项目默认只读，独立 Git 测试克隆（Windows 上须在 D 盘，macOS 不限位置）在专用分支可通过「只读 → 授权本次隔离编辑…」开启。核对路径、HEAD、版本和备份位置，输入目录名并勾选。main、master、develop 及其他共享工作树拒绝授权。切换项目、分支、HEAD 或外部资源变化后重新授权。无 Git、未知规范或资源异常保持只读。
@@ -164,7 +169,7 @@ QT_QPA_PLATFORM=cocoa .venv/bin/python -B tools/bapp-studio/tests/check_viewport
 
 ## 学院归属与纹理槽
 
-本轮未发布更新在新增、复制和编辑窗口加入学院选择与纹理槽表格，四种角色语言保持不变。本机新包位于 `.local/bapp-studio/character-options/BAPP-Studio/`，保留相邻 `_internal` 文件夹。源码启动器使用最新代码，旧 EXE 需要重新打包才能包含更新。
+本轮未发布更新在新增、复制和编辑窗口加入学院选择与纹理槽表格，四种角色语言保持不变。便携包和源码启动器均支持中英文。
 
 - 完整且通过检查的 schema 1 项目可为基础款选择阿拜多斯、格黑娜、千年、阿里乌斯或其他。变体继承基础款学院，未指定的基础款归为其他。旧布局禁用此项，保持 Mod 原有学院规则。自定义学院尚不支持，需要 Mod 读取端、花名册筛选和翻译共同扩展。
 - 纹理表展示 PNG 缩略图、槽位和引用。悬停查看完整路径或错误。未用于模型面的槽位只供查看。修改 JSON/ZIP 路径或 ZIP 内来源后重新读取，保存预览也会重读输入，缺失贴图仍会阻止保存。
@@ -187,14 +192,14 @@ $env:QT_QPA_PLATFORM = "windows"
 .\.venv\Scripts\python.exe -B tools/bapp-studio/tests/check_viewport_gl.py -v
 ~~~
 
-此前预览修复包位于 `.local/bapp-studio/preview-fix/BAPP-Studio/`，保留供回退。最新包和验收边界见本文开头。
+旧测试包保留供回退，勿用 beta.2 打开新版内容。
 
 ## Windows 目录包
 
 在上述隔离环境设置 PYINSTALLER_CONFIG_DIR 指向工作树 .dev-cache/pyinstaller，安装开发依赖 PyInstaller 6.22.3。输出选择新目录，勿覆盖使用中的包。从 Studio 树根运行：
 
 ~~~powershell
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.2 --workpath .dev-cache/freeze --specpath .dev-cache tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.3 --workpath .dev-cache/beta3/freeze-0.1.0-beta.3 --specpath .dev-cache/beta3 tools/bapp-studio/main.py
 ~~~
 
 这是本地使用的目录包，不是安装程序。包内含 Qt、Python 和两个已审查的脚本模块，不捆绑 Mod 素材、开发项目、FFmpeg 或 JDK。更换脚本后须重新打包。权利说明见 [CREDITS](../../CREDITS.md)。

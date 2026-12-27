@@ -33,7 +33,9 @@ def identity(root):
 
 
 def eligible(root, home):
+    from storage import require_legacy
     root, home = Path(root).resolve(), Path(home).resolve()
+    require_legacy(root)
     value = identity(root)
     if root != home:
         # The drive rule only has meaning on Windows. Every other check applies everywhere.

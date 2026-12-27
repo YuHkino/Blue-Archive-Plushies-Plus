@@ -161,6 +161,23 @@ class RuleTests(unittest.TestCase):
         issues = validate(self.files | {"catalog/future.json": b"{}\n"})
         self.assertEqual([(i.path, i.level) for i in issues], [("catalog/future.json", "warning")])
 
+    def test_png_bounds_crc_and_decode(self):
+        import struct
+        import zlib
+        image = png(1, 2, 3)
+        invalid = bytearray(image)
+        invalid[42] ^= 1
+        end = 41 + int.from_bytes(image[33:37], "big")
+        invalid[end:end+4] = struct.pack(">I", zlib.crc32(invalid[37:end]))
+        for data in (image[:8], image[:-12], image[:16] + struct.pack(">II", 8192, 8192) + image[24:],
+                     image[:42] + b"bad" + image[45:], bytes(invalid)):
+            with self.subTest(length=len(data)):
+                self.bad(self.files | {"textures/bob.png": data}, "textures/bob.png")
+
+    def test_unlock_v2_is_read_only(self):
+        files = change(self.files, "content.json", lambda v: v["requires"].update(variant_unlocks=2))
+        self.assertTrue(compatibility(files))
+
 
 class WorkspaceTests(unittest.TestCase):
     def setUp(self):
@@ -267,6 +284,54 @@ class WorkspaceTests(unittest.TestCase):
         draft.edit("catalog/schools.json", lambda d: d.update(bob="abydos"))
         return self.ws.plan(draft)
 
+    def test_backup_preserves_unknown_file_delivery_refuses_it(self):
+        draft = self.ws.draft()
+        draft.put("catalog/future.json", b'{"optional":true}')
+        self.ws.plan(draft).commit()
+        with self.assertRaisesRegex(ValueError, "Cannot deliver"):
+            self.ws.export(self.home / "delivery")
+        self.assertFalse((self.home / "delivery").exists())
+        backup = self.home / "backup"
+        self.ws.backup(backup)
+        copy = Workspace(backup)
+        self.assertEqual(copy.files, self.ws.files)
+        self.assertEqual(copy.meta, self.ws.meta)
+        self.assertFalse((backup / "private").exists())
+
+    def test_windows_retry_rechecks_bytes_and_stops_on_conflict(self):
+        path = self.home / "example.json"
+        path.write_bytes(b"old")
+        busy = PermissionError("sharing violation")
+        busy.winerror = 32
+        real = content_store.os.replace
+        with patch.object(content_store, "_WINDOWS", True), patch("content_store.time.sleep"):
+            with patch("content_store.os.replace", side_effect=[busy, busy, None]) as move:
+                content_store.replace(path, b"old", b"new")
+                self.assertEqual(move.call_count, 3)
+            def conflict(*args):
+                path.write_bytes(b"external")
+                raise busy
+            with patch("content_store.os.replace", side_effect=conflict), self.assertRaisesRegex(ValueError, "File changed"):
+                content_store.replace(path, b"old", b"ours")
+            self.assertEqual(path.read_bytes(), b"external")
+            with patch("content_store.os.replace", side_effect=busy) as move, self.assertRaises(PermissionError):
+                content_store.replace(path, b"external", b"ours")
+            self.assertEqual(move.call_count, 5)
+        self.assertIs(content_store.os.replace, real)
+
+    def test_select_history_lock_and_archive(self):
+        self.recolor().commit()
+        first = next(self.ws.records())
+        self.ws.manage_record(first, "lock")
+        with self.assertRaisesRegex(ValueError, "Locked"):
+            self.ws.manage_record(first, "archive")
+        self.ws.manage_record(first, "unlock")
+        self.ws.restore(first).commit()
+        self.ws.manage_record(first, "archive")
+        self.assertEqual(len(list(self.ws.records())), 1)
+        self.assertEqual(self.ws.files, self.before)
+        self.assertTrue((self.ws.state / "archived" / (first["id"]+".json")).is_file())
+
     def test_failed_save_rolls_back(self):
         plan, real = self.two_files(), content_store.replace
 
@@ -288,7 +353,9 @@ class WorkspaceTests(unittest.TestCase):
 
         def die(path, old, new):
             if path.name == "schools.json":
-                (path.parent / ".studio-stray").write_bytes(b"partial")
+                pending = decode((self.ws.state / "pending.json").read_bytes())
+                self.stage = self.ws.state / pending["stage"]
+                self.stage.write_bytes(b"partial")
                 raise Killed
             real(path, old, new)
         with patch("content_store.replace", die), self.assertRaises(Killed):
@@ -297,9 +364,13 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_recovers_after_a_crash(self):
         ws = self.crash()
+        other = ws.state / ".studio-stray"
+        other.write_bytes(b"not ours")
         self.assertTrue(ws.interrupted)
         self.assertFalse(ws.writable)
         ws.recover()
+        self.assertFalse(self.stage.exists())
+        self.assertEqual(other.read_bytes(), b"not ours")
         self.assertEqual(ws.files, self.before)
         self.assertTrue(ws.writable)
         self.recolor(ws=ws).commit()

@@ -2,6 +2,12 @@
 
 本文件是 **Studio 侧观察、提案与接收记录**，不替代由 Mod 任务维护的 docs/RESOURCE_CONTRACT.md、docs/RESOURCE_CHANGELOG.md 或 [Studio 版本日志](CHANGELOG.md)。[兼容协议](COMPATIBILITY.md) 待双方审核。只记录相对路径、提交、非敏感证据，不复制私人录音、原始资源包、用户路径或存档。
 
+## 2026-12-27 · Studio beta.3 接收 989b0b2（内容接口）
+
+- 目标 0.4.0-beta.5-dev.4 的 content.py export --locked 生成 182 个公开资源，内容摘要 5df382f81657fb95e85782754013a4103bb4642273532321a7b272b989b60369。它是复验样本，不是编辑器白名单。
+- 以 content.json 和模块声明决定可写能力。默认解锁模块 v1 已联测；遇到 v2 或未知结构不要剥离字段、改版本号或回写。新增、封存和外观变动由本体复核历史锁，Studio 不代签。
+- 角色生命周期同时受导入基线和操作前状态约束。旧 Mod 目录不能通过授权或恢复绕开布局限制。后续向本体维护者索取新增模块样本、旧版回读策略与 CI 校验命令；不自动修改共享规范。
+
 ## 2026-12-26 · 接收本体 076e032（待联合验证）
 
 对比 dev.26.3 的 2894d1e 与 Mod 0.4.0-beta.1 的 076e032。以 `git show 076e032:docs/RESOURCE_CONTRACT.md`、同提交 docs/RESOURCE_CHANGELOG.md 及 scripts/role_history.py 为准。此处仅记录 Studio 侧影响。

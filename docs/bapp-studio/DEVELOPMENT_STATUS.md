@@ -2,24 +2,30 @@
 
 外部开发者和 AI 从[接手指南](AI_HANDOFF.md)开始。下方工作树、未提交改动及包体描述是原开发环境的历史快照，不是新克隆的必备条件。
 
-**2026-12-26 · 仓库复核，Studio 仍为 0.1.0-beta.2+dev26.3.1。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md)。未正式发布，含 JEI 和游戏内视觉验收待完成，不提升为 beta.3。
+**2026-12-27 · Studio 0.1.0-beta.3，本地 Windows x64 验收包，未发布。** [中文说明](../../tools/bapp-studio/README.md) · [English](../../tools/bapp-studio/README.en.md) · [实测边界](TEST_PLAN.md)。
 
-**交接结论：本体已到 0.4.0-beta.1，不是 dev.29。当前 Studio 对该版本只建议浏览，勿授权保存、删除、恢复或导出。** 这是操作限制，不代表现有程序已自动拦截。先读[接口差异](RESOURCE_CHANGELOG.md)与[近期路线](IMPLEMENTATION_PLAN.md)。
+**交接结论：新版 Mod 工程只读；编辑入口为公开 Content 1.0 快照 → 新建工作区 → 预览并保存 → 导出到新目录 → 本体复验。** 不直接写 develop，不把快照当可编辑目录。
 
 ## 工作现场
 
 | 项目 | 核实结果 |
 |---|---|
 | Studio 分支与工作目录 | feature/bapp-studio 的 D 盘独立树根（相对路径 .）。实际绝对路径见本机忽略文件 .local/bapp-studio/WORKSPACE.md 和 git worktree list，以 git rev-parse --show-toplevel 再核对。会话默认路径不可信。 |
-| Git 基线 | Studio 功能提交 211a0a6，审查时与远端 feature/bapp-studio 一致。与本体共同祖先 9ab330c，双方各有 18 / 15 个独有提交。未合并。 |
-| Mod 审计目标 | Studio 自带 dev.21；最近完成基础往返的目标为 [dev.26.3](UPSTREAM_AUDIT_DEV26.3.md)（2894d1e）。最新本体只做静态审查，不等于通过联测。 |
-| 目标环境 | Minecraft Java 1.21.1、NeoForge 21.1.268、JDK 21。已完成无 JEI 基线、独立新款与额外变体的隔离联测，结果见下。其他目标未适配。 |
-| 资源格式 | 支持 legacy 和 schema 1 的基础维护、现有学院、材质槽、保留未修改清单。动作仅只读预览。散装来源重导、语音回退编辑、独立配方写入及动作资源往返未完成。联合验收按测试项记录，不作全功能认证。 |
-| 上游检查 | 本地与远端 main、develop 同为 076e032（Mod 0.4.0-beta.1）。下次先重新核对，不默认远端跟踪引用是最新值。 |
+| Git 基线 | 本轮从 feature/bapp-studio 2195732 起步；用 git log -1 -- tools/bapp-studio/version.py 定位版本提交。保留现场原有物品标签差异，不纳入提交。 |
+| Mod 审计目标 | Studio 树内 dev.21；旧工程联测见下方 dev.26.3 历史。新联测用独立克隆 989b0b2（0.4.0-beta.5-dev.4），不是把本体分支合进 Studio。 |
+| 目标环境 | Windows x64；面向 Minecraft 1.21.1 NeoForge。仅验证内容接口与桌面程序，不代表游戏内、JEI 或其他加载器通过。 |
+| 资源格式 | Content 1.0 默认解锁规则 v1；未知协议与解锁 v2 不开放写入。旧工程另走版本和布局检测。 |
+| 上游检查 | 本轮核对 develop 与 origin/develop 为 989b0b2，下次重新检查接口变化。 |
 
 **磁盘边界：** 本机源文件、虚拟环境、Gradle/pip 缓存、临时项目、GameTest、日志及工具打包均限定在该 D 盘树。只给相关进程设置路径，执行前查可用空间及实际输出位置；详见 [测试隔离](TEST_PLAN.md)。不在 C 盘会话树或原 Mod 目录开发，不把本机绝对路径写入受控文件。本机说明丢失时先按分支定位并核实，不能凭记忆创建平行工作树。
 
 ## 最近交接与下一步
+
+本地 .local/bapp-studio/ 下的 BAPP-Studio-0.1.0-beta.3-windows-x64.zip 含双语说明；0.1.0-beta.3/Content-1.0 是单独校验的公开数据副本，不在 ZIP 和 Git 中。构建物不含语音或开发环境。启动后 Ctrl+O。已补齐历史逆向恢复、锁定和归档、保存重试、生命周期及 PNG 校验，详见 [变更记录](CHANGELOG.md)。
+
+下一步：维护者手验独立机、缩放与双语流程；与本体团队确认解锁 v2 和注册历史审核后再排写入支持。发布、推送和本体修改需单独授权。
+
+## 历史记录（以下状态与提示词仅对应当时提交，勿作为当前指令）
 
 ### BAPP Content 1.0 适配（2026-12-26）
 
@@ -38,7 +44,7 @@
 - [历史实测](TEST_PLAN.md)：Studio 58 通过、1 因 FFmpeg 跳过，后续授权专项 7/7；dev.26.3 无 JEI 两组各 62/62。上游 076e032 的 docs/DEVELOPMENT_STATUS.md 记录本体普通和含 JEI 各 121/121、Python 53 项通过，明确未联调 Studio。两组证据不能合并。未重跑测试，未验客户端、真实存档或干净机。
 - 首个交付应是新版只读保护的失败用例和修复，然后才讨论放开写入。旧记录中的“未推送”“上游仍为 dev.26.3”“待本体评审”均为当时状态。[原始建议书](MOD_CHANGE_REQUESTS.md)仅留作来源。
 
-### 可复制给下一位 Studio 开发者
+### 旧交接提示词（已由 AI_HANDOFF.md 取代）
 
 ~~~text
 接手 BAPP Studio。先 git worktree list，定位 D 盘 feature/bapp-studio，核对根目录、HEAD、暂存和未提交改动；保护现有标签排版，不操作其他树。按 tools/bapp-studio/AGENTS.md 和 develop:AGENTS.md 阅读状态、接口台账、近期路线。核实 211a0a6 之后的 Studio 变化及 076e032 之后的本体接口，不凭聊天判断。

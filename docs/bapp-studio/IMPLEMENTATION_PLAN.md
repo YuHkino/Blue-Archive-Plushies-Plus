@@ -1,5 +1,7 @@
 # BAPP Studio · 实施计划与变更审批
 
+**2026-12-27 校准**：beta.3 已实现旧入口的版本与布局保护及 Content 1.0 工作区稳定化；下文旧 P0 不再是待从零实施的任务。下一步先复验独立机、客户端及双语交互。新版工程直接写入、解锁 v2、正式分发均不在本轮。以[当前状态](DEVELOPMENT_STATUS.md)为准。
+
 [设计总览](DESIGN.md) · [数据契约](RESOURCE_SCHEMA.md) · [验证矩阵](TEST_PLAN.md)
 
 当前阶段见 [状态](DEVELOPMENT_STATUS.md)。以下近期安排为建议，不代表已授权开发或发布。所有变更在 D 盘 Studio 独立工作树，测试副本位于其被忽略的专用子目录。不对原 Mod 目录、其他会话、全局环境变量、远端或发布流程做变更。应用代码、依赖、打包与使用说明放在 tools/bapp-studio；长期记录在 docs/bapp-studio，不加入 Mod 的 Gradle 编译。

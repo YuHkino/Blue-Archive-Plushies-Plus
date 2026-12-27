@@ -92,7 +92,7 @@ def actions(w):
         menu.deleteLater()
         return
 
-    if not available:
+    if not available and w.project.read_only_reason is None:
         import access
         add(t('授权本次隔离编辑…', 'Authorize isolated editing…'), lambda: access.authorize(w))
 

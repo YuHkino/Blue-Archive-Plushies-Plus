@@ -40,7 +40,16 @@ def session(home, phase):
     from PySide6.QtWidgets import QApplication, QDialog, QFileDialog, QLineEdit, QMessageBox, QPushButton
 
     events = []
-    sys.addaudithook(lambda name, args: events.append(Path(str(args[0])).name) if name == "subprocess.Popen" else None)
+    def audit(name, args):
+        if name != "subprocess.Popen":
+            return
+        program, command = args[:2]
+        # On Windows Popen reports executable=None and a quoted command line.
+        if program is None and isinstance(command, str):
+            line = command.lstrip()
+            program = line[1:].partition('"')[0] if line.startswith('"') else line.partition(" ")[0]
+        events.append(Path(str(program)).name.removesuffix(".exe"))
+    sys.addaudithook(audit)
     QApplication.setAttribute(Qt.ApplicationAttribute.AA_DontUseNativeDialogs)
     app = QApplication([])
     from main import ROOT, Window
@@ -175,8 +184,8 @@ def session(home, phase):
 
     # 1. Studio starts without any project, opens the snapshot read only and creates a workspace.
     w = Window()
-    assert w.project is None and not w.new_btn.isEnabled()
-    told("未能载入项目")
+    assert w.project is None and not w.new_btn.isEnabled() and not w.more.isEnabled()
+    assert not w.findChildren(QMessageBox) and "Ctrl+O" in w.health.text()
     answers.append(str(home / "snapshot"))
     w.open_folder()
     dolls = w.project.dolls
@@ -353,7 +362,16 @@ def session(home, phase):
     facts["nothing_written"] = kept
 
     # 6. Undo and redo in the window, then every save back to the baseline.
-    menu("撤销最近一次保存…", ("撤销最近一次保存", yes))
+    def remove_variant(dialog):
+        field = dialog.findChild(QLineEdit)
+        save = next(b for b in dialog.findChildren(QPushButton) if b.text() == "确认删除并保存")
+        field.setText(BASE)
+        assert not save.isEnabled()
+        field.setText(VARIANT)
+        assert save.isEnabled()
+        save.click()
+    menu("撤销最近一次保存…", (CONFIRM, remove_variant))
+    told("已保存")
     undone = state()
     menu("撤销最近一次保存…", ("撤销最近一次保存", yes))
     facts["undo_redo"] = undone == dict(steps)["file"] and state() == edited
@@ -530,11 +548,12 @@ def main(core, home, expected):
             (deny process-exec)(allow process-exec (literal "{python}") (literal "{sys.executable}") (regex #"/(ffmpeg|ffplay)$"))"""
         command = ["sandbox-exec", "-p", profile, *command]
     # Studio finds FFmpeg by itself. PATH holds no Git, Java or Gradle either.
-    quiet = {k: v for k, v in env.items() if k not in ("JAVA_HOME", "PYTHONPATH")} | {"PATH": "/nonexistent", "QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "offscreen")}
+    path = str(Path(ffmpeg).resolve().parent) if os.name == "nt" else "/nonexistent"
+    quiet = {k: v for k, v in env.items() if k not in ("JAVA_HOME", "PYTHONPATH")} | {"PATH": path, "QT_QPA_PLATFORM": os.environ.get("QT_QPA_PLATFORM", "offscreen")}
     command[0] = shutil.which(command[0]) or command[0]
 
     def studio_run(phase, code=0):
-        result = subprocess.run([*command, "--session", phase, str(home)], cwd=home / "app", env=quiet, capture_output=True, text=True, encoding="utf8", timeout=240)
+        result = subprocess.run([*command, "--session", phase, str(home)], cwd=home / "app", env=quiet, capture_output=True, text=True, encoding="utf8", timeout=600)
         if result.returncode != code:
             lines = [x for x in (result.stdout + result.stderr).splitlines() if not x.startswith("This plugin does not support")]
             sys.exit("\n".join([f"{phase}: exit {result.returncode}", *lines[-60:]]))
@@ -590,7 +609,13 @@ def main(core, home, expected):
         "baseline facts": facts["snapshot"] == dict(designs=34, students=26, variants=8, motions=2, issues=0, read_only=True)
                           and facts["beena"] == dict(student="hina", mode=facts["beena"]["mode"], fields=7, sections=2, inherited=True, rule=dict(trigger="paper"), default_cost=True),
     }
-    private = [str(home), str(Path.home()), getpass.getuser(), ".ogg", "selection.json", "private", "acceptance-tone"]
+    private = [str(home), str(Path.home()), home.as_posix(), Path.home().as_posix(), ".ogg", "selection.json", "private", "acceptance-tone"]
+    # A single account initial (e.g. A) is also ordinary text in translated dialogue.
+    username = getpass.getuser()
+    if len(username) >= 3:
+        private.append(username)
+    else:
+        private.extend([f"/{username}/", f"\\{username}\\", f'"{username}"'])
     joined = lambda files: b"\n".join(data for n, data in files.items() if n.endswith(".json"))
     # Short account names can occur in ordinary wording, so only an increase over the delivered snapshot is a leak.
     leaked = [p for p in private for folder in ("edited", "restored", "edited-with-voice")

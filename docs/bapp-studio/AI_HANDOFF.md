@@ -2,7 +2,7 @@
 
 首次接手先读本文，再查[当前状态](DEVELOPMENT_STATUS.md)、[接口差异](RESOURCE_CHANGELOG.md)和[近期路线](IMPLEMENTATION_PLAN.md)。本文负责导航和复现，不替代开发权限、实时 Git 状态或测试报告。中文接手提示词在文末。
 
-**Safety first:** Treat Mod 0.4.0-beta.1 and unverified newer layouts as read-only. Do not authorize edits, restore backups or export over them. This is a maintainer restriction, **not** a guarantee that the current UI blocks them. The Studio beta and Mod beta are separate products.
+**Safety first:** Studio 0.1.0-beta.3 is a local Windows candidate, not a release. Do not write newer Mod trees directly. The legacy guard now checks version and layout. For Content 1.0, open a public snapshot with Ctrl+O, create a fresh workspace, review changes and export to a new directory. Unsupported module versions (including unlock v2) stay read-only.
 
 ## 1. Identify the checkout
 
@@ -32,7 +32,8 @@ Read root AGENTS.md if present and [Studio rules](../../tools/bapp-studio/AGENTS
 
 | Reference | What it proves |
 |---|---|
-| 211a0a6 | Studio implementation snapshot; version in [version.py](../../tools/bapp-studio/version.py). Its in-tree Mod is still dev.21. |
+| 2195732 | Pre-stabilization Studio base, bundled Mod dev.21. Locate beta.3 with git log -1 -- tools/bapp-studio/version.py. |
+| 989b0b2 | Mod 0.4.0-beta.5-dev.4, isolated Content 1.0 default snapshot and CLI checks only. |
 | 2894d1e | Separate Mod dev.26.3 target with prior **limited** round-trip tests. See [test evidence](TEST_PLAN.md). |
 | 076e032 | Mod 0.4.0-beta.1 reviewed statically. Its own GameTests do not certify Studio output. |
 | 7a9f626 | Compatibility review and priorities, not a runtime fix. |
@@ -45,6 +46,7 @@ Paths below are relative to [tools/bapp-studio](../../tools/bapp-studio/). Start
 
 | Concern | Entry points | First regression checks |
 |---|---|---|
+| Public workspace | content_store.py, content_rules.py, content_author.py, content_ui.py, content_voice_ui.py | test_content*.py, check_studio_acceptance.py and [test evidence](TEST_PLAN.md) |
 | Project identity and format | project.py: identify, load, load_manifests; main.py: project opening and UI state | tests/test_browser.py |
 | Session permissions | access.py: identity, eligible, grant, require; main.py | tests/test_access.py |
 | Editing and generation | editor.py, author.py, material_editor.py; trusted scripts/plush_model_repairs.py at repo root | tests/test_author.py, tests/test_character_options.py |
@@ -54,7 +56,7 @@ Paths below are relative to [tools/bapp-studio](../../tools/bapp-studio/). Start
 
 Treat selected projects as data, never load their Python into Studio. Preserve unknown fields, order, stable IDs and unaffected bytes. Plan → validate → diff → explicit confirmation → recheck identity and snapshots → recoverable write → verify. A restore is another write and keeps a pre-restore backup. An authorized session does not prove format compatibility.
 
-## 4. First task after approval: protect newer layouts
+## 4. Regression priorities after beta.3
 
 Both target generations report resource_schema 1. Check how project.py grants dev26-writable and how every writer handles a changed project. The newer contract includes bapp/lifecycle.json, buffs.student, profiles and voice_library. Never reconstruct history from the visible roster. Registration, variant, student and speaker are different identities. Never edit scripts/compat/roles.json, dev21.json, world data or the Mod team's shared specifications.
 
@@ -82,5 +84,5 @@ Before handoff: inspect status and staged diff, run git diff --check, and check 
 ## 可复制给接手 AI 的提示词
 
 ~~~text
-请接手 BAPP Studio，先只读审查。确认仓库与 feature/bapp-studio 工作树，按 docs/bapp-studio/AI_HANDOFF.md 核实规则、状态、上游接口和测试证据。不要假定有原开发者的路径、缓存或聊天记录。区分 Studio 自带本体、最近联测目标和最新本体。优先追踪同为 schema 1 的新版项目是否可能被误授权，覆盖保存、删除、恢复、导出及确认期间外改。先报告双方提交号、已证实问题与推测、最小修复和隔离测试方案。未经确认不要修改本体、历史锁、存档或其他工作树，不合并、推送或发布。
+请接手 BAPP Studio beta.3，先按 docs/bapp-studio/AI_HANDOFF.md 核实实际工作树、HEAD、上游接口和测试记录。区分树内 dev.21、旧工程 dev.26.3 与 Content 1.0 联测目标 989b0b2。只在隔离副本复现，检查旧工程写保护、工作区历史与交付校验。先报告上游差异及未验证项，尤其解锁 v2、游戏内视觉和独立机验收。保留已有用户改动；未经确认不改本体、历史锁、存档或其他工作树，不合并、推送或发布。
 ~~~

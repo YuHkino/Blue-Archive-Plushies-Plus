@@ -3,6 +3,8 @@ from dataclasses import dataclass
 import hashlib
 import json
 import re
+import struct
+import zlib
 from types import SimpleNamespace
 
 from content_json import decode
@@ -160,6 +162,30 @@ def design_files(files, key):
     names = [prefix + part + ".json" for part in ("state", "item", "model")]
     layer = prefix + "translucent.json"
     return names + ([layer] if key in decode(files["catalog/materials.json"]) else [])
+
+
+def check_png(data):
+    """Conservative Studio decode budget, not a new Content module version."""
+    from PySide6.QtGui import QImage
+    require(len(data) >= 45 and data.startswith(b"\x89PNG\r\n\x1a\n\0\0\0\rIHDR"),
+            "无效贴图 / Invalid PNG header")
+    width, height = struct.unpack_from(">II", data, 16)
+    require(0 < width <= 4096 and 0 < height <= 4096 and width * height <= 8388608,
+            f"贴图超限 / PNG size limit (4096 per side, 8 Mi pixels): {width}x{height}")
+    offset = 8
+    while offset + 12 <= len(data):
+        size = int.from_bytes(data[offset:offset+4], "big")
+        end = offset + 8 + size
+        require(end + 4 <= len(data) and zlib.crc32(data[offset+4:end]) == int.from_bytes(data[end:end+4], "big"),
+                "贴图损坏 / Invalid PNG chunk")
+        if data[offset+4:offset+8] == b"IEND":
+            require(size == 0 and end+4 == len(data), "无效贴图结尾 / Invalid PNG end")
+            image = QImage.fromData(data)
+            require(not image.isNull() and (image.width(), image.height()) == (width, height),
+                    "贴图解码失败 / PNG decode failed")
+            return
+        offset = end+4
+    raise ValueError("贴图不完整 / Truncated PNG")
 
 
 def texture_path(ref):
@@ -331,6 +357,7 @@ def validate(files, previous=None):
     guard("catalog/sewing.json", sewing)
 
     geometry = {}
+    checked_images = set()
 
     def design(key):
         prefix, rule = f"designs/{key}/", tables["materials"].get(key)
@@ -351,7 +378,10 @@ def validate(files, previous=None):
             for ref in model["textures"].values():
                 name = texture_path(ref)
                 expected.add(name)
-                require(files.get(name, b"").startswith(b"\x89PNG\r\n\x1a\n"), f"缺少 PNG / Missing PNG: {name}")
+                require(name in files, f"缺少 PNG / Missing PNG: {name}")
+                if name not in checked_images:
+                    guard(name, lambda: check_png(files[name]))
+                    checked_images.add(name)
             for element in model["elements"]:
                 for face in element["faces"].values():
                     require(face["texture"].startswith("#") and face["texture"][1:] in model["textures"],

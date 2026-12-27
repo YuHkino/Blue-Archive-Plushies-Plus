@@ -187,6 +187,18 @@ class AuthorTests(Base):
         with self.assertRaisesRegex(ValueError, "final"):
             self.plan(self.existing("carol", state="active"))
 
+    def test_undo_cannot_reopen_terminal_states(self):
+        self.plan(self.existing("carol", state="hidden")).commit()
+        self.space.restore(next(self.space.records())).commit()
+        self.plan(self.existing("carol", state="retired")).commit()
+        with self.assertRaisesRegex(ValueError, "final"):
+            self.space.restore(next(self.space.records()))
+        work = self.space.draft()
+        author.remove(work, "carol", True)
+        self.space.plan(work).commit()
+        with self.assertRaisesRegex(ValueError, "final"):
+            self.space.restore(next(self.space.records()))
+
     def test_removal(self):
         draft = self.space.draft()
         for key, reason in (("alice", "variants"), ("bob", "variants")):

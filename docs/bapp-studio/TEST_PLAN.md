@@ -1,5 +1,16 @@
 # BAPP Studio · 测试计划与 Phase 0 证据
 
+## 2026-12-27 · beta.3 Windows 本地验收
+
+以 feature/bapp-studio 2195732 上的 beta.3 修改、Python 3.13.12、PySide6 Essentials 6.9.3 和独立本体克隆 989b0b2 为准。下方其他版本数字为历史记录。
+
+- 按模块分组执行 test_*.py 并复跑变更模块：169 项中 165 通过，3 项平台条件及 1 项符号链接权限跳过。额外重复批处理保存 6/6，历史窗口可选较早记录并保留后续无关翻译；scripts/test_materials.py 3/3。
+- 本机 .dev-cache/beta3 下 roundtrip/report.json：21/21，34 款、26 学生、8 变体，动作 8/8；voice/report.json：41/41，合成音频与公开导出隔离。Windows GL 9/9。独立副本的内容摘要见 [接口台账](RESOURCE_CHANGELOG.md)。
+- 用 PyInstaller 6.22.3 构建 onedir，复制 README.md 和 README.en.md，整体压缩并解压到新目录。仅保留系统 PATH，Qt windows 后端依次执行 BAPP-Studio.exe --content-smoke-test SNAPSHOT 和 --preview-smoke-test SNAPSHOT，均退出 0。独立快照通过本体 check --locked。ZIP SHA-256：623e325230347ac5371bb0ff82565f3b5d898bcc6aaa0cc80820887798e80eb6。
+- Windows 离屏 UI 与本体 CLI 联合验收 25/25（.dev-cache/beta3/acceptF/report.json）。覆盖新款和变体、错误 ID 禁止确认删除、撤销重做、强制中断后恢复、私有语音隔离、本体对新增 ID 拒绝免审交付。复原摘要等于基线。曾有一次沙箱内离屏子进程退出 0xC0000008，未能确定原因；同一脚本在沙箱外新目录完整通过，若复发保留调用栈。
+- 复现 UI 联测：仅复制受控 tools/bapp-studio 与 scripts 下的 plush_model_repairs.py、voice_pack.py 到隔离源目录；从该副本运行 tests/check_studio_acceptance.py CORE NEW_OUTPUT EXPECTED_SHA256（输出与隔离源并列，使用全新目录）。审核的是本体命令结果，不以 Studio 自检代替。
+- 本轮未改 Mod 资源或 Java，未重跑 Gradle、GameTest、JEI、游戏内视觉、macOS 或全新 Windows 主机；不沿用旧轮结果。
+
 ## 会话授权与统一预览实测
 
 - 最终全量单测 59 例中 58 通过，1 项因缺少 FFmpeg 跳过。授权 UI、目录切换、保存中其他文件变化、无 GPU 保存均有回归。最终日志为本机 .dev-cache/unified-preview/unit-tests.log。编辑窗口测试使用注入图片验证展示流程，实际像素检查由独立 Windows GL 回归保留。

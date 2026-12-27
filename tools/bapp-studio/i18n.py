@@ -127,6 +127,8 @@ EN = {
     "PNG 无法解码：{}": "Could not decode PNG: {}",
     "没有可显示的模型面": "No visible model faces",
     "无效 UV": "Invalid UV",
+    "按 Ctrl+O 打开内容快照或工作区": "Ctrl+O: open a snapshot or workspace",
+    "此工程超出旧编辑器支持范围，只读。请打开 BAPP Content 快照。": "Unsupported legacy project. Read only. Open a BAPP Content snapshot instead.",
     "{}：{}": "{}: {}",
 }
 

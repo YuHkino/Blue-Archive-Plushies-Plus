@@ -1,8 +1,8 @@
-# BAPP Studio · 0.1.0-beta.2
+# BAPP Studio · 0.1.0-beta.3
 
-[Developer and AI handoff](../../docs/bapp-studio/AI_HANDOFF.md) · Treat Mod 0.4.0-beta.1 and newer unverified layouts as read-only. Do not authorize writes or restore backups. The local package and test clone below are not included in Git.
+[Developer and AI handoff](../../docs/bapp-studio/AI_HANDOFF.md) · Windows x64 local test build, not a public release.
 
-The current local build is `0.1.0-beta.2+dev26.3.1`, located in `.local/bapp-studio/dev26.3-unified/BAPP-Studio/`. The adjacent `Open-dev26.3.bat` opens the clean dev.26.3 test clone on `studio-test/dev26.3-preview`. Use the read-only menu to authorize editing. The original Mod checkout remains untouched. Older packages are retained. JEI integration and in-game visual acceptance remain pending, so this build has not been promoted to beta.3.
+**Windows quick start:** Extract the entire portable ZIP to a writable directory. Keep `_internal` next to `BAPP-Studio.exe`. Launch the EXE and press Ctrl+O to open the folder containing `content.json`. Select English from the top-right language menu. No Python, Git or Java is needed for content. For conversion and playback, supply FFmpeg and ffplay on PATH before starting Studio.
 
 [简体中文](README.md) | **English**
 
@@ -15,11 +15,11 @@ BAPP Studio is a Windows desktop tool for maintainers of Blue Archive Plushies P
 | **Content workspace (recommended)** | Characters, student files, unlock rules, materials, motions and local voices of BAPP Content 1.0 | One content snapshot. No Mod project, Git, Java or Gradle |
 | Older Mod project | Maintaining dev.26.3 and earlier projects | A standalone Git clone on a dedicated branch, see [Why is the project read-only?](#why-is-the-project-read-only) |
 
-> **Do not edit Mod 0.4.0-beta or newer in the older project mode.** The current program can mistake such a project for a writable one. Use a content workspace instead.
+> Legacy writes are restricted to recognized 0.3.0-alpha.1 development layouts up to dev.26.3. Lifecycle, profile, gallery or newer unlock manifests block legacy writes and recovery. Use independent snapshots for modern Mods.
 
 ## Content workspace
 
-The existing local package does not include this feature. Run Studio [from source](#run-from-source).
+Included in the beta.3 portable build. You may also [run from source](#run-from-source). Default Content 1.0 modules are supported. Unlock module v2 is read-only and is never downgraded.
 
 ### Get started
 
@@ -50,13 +50,16 @@ Use the buttons at the bottom right or the **Tools** menu. They act on the chara
 - **Validate and review** checks all content and lists the file differences. Nothing is written before you confirm.
 - Replacing a model invalidates its part motions. Play them and confirm each part before saving. If you back out, neither the model nor the motion is saved.
 - Studio refuses to save when another program changed the files. Discard the draft, press F5 and edit again.
-- **Undo last save…** reverts the latest save. Running it again brings that save back. The window cannot yet pick an older save.
+- **Undo last save…** reverses the most recent change; repeat to redo. **Content history and restore…** lets you select earlier saves, inspect files, review the inverse diff, and confirm. Conflicts stop restoration. Restoring creates a new record; removing designs requires the exact IDs.
+- Locking protects against archiving, not restoring. Archive moves the record to `.studio/archived`, without removing shared objects or reclaiming disk space. To recover it, close Studio and move the file back to `.studio/history` only if there is no same-name file. Voice history is separate.
+- Hide temporarily. Once saved, retirement cannot be undone to active or hidden, and archived IDs cannot be reopened. Crash recovery rolls back incomplete transactions only. Never overwrite approved history from an old snapshot.
 - After an interrupted save, Studio offers to return to the previous content when you open the workspace.
 - A workspace is an ordinary folder. Copy it as a backup before major changes.
 
 ### Hand over to the Mod
 
-1. Choose **Export content snapshot…**, pick a new folder and send the displayed SHA-256 along with it.
+1. **Back up content (keep unknown files)…** creates a new workspace with public data and baseline metadata, excluding private files and history. For a full private backup, close Studio and copy the whole workspace. Never distribute that copy.
+   **Export content snapshot…** is for delivery. Resolve all errors and warnings first, including unexpected files. Studio checks PNG decoding, checksums, maximum side 4096 and maximum 8,388,608 pixels. Choose a new folder and send its SHA-256 along with it.
 2. The maintainer runs `python scripts/content.py check FOLDER`. New ids, changed looks and archived characters also need the maintainer's history review before `--locked` checks and packaging pass. Studio never changes the history lock.
 
 Exports hold public content only. Recordings, captions and origin notes stay in the workspace's `private/` folder. Use **Export private voices…** to package voices on your own computer, and do not distribute them.
@@ -67,7 +70,7 @@ Open **Tools** (or **Read-only**) **→ Content compatibility…** for the reaso
 
 ## Get an editable checkout
 
-The branch ships source, not the local EXE. GitHub ZIP downloads lack Git history and open read-only. For a fresh checkout, open PowerShell in a parent directory with free space on D: and clone into a new folder. Do not overwrite an existing worktree.
+The branch ships source, not the local EXE. GitHub ZIP downloads lack Git history and allow only read-only legacy access. Independent content workspaces remain editable. For a fresh checkout, open PowerShell in a parent directory with free space on D: and clone into a new folder. Do not overwrite an existing worktree.
 
 ~~~powershell
 git clone --branch feature/bapp-studio https://github.com/YuHkino/Blue-Archive-Plushies-Plus.git BAPP-Studio
@@ -80,11 +83,13 @@ The last two commands create local history references for deletion checks withou
 
 ## Start Studio and switch to English
 
-1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.2/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
+Instructions about Git, the legacy history and deletion tools, and JARs apply only to older Mod projects, not independent workspaces.
+
+1. In the Studio worktree, run `.local/bapp-studio/0.1.0-beta.3/BAPP-Studio/BAPP-Studio.exe`. Keep the adjacent `_internal` folder in place. If you have a source checkout without the local package, follow [Run from source](#run-from-source).
 2. The first launch uses Simplified Chinese. Open the **简体中文** menu at the top right and select **English**. To change the theme, open **Tools → Dark theme** or **Light theme**.
 3. Check the project path and branch in the status bar before editing. Back up important files and avoid editing the same resources in other applications.
 
-Studio stores preferences in `.local/bapp-studio/preferences.ini` in its own worktree, outside the Mod resources. The interface language determines which character names appear first, not which translations you can search or edit.
+Studio stores preferences in `.local/bapp-studio/preferences.ini` relative to the EXE folder or source root, outside the Mod resources. The interface language determines which character names appear first, not which translations you can search or edit.
 
 ### Why is the project read-only?
 
@@ -243,7 +248,7 @@ Use the isolated environment above. Choose a fresh output directory if the examp
 ~~~powershell
 $env:PYINSTALLER_CONFIG_DIR = "$PWD\.dev-cache\pyinstaller"
 .\.venv\Scripts\python.exe -B -m pip install PyInstaller==6.22.3
-.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.2 --workpath .dev-cache/freeze --specpath .dev-cache tools/bapp-studio/main.py
+.\.venv\Scripts\python.exe -B -m PyInstaller --windowed --onedir --name BAPP-Studio --paths scripts --distpath .local/bapp-studio/0.1.0-beta.3 --workpath .dev-cache/beta3/freeze-0.1.0-beta.3 --specpath .dev-cache/beta3 tools/bapp-studio/main.py
 ~~~
 
 This local folder package is not an installer. It includes Python, Qt, and two reviewed script modules, but not the Mod assets, project checkout, FFmpeg, or JDK. Rebuild the package after changing the bundled scripts.

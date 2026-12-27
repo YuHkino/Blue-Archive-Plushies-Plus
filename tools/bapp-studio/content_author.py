@@ -91,8 +91,9 @@ def whole_model(draft, key):
 
 def import_model(draft, key, file, source, slots, fresh):
     model, images = read_import(Path(file).resolve(), source)
+    from content_rules import check_png
     for data in images.values():
-        check(data.startswith(b"\x89PNG\r\n\x1a\n"), "需要 PNG 贴图 / PNG textures required")
+        check_png(data)
     before = references(draft)
     display = model.pop("display", None)
     refs = {}

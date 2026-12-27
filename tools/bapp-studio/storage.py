@@ -83,6 +83,10 @@ def atomic(path, old, new):
             tmp.unlink(missing_ok=True)
 
 
+def require_legacy(root):
+    check(project.legacy_layout(root), project.LEGACY_ONLY + " / Read only: open a BAPP Content snapshot.")
+
+
 def validate(root):
     p = project.load(root)
     errors = list(map(str, p.issues))
@@ -151,6 +155,7 @@ class Plan:
 
     def commit(self):
         root = self.root
+        require_legacy(root)
         import access
         if (root/'.git').exists():
             access.require(root, self)
@@ -219,6 +224,7 @@ class Plan:
 
 
 def restore(root, backup):
+    require_legacy(root)
     folder = safe(root, ".local/bapp-studio/backups")
     check(backup.parent == folder and backup.resolve() == backup, "Invalid backup")
     baseline = snapshot(root)

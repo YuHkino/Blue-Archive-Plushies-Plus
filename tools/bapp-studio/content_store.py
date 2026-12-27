@@ -7,6 +7,7 @@ workspace/
   private/                voice material, never part of content or exports (see content_voice)
 """
 from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 import difflib
 import hashlib
@@ -15,6 +16,7 @@ import os
 from pathlib import Path
 import re
 import tempfile
+import time
 import uuid
 
 from content_json import decode, edit, encode
@@ -107,26 +109,53 @@ def write_new(folder, files):
         root.rename(folder)
 
 
+_stage = ContextVar("transaction_stage", default=None)
+_WINDOWS = os.name == "nt"
+
+
+def retry_io(operation):
+    """Only sharing/access/lock errors on Windows. Never retry a content conflict."""
+    for delay in (0.04, 0.08, 0.16, 0.32, None):
+        try:
+            return operation()
+        except OSError as exc:
+            if not _WINDOWS or getattr(exc, "winerror", None) not in (5, 32, 33) or delay is None:
+                raise
+            time.sleep(delay)
+
+
 def replace(path, old, new):
     """Compare, then atomically create, replace or delete one file."""
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = None
     try:
         if new is not None:
-            with tempfile.NamedTemporaryFile(dir=path.parent, prefix=".studio-", delete=False) as out:
+            stage = _stage.get()
+            with (stage.open("xb") if stage else tempfile.NamedTemporaryFile(
+                    dir=path.parent, prefix=".studio-", delete=False)) as out:
                 tmp = Path(out.name)
                 out.write(new)
                 out.flush()
                 os.fsync(out.fileno())
-        check((path.read_bytes() if path.exists() else None) == old, f"文件冲突 / File changed: {path.name}")
-        if new is None:
-            path.unlink()
-        else:
-            os.replace(tmp, path)
-            tmp = None
+        def install():
+            try:
+                current = path.read_bytes()
+            except FileNotFoundError:
+                current = None
+            check(current == old, f"文件冲突 / File changed: {path.name}")
+            if new is None:
+                path.unlink()
+            elif old is None:
+                if os.name == "nt":
+                    os.rename(tmp, path)
+                else:
+                    os.link(tmp, path)
+            else:
+                os.replace(tmp, path)
+        retry_io(install)
     finally:
         if tmp is not None:
-            tmp.unlink(missing_ok=True)
+            retry_io(lambda: tmp.unlink(missing_ok=True))
 
 
 @contextmanager
@@ -148,12 +177,6 @@ def exclusive(path):
         yield
     finally:
         stream.close()
-
-
-def clean_temporary(folder):
-    for path in folder.rglob(".studio-*"):
-        if path.is_file() and not path.is_symlink():
-            path.unlink()
 
 
 class Draft:
@@ -251,14 +274,26 @@ class Store:
         check(sha(data) == key, f"历史版本损坏 / Damaged stored version: {key[:12]}")
         return data
 
-    def _apply(self, steps):
-        for name, old, new in steps:
-            replace(self.folder / name, old, new)
+    def _apply(self, steps, record):
+        # Stage beside the private journal, never among content or user recordings.
+        token = _stage.set(self._temporary(record))
+        try:
+            for name, old, new in steps:
+                replace(self.folder / name, old, new)
+        finally:
+            _stage.reset(token)
         for folder in sorted({p for name, _, new in steps if new is None
                               for p in (self.folder / name).parents if p != self.folder
                               and p.is_relative_to(self.folder)}, key=lambda p: -len(p.parts)):
             if folder.is_dir() and not any(folder.iterdir()):
                 folder.rmdir()
+
+    def _temporary(self, record):
+        if "stage" not in record:  # beta.2 journal: never guess ownership of stray files
+            return None
+        check(record["stage"] == record["id"] + ".tmp" and STAMP.fullmatch(record["id"]),
+              "无效事务 / Invalid transaction")
+        return self.state / record["stage"]
 
     def _commit(self, plan):
         check(self.writable, "只读 / Read only: " + "; ".join(self.reasons))
@@ -272,16 +307,16 @@ class Store:
                     if data is not None:
                         self._keep(data)
             stamp = datetime.now().strftime("%Y%m%d-%H%M%S-%f") + "-" + uuid.uuid4().hex[:6]
-            record = dict(version=1, id=stamp, kind=plan.kind, source=plan.source,
+            record = dict(version=1, id=stamp, stage=stamp + ".tmp", kind=plan.kind, source=plan.source,
                           before=digest(plan.before), after=digest(plan.after),
                           files={name: [sha(old), sha(new)] for name, (old, new) in plan.delta.items()})
             pending = self.state / "pending.json"
             replace(pending, None, encode(record))
             try:
-                self._apply([(name, old, new) for name, (old, new) in plan.delta.items()])
+                self._apply([(name, old, new) for name, (old, new) in plan.delta.items()], record)
                 check(self.read() == plan.after, "保存时发生外部变化 / External changes during save")
                 replace(self.state / "history" / (stamp + ".json"), None, encode(record))
-                pending.unlink()
+                retry_io(pending.unlink)
             except Exception as exc:
                 try:
                     self._rollback(record)
@@ -294,7 +329,10 @@ class Store:
         return stamp
 
     def _rollback(self, record):
-        clean_temporary(self.folder)
+        tmp = self._temporary(record)
+        if tmp is not None and tmp.exists():
+            check(not linked(tmp) and tmp.is_file(), "暂存文件异常 / Invalid staging file")
+            retry_io(tmp.unlink)
         steps = []
         for name, (old, new) in record["files"].items():
             check(self.valid(name), f"路径不安全 / Unsafe path: {name}")
@@ -303,7 +341,7 @@ class Store:
             if sha(data) != old:
                 check(sha(data) == new, f"文件已被外部修改 / File changed externally: {name}")
                 steps.append((name, data, self._version(old)))
-        self._apply(steps)
+        self._apply(steps, record)
         check(digest(self.read()) == record["before"],
               "回退后摘要不符 / Digest mismatch after rollback")
         (self.state / "history" / (record["id"] + ".json")).unlink(missing_ok=True)
@@ -325,7 +363,29 @@ class Store:
         if folder.is_dir():
             for path in sorted(folder.glob("*.json"), reverse=True):
                 if STAMP.fullmatch(path.stem):
-                    yield decode(path.read_bytes())
+                    record = decode(path.read_bytes())
+                    check(record.get("id") == path.stem, "历史编号不匹配 / History id mismatch")
+                    yield record
+
+    def manage_record(self, record, action):
+        """Keep blobs shared by other records. Remove from the list by moving, not deleting."""
+        key = record["id"]
+        check(STAMP.fullmatch(key) and self.writable, "历史只读 / Read-only history")
+        with exclusive(self.state / "lock"):
+            path = self.state / "history" / (key + ".json")
+            check(not (self.state / "pending.json").exists() and decode(path.read_bytes()) == record,
+                  "历史已变化 / History changed")
+            lock = path.with_suffix(".locked")
+            if action == "lock":
+                replace(lock, None, b"locked")
+            elif action == "unlock":
+                replace(lock, b"locked", None)
+            else:
+                check(action == "archive" and not lock.exists(), "记录已锁定 / Locked record")
+                target = self.state / "archived" / path.name
+                target.parent.mkdir(exist_ok=True)
+                check(not linked(target.parent) and not os.path.lexists(target), "归档冲突 / Archive conflict")
+                path.rename(target)
 
     def restore(self, record):
         """Plan the inverse of one save. Files edited since then are conflicts, never overwritten."""
@@ -337,7 +397,9 @@ class Store:
                 del after[name]
             else:
                 after[name] = data
-        return Plan(self, self.files, after, "restore", record["id"])
+        plan = Plan(self, self.files, after, "restore", record["id"])
+        plan.warning = "仅移除未发布款 / Only remove unpublished designs"
+        return plan
 
 
 class Workspace(Store):
@@ -374,7 +436,18 @@ class Workspace(Store):
         return load(self.content)
 
     def examine(self, files):
-        return validate(files, self.history)
+        issues = validate(files, self.history)
+        if not errors(issues):
+            # Baseline review and direct predecessor are separate constraints.
+            name = "catalog/lifecycle.json"
+            before = decode(self.files[name])["roles"]
+            after = decode(files[name])["roles"]
+            for key, old in before.items():
+                allowed = {"retired": ("retired", "legacy"), "legacy": ("legacy",)}.get(old["state"])
+                if allowed:
+                    check(after.get(key, {}).get("state") in allowed,
+                          f"退役或封存不可逆 / Retirement or archival is final: {key}")
+        return issues
 
     def compare(self, before, after):
         old, new = (decode(files["catalog/plushies.json"]) for files in (before, after))
@@ -422,13 +495,31 @@ class Workspace(Store):
             root.rename(target)
         return cls(target)
 
+    def backup(self, folder):
+        """Preserve even unsupported files as a new, non-delivery workspace."""
+        check(not self.interrupted, "请先恢复 / Recover first")
+        check(self.read() == self.files, "外部修改，请重新加载 / External changes: reload")
+        folder = Path(folder).resolve()
+        check(not folder.is_relative_to(self.root), "请选择工作区之外 / Choose outside workspace")
+        check_location(folder)
+        check(not os.path.lexists(folder), f"目标已存在 / Target already exists: {folder}")
+        folder.parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=folder.parent, prefix=".studio-backup-") as tmp:
+            root = Path(tmp) / "backup"
+            write_new(root / CONTENT, self.files)
+            (root / META).write_bytes(encode(self.meta))
+            (root / ".gitignore").write_bytes(IGNORE)
+            check(self.read() == self.files, "外部修改 / External changes")
+            root.rename(folder)
+        return digest(self.files)
+
     def export(self, folder):
         """Write a detached clean snapshot for the Mod side. Returns its content SHA-256."""
         check(self.writable, "只读 / Read only: " + "; ".join(self.reasons))
         files = load(self.content)
         check(files == self.files, "外部修改，请重新加载 / External changes: reload")
-        bad = errors(validate(files, self.history))
-        check(not bad, "\n".join(map(str, bad)))
+        bad = validate(files, self.history)
+        check(not bad, "不能交付，请使用内容备份 / Cannot deliver; use content backup:\n" + "\n".join(map(str, bad)))
         folder = Path(folder).resolve()
         check(not folder.is_relative_to(self.root), "请导出到工作区之外 / Export outside the workspace")
         check_location(folder)

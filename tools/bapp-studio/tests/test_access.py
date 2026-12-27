@@ -55,6 +55,24 @@ class AccessTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Authorize'):
             access.require(self.root)
 
+    def test_new_layout_blocks_grants_recovery_and_prepared_writes(self):
+        access.grant(self.root, ROOT, self.before)
+        marker = self.root/'src/main/resources/bapp/lifecycle.json'
+        marker.write_bytes(b'{}')
+        self.assertIsNotNone(load(self.root).read_only_reason)
+        baseline = storage.snapshot(self.root)
+        for recovery in (True, False):
+            with self.assertRaisesRegex(ValueError, 'Read only'):
+                access.grant(self.root, ROOT, baseline, recovery=recovery)
+        with self.assertRaisesRegex(ValueError, 'Read only'):
+            self.plan.commit()
+        with self.assertRaisesRegex(ValueError, 'Read only'):
+            storage.restore(self.root, self.root/'backup')
+        self.assertEqual(storage.snapshot(self.root), baseline)
+        marker.unlink()
+        (self.root/'gradle.properties').write_bytes(b'mod_version=0.4.0-beta.5-dev.4\n')
+        self.assertIsNotNone(load(self.root).read_only_reason)
+
     def test_unknown_schema_and_shared_worktree_rejected(self):
         (self.root/'src/main/resources/bapp/format.json').write_text('{"resource_schema":999}', encoding='utf8')
         with self.assertRaises(ValueError):

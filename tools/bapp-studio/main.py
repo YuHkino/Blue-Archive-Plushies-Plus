@@ -30,8 +30,7 @@ from widgets import (
 from version import VERSION
 ROOT = Path(__file__).resolve().parents[2]
 if getattr(sys, "frozen", False):
-    exe = Path(sys.executable).resolve()
-    ROOT = next((p for p in exe.parents if (p/"tools/bapp-studio/AGENTS.md").is_file()), exe.parent)
+    ROOT = Path(sys.executable).resolve().parent
 ANGLES = [(22,12), (0,0), (90,0), (180,0)]
 EFFECTS = dict(resistance="抗性提升", speed="速度", strength="力量", invisibility="隐身",
                haste="急迫", fire_resistance="抗火", luck="幸运", night_vision="夜视",
@@ -116,14 +115,23 @@ class Window(QMainWindow):
         QShortcut(QKeySequence("Ctrl+F"), self, activated=self.search.setFocus)
         QShortcut(QKeySequence("Ctrl+O"), self, activated=self.open_folder)
         QShortcut(QKeySequence("F5"), self, activated=self.refresh)
-        if Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio":
+        if root is not None and Path(root).resolve() == ROOT and project.branch(ROOT) == "feature/bapp-studio" and project.legacy_layout(ROOT):
             try:
                 if any((ROOT/'.local/bapp-studio/backups').glob('*/pending')):
                     access.grant(ROOT, ROOT, storage.snapshot(ROOT), recovery=True)
                 editor.interrupted(self,ROOT)
             except Exception as exc:
                 self.message(self.bi("需要恢复","Recovery required"),str(exc))
-        self.open_project(root)
+        if root is None or (root == ROOT and not (ROOT / "gradle.properties").is_file()):
+            self.new_btn.setEnabled(False)
+            self.edit_btn.setEnabled(False)
+            self.more.setEnabled(False)
+            self.health_state = msg("按 Ctrl+O 打开内容快照或工作区")
+            self.health.setText(self.t(self.health_state))
+            self.release.setText(VERSION)
+            self.render()
+        else:
+            self.open_project(root)
 
     def bi(self, zh, en):
         return en if self.locale_id == "en_us" else zh
@@ -352,6 +360,8 @@ class Window(QMainWindow):
             self.open_project(root)
 
     def refresh(self):
+        if not self.project:
+            return self.open_folder()
         return self.open_project(self.project.root if self.project else ROOT)
 
     def is_content(self):
@@ -386,8 +396,10 @@ class Window(QMainWindow):
             baseline = None if content else storage.snapshot(root)
             if not content:
                 loaded = project.load(root)
-            if content:
-                pass  # Saves go through the content workspace, never through a Mod project grant.
+            if content or loaded.read_only_reason is not None:
+                access.revoke(root)
+                writable = False
+                baseline = None
             elif writable:
                 access.grant(root, ROOT, baseline)
             else:
@@ -424,6 +436,7 @@ class Window(QMainWindow):
         self.thumbs.clear()
         texture.cache_clear()
         self.project = loaded
+        self.more.setEnabled(True)
         self.baseline = baseline
         self.watch_project()
         self.current = None
@@ -690,6 +703,9 @@ class Window(QMainWindow):
         self.motion_button.setEnabled(self.selected_motion() is not None)
         if not d:
             self.canvas.present(None,model,self.t("未选择角色"))
+            if not self.project:
+                self.canvas.present(None, model, self.bi("打开含 content.json 的文件夹或已有工作区  ·  Ctrl+O",
+                                                         "Open a content.json folder or workspace  ·  Ctrl+O"))
             self.canvas.setToolTip("")
         elif mode == 0:
             self.canvas.present_model(d, lambda doll, size, yaw, pitch:
@@ -966,10 +982,46 @@ class Window(QMainWindow):
         self.canvas.update()
 
 
+def content_smoke(app, source):
+    """Exercise packaged imports and real transactions on a temporary copy only."""
+    import tempfile
+    from content_store import Workspace, digest
+    from content_forms import ProfileForm, AcquireForm
+    from content_voice import Vault
+    from content_motion_ui import summary
+    window = Window(None)
+    window.show()
+    app.processEvents()
+    if window.project or window.new_btn.isEnabled() or not window.open_project(source) or window.editable:
+        return 10
+    with tempfile.TemporaryDirectory(prefix="studio-selftest-") as tmp:
+        space = Workspace.create(Path(tmp) / "work", source)
+        if not window.open_project(space.root) or not window.editable or not window.current:
+            return 11
+        key = window.current.id
+        window.language.setCurrentIndex(1)
+        for form in (ProfileForm(window, key), AcquireForm(window, key)):
+            form.close()
+        summary(window.project, key, window.bi)
+        Vault(space)
+        initial = digest(space.files)
+        draft = space.draft()
+        draft.edit("catalog/colors.json", lambda d: d.update({key: "FFFFFF" if d[key] != "FFFFFF" else "000000"}))
+        space.plan(draft).commit()
+        space.restore(next(space.records())).commit()
+        if space.export(Path(tmp) / "export") != initial:
+            return 12
+        window.watcher.removePaths(window.watcher.files() + window.watcher.directories())
+        window.close()
+    return 0
+
+
 if __name__ == "__main__":
     from audio_tools import extend_path
     extend_path()
     app = QApplication(sys.argv)
+    if "--content-smoke-test" in sys.argv:
+        sys.exit(content_smoke(app, Path(sys.argv[2]).resolve()))
     if "--preview-smoke-test" in sys.argv:
         from hashlib import sha256
         target = Path(sys.argv[2]) if len(sys.argv) > 2 else ROOT
@@ -1010,6 +1062,7 @@ if __name__ == "__main__":
         theme(window,True)
         sys.exit(0 if not window.grab().isNull() and len(dialogs)==5 else 3)
     settings = QSettings(str(ROOT / ".local/bapp-studio/preferences.ini"), QSettings.Format.IniFormat)
-    window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else ROOT, settings)
+    default = None if getattr(sys, "frozen", False) else ROOT
+    window = Window(Path(sys.argv[1]) if len(sys.argv)>1 else default, settings)
     window.show()
     sys.exit(app.exec())

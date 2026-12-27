@@ -74,6 +74,33 @@ class ContentWindowTests(unittest.TestCase):
             content_ui.export_snapshot(w)
         self.assertEqual(load(self.home / "export"), snapshot())
 
+    def test_review_older_record_without_overwriting_newer_edits(self):
+        from PySide6.QtWidgets import QPushButton
+        space = Workspace.create(self.home / "work", self.source)
+        draft = space.draft()
+        draft.edit("catalog/colors.json", lambda d: d.update(bob="112233"))
+        space.plan(draft).commit()
+        draft = space.draft()
+        draft.edit("locales/en_us.json", lambda d: d.update({next(iter(d)): "Updated"}))
+        space.plan(draft).commit()
+        w = self.window(space.root)
+
+        def choose(dialog):
+            listing = dialog.findChild(content_ui.QListWidget)
+            self.assertEqual(listing.count(), 2)
+            listing.setCurrentRow(1)
+            review = w.bi("预览恢复差异", "Review restore diff")
+            next(b for b in dialog.findChildren(QPushButton) if b.text() == review).click()
+
+        with patch.object(content_ui.QDialog, "exec", choose), patch("editor.confirm", return_value=False) as confirm:
+            content_ui.history(w)
+        confirm.assert_called_once()
+        plan = confirm.call_args.args[1]
+        self.assertEqual(set(plan.delta), {"catalog/colors.json"})
+        self.assertEqual(load(space.content), space.files)
+        plan.commit()
+        self.assertEqual(load(space.content), snapshot() | {"locales/en_us.json": draft.files["locales/en_us.json"]})
+
     def test_only_external_changes_are_announced(self):
         w = self.window(Workspace.create(self.home / "work", self.source).root)
         w.changed("")  # What a late system notice about an own save looks like.
