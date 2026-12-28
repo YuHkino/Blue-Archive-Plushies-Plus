@@ -1,5 +1,7 @@
 # 交接索引
 
+1.2 [Fabric 3375bf7 进度与后续适配评估](fabric-3375bf7.md)。
+
 1.1 [可选音乐联动与隔离测试](music-1.1.md)。
 
 Beta.6 [变体解锁与 Studio 对接](beta6.md)。

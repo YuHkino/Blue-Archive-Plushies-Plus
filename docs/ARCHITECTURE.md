@@ -2,9 +2,11 @@
 
 [入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
 
-## 当前实现（dev.26.3）
+## NeoForge 主工程
 
 [build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。
+
+多加载器的目标边界见[统一主线方案](DECISIONS.md#12-多加载器开发与分支管理)。[MusicSources](../common/src/main/java/dev/bapp/core/MusicSources.java) 管理音源快照、距离选择和节拍。NeoForge 的 `ExternalMusic` 负责按维度隔离、绑定可选模组、控制轮询和错误重试。原版事件由 `Music` 优先处理。详见[音乐测试记录](handoffs/music-1.1.md)。
 
 | 边界 | 实现与职责 |
 |---|---|

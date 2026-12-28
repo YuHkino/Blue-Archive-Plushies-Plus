@@ -57,3 +57,5 @@ foreach ($mode in 'net','imp','both') {
 1.1.0-beta.3 普通版质量门禁通过。Python 81 项，未装音乐模组时无 JEI、含 JEI 各 141 项，加上三组音乐模组环境共五组。JAR 检查、角色目录 before / after / restart / next 四阶段通过。测试仅操作隔离世界，未播放歌曲或启动客户端，尚未通过 1.1 RC 实机验收。
 
 普通版 2943713 字节，无内嵌 JAR 或 OGG。SHA-256 为 `f28cc229331a6ab062653ca569f058b078aa151399feed376eb4ea262c7ff9c1`。
+
+从 `702d268` 对应的暂存内容导出干净源码，离线构建与 `verify_current.py` 通过。该次 JAR 的 SHA-256 为 `a382f5187af245f7e6cfe0682fe91b163f0080e643438614f0f91f524e19a0da`。与上轮本地结果逐项比较，文件清单相同，107 个文本文件只有 CRLF 与 LF 差异，所有类文件一致。以上摘要仅对应各自测试包。
