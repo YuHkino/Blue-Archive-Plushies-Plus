@@ -701,4 +701,140 @@ public final class FabricTests implements FabricGameTest {
                 && FabricPartners.id(stack).equals(FabricPartners.id(p.getInventory().getItem(0))),"death hook");
         h.succeed();
     }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletSession(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        h.assertTrue(world.getRecipeManager().byKey(Bapp.id("plush_handbook")).isPresent(),"tablet recipe");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var home=TabletNetwork.start(p);
+        var request=new TabletNetwork.Request(home.token(),TabletNetwork.Op.HOME,TabletNetwork.NONE,0,"","",0);
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),world.registryAccess());
+        try {
+            TabletNetwork.Request.CODEC.encode(buf,request);
+            var decoded=TabletNetwork.Request.CODEC.decode(buf);
+            h.assertTrue(request.equals(decoded),"request codec");
+            var reply=TabletNetwork.handle(p,decoded);
+            h.assertTrue(reply!=null && TabletNetwork.handle(p,decoded)==null,"replay");
+            TabletNetwork.View.CODEC.encode(buf,reply);
+            h.assertTrue(reply.equals(TabletNetwork.View.CODEC.decode(buf)),"reply codec");
+            p.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            h.assertTrue(TabletNetwork.handle(p,new TabletNetwork.Request(reply.token(),TabletNetwork.Op.HOME,
+                    TabletNetwork.NONE,0,"","",0))==null,"tablet required");
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void studentDirectory(GameTestHelper h) throws Exception {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Bapp.PLUSHIES.get("hina")));
+        var home=TabletNetwork.start(p);
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        h.assertTrue(home.data().getCompound("owned").contains("hina") && !Patterns.known(p,"hina")
+                && Patterns.collected(p,"hina"),"collection separate from pattern");
+        h.assertTrue(Patterns.student("hoshino-wandering").equals("hoshino"),"variant inheritance");
+        for(var id:RoleLifecycle.designs()) {
+            var base=Patterns.student(id);
+            try(var in=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/profiles/"+base+".json")) {
+                h.assertTrue(in!=null && !StudentCatalog.profile(StudentCatalog.read(in),StudentCatalog.Profile.EMPTY)
+                        .fields().isEmpty(),"base profile "+base);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletPartners(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Bapp.PLUSHIES.get("hina"),2));
+        var home=TabletNetwork.start(p);
+        var bad=TabletNetwork.handle(p,new TabletNetwork.Request(home.token(),TabletNetwork.Op.ADOPT,
+                TabletNetwork.NONE,0,"hoshino","",0));
+        h.assertTrue(!bad.data().contains("partner") && p.getOffhandItem().getCount()==2,"stale offhand");
+        var view=TabletNetwork.handle(p,new TabletNetwork.Request(bad.token(),TabletNetwork.Op.ADOPT,
+                TabletNetwork.NONE,0,"hina","",0));
+        var id=FabricPartners.id(p.getOffhandItem());
+        var rows=view.data().getList("rows",10);
+        h.assertTrue(view.data().getUUID("partner").equals(id) && rows.size()==1 && rows.getCompound(0).getUUID("id").equals(id)
+                && !rows.getCompound(0).contains("profiles") && p.getInventory().getItem(0).getCount()==1,"register and list");
+        for(int i=0;i<32;i++) FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var first=new net.minecraft.nbt.CompoundTag();
+        var next=new net.minecraft.nbt.CompoundTag();
+        TabletPages.partners(p,0,first);
+        TabletPages.partners(p,1,next);
+        h.assertTrue(first.getBoolean("more") && first.getList("rows",10).size()==32
+                && next.getList("rows",10).size()==1 && !next.getBoolean("more"),"bounded pages");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletMail(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var id=FabricPartners.id(stack);
+        var world=h.getLevel();
+        var mail=new net.minecraft.nbt.CompoundTag();
+        mail.putString("color","red");
+        mail.putString("note","<click>literal");
+        var to=java.util.UUID.randomUUID();
+        h.assertTrue(PartnerMail.reserve(world,stack,mail,to,"gift"),"reserve");
+        var first=TabletNetwork.start(p);
+        var out=TabletNetwork.handle(p,new TabletNetwork.Request(first.token(),TabletNetwork.Op.MAIL,id,0,"","",0));
+        var row=out.data().getList("rows",10).getCompound(0);
+        h.assertTrue(!row.getBoolean("incoming") && !row.contains("stack") && !row.contains("ticket")
+                && row.getString("note").equals("<click>literal"),"outbox projection");
+        var wrong=TabletNetwork.handle(p,new TabletNetwork.Request(out.token(),TabletNetwork.Op.CLAIM,id,0,"","",0));
+        h.assertTrue(wrong.data().getString("result").equals("failed"),"sender cannot claim");
+        var back=TabletNetwork.handle(p,new TabletNetwork.Request(wrong.token(),TabletNetwork.Op.RECALL,id,0,"","",0));
+        var claim=new TabletNetwork.Request(back.token(),TabletNetwork.Op.CLAIM,id,0,"","",0);
+        h.assertTrue(TabletNetwork.handle(p,claim).data().getList("rows",10).isEmpty()
+                && TabletNetwork.handle(p,claim)==null && id.equals(FabricPartners.id(p.getInventory().getItem(1))),"claim once");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletResources(GameTestHelper h) throws Exception {
+        for(String key:java.util.List.of("roster","partners","office","compose","preferences","goals")) {
+            try(var icon=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/textures/gui/apps/"+key+".png")) {
+                h.assertTrue(icon!=null && icon.read()==137,"app "+key);
+            }
+        }
+        var goals=h.getLevel().getServer().getAdvancements();
+        for(String name:java.util.List.of("book","met","charge","reunion","returned","gift","void","set34"))
+            h.assertTrue(goals.get(Bapp.id("companions/"+name))!=null,"missing goal "+name);
+        h.assertTrue(goals.get(Bapp.id("companions/pin"))==null,"unsupported pin");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletIsolation(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        var other=new net.minecraft.world.entity.player.Player(world,BlockPos.ZERO,0,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"BappViewer")) {
+            public boolean isCreative() { return false; }
+            public boolean isSpectator() { return false; }
+        };
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        other.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var partner=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var id=FabricPartners.id(partner);
+        var m=new net.minecraft.nbt.CompoundTag();
+        h.assertTrue(PartnerMail.reserve(world,partner,m,p.getUUID(),"lost"),"owner escrow");
+        var first=TabletNetwork.start(p);
+        var second=TabletNetwork.start(other);
+        var stolen=new TabletNetwork.Request(first.token(),TabletNetwork.Op.CLAIM,id,0,"","",0);
+        h.assertTrue(TabletNetwork.handle(other,stolen)==null,"session bound to actor");
+        var reply=TabletNetwork.handle(other,new TabletNetwork.Request(second.token(),TabletNetwork.Op.CLAIM,id,0,"","",0));
+        h.assertTrue(reply.data().getList("rows",10).isEmpty() && "failed".equals(reply.data().getString("result")),
+                "no mailbox leakage");
+        var profiles=TabletNetwork.handle(other,new TabletNetwork.Request(reply.token(),TabletNetwork.Op.PARTNERS,id,0,"","",0));
+        h.assertTrue(profiles.data().getList("rows",10).isEmpty() && other.getOffhandItem().isEmpty(),"private profile");
+        h.assertTrue(TabletNetwork.handle(p,stolen).data().getString("result").equals("done"),"owner retains claim");
+        h.succeed();
+    }
 }

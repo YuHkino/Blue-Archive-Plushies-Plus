@@ -14,6 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 public final class FabricClient implements ClientModInitializer {
     @Override public void onInitializeClient() {
+        TabletScreen.register();
         MenuScreens.register(Bapp.menu,SewingScreen::new);
         BlockEntityRendererRegistry.register(Bapp.type,context->FabricClient::placed);
         for(var item:Bapp.PLUSHIES.values())

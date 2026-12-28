@@ -27,6 +27,28 @@ final class FabricLedger extends SavedData {
     CompoundTag anchor(UUID id) { return anchors.getCompound(id.toString()); }
     private final UUID world;
     private final CompoundTag identities;
+    private final Map<UUID,NavigableSet<UUID>> byOwner=new HashMap<>();
+
+    private void indexOwner(UUID id,UUID owner) {
+        byOwner.computeIfAbsent(owner,ignored->new TreeSet<>()).add(id);
+    }
+
+    Iterable<UUID> ownedBy(UUID player) {
+        var ids=byOwner.get(player);
+        return ids==null?List.of():ids;
+    }
+
+    void transfer(UUID id,UUID owner) {
+        var row=identity(id);
+        var previous=row.getUUID("owner");
+        if(previous.equals(owner)) return;
+        var old=byOwner.get(previous);
+        old.remove(id);
+        if(old.isEmpty()) byOwner.remove(previous);
+        row.putUUID("owner",owner);
+        indexOwner(id,owner);
+        setDirty();
+    }
     private final CompoundTag anchors;
     private final Map<String,UUID> positions=new HashMap<>();
     private final CompoundTag quarantine;
@@ -74,6 +96,7 @@ final class FabricLedger extends SavedData {
             PartnerLife.check(row);
             require(!row.contains("receipt") || row.hasUUID("receipt"),"receipt");
             require(row.hasUUID("owner") && roles.contains(row.getString("role"),Tag.TAG_COMPOUND),key);
+            indexOwner(UUID.fromString(key),row.getUUID("owner"));
         }
         for(String key:history.getAllKeys()) {
             serial(key);
@@ -189,6 +212,7 @@ final class FabricLedger extends SavedData {
     void register(UUID id,UUID owner,String role) {
         require(!contains(id) && RoleLifecycle.interactive(role),"duplicate or unknown registration");
         identities.put(id.toString(),CompanionIdentity.entry(owner,role));
+        indexOwner(id,owner);
         setDirty();
     }
 

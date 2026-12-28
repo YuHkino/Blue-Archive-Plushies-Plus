@@ -52,6 +52,8 @@ final class FabricPartners {
         });
         ledger.register(id,p.getUUID(),role(result));
         PartnerLife.met(p,result);
+        if(sewn) PartnerLife.award(p,"sewn");
+        Patterns.collect(p,result);
         return result;
     }
 

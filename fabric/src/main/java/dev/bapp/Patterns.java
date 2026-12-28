@@ -16,6 +16,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.phys.Vec3;
 
 public final class Patterns {
@@ -76,6 +77,7 @@ public final class Patterns {
         });
         ServerTickEvents.END_WORLD_TICK.register(world->{
             Music.tick(world);
+            if(world.getGameTime()%20==0) world.players().forEach(Patterns::inventory);
             if(world.getGameTime()%10==0) world.players().forEach(Patterns::held);
         });
     }
@@ -94,6 +96,32 @@ public final class Patterns {
             if(event!=null && Bapp.PLUSHIES.get(rule.base())==base && event.action().equals(action)
                     && event.value().equals(value) && event.matches(p,false)) discover(p,rule);
         }
+    }
+
+    static String student(String role) {
+        var rule=rules.get(role);
+        return rule==null?role:rule.base();
+    }
+
+    static boolean collected(Player p,String role) {
+        var tag=p.getAttached(DATA);
+        return tag!=null && tag.getBoolean("collected/"+role);
+    }
+
+    static void collect(Player p,ItemStack stack) {
+        if(!(stack.getItem() instanceof PlushItem) || p.isSpectator()) return;
+        String role=FabricPartners.role(stack);
+        if(!RoleLifecycle.active(role) || collected(p,role)) return;
+        var tag=copy(p);
+        tag.putBoolean("collected/"+role,true);
+        long count=RoleLifecycle.designs().stream().filter(id->tag.getBoolean("collected/"+id)).count();
+        for(int limit:new int[]{5,15,34}) if(count>=limit) PartnerLife.award(p,"set"+limit);
+        p.setAttached(DATA,tag);
+    }
+
+    static void inventory(Player p) {
+        var inv=p.getInventory();
+        for(int i=0;i<inv.getContainerSize();i++) collect(p,inv.getItem(i));
     }
 
     static Component hint(String role) {

@@ -4,5 +4,9 @@
   "blue_archive_plushies_plus.fabric.confirm": "30 秒以内に /bapp confirm でギフトボックスを 1 個消費して送信します。",
   "blue_archive_plushies_plus.fabric.done": "完了",
   "blue_archive_plushies_plus.fabric.owner": "自分の登録済みパートナーをオフハンドに持ってください。通常のぬいぐるみは裁縫台で登録できます。",
-  "blue_archive_plushies_plus.fabric.charge": "自分が登録したパートナーのみチャージできます。"
+  "blue_archive_plushies_plus.fabric.charge": "自分が登録したパートナーのみチャージできます。",
+  "blue_archive_plushies_plus.fabric.home": "ホーム",
+  "blue_archive_plushies_plus.fabric.filter": "お気に入りのみ",
+  "blue_archive_plushies_plus.fabric.display": "プロフィール番号の表示",
+  "blue_archive_plushies_plus.fabric.save_error": "設定を保存できません"
 }

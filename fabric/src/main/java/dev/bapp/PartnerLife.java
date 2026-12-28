@@ -81,10 +81,16 @@ final class PartnerLife {
         r.putInt("bond",next);
         if(next==Bond.MAX) remember(p,r,"close",0);
     }
+    static void award(Player p,String key) {
+        if(!(p instanceof net.minecraft.server.level.ServerPlayer player) || player.connection==null) return;
+        var advancement=player.getServer().getAdvancements().get(Bapp.id("companions/"+key));
+        if(advancement!=null) player.getAdvancements().award(advancement,"event");
+    }
     private static void remember(Player p,CompoundTag r,String key,int points) {
         var memories=child(r,"memories");
         if(memories.contains(key)) return;
         memories.putLong(key,day(p));
+        award(p,key);
         if(points>0) gain(p,r,points*Bond.UNIT);
     }
     static void event(Player p,ItemStack stack,String key) {

@@ -31,7 +31,12 @@ processResources {
     filesMatching('fabric.mod.json') { expand(version: project.version) }
     from('../src/main/resources') {
         include 'bapp/effects.json', 'bapp/unlock_events.json', 'bapp/buffs.json', 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/variant_unlocks.json'
-        include 'assets/*/lang/**', 'assets/*/textures/**', 'assets/*/models/**', 'assets/*/blockstates/**'
+        include 'assets/*/profiles/**', 'assets/*/lang/**', 'assets/*/textures/**', 'assets/*/models/**', 'assets/*/blockstates/**'
+        include 'data/*/advancement/companions/*.json'
+        ['pin','nap','dragon','trade','wolf','snow'].each { id ->
+            exclude "data/*/advancement/companions/${id}.json"
+        }
+        include 'data/*/recipe/plush_handbook.json', 'data/*/advancement/recipes/misc/plush_handbook.json'
         include 'data/*/recipe/gift_box.json', 'data/*/recipe/blank_pattern.json', 'data/*/recipe/sewing_station.json'
         include 'data/*/loot_table/blocks/sewing_station.json', 'data/*/sewing.json'
     }

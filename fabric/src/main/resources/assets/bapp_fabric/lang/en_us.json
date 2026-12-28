@@ -4,5 +4,9 @@
   "blue_archive_plushies_plus.fabric.confirm": "Use /bapp confirm within 30 seconds to send and consume one gift box.",
   "blue_archive_plushies_plus.fabric.done": "Done",
   "blue_archive_plushies_plus.fabric.owner": "Hold your registered partner in your off hand. Register regular plushies at a sewing station.",
-  "blue_archive_plushies_plus.fabric.charge": "Only your own registered partner can be charged."
+  "blue_archive_plushies_plus.fabric.charge": "Only your own registered partner can be charged.",
+  "blue_archive_plushies_plus.fabric.home": "Home",
+  "blue_archive_plushies_plus.fabric.filter": "Starred only",
+  "blue_archive_plushies_plus.fabric.display": "Profile ID display",
+  "blue_archive_plushies_plus.fabric.save_error": "Could not save client settings"
 }

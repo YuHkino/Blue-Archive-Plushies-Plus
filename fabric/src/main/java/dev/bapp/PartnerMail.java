@@ -134,7 +134,7 @@ final class PartnerMail {
         var row=ledger.identity(id);
         boolean reunion=row.getCompound("profiles").contains(p.getUUID().toString());
         row.putUUID("receipt",ticket);
-        row.putUUID("owner",p.getUUID());
+        ledger.transfer(id,p.getUUID());
         ledger.parcels.remove(id.toString());
         var queue=ledger.automatic.get(p.getUUID());
         if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
@@ -144,7 +144,10 @@ final class PartnerMail {
             remember(ledger,p.getUUID(),id,m);
             PartnerLife.event(p,stack,"gift");
             if(reunion) PartnerLife.event(p,stack,"reunion");
-        } else PartnerLife.event(p,stack,"returned");
+        } else {
+            PartnerLife.event(p,stack,"returned");
+            if(m.getBoolean("void")) PartnerLife.event(p,stack,"void");
+        }
         ledger.flush(world);
         return true;
     }

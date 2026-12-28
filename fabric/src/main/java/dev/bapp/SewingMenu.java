@@ -30,6 +30,7 @@ final class SewingMenu extends AbstractContainerMenu {
             public SewingCosts.Book getScreenOpeningData(net.minecraft.server.level.ServerPlayer p) { return snapshot; }
             public SewingMenu createMenu(int id,Inventory inv,Player p) {
                 if(snapshot==null || snapshot!=costs) return null;
+                PartnerLife.award(p,"station");
                 return new SewingMenu(id,inv,access,snapshot);
             }
         };
@@ -130,6 +131,8 @@ final class SewingMenu extends AbstractContainerMenu {
                 p.getInventory().setItem(free,enrolled);
             } else {
                 if(!p.isCreative() && !price(role).pay(slots,true)) return missing(p);
+                PartnerLife.award(p,"sewn");
+                Patterns.collect(p,result);
                 p.getInventory().placeItemBackInInventory(result);
             }
         }

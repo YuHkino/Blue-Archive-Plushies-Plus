@@ -21,7 +21,11 @@
 **新增资源**　角色资料由[内容协议](STUDIO_CONTENT.md)管理。保持原有运行时路径，避免复制一份角色数据到每个加载器。共享源目录中的文件不一定进入所有 JAR，例如 `bapp/test/` 是测试夹具，Fabric 只打包已接入的配方。新增平台专属文件时放在该端的资源目录，避免与公共路径重名。变更源码目录时同步检查 [独立构建脚本](../scripts/content_build.py) 和 [隔离测试](../scripts/test_content.py)。旧的单角色探针与完整 Fabric 开发工程分开维护。
 
 
-[纯逻辑](../common/src/main/java/dev/bapp/core) 不依赖游戏。[1.21.1 共享实现](../common/minecraft-1.21.1/src/main/java/dev/bapp) 允许 Minecraft 类型，包含 CompanionIdentity、RoleLifecycle、SewingStation、SewingCosts、SewingWire、VariantRules 和 VariantEvent。两端分别编译，平台入口、事件挂接、菜单、存储和网络封装独立提供。[Fabric 工程](../fabric/README.md) 单独构建，不能与 NeoForge 工程合并为一个类路径。
+[纯逻辑](../common/src/main/java/dev/bapp/core) 不依赖游戏。[1.21.1 共享实现](../common/minecraft-1.21.1/src/main/java/dev/bapp) 允许 Minecraft 类型，包含 StudentCatalog、CompanionIdentity、RoleLifecycle、SewingStation、SewingCosts、SewingWire、VariantRules 和 VariantEvent。两端分别编译，平台入口、事件挂接、菜单、存储和网络封装独立提供。[Fabric 工程](../fabric/README.md) 单独构建，不能与 NeoForge 工程合并为一个类路径。
+
+## Fabric 平板
+
+[TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 在服务端校验持有、会话和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 按登记人或收发双方生成最小必要数据，每批至多 32 条；会话只接受一次有界请求，回复时换发凭据。归属索引由台账加载时重建，登记及签收时更新。收藏记录沿用玩家附件，与已学纸样分开。客户端 [TabletScreen](../fabric/src/main/java/dev/bapp/TabletScreen.java) 处理六个入口和缩放命中，[TabletRoster](../fabric/src/main/java/dev/bapp/TabletRoster.java) 用共享 StudentCatalog 读取资料。见[试用说明](../fabric/README.md#夏莱平板)。
 
 ## NeoForge 主工程
 

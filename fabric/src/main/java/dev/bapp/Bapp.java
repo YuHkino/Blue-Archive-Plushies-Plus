@@ -31,6 +31,7 @@ public final class Bapp implements ModInitializer {
             return SewingMenu.provider(getName(),access);
         }
     };
+    static final Item TABLET=new TabletItem();
     static final Item GIFT=new Item(new Item.Properties());
     static final Item PATTERN=new Item(new Item.Properties());
     static MenuType<SewingMenu> menu;
@@ -82,6 +83,8 @@ public final class Bapp implements ModInitializer {
         PartnerRescue.init();
         PartnerRecovery.init();
         Registry.register(BuiltInRegistries.ITEM,id("gift_box"),GIFT);
+        Registry.register(BuiltInRegistries.ITEM,id("plush_handbook"),TABLET);
+        TabletNetwork.init();
         PartnerCommands.init();
         try { Patterns.init(read("buffs")); } catch(IOException ex) { throw new UncheckedIOException(ex); }
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,id("plushies"),FabricItemGroup.builder()
@@ -91,6 +94,7 @@ public final class Bapp implements ModInitializer {
                     out.accept(STATION);
                     out.accept(PATTERN);
                     out.accept(GIFT);
+                    out.accept(TABLET);
                     RoleLifecycle.designs().forEach(role->out.accept(PLUSHIES.get(role)));
                 }).build());
     }

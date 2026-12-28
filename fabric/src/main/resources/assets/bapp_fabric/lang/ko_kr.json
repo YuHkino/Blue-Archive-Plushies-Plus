@@ -4,5 +4,9 @@
   "blue_archive_plushies_plus.fabric.confirm": "30초 안에 /bapp confirm 으로 선물 상자 1개를 사용해 보내세요.",
   "blue_archive_plushies_plus.fabric.done": "완료",
   "blue_archive_plushies_plus.fabric.owner": "등록한 파트너를 보조 손에 드세요. 일반 인형은 재봉대에서 등록할 수 있습니다.",
-  "blue_archive_plushies_plus.fabric.charge": "직접 등록한 파트너만 충전할 수 있습니다."
+  "blue_archive_plushies_plus.fabric.charge": "직접 등록한 파트너만 충전할 수 있습니다.",
+  "blue_archive_plushies_plus.fabric.home": "홈",
+  "blue_archive_plushies_plus.fabric.filter": "즐겨찾기만",
+  "blue_archive_plushies_plus.fabric.display": "프로필 번호 표시",
+  "blue_archive_plushies_plus.fabric.save_error": "설정을 저장하지 못했습니다"
 }

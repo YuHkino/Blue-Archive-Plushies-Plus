@@ -54,7 +54,7 @@ public final class PartnerRecovery {
         var ledger=FabricLedger.get(world);
         var id=FabricPartners.id(stack);
         if(!ledger.matches(stack) || ledger.placed(id) || duplicate(world,id,null,stack)
-                || !PartnerMail.reserve(world,stack,new CompoundTag(),ledger.identity(id).getUUID("owner"),
+                || !PartnerMail.reserve(world,stack,reason(falling),ledger.identity(id).getUUID("owner"),
                         falling || AUTO?"auto":"lost")) {
             ledger.preserve((CompoundTag)stack.save(world.registryAccess()),world,item.blockPosition());
             ledger.flush(world);
@@ -62,6 +62,12 @@ public final class PartnerRecovery {
         }
         item.discard();
         return true;
+    }
+
+    private static CompoundTag reason(boolean falling) {
+        var data=new CompoundTag();
+        data.putBoolean("void",falling);
+        return data;
     }
 
     private static boolean duplicate(ServerLevel world,UUID id,Player holder,ItemStack stack) {

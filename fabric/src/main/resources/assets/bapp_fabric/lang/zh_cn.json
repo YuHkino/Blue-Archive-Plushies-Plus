@@ -4,5 +4,9 @@
   "blue_archive_plushies_plus.fabric.confirm": "在 30 秒内输入 /bapp confirm 确认寄出并消耗一个礼盒。",
   "blue_archive_plushies_plus.fabric.done": "操作完成",
   "blue_archive_plushies_plus.fabric.owner": "请在副手持有自己登记的伙伴。普通娃娃可在缝纫台收录。",
-  "blue_archive_plushies_plus.fabric.charge": "只能给自己登记的伙伴充能。"
+  "blue_archive_plushies_plus.fabric.charge": "只能给自己登记的伙伴充能。",
+  "blue_archive_plushies_plus.fabric.home": "主页",
+  "blue_archive_plushies_plus.fabric.filter": "仅显示收藏",
+  "blue_archive_plushies_plus.fabric.display": "档案编号显示",
+  "blue_archive_plushies_plus.fabric.save_error": "无法保存客户端设置"
 }
