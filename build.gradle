@@ -6,7 +6,7 @@ group = 'dev.bapp'
 version = providers.gradleProperty('mod_version').get()
 base.archivesName = 'BlueArchivePlushiesPlus-neoforge-1.21.1'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
-sourceSets.main.java.srcDirs += ['common/src/main/java','neoforge/src/main/java']
+sourceSets.main.java.srcDirs += ['common/src/main/java','common/minecraft-1.21.1/src/main/java','neoforge/src/main/java']
 repositories {
     maven {
         url = 'https://maven.blamejared.com'

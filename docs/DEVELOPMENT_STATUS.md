@@ -4,8 +4,8 @@
 
 ## 当前版本与检查点
 
-- develop 开发版 `1.1.0-beta.3` 完成[NeoForge 音乐联动](handoffs/music-1.1.md)，尚未发布。1.0 验收仍使用下列候选版。
-- 已确定[多加载器分支方案](DECISIONS.md#12-多加载器开发与分支管理)。[Fabric 3375bf7](handoffs/fabric-3375bf7.md) 为独立实验快照，未合入本次音乐联动。
+- develop 检查点 `1.2.0-beta.2-dev.1` 包含[NeoForge 音乐联动](handoffs/music-1.1.md)，尚未发布。1.0 验收仍使用下列候选版。
+- 已确定[多加载器分支方案](DECISIONS.md#12-多加载器开发与分支管理)。[Fabric 3375bf7](handoffs/fabric-3375bf7.md) 为接手基线，见[Fabric 前三批记录](handoffs/fabric-development.md)。第三批已接入 UUID、独立台账和位置保护。实验构建独立于根 NeoForge 包，仅限新测试世界。
 
 - 当前候选版 `1.0.0-rc.1`，继承封存标签 `v0.4.0-beta.6`（b5f20e6）。普通 JAR 不含角色录音。正式版 1.0.0 仍需客户端、多人和恢复验收。后续音乐联动与多加载器顺序见[路线图](ROADMAP.md)。
 - 上一功能冻结版 `0.4.0-beta.5`，见[整合验收与 RC 清单](handoffs/beta5-dev5.md)，本次测试限定格式 3，使用新世界测试，正式更新须兼容旧档；上一阶段基线 `0.4.0-beta.1`（内部测试，未公开发布），继承最终 Alpha `v0.3.0-alpha.1-dev.32`（`c3d1ab5`）。见[阶段变更](../CHANGELOG.md)和[整改清单](BETA_REVIEW.md)。原有 34 款全部开放，未删除实际角色。新增角色历史与模型修订规则见[资源约定](RESOURCE_CONTRACT.md#dev31-角色生命周期)，日志和维护边界见[架构](ARCHITECTURE.md#dev31-存档维护)。升级前完整备份并同步更新两端，不能仅降级 JAR。

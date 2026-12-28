@@ -31,14 +31,11 @@ final class CompanionRegistry {
         UUID serial=Companions.id(stack);
         if(!(stack.getItem() instanceof PlushItem) || DollKind.of(stack)!=DollKind.NUMBERED || serial==null) return false;
         var entry=entries.getCompound(serial.toString());
-        return entry.hasUUID("owner") && entry.getUUID("owner").equals(Companions.holder(stack))
-                && entry.getString("role").equals(Companions.role(stack));
+        return CompanionIdentity.matches(entry,Companions.holder(stack),Companions.role(stack));
     }
 
     void assign(ItemStack stack) {
-        var entry=new CompoundTag();
-        entry.putUUID("owner",Companions.holder(stack));
-        entry.putString("role",Companions.role(stack));
+        var entry=CompanionIdentity.entry(Companions.holder(stack),Companions.role(stack));
         revision++;
         entries.put(Companions.id(stack).toString(),entry);
         ledger.setDirty();

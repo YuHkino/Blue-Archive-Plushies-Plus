@@ -15,22 +15,18 @@ import net.minecraft.world.item.component.CustomData;
 
 /** Identity travels with the stack. Bond and memories belong to the player/doll pair. */
 public final class Companions {
-    private static final String ID=Bapp.ID+":serial", HOLDER=Bapp.ID+":holder", ERASED=Bapp.ID+":erased_for",
+    private static final String ID=CompanionIdentity.SERIAL, HOLDER=CompanionIdentity.HOLDER, ERASED=Bapp.ID+":erased_for",
             STAR=Bapp.ID+":star";
     static CompoundTag child(CompoundTag tag,String key) {
         if (!tag.contains(key)) tag.put(key,new CompoundTag());
         return tag.getCompound(key);
     }
-    private static UUID read(ItemStack stack,String key) {
-        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        return tag.hasUUID(key) ? tag.getUUID(key) : null;
-    }
-    public static UUID id(ItemStack stack) { return read(stack,ID); }
+    public static UUID id(ItemStack stack) { return CompanionIdentity.read(stack,ID); }
     public static boolean contains(ItemStack stack,UUID serial) {
         return !CompanionSearch.visit(stack,item->item.getItem() instanceof PlushItem
                 && serial.equals(id(item))).isEmpty();
     }
-    static UUID holder(ItemStack stack) { return read(stack,HOLDER); }
+    static UUID holder(ItemStack stack) { return CompanionIdentity.read(stack,HOLDER); }
     static boolean dormant(Player p,ItemStack stack) {
         var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
         return tag.hasUUID(ERASED) && p.getUUID().equals(tag.getUUID(ERASED));
@@ -57,14 +53,7 @@ public final class Companions {
         CompanionProfiles.changed(p);
         return row.getBoolean(STAR);
     }
-    public static String shortId(UUID id) {
-        if(id==null) return "--------";
-        long value=id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(),19);
-        String alphabet="23456789ABCDEFGHJKLMNPQRSTUVWXYZ";
-        char[] out=new char[7];
-        for(int i=0;i<out.length;i++) { out[i]=alphabet.charAt((int)(value&31)); value>>>=5; }
-        return new String(out);
-    }
+    public static String shortId(UUID id) { return CompanionIdentity.shortId(id); }
 
     /** Only the player's own record. A subsequent pickup or explicit interaction starts fresh. */
     public static boolean erasePersonal(Player p,UUID serial) {

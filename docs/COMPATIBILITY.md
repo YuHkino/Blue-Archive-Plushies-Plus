@@ -24,7 +24,8 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 | 扩展槽 | 兼容模块可在 common setup 调用 `dev.bapp.StorageAdapters.register` 注册只读视图，返回值用于注销。只提供原版和无方向能力未覆盖的独立槽位；不适用返回 null，读取失败抛异常。 | 不主动加载区块，不暴露完整虚拟仓库。探测异常或预算耗尽按未知处理，可能延迟交接；无法发现未暴露的私有数据。由墓碑统一接管时可关掉 `keepMaxBond`。 |
 | 存档升级 | 本测试版要求格式 3 和分片日志；遇旧格式请保留旧世界，另建测试世界 | 分片日志不能用旧版直接读取。先备份世界，回退时整体恢复。普通娃娃按完整组件最多堆叠 16，旧编号及伙伴单只。第三方存储须保留组件并遵守实例堆叠上限；不写回私有格式，不保证修复剥离组件或强行合并的外部物品。 |
 | Studio | 本体可独立构建运行，已增加资源结构版本 1，见 [接口清单](RESOURCE_CONTRACT.md) | 尚未完成 Studio 导入、编辑、导出往返验证。版本字段不表示 Studio 已支持。 |
-| 其他高低版本、Fabric、Forge | 未提供构建或支持 | 不主动启动移植，不引入强制多加载器框架。 |
+| Fabric 1.21.1 | [独立实验工程](../fabric/README.md) | 限新测试世界。Fabric 身份台账格式 1 与 NeoForge 格式 3 独立，不能互换存档或混装。见[备份说明](../fabric/README.md#伙伴登记与存档)。 |
+| 其他高低版本、Forge | 未提供构建或支持 | 保持独立验证，不引入强制多加载器框架。 |
 
 ## 兼容检查
 
@@ -40,7 +41,7 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 
 ## 三加载器同步更新评估
 
-按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.20.1。[Fabric 3375bf7](handoffs/fabric-3375bf7.md) 是主线以外的独立实验工程。下文同 MC 版本的可行性及 Beta.5 探针仅作历史参考，Forge 1.21.1 探针结果不代表 1.20.1 已通过。
+按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.20.1。Fabric 从 [3375bf7](handoffs/fabric-3375bf7.md) 继续[本地适配](handoffs/fabric-development.md)。下文同 MC 版本的可行性及 Beta.5 探针仅作历史参考，Forge 1.21.1 探针结果不代表 1.20.1 已通过。
 
 结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；现在只交付 NeoForge。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
 

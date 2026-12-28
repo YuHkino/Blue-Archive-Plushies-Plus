@@ -19,6 +19,9 @@ final class SaveFormat {
     static void preflight(ServerAboutToStartEvent event) {
         var path=event.getServer().getWorldPath(LevelResource.ROOT).resolve("data")
                 .resolve(Bapp.ID+"_companions.dat");
+        if(!Files.notExists(path.resolveSibling(CompanionIdentity.FABRIC_FILE+".dat"))
+                || !Files.notExists(path.resolveSibling(CompanionIdentity.FABRIC_FILE+".id")))
+            throw new IllegalStateException("Fabric companion world detected. Restore a matching NeoForge backup.");
         if(Files.notExists(path)) {
             requireFresh(path);
             return;

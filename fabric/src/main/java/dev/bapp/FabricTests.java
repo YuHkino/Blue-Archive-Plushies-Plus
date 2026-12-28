@@ -1,0 +1,462 @@
+package dev.bapp;
+
+import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.phys.BlockHitResult;
+
+public final class FabricTests implements FabricGameTest {
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void sewing(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        var world=h.getLevel();
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.STATION);
+        p.setPos(h.absolutePos(pos).getCenter());
+        var inv=p.getInventory();
+        var menu=new SewingMenu(1,inv,ContainerLevelAccess.create(world,h.absolutePos(pos)));
+        int learn=2*RoleLifecycle.designs().indexOf("hina");
+        inv.setItem(0,new ItemStack(Bapp.PATTERN,2));
+        h.assertTrue(!menu.clickMenuButton(p,-1) && !menu.clickMenuButton(p,2*RoleLifecycle.designs().size()),"invalid index");
+        h.assertTrue(!menu.clickMenuButton(p,learn+1),"locked");
+        h.assertTrue(menu.clickMenuButton(p,learn) && !menu.clickMenuButton(p,learn),"learn once");
+        h.assertTrue(inv.getItem(0).getCount()==1,"one pattern");
+        inv.setItem(1,new ItemStack(Blocks.WHITE_WOOL,2));
+        inv.setItem(2,new ItemStack(Items.STRING,3));
+        h.assertTrue(!menu.clickMenuButton(p,learn+1) && inv.getItem(1).getCount()==2
+                && inv.getItem(2).getCount()==3,"no partial payment");
+        inv.getItem(2).grow(1);
+        h.assertTrue(menu.clickMenuButton(p,learn+1),"sew");
+        h.assertTrue(inv.countItem(Bapp.PLUSHIES.get("hina"))==1 && inv.countItem(Items.STRING)==0
+                && inv.countItem(Blocks.WHITE_WOOL.asItem())==0,"payment and output");
+        h.setBlock(pos,Blocks.AIR);
+        h.assertTrue(!menu.clickMenuButton(p,0),"closed station");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void catalogue(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        var base=h.absolutePos(pos.below());
+        var hit=new BlockHitResult(base.getCenter().add(0,.5,0),Direction.UP,base,false);
+        var world=h.getLevel();
+        h.assertTrue(RoleLifecycle.designs().equals(Bapp.PLUSHIES.keySet().stream().filter(RoleLifecycle::active).toList()),"catalogue");
+        for(String role:RoleLifecycle.designs()) {
+            var item=Bapp.PLUSHIES.get(role);
+            h.assertTrue(BuiltInRegistries.ITEM.get(Bapp.id(role))==item,"item "+role);
+            var stack=new ItemStack(item);
+            stack.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+            p.setItemInHand(InteractionHand.MAIN_HAND,stack);
+            stack.useOn(new UseOnContext(p,InteractionHand.MAIN_HAND,hit));
+            h.assertTrue(h.getBlockState(pos).is(item.getBlock()) && stack.isEmpty(),"place "+role);
+            var doll=(PlushEntity)world.getBlockEntity(h.absolutePos(pos));
+            var saved=doll.saveWithoutMetadata(world.registryAccess());
+            var copy=new PlushEntity(h.absolutePos(pos),h.getBlockState(pos));
+            copy.loadWithComponents(saved,world.registryAccess());
+            h.assertTrue(copy.copy().getHoverName().getString().equals("test"),"NBT "+role);
+            p.setShiftKeyDown(true);
+            h.useBlock(pos,p);
+            h.assertTrue(h.getBlockState(pos).isAir() && p.getInventory().countItem(item)==1,"retrieve "+role);
+            p.getInventory().clearContent();
+            p.setShiftKeyDown(false);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void press(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.PLUSHIES.get("mutsuki").getBlock());
+        h.useBlock(pos,p);
+        h.assertTrue(!Patterns.known(p,"mutsuki-ii"),"requires rocket");
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.FIREWORK_ROCKET));
+        h.useBlock(pos,p);
+        h.assertTrue(Patterns.known(p,"mutsuki-ii"),"offhand discovery");
+        h.runAfterDelay(5,()->{
+            var doll=(PlushEntity)h.getLevel().getBlockEntity(h.absolutePos(pos));
+            h.assertTrue(doll.press.squash(h.getLevel().getGameTime(),0).height()<1,"press");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void stationRecipes(GameTestHelper h) {
+        var recipes=h.getLevel().getRecipeManager();
+        for(String name:java.util.List.of("blank_pattern","sewing_station")) {
+            var recipe=recipes.byKey(Bapp.id(name)).orElseThrow().value();
+            h.assertTrue(recipe.getResultItem(h.getLevel().registryAccess()).is(
+                    BuiltInRegistries.ITEM.get(Bapp.id(name))),"recipe "+name);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void supportAndDrops(GameTestHelper h) {
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.OAK_SLAB);
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var item=Bapp.PLUSHIES.get("hina");
+        var stack=new ItemStack(item,2);
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal("test"));
+        p.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        var base=h.absolutePos(pos.below());
+        var hit=new BlockHitResult(base.getCenter(),Direction.UP,base,false);
+        stack.useOn(new UseOnContext(p,InteractionHand.MAIN_HAND,hit));
+        var state=h.getBlockState(pos);
+        h.assertTrue(state.is(item.getBlock()) && state.getValue(PlushBlock.LOWERED)
+                && stack.getCount()==1,"slab placement");
+        var at=h.absolutePos(pos);
+        var drops=Block.getDrops(state,h.getLevel(),at,h.getLevel().getBlockEntity(at));
+        h.assertTrue(drops.size()==1 && drops.getFirst().getCount()==1
+                && ItemStack.isSameItemSameComponents(stack,drops.getFirst()),"drops preserve components");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void specialPatterns(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.MAP));
+        Patterns.press(p,Bapp.PLUSHIES.get("ayane"),false);
+        h.assertTrue(Patterns.known(p,"ayane-ii"),"map");
+        p.isInPowderSnow=true;
+        Patterns.press(p,Bapp.PLUSHIES.get("koyuki"),false);
+        h.assertTrue(Patterns.known(p,"koyuki-ice"),"powder snow");
+        var cart=new net.minecraft.world.entity.vehicle.Minecart(world,0,0,0);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("yuuka")));
+        p.startRiding(cart,true);
+        Patterns.held(p);
+        p.stopRiding();
+        h.assertTrue(Patterns.known(p,"yuuka-motors"),"minecart");
+        var origin=h.absolutePos(new BlockPos(1,1,1));
+        long tick=world.getGameTime();
+        world.gameEvent(null,net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,origin);
+        h.runAfterDelay(4,()->world.gameEvent(null,net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,origin));
+        h.runAfterDelay(8,()->{
+            world.gameEvent(null,net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,origin);
+            var dance=Music.at(world,origin);
+            h.assertTrue(dance.beat()>0 && dance.start()>=tick,"note block clock");
+            Patterns.press(p,Bapp.PLUSHIES.get("hoshino"),dance.beat()>0);
+            h.assertTrue(Patterns.known(p,"hoshino-classic"),"dancing");
+            h.succeed();
+        });
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void worldGuard(GameTestHelper h) throws Exception {
+        var dir=java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("."),"bapp-guard");
+        Bapp.checkWorld(dir);
+        for(String suffix:java.util.List.of("_companions.dat","_journal")) {
+            var marker=java.nio.file.Files.createFile(dir.resolve(Bapp.ID+suffix));
+            boolean blocked=false;
+            try { Bapp.checkWorld(dir); } catch(IllegalStateException expected) { blocked=true; }
+            h.assertTrue(blocked,"must reject "+suffix);
+            java.nio.file.Files.delete(marker);
+        }
+        java.nio.file.Files.delete(dir);
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void distancesAndVisits(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("aru")));
+        Patterns.explosionAt(p,65);
+        h.assertTrue(!Patterns.known(p,"aru-shocked"),"outside explosion radius");
+        Patterns.explosionAt(p,64);
+        h.assertTrue(Patterns.known(p,"aru-shocked"),"inclusive explosion radius");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.PLUSHIES.get("hoshino")));
+        for(String biome:java.util.List.of("forest","desert","forest"))
+            Patterns.visit(p,net.minecraft.resources.ResourceLocation.withDefaultNamespace(biome));
+        h.assertTrue(!Patterns.known(p,"hoshino-wandering"),"duplicate visit");
+        Patterns.visit(p,net.minecraft.resources.ResourceLocation.withDefaultNamespace("plains"));
+        h.assertTrue(Patterns.known(p,"hoshino-wandering"),"three biomes");
+        h.succeed();
+    }
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void scrolling(GameTestHelper h) {
+        for(int size:new int[]{1,34,36,37,54,1000}) {
+            int max=SewingGrid.maxRow(size);
+            var seen=new java.util.BitSet();
+            for(int row=0;row<=max;row++) for(int i=0;i<36;i++) {
+                int expected=row*9+i;
+                int actual=SewingGrid.cell(i%9*18,i/9*18,row,size);
+                h.assertTrue(actual==(expected<size?expected:-1),"viewport index "+expected);
+                if(actual>=0) seen.set(actual);
+            }
+            h.assertTrue(seen.cardinality()==size && SewingGrid.cell(0,72,max,size)==-1,"directory size "+size);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void materials(GameTestHelper h) {
+        var cost=new SewingCosts.Cost(new SewingCosts.Need(java.util.List.of(Items.PAPER),5),
+                new SewingCosts.Need(java.util.List.of(Items.STRING,Items.FEATHER),3));
+        var book=new SewingCosts.Book(new SewingCosts.Cost(cost.second(),cost.first()),java.util.Map.of("hina",cost));
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            SewingMenu.CODEC.encode(buf,book);
+            h.assertTrue(SewingMenu.CODEC.decode(buf).equals(book) && !buf.isReadable(),"material snapshot");
+            buf.clear();
+            buf.writeUtf("wrong-catalogue");
+            SewingWire.write(buf,book);
+            boolean mismatch=false;
+            try { SewingMenu.CODEC.decode(buf); }
+            catch(IllegalArgumentException expected) { mismatch=true; }
+            h.assertTrue(mismatch,"reject incompatible catalogue");
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
+    private static VariantRules.Rule parse(String json,int version) {
+        return Patterns.parse("yuuka-motors","yuuka",com.google.gson.JsonParser.parseString(json).getAsJsonObject(),version);
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void configurableEvents(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var press=parse("""
+                {"trigger":"press","match":"all","conditions":["music","offhand"],"item":"minecraft:map"}
+                """,2).press();
+        p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Items.MAP));
+        h.assertTrue(press.matches(p,true) && !press.matches(p,false),"v2 composite press");
+        var ride=parse("""
+                {"trigger":"event","action":"ride","value":"chest_raft","match":"all","conditions":{"moving":true}}
+                """,3).event();
+        var boat=net.minecraft.world.entity.EntityType.CHEST_BOAT.create(h.getLevel());
+        boat.setVariant(net.minecraft.world.entity.vehicle.Boat.Type.BAMBOO);
+        h.assertTrue(!ride.sampled(p,ItemStack.EMPTY),"on foot");
+        p.startRiding(boat,true);
+        h.assertTrue(!ride.sampled(p,ItemStack.EMPTY),"stationary raft");
+        boat.setDeltaMovement(.3,0,0);
+        h.assertTrue(ride.sampled(p,ItemStack.EMPTY),"moving chest raft");
+        p.stopRiding();
+        boolean refused=false;
+        try { parse("""
+                {"trigger":"event","action":"rescue"}
+                """,3); }
+        catch(IllegalArgumentException expected) { refused=expected.getMessage().contains("yuuka-motors"); }
+        h.assertTrue(refused,"unsupported event must identify the design");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void partnerSewing(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.STATION);
+        p.setPos(h.absolutePos(pos).getCenter());
+        var inv=p.getInventory();
+        var menu=new SewingMenu(2,inv,ContainerLevelAccess.create(world,h.absolutePos(pos)));
+        var ledger=FabricLedger.get(world);
+        int before=ledger.size();
+        int button=SewingMenu.PARTNER+RoleLifecycle.designs().indexOf("hina");
+        h.assertTrue(!menu.clickMenuButton(p,button),"no free partner");
+        Patterns.learn(p,"hina");
+        inv.setItem(0,new ItemStack(Blocks.WHITE_WOOL,2));
+        inv.setItem(1,new ItemStack(Items.STRING,3));
+        h.assertTrue(!menu.clickMenuButton(p,button) && inv.getItem(0).getCount()==2
+                && ledger.size()==before,"failed sewing atomic");
+        inv.getItem(1).grow(1);
+        h.assertTrue(menu.clickMenuButton(p,button) && !menu.clickMenuButton(p,button),"one payment");
+        var partner=inv.getItem(2);
+        h.assertTrue(ledger.size()==before+1 && ledger.matches(partner) && partner.getMaxStackSize()==1
+                && partner.has(DataComponents.FIRE_RESISTANT),"numbered and protected");
+        h.assertTrue(p.getUUID().equals(CompanionIdentity.read(partner,CompanionIdentity.HOLDER)),"owner");
+        h.assertTrue(partner.get(DataComponents.CUSTOM_DATA).contains(Bapp.ID+":maker"),"maker");
+        h.assertTrue(FabricLedger.get(world.getServer().getLevel(net.minecraft.world.level.Level.NETHER))==ledger,
+                "one ledger across dimensions");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void offhandRegistration(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var ledger=FabricLedger.get(h.getLevel());
+        int before=ledger.size();
+        var stack=new ItemStack(Bapp.PLUSHIES.get("hina"),3);
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal("Fabric"));
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var inv=p.getInventory();
+        for(int i=0;i<36;i++) inv.setItem(i,new ItemStack(Items.STONE));
+        h.assertTrue(!FabricPartners.adopt(p) && stack.getCount()==3 && ledger.size()==before,"full inventory");
+        inv.setItem(4,ItemStack.EMPTY);
+        h.assertTrue(FabricPartners.adopt(p) && !FabricPartners.adopt(p),"explicit once");
+        var partner=p.getOffhandItem();
+        h.assertTrue(inv.getItem(4).getCount()==2 && FabricPartners.standard(inv.getItem(4)) && ledger.matches(partner)
+                && partner.getHoverName().getString().equals("Fabric") && !partner.get(DataComponents.CUSTOM_DATA)
+                .contains(Bapp.ID+":maker"),"split and preserve");
+        var duplicate=partner.copy();
+        inv.setItem(5,duplicate);
+        h.assertTrue(!FabricPartners.canPlace(h.getLevel(),p,partner),"duplicate in inventory");
+        inv.setItem(5,ItemStack.EMPTY);
+        var fake=partner.copy();
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,fake,
+                tag->tag.putUUID(CompanionIdentity.HOLDER,java.util.UUID.randomUUID()));
+        h.assertTrue(!ledger.matches(fake) && !FabricPartners.standard(fake),"owner mismatch");
+        var broken=partner.copy();
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,broken,
+                tag->tag.remove(CompanionIdentity.SERIAL));
+        h.assertTrue(!FabricPartners.canPlace(h.getLevel(),p,broken) && !FabricPartners.standard(broken)
+                && ledger.size()==before+1,"partial identity");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void partnerPlacement(GameTestHelper h) {
+        var world=h.getLevel();
+        var ledger=FabricLedger.get(world);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        var base=h.absolutePos(pos.below());
+        var hit=new BlockHitResult(base.getCenter().add(0,.5,0),Direction.UP,base,false);
+        for(var mode:java.util.List.of(GameType.SURVIVAL,GameType.CREATIVE)) {
+            var p=h.makeMockPlayer(mode);
+            var partner=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+            var id=FabricPartners.id(partner);
+            var copy=partner.copy();
+            p.setItemInHand(InteractionHand.MAIN_HAND,partner);
+            partner.useOn(new UseOnContext(p,InteractionHand.MAIN_HAND,hit));
+            var doll=(PlushEntity)world.getBlockEntity(h.absolutePos(pos));
+            h.assertTrue(partner.isEmpty() && doll!=null && doll.validPlacement() && id.equals(FabricPartners.id(doll.copy())),
+                    "one placed original "+mode);
+            h.assertTrue(!FabricPartners.canPlace(world,p,copy) && !doll.getUpdateTag(world.registryAccess()).contains("stack"),
+                    "placed duplicate and sync privacy");
+            var drops=Block.getDrops(h.getBlockState(pos),world,h.absolutePos(pos),doll);
+            h.assertTrue(drops.size()==1 && id.equals(FabricPartners.id(drops.getFirst())),"one drop");
+            p.setShiftKeyDown(true);
+            h.useBlock(pos,p);
+            h.assertTrue(!ledger.placed(id) && h.getBlockState(pos).isAir()
+                    && p.getInventory().items.stream().filter(stack->id.equals(FabricPartners.id(stack))).count()==1,
+                    "one retrieved original "+mode);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void partnerRestart(GameTestHelper h) throws Exception {
+        var world=h.getLevel();
+        var ledger=FabricLedger.get(world);
+        var dir=world.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data");
+        var probe=dir.resolve("bapp_fabric_gametest_probe.dat");
+        if(java.nio.file.Files.exists(probe)) {
+            var prior=net.minecraft.nbt.NbtIo.readCompressed(probe,net.minecraft.nbt.NbtAccounter.create(65536));
+            var stack=ItemStack.parse(world.registryAccess(),prior).orElseThrow();
+            h.assertTrue(ledger.matches(stack),"previous process UUID, owner and role");
+            com.mojang.logging.LogUtils.getLogger().info("BAPP Fabric verified previous process identity");
+        } else {
+            var p=h.makeMockPlayer(GameType.SURVIVAL);
+            var partner=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
+            net.minecraft.nbt.NbtIo.writeCompressed((net.minecraft.nbt.CompoundTag)partner.save(world.registryAccess()),probe);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void damagedPlacement(GameTestHelper h) {
+        var world=h.getLevel();
+        var registry=world.registryAccess();
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.PLUSHIES.get("hina").getBlock());
+        var at=h.absolutePos(pos);
+        var doll=(PlushEntity)world.getBlockEntity(at);
+        var invalid=new net.minecraft.nbt.CompoundTag();
+        var wrong=new ItemStack(Bapp.PLUSHIES.get("shiroko")).save(registry);
+        invalid.put("stack",wrong.copy());
+        doll.loadWithComponents(invalid,registry);
+        h.assertTrue(!doll.validPlacement() && doll.copy().isEmpty()
+                && wrong.equals(doll.saveWithoutMetadata(registry).get("stack")),"preserve invalid role");
+        h.assertTrue(Block.getDrops(h.getBlockState(pos),world,at,doll).isEmpty(),"no standard fallback");
+        var ledger=FabricLedger.get(world);
+        int before=ledger.save(new net.minecraft.nbt.CompoundTag(),registry).getCompound("quarantine").size();
+        h.setBlock(pos,Blocks.AIR);
+        var after=ledger.save(new net.minecraft.nbt.CompoundTag(),registry).getCompound("quarantine");
+        h.assertTrue(after.size()==before+1 && after.getAllKeys().stream().anyMatch(key->
+                after.getCompound(key).getLong("pos")==at.asLong()),"quarantine on removal");
+        h.succeed();
+    }
+
+    private static void reject(GameTestHelper h,java.nio.file.Path dir,String reason) {
+        boolean blocked=false;
+        try { Bapp.checkWorld(dir); } catch(IllegalStateException ex) { blocked=true; }
+        h.assertTrue(blocked,reason);
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void ledgerSafety(GameTestHelper h) throws Exception {
+        var dir=java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("."),"ledger-test-");
+        var target=dir.resolve(FabricLedger.NAME+".dat");
+        var marker=dir.resolve(FabricLedger.NAME+".id");
+        var registry=h.getLevel().registryAccess();
+        var fixer=net.minecraft.util.datafix.DataFixers.getDataFixer();
+        var storage=new net.minecraft.world.level.storage.DimensionDataStorage(dir.toFile(),fixer,registry);
+        var ledger=FabricLedger.open(storage,dir);
+        var id=java.util.UUID.randomUUID();
+        var owner=java.util.UUID.randomUUID();
+        ledger.register(id,owner,"hina");
+        var stack=new ItemStack(Bapp.PLUSHIES.get("hina"));
+        CompanionIdentity.protect(stack);
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,stack,tag->{
+            tag.putUUID(CompanionIdentity.SERIAL,id);
+            tag.putUUID(CompanionIdentity.HOLDER,owner);
+        });
+        var position=h.absolutePos(new BlockPos(1,1,1));
+        ledger.place(stack,h.getLevel(),position);
+        storage.save();
+        Bapp.checkWorld(dir);
+        var second=new net.minecraft.world.level.storage.DimensionDataStorage(dir.toFile(),fixer,registry);
+        var restored=FabricLedger.open(second,dir);
+        h.assertTrue(restored.matches(stack) && restored.at(id,h.getLevel(),position),"anchor after disk reload");
+        boolean duplicate=false;
+        try { restored.register(id,java.util.UUID.randomUUID(),"hina"); }
+        catch(IllegalStateException expected) { duplicate=true; }
+        h.assertTrue(duplicate && restored.matches(stack),"cannot overwrite owner");
+        restored.remove(id,h.getLevel(),position.above());
+        h.assertTrue(restored.placed(id),"wrong location cannot clear anchor");
+        restored.remove(id,h.getLevel(),position);
+        second.save();
+        Bapp.checkWorld(dir);
+        var original=java.nio.file.Files.readAllBytes(target);
+        var root=net.minecraft.nbt.NbtIo.readCompressed(target,net.minecraft.nbt.NbtAccounter.create(1048576));
+        h.assertTrue(root.getCompound("data").getCompound("anchors").isEmpty(),"persist retrieval");
+        var future=root.copy();
+        future.getCompound("data").putInt("storage_schema",99);
+        net.minecraft.nbt.NbtIo.writeCompressed(future,target);
+        reject(h,dir,"future schema");
+        root.getCompound("data").getCompound("identities").getCompound(id.toString()).remove("owner");
+        net.minecraft.nbt.NbtIo.writeCompressed(root,target);
+        reject(h,dir,"missing owner");
+        java.nio.file.Files.write(target,new byte[]{1,2,3});
+        reject(h,dir,"truncated file");
+        h.assertTrue(java.nio.file.Files.size(target)==3,"never replace invalid file");
+        java.nio.file.Files.write(target,original);
+        java.nio.file.Files.writeString(marker,java.util.UUID.randomUUID().toString());
+        reject(h,dir,"wrong world");
+        java.nio.file.Files.delete(target);
+        reject(h,dir,"missing ledger");
+        boolean refused=false;
+        try { FabricLedger.fresh(target); } catch(IllegalStateException expected) { refused=true; }
+        h.assertTrue(refused,"no empty fallback");
+        java.nio.file.Files.delete(marker);
+        java.nio.file.Files.delete(dir);
+        h.succeed();
+    }
+}

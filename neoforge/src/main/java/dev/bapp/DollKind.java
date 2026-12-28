@@ -1,8 +1,6 @@
 package dev.bapp;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.nbt.Tag;
-import net.minecraft.util.Unit;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -29,11 +27,7 @@ public enum DollKind {
 
     public static DollKind of(ItemStack stack) {
         var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        if(tag.contains(ID)) {
-            if(!tag.hasUUID(ID) || !tag.hasUUID(P+"holder") || stack.getCount()!=1) return UNRESOLVED;
-            for(String key:PEOPLE) if(tag.contains(key) && !tag.hasUUID(key)) return UNRESOLVED;
-            return NUMBERED;
-        }
+        if(tag.contains(ID)) return CompanionIdentity.numbered(tag,stack.getCount()) ? NUMBERED : UNRESOLVED;
         if(hasPerson(tag)) return UNRESOLVED;
         if(tag.getBoolean(PLAIN) && !tag.contains(P+"charged") && "locked".equals(tag.getString(P+"ability")))
             return STANDARD;
@@ -50,10 +44,5 @@ public enum DollKind {
         return kind==NUMBERED;
     }
 
-    static void protect(ItemStack stack) {
-        if(stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).contains(PLAIN))
-            CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(PLAIN));
-        stack.set(DataComponents.MAX_STACK_SIZE,1);
-        stack.set(DataComponents.FIRE_RESISTANT,Unit.INSTANCE);
-    }
+    static void protect(ItemStack stack) { CompanionIdentity.protect(stack); }
 }

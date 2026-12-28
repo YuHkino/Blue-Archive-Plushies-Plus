@@ -17,6 +17,12 @@ import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod(Bapp.ID)
 public final class Bapp {
+    static boolean pinned(PlushEntity doll) { return doll.pinned(); }
+    static boolean bondAtLeast(net.minecraft.world.entity.player.Player p,net.minecraft.world.item.ItemStack stack,int level) {
+        return p.getUUID().equals(Companions.holder(stack)) && Companions.id(stack)!=null
+                    && Companions.registered(p,Companions.id(stack)) && Companions.level(p,stack)>=level;
+    }
+
     public static final int MAX_ID_LENGTH=128, MAX_DESIGNS=1000;
     public static final String ID = "blue_archive_plushies_plus";
     private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES=

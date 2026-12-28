@@ -1,0 +1,43 @@
+package dev.bapp;
+
+import net.minecraft.core.Direction;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+
+final class PlushItem extends BlockItem implements Equipable {
+    PlushItem(PlushBlock block) { super(block,new Item.Properties().stacksTo(16)); }
+    @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.HEAD; }
+    @Override public int getUseDuration(ItemStack stack,LivingEntity entity) { return 72000; }
+    @Override public void releaseUsing(ItemStack stack,Level level,LivingEntity user,int remaining) {
+        if(!level.isClientSide && user instanceof Player p && getUseDuration(stack,user)-remaining>=4)
+            Patterns.signal(p,this,"squeeze","");
+    }
+    @Override public InteractionResult place(net.minecraft.world.item.context.BlockPlaceContext context) {
+        var stack=context.getItemInHand();
+        var player=context.getPlayer();
+        if(context.getLevel() instanceof net.minecraft.server.level.ServerLevel world
+                && !FabricPartners.canPlace(world,player,stack)) return InteractionResult.FAIL;
+        // BlockItem normally retains a creative stack. A numbered doll must move, never clone.
+        boolean consume=player!=null && player.getAbilities().instabuild && FabricPartners.numbered(stack);
+        var result=super.place(context);
+        if(consume && result.consumesAction() && !context.getLevel().isClientSide && !stack.isEmpty()) stack.shrink(1);
+        return result;
+    }
+    @Override public void appendHoverText(ItemStack stack,TooltipContext context,
+            java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flags) {
+        super.appendHoverText(stack,context,lines,flags);
+        if(FabricPartners.numbered(stack)) lines.add(net.minecraft.network.chat.Component.translatable(
+                Bapp.ID+".album.shortId",CompanionIdentity.shortId(FabricPartners.id(stack))));
+    }
+    @Override public InteractionResult useOn(UseOnContext context) {
+        return context.getClickedFace()==Direction.UP ? super.useOn(context) : InteractionResult.PASS;
+    }
+    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
+        player.startUsingItem(hand);
+        return InteractionResultHolder.consume(player.getItemInHand(hand));
+    }
+}

@@ -114,8 +114,7 @@ record VariantEvent(String action,String value,boolean all,SortedMap<String,Stri
     boolean sampled(Player p,ItemStack stack) {
         boolean active=switch(action) {
             case "hold" -> true;
-            case "bond" -> p.getUUID().equals(Companions.holder(stack)) && Companions.id(stack)!=null
-                    && Companions.registered(p,Companions.id(stack)) && Companions.level(p,stack)>=Integer.parseInt(value);
+            case "bond" -> Bapp.bondAtLeast(p,stack,Integer.parseInt(value));
             case "ride" -> riding(p.getVehicle());
             case "swim" -> p.isSwimming();
             case "dive" -> p.isUnderWater();
@@ -185,7 +184,7 @@ record VariantEvent(String action,String value,boolean all,SortedMap<String,Stri
                     }
                     yield found;
                 }
-                case "pinned" -> doll!=null && doll.pinned();
+                case "pinned" -> doll!=null && Bapp.pinned(doll);
                 case "disc" -> music && doll!=null && Music.disc(world,doll.getBlockPos(),v);
                 case "music" -> music;
                 case "offhand" -> p.getOffhandItem().is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(v)));

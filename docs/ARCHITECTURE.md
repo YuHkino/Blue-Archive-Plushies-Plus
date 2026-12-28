@@ -2,6 +2,10 @@
 
 [入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
 
+## 共享源码与独立平台
+
+[纯逻辑](../common/src/main/java/dev/bapp/core) 不依赖游戏。[1.21.1 共享实现](../common/minecraft-1.21.1/src/main/java/dev/bapp) 允许 Minecraft 类型，包含 CompanionIdentity、RoleLifecycle、SewingStation、SewingCosts、SewingWire、VariantRules 和 VariantEvent。两端分别编译，平台入口、事件挂接、菜单、存储和网络封装独立提供。[Fabric 工程](../fabric/README.md) 单独构建，不能与 NeoForge 工程合并为一个类路径。
+
 ## NeoForge 主工程
 
 [build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。

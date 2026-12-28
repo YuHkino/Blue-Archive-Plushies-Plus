@@ -12,7 +12,7 @@ import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.*;
 
-public final class SewingStation extends Block {
+public class SewingStation extends Block {
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final BooleanProperty LOWERED = PlushBlock.LOWERED;
     private static final VoxelShape NS = box(0,0,3,16,15,13.25);
@@ -53,14 +53,17 @@ public final class SewingStation extends Block {
         boolean ns=state.getValue(FACING).getAxis()==Direction.Axis.Z;
         return state.getValue(LOWERED) ? (ns ? LOW_NS : LOW_EW) : (ns ? NS : EW);
     }
+    protected MenuProvider menu(ContainerLevelAccess access) {
+        return new SimpleMenuProvider((id,inv,user)->new SewingMenu(id,inv,access),getName());
+    }
+
     @Override protected InteractionResult useWithoutItem(BlockState state, Level world, BlockPos pos,
                                                          Player player, BlockHitResult hit) {
         if (!world.isClientSide && !player.isSpectator()) {
             // Old worlds have no lowered property. Repair existing stations when first opened.
             boolean lowered=PlushBlock.bottomSlab(world.getBlockState(pos.below()));
             if (state.getValue(LOWERED)!=lowered) world.setBlockAndUpdate(pos,state.setValue(LOWERED,lowered));
-            player.openMenu(new SimpleMenuProvider((id,inv,user) ->
-                    new SewingMenu(id,inv,ContainerLevelAccess.create(world,pos)),getName()));
+            player.openMenu(menu(ContainerLevelAccess.create(world,pos)));
         }
         return InteractionResult.sidedSuccess(world.isClientSide);
     }
