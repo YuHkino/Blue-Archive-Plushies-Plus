@@ -69,6 +69,9 @@ final class PlushEntity extends BlockEntity {
         if(tag.contains("beat")) clock=new Dance(tag.getLong("start"),tag.getInt("beat"),tag.getLong("stop"));
     }
     void music(Level world) {
+        if(world.getGameTime()%20==0 && world instanceof net.minecraft.server.level.ServerLevel server
+                && FabricPartners.numbered(stored) && validPlacement())
+            PartnerLife.nearby(server,this,stored);
         var next=Music.at(world,worldPosition);
         if(next.beat()==0 && clock.beat()>0) {
             if(clock.stop()>=0) return;

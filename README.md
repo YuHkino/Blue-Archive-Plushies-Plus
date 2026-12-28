@@ -437,7 +437,7 @@ Use JDK 21 and run the wrapper from the project root. The regular JAR will be in
 |---|---|
 | `.\gradlew.bat build` | `./gradlew build` |
 
-[Development and tests](docs/development.md) · [Compatibility](docs/COMPATIBILITY.md) · [Design IDs](src/main/resources/bapp/plushies.json) · [Resource contract](docs/RESOURCE_CONTRACT.md) · [Project status](docs/DEVELOPMENT_STATUS.md)
+[Source layout](docs/ARCHITECTURE.md#layout) · [Development and tests](docs/development.md) · [Compatibility](docs/COMPATIBILITY.md) · [Design IDs](src/main/resources/bapp/plushies.json) · [Resource contract](docs/RESOURCE_CONTRACT.md) · [Project status](docs/DEVELOPMENT_STATUS.md)
 
 ## Credits and disclaimer
 

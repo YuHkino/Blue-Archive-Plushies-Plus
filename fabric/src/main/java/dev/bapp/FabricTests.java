@@ -248,7 +248,7 @@ public final class FabricTests implements FabricGameTest {
         p.stopRiding();
         boolean refused=false;
         try { parse("""
-                {"trigger":"event","action":"rescue"}
+                {"trigger":"event","action":"hold","conditions":{"pinned":true}}
                 """,3); }
         catch(IllegalArgumentException expected) { refused=expected.getMessage().contains("yuuka-motors"); }
         h.assertTrue(refused,"unsupported event must identify the design");
@@ -457,6 +457,248 @@ public final class FabricTests implements FabricGameTest {
         h.assertTrue(refused,"no empty fallback");
         java.nio.file.Files.delete(marker);
         java.nio.file.Files.delete(dir);
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void profileGrowth(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var partner=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        PartnerLife.second(p,partner,dev.bapp.core.Bond.Mode.HELD,12);
+        PartnerLife.second(p,partner,dev.bapp.core.Bond.Mode.HOTBAR,12);
+        var r=PartnerLife.profile(p,partner);
+        h.assertTrue(r.getLong("time")==1 && r.getDouble("meters")==12 && r.getInt("bond")==4,"single sample");
+        PartnerLife.event(p,partner,"hug");
+        int first=r.getInt("bond");
+        PartnerLife.event(p,partner,"hug");
+        h.assertTrue(r.getLong("hug")==2 && r.getInt("bond")==first && first==844,"hug cooldown");
+        h.assertTrue(PartnerLife.profile(p,new ItemStack(Bapp.PLUSHIES.get("hina")))==null,"plain has no profile");
+        var saved=FabricLedger.get(h.getLevel()).save(new net.minecraft.nbt.CompoundTag(),h.getLevel().registryAccess());
+        var loaded=new FabricLedger(saved);
+        h.assertTrue(loaded.identity(FabricPartners.id(partner)).getCompound("profiles")
+                .getCompound(p.getUUID().toString()).equals(r),"profile persisted");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void upgrade(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var doll=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var inv=p.getInventory();
+        inv.setItem(2,new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(3,new ItemStack(Items.STRING));
+        h.assertTrue(!PartnerBuffs.install(p,doll,"speed") && inv.countItem(Items.AMETHYST_SHARD)==1,"partial payment");
+        inv.getItem(3).grow(1);
+        h.assertTrue(PartnerBuffs.install(p,doll,"speed") && inv.countItem(Items.STRING)==0
+                && inv.countItem(Items.AMETHYST_SHARD)==0 && PartnerBuffs.choices.size()==14,"install");
+        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD,doll);
+        PartnerLife.profile(p,doll).putInt("bond",dev.bapp.core.Bond.MAX);
+        PartnerBuffs.apply(p);
+        h.assertTrue(p.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED).getAmplifier()==2,"worn speed");
+        h.assertTrue(PartnerBuffs.install(p,doll,"resistance"),"free switch");
+        PartnerBuffs.apply(p);
+        h.assertTrue(!p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)
+                && p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE).getAmplifier()==1,"cap");
+        PartnerBuffs.install(p,doll,"off");
+        PartnerBuffs.apply(p);
+        h.assertTrue(!p.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE),"off");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void rescue(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var fuel=new ItemStack(Items.TOTEM_OF_UNDYING);
+        var spare=fuel.copy();
+        h.assertTrue(PartnerRescue.charge(p,stack,fuel) && fuel.isEmpty()
+                && !PartnerRescue.charge(p,stack,spare) && !spare.isEmpty(),"one charge");
+        p.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        p.setItemInHand(InteractionHand.OFF_HAND,spare);
+        h.assertTrue(!PartnerRescue.rescue(p,p.damageSources().generic()),"vanilla totem first");
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        h.assertTrue(!PartnerRescue.rescue(p,p.damageSources().fellOutOfWorld()),"void bypass");
+        boolean death=net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH.invoker()
+                .allowDeath(p,p.damageSources().generic(),30);
+        h.assertTrue(!death && p.getHealth()==1 && !PartnerRescue.charged(stack)
+                && !PartnerRescue.rescue(p,p.damageSources().generic())
+                && p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+                && PartnerLife.profile(p,stack).getLong("rescue")==1,"rescue once");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void parcels(GameTestHelper h) {
+        var a=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        var b=new net.minecraft.server.level.ServerPlayer(world.getServer(),world,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"BappReceiver"),
+                net.minecraft.server.level.ClientInformation.createDefault()) {
+            @Override public void sendSystemMessage(Component c) {}
+        };
+        var ledger=FabricLedger.get(world);
+        var stack=FabricPartners.enroll(a,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
+        var id=FabricPartners.id(stack);
+        PartnerRescue.charge(a,stack,new ItemStack(Items.TOTEM_OF_UNDYING));
+        PartnerLife.profile(a,stack).putInt("bond",12345);
+        a.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var box=new ItemStack(Bapp.GIFT,3);
+        a.getInventory().setItem(0,box);
+        for(boolean recall:new boolean[]{true,false}) {
+            h.assertTrue(!PartnerMail.send(a,a,DyeColor.BLUE,"x") &&
+                    !PartnerMail.send(a,b,DyeColor.BLUE,"x".repeat(81)),"bad address or message");
+            h.assertTrue(PartnerMail.send(a,b,DyeColor.BLUE,"ok") && !ledger.matches(stack)
+                    && !PartnerMail.claim(a,id) && !PartnerMail.redirect(recall?b:a,id,recall)
+                    && PartnerMail.redirect(recall?a:b,id,recall) && PartnerMail.claim(a,id),"redirect");
+            var returned=a.getInventory().removeItemNoUpdate(1);
+            h.assertTrue(!ledger.matches(stack) && ledger.matches(returned),"old receipt invalid");
+            a.setItemInHand(InteractionHand.OFF_HAND,returned);
+            stack=returned;
+        }
+        h.assertTrue(PartnerMail.send(a,b,DyeColor.RED,"test") && box.isEmpty(),"box cost");
+        var copy=new FabricLedger(ledger.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess()));
+        h.assertTrue(!copy.matches(stack) && copy.parcels.contains(id.toString()),"persist escrow");
+        for(int i=0;i<36;i++) b.getInventory().setItem(i,new ItemStack(Items.STONE));
+        h.assertTrue(!PartnerMail.claim(b,id),"full inventory");
+        b.getInventory().removeItemNoUpdate(3);
+        h.assertTrue(PartnerMail.claim(b,id) && !PartnerMail.claim(b,id),"single delivery");
+        var received=b.getInventory().getItem(3);
+        h.assertTrue(id.equals(FabricPartners.id(received)) && PartnerRescue.charged(received)
+                && PartnerLife.owned(b,received) && !PartnerLife.owned(a,stack)
+                && PartnerLife.profile(b,received).getInt("bond")!=12345
+                && ledger.history.getList(b.getUUID().toString(),10).size()==1,"transfer state");
+        b.getInventory().removeItemNoUpdate(3);
+        b.setItemInHand(InteractionHand.OFF_HAND,received);
+        b.getInventory().setItem(0,new ItemStack(Bapp.GIFT));
+        h.assertTrue(PartnerMail.send(b,a,DyeColor.BLUE,"reunion") && PartnerMail.claim(a,id),"gift back");
+        var profile=PartnerLife.profile(a,a.getInventory().getItem(0));
+        h.assertTrue(profile.getInt("bond")>=12345 && profile.getCompound("memories").contains("reunion"),"reunion");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void recovery(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        var ledger=FabricLedger.get(world);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var id=FabricPartners.id(stack);
+        var drop=new net.minecraft.world.entity.item.ItemEntity(world,0,70,0,stack);
+        h.assertTrue(!drop.hurt(p.damageSources().cactus(),10) && !drop.isRemoved(),"protected drop");
+        var tag=drop.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+        tag.putShort("Age",(short)5999);
+        drop.load(tag);
+        drop.tick();
+        h.assertTrue(drop.isRemoved() && !ledger.matches(stack) && !PartnerRecovery.deliver(p)
+                && PartnerMail.claim(p,id),"expired original");
+        var other=p.getInventory().removeItemNoUpdate(0);
+        var falling=new net.minecraft.world.entity.item.ItemEntity(world,0,world.getMinBuildHeight()-70,0,other);
+        falling.tick();
+        h.assertTrue(falling.isRemoved() && PartnerRecovery.deliver(p)
+                && !PartnerRecovery.deliver(p),"void returns once");
+        var returned=p.getInventory().getItem(0);
+        PartnerRecovery.death(p);
+        h.assertTrue(!returned.isEmpty() && ledger.matches(returned),"low bond");
+        PartnerLife.profile(p,returned).putInt("bond",dev.bapp.core.Bond.MAX);
+        p.getInventory().setItem(1,returned.copy());
+        PartnerRecovery.death(p);
+        h.assertTrue(ledger.matches(returned),"duplicate must not enter death queue");
+        p.getInventory().removeItemNoUpdate(1);
+        PartnerRecovery.death(p);
+        h.assertTrue(p.getInventory().getItem(0).isEmpty() && PartnerRecovery.deliver(p)
+                && !ledger.matches(returned),"max bond death");
+        var stale=new net.minecraft.world.entity.item.ItemEntity(world,0,70,0,stack);
+        int before=ledger.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess()).getCompound("quarantine").size();
+        h.assertTrue(PartnerRecovery.expiring(stale,false) && !PartnerMail.claim(p,id)
+                && ledger.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess()).getCompound("quarantine").size()==before+1,
+                "quarantine stale receipt");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void restartEscrow(GameTestHelper h) throws Exception {
+        var world=h.getLevel();
+        var ledger=FabricLedger.get(world);
+        var probe=world.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                .resolve("data/bapp_fabric_mail_probe.dat");
+        if(java.nio.file.Files.exists(probe)) {
+            var data=net.minecraft.nbt.NbtIo.readCompressed(probe,net.minecraft.nbt.NbtAccounter.create(65536));
+            var id=data.getUUID("serial");
+            var owner=ledger.identity(id).getUUID("owner");
+            var m=ledger.parcels.getCompound(id.toString());
+            var stack=ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElseThrow();
+            h.assertTrue(ledger.automatic.get(owner).contains(id) && ledger.authentic(stack)
+                    && !ledger.matches(stack),"persisted escrow");
+            com.mojang.logging.LogUtils.getLogger().info("BAPP Fabric verified previous process escrow");
+        } else {
+            var p=h.makeMockPlayer(GameType.SURVIVAL);
+            var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+            h.assertTrue(PartnerMail.reserve(world,stack,new net.minecraft.nbt.CompoundTag(),p.getUUID(),"auto"),"queue");
+            var data=new net.minecraft.nbt.CompoundTag();
+            data.putUUID("serial",FabricPartners.id(stack));
+            net.minecraft.nbt.NbtIo.writeCompressed(data,probe);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void interruptedClaim(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var world=h.getLevel();
+        var ledger=FabricLedger.get(world);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var id=FabricPartners.id(stack);
+        var m=new net.minecraft.nbt.CompoundTag();
+        h.assertTrue(PartnerMail.reserve(world,stack,m,p.getUUID(),"lost"),"escrow");
+        var token=java.util.UUID.randomUUID();
+        m.putUUID("ticket",token);
+        var copy=new FabricLedger(ledger.save(new net.minecraft.nbt.CompoundTag(),world.registryAccess()));
+        h.assertTrue(copy.automatic.get(p.getUUID()).contains(id) && !PartnerMail.claim(p,id)
+                && p.getInventory().isEmpty(),"missing item must not be minted");
+        p.getInventory().setItem(0,stack);
+        h.assertTrue(!PartnerMail.claim(p,id),"unproven original held");
+        net.minecraft.world.item.component.CustomData.update(DataComponents.CUSTOM_DATA,stack,
+                t->t.putUUID(CompanionIdentity.PREFIX+"receipt",token));
+        h.assertTrue(PartnerMail.claim(p,id) && ledger.matches(stack) && !PartnerMail.claim(p,id)
+                && p.getInventory().getFreeSlot()==1,"matching ticket consumed once");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void mailFormat(GameTestHelper h) {
+        var provider=h.getLevel().registryAccess();
+        var data=new FabricLedger().save(new net.minecraft.nbt.CompoundTag(),provider);
+        data.remove("parcels");
+        try {
+            new FabricLedger(data);
+            h.fail("partial v2");
+        } catch(IllegalStateException expected) {
+            h.assertTrue(expected.getMessage().contains("mail"),"missing mailbox");
+        }
+        data.remove("history");
+        data.putInt("storage_schema",1);
+        data.putInt("minimum_reader",1);
+        var migrated=new FabricLedger(data).save(new net.minecraft.nbt.CompoundTag(),provider);
+        h.assertTrue(migrated.getInt("storage_schema")==2 && migrated.contains("history",10)
+                && migrated.contains("parcels",10) && migrated.getUUID("world").equals(data.getUUID("world")),"read v1");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void deathHook(GameTestHelper h) {
+        var world=h.getLevel();
+        var p=new net.minecraft.world.entity.player.Player(world,h.absolutePos(BlockPos.ZERO),0,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"BappDeath")) {
+            public boolean isCreative() { return false; }
+            public boolean isSpectator() { return false; }
+            void dropForTest() { dropEquipment(); }
+        };
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
+        PartnerLife.profile(p,stack).putInt("bond",dev.bapp.core.Bond.MAX);
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        p.dropForTest();
+        h.assertTrue(p.getInventory().isEmpty() && PartnerRecovery.deliver(p)
+                && FabricPartners.id(stack).equals(FabricPartners.id(p.getInventory().getItem(0))),"death hook");
         h.succeed();
     }
 }

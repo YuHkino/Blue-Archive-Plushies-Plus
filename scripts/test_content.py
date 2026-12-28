@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from content import A, LOCALES, NS, RES, candidate, convert, decode, digest, encode, export, load, write_new
 from content import D, inspect_content
-from content_build import stage
+from content_build import NEO, stage
 
 
 class ContentTests(unittest.TestCase):
@@ -41,6 +41,19 @@ class ContentTests(unittest.TestCase):
             (folder/'gradlew.bat').touch()
             with self.assertRaises(ValueError):
                 load(folder)
+
+    def test_neoforge_source_layout(self):
+        with TemporaryDirectory() as root:
+            job = Path(root)
+            stage(job, NEO, convert(self.files, release=True))
+            for path in ('common/src/main/java/dev/bapp/core/Bond.java',
+                         'common/minecraft-1.21.1/src/main/java/dev/bapp/CompanionIdentity.java',
+                         'neoforge/src/main/java/dev/bapp/Bapp.java'):
+                self.assertTrue((job/path).is_file(), path)
+            for path in ('META-INF/neoforge.mods.toml', 'bapp.mixins.json', 'pack.mcmeta'):
+                self.assertTrue((job/'neoforge/src/main/resources'/path).is_file(), path)
+                self.assertFalse((job/'src/main/resources'/path).exists(), path)
+            self.assertFalse((job/'fabric').exists())
 
     def test_modules(self):
         self.edit('content.json',lambda m:m.update(minor=2,notes={'future':True}))

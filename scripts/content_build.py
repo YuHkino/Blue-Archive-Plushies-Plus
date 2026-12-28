@@ -33,7 +33,7 @@ def stage(job, target, resources):
     require(target in (NEO,FABRIC), 'unsupported target: '+target)
     dest = job/'src/main/resources'
     if target==NEO:
-        copy(job,['common/src','neoforge/src','gradle','gradlew','gradlew.bat','settings.gradle',
+        copy(job,['common/src','common/minecraft-1.21.1/src','neoforge/src','gradle','gradlew','gradlew.bat','settings.gradle',
                   'build.gradle','gradle.properties','CREDITS.md','scripts/compat','models/sewing_station.json'])
         copy(job,[p.relative_to(ROOT) for p in (ROOT/'models').glob('*.bbmodel')])
         copy(job,[p.relative_to(ROOT) for p in (ROOT/'scripts').glob('*.py')])

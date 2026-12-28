@@ -1,0 +1,8 @@
+{
+  "blue_archive_plushies_plus.fabric.upgrade": "自分のパートナーをオフハンドに持ち、ミシンに向いてください。初回はアメジストの欠片1個と糸2個が必要です。",
+  "blue_archive_plushies_plus.fabric.arrival": "%s からのギフトを /bapp mail で確認できます。",
+  "blue_archive_plushies_plus.fabric.confirm": "30 秒以内に /bapp confirm でギフトボックスを 1 個消費して送信します。",
+  "blue_archive_plushies_plus.fabric.done": "完了",
+  "blue_archive_plushies_plus.fabric.owner": "自分の登録済みパートナーをオフハンドに持ってください。通常のぬいぐるみは裁縫台で登録できます。",
+  "blue_archive_plushies_plus.fabric.charge": "自分が登録したパートナーのみチャージできます。"
+}

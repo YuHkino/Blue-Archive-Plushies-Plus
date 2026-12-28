@@ -24,7 +24,7 @@ public final class Patterns {
     private static final Map<String,Rule> rules=new LinkedHashMap<>();
     private static final Set<String> EVENTS=Set.of("hold","press","ride","swim","dive","glide",
             "sprint","crouch","climb","burning","freezing","levitating","explosion",
-            "place","retrieve","wear","squeeze","mine","travel","kill");
+            "place","retrieve","wear","squeeze","mine","travel","kill","bond","rescue");
 
     static Rule parse(String role,String base,JsonObject row,int version) {
         try {

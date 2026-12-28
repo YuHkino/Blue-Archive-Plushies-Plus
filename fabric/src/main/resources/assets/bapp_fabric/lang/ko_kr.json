@@ -1,0 +1,8 @@
+{
+  "blue_archive_plushies_plus.fabric.upgrade": "보조 손에 자신의 파트너를 들고 재봉대를 바라보세요. 처음에는 자수정 조각 1개와 실 2개가 필요합니다.",
+  "blue_archive_plushies_plus.fabric.arrival": "%s 님이 보낸 선물을 /bapp mail 로 확인하세요.",
+  "blue_archive_plushies_plus.fabric.confirm": "30초 안에 /bapp confirm 으로 선물 상자 1개를 사용해 보내세요.",
+  "blue_archive_plushies_plus.fabric.done": "완료",
+  "blue_archive_plushies_plus.fabric.owner": "등록한 파트너를 보조 손에 드세요. 일반 인형은 재봉대에서 등록할 수 있습니다.",
+  "blue_archive_plushies_plus.fabric.charge": "직접 등록한 파트너만 충전할 수 있습니다."
+}

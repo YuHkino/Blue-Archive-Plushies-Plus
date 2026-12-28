@@ -13,8 +13,10 @@ final class PlushItem extends BlockItem implements Equipable {
     @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.HEAD; }
     @Override public int getUseDuration(ItemStack stack,LivingEntity entity) { return 72000; }
     @Override public void releaseUsing(ItemStack stack,Level level,LivingEntity user,int remaining) {
-        if(!level.isClientSide && user instanceof Player p && getUseDuration(stack,user)-remaining>=4)
+        if(!level.isClientSide && user instanceof Player p && getUseDuration(stack,user)-remaining>=4) {
+            PartnerLife.event(p,stack,"hug");
             Patterns.signal(p,this,"squeeze","");
+        }
     }
     @Override public InteractionResult place(net.minecraft.world.item.context.BlockPlaceContext context) {
         var stack=context.getItemInHand();
@@ -30,6 +32,9 @@ final class PlushItem extends BlockItem implements Equipable {
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,
             java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flags) {
         super.appendHoverText(stack,context,lines,flags);
+        if(PartnerRescue.charged(stack)) lines.add(PartnerCommands.text("charged"));
+        var effect=PartnerBuffs.choices.get(PartnerBuffs.choice(stack));
+        if(effect!=null) lines.add(effect.value().getDisplayName());
         if(FabricPartners.numbered(stack)) lines.add(net.minecraft.network.chat.Component.translatable(
                 Bapp.ID+".album.shortId",CompanionIdentity.shortId(FabricPartners.id(stack))));
     }
@@ -37,6 +42,16 @@ final class PlushItem extends BlockItem implements Equipable {
         return context.getClickedFace()==Direction.UP ? super.useOn(context) : InteractionResult.PASS;
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
+        var stack=player.getItemInHand(hand);
+        var other=player.getItemInHand(hand==InteractionHand.MAIN_HAND?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND);
+        if(player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
+            if(!level.isClientSide) {
+                boolean charged=PartnerRescue.charged(stack);
+                player.displayClientMessage(PartnerCommands.text(charged?"already_charged":
+                        PartnerRescue.charge(player,stack,other)?"charged":"fabric.charge"),true);
+            }
+            return InteractionResultHolder.sidedSuccess(stack,level.isClientSide);
+        }
         player.startUsingItem(hand);
         return InteractionResultHolder.consume(player.getItemInHand(hand));
     }

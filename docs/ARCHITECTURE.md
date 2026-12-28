@@ -2,7 +2,24 @@
 
 [入口](../AGENTS.md) · [接口](RESOURCE_CONTRACT.md) · [兼容性](COMPATIBILITY.md)
 
+<a id="layout"></a>
 ## 共享源码与独立平台
+
+在 `develop` 开发时按依赖选择目录。根 Gradle 构建 NeoForge，Fabric 有自己的 Gradle 工程。两边使用相同的 Java 包名，判断归属时看文件路径。
+
+| 归属 | 文件放在哪里 | 范围 |
+|---|---|---|
+| 跨版本纯逻辑 | [common/src/main/java](../common/src/main/java) | 仅用 JDK。羁绊数值、节拍、形变等算法可跨加载器复用。 |
+| MC 1.21.1 共享实现 | [common/minecraft-1.21.1/src/main/java](../common/minecraft-1.21.1/src/main/java) | 可以使用该版 Minecraft 类型，不导入 NeoForge、Fabric API 或可选模组。 |
+| 公共资源源目录 | [src/main/resources](../src/main/resources) | `bapp/` 放角色和规则，`assets/` 放模型、贴图与语言，`data/` 放配方等数据。各端按已支持功能选取内容。 |
+| NeoForge 1.21.1 | [Java](../neoforge/src/main/java) · [资源](../neoforge/src/main/resources) · [构建](../build.gradle) | 平台注册、存档、网络、渲染、JEI 和音乐联动。当前由此端打包 `META-INF/neoforge.mods.toml`、`bapp.mixins.json` 和 `pack.mcmeta`。 |
+| Fabric 1.21.1 | [Java](../fabric/src/main/java) · [资源](../fabric/src/main/resources) · [构建](../fabric/build.gradle) | Fabric 入口、事件、独立台账、命令、Mixin、`fabric.mod.json` 和专属提示。公共资源的选取规则见 `processResources`。 |
+| Forge 1.20.1 规划 | 未来使用 `forge/src/main/java` 和 `forge/src/main/resources` | 暂无可用工程。先复用纯逻辑，涉及物品组件或网络编码时单独评估版本差异。 |
+
+**示例**　修改羁绊等级阈值只改共享的 `Bond`。修改物品上的 UUID 读写约定要核对 1.21.1 的 `CompanionIdentity`，并验证两端的存档。死亡事件、交接落盘和页面渲染分别在各加载器下接入。不同加载器之间不直接引用对方的源码目录。
+
+**新增资源**　角色资料由[内容协议](STUDIO_CONTENT.md)管理。保持原有运行时路径，避免复制一份角色数据到每个加载器。共享源目录中的文件不一定进入所有 JAR，例如 `bapp/test/` 是测试夹具，Fabric 只打包已接入的配方。新增平台专属文件时放在该端的资源目录，避免与公共路径重名。变更源码目录时同步检查 [独立构建脚本](../scripts/content_build.py) 和 [隔离测试](../scripts/test_content.py)。旧的单角色探针与完整 Fabric 开发工程分开维护。
+
 
 [纯逻辑](../common/src/main/java/dev/bapp/core) 不依赖游戏。[1.21.1 共享实现](../common/minecraft-1.21.1/src/main/java/dev/bapp) 允许 Minecraft 类型，包含 CompanionIdentity、RoleLifecycle、SewingStation、SewingCosts、SewingWire、VariantRules 和 VariantEvent。两端分别编译，平台入口、事件挂接、菜单、存储和网络封装独立提供。[Fabric 工程](../fabric/README.md) 单独构建，不能与 NeoForge 工程合并为一个类路径。
 

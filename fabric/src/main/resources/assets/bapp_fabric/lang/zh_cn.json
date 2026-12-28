@@ -1,0 +1,8 @@
+{
+  "blue_archive_plushies_plus.fabric.upgrade": "请面向缝纫台，副手持自己的伙伴。首次安装需紫水晶碎片 ×1 和线 ×2。",
+  "blue_archive_plushies_plus.fabric.arrival": "收到 %s 的礼物，输入 /bapp mail 查看。",
+  "blue_archive_plushies_plus.fabric.confirm": "在 30 秒内输入 /bapp confirm 确认寄出并消耗一个礼盒。",
+  "blue_archive_plushies_plus.fabric.done": "操作完成",
+  "blue_archive_plushies_plus.fabric.owner": "请在副手持有自己登记的伙伴。普通娃娃可在缝纫台收录。",
+  "blue_archive_plushies_plus.fabric.charge": "只能给自己登记的伙伴充能。"
+}

@@ -51,6 +51,7 @@ final class FabricPartners {
             }
         });
         ledger.register(id,p.getUUID(),role(result));
+        PartnerLife.met(p,result);
         return result;
     }
 
@@ -67,7 +68,7 @@ final class FabricPartners {
         return true;
     }
 
-    private static boolean duplicate(Player p,UUID serial,ItemStack source) {
+    static boolean duplicate(Player p,UUID serial,ItemStack source) {
         var inv=p.getInventory();
         boolean skipped=false;
         for(int i=0;i<inv.getContainerSize();i++) {

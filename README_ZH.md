@@ -438,7 +438,7 @@
 |---|---|
 | `.\gradlew.bat build` | `./gradlew build` |
 
-[开发与测试](docs/development.md) · [兼容性](docs/COMPATIBILITY.md) · [角色 ID](src/main/resources/bapp/plushies.json) · [资源接口](docs/RESOURCE_CONTRACT.md) · [当前状态](docs/DEVELOPMENT_STATUS.md)
+[公共与加载器目录](docs/ARCHITECTURE.md#layout) · [开发与测试](docs/development.md) · [兼容性](docs/COMPATIBILITY.md) · [角色 ID](src/main/resources/bapp/plushies.json) · [资源接口](docs/RESOURCE_CONTRACT.md) · [当前状态](docs/DEVELOPMENT_STATUS.md)
 
 ## 致谢与免责声明
 

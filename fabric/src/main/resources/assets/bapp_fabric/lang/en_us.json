@@ -1,0 +1,8 @@
+{
+  "blue_archive_plushies_plus.fabric.upgrade": "Face a sewing station with your partner in your offhand. First installation costs 1 amethyst shard and 2 string.",
+  "blue_archive_plushies_plus.fabric.arrival": "Gift from %s. See /bapp mail.",
+  "blue_archive_plushies_plus.fabric.confirm": "Use /bapp confirm within 30 seconds to send and consume one gift box.",
+  "blue_archive_plushies_plus.fabric.done": "Done",
+  "blue_archive_plushies_plus.fabric.owner": "Hold your registered partner in your off hand. Register regular plushies at a sewing station.",
+  "blue_archive_plushies_plus.fabric.charge": "Only your own registered partner can be charged."
+}

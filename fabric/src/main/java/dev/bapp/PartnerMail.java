@@ -1,0 +1,165 @@
+package dev.bapp;
+
+import dev.bapp.mixin.PlayerListAccess;
+import java.io.IOException;
+import java.util.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.storage.LevelResource;
+
+/** Escrow is authoritative until the recipient's saved inventory proves delivery. */
+final class PartnerMail {
+    private static final String RECEIPT=CompanionIdentity.PREFIX+"receipt";
+
+    static boolean receipt(CompoundTag row,ItemStack stack) {
+        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
+        return row.hasUUID("receipt") ? row.getUUID("receipt").equals(CompanionIdentity.read(stack,RECEIPT))
+                : !tag.contains(RECEIPT);
+    }
+
+    static boolean valid(CompoundTag m,UUID owner) {
+        return m.hasUUID("from") && m.getUUID("from").equals(owner) && m.hasUUID("to")
+                && m.contains("stack",10) && !m.getCompound("stack").isEmpty()
+                && (!m.contains("ticket") || m.hasUUID("ticket"))
+                && switch(m.getString("kind")) {
+                    case "gift" -> !owner.equals(m.getUUID("to")) && m.getString("note").length()<=80
+                            && DyeColor.byName(m.getString("color"),null)!=null;
+                    case "declined","lost","auto" -> owner.equals(m.getUUID("to"));
+                    default -> false;
+                };
+    }
+
+    static boolean send(Player p,Player to,DyeColor color,String note) {
+        var stack=p.getOffhandItem();
+        if(!(p.level() instanceof ServerLevel world) || to==null || p.getUUID().equals(to.getUUID())
+                || to.isSpectator() || note.length()>80 || note.chars().anyMatch(Character::isISOControl)
+                || !PartnerLife.owned(p,stack) || !FabricPartners.canPlace(world,p,stack)) return false;
+        var box=p.getInventory().items.stream().filter(i->i.is(Bapp.GIFT)).findFirst().orElse(ItemStack.EMPTY);
+        if(box.isEmpty()) return false;
+        var ledger=FabricLedger.get(world);
+        if(ledger.parcels.getAllKeys().stream().map(ledger.parcels::getCompound)
+                .filter(m->m.getString("kind").equals("gift") && to.getUUID().equals(m.getUUID("to")))
+                .limit(24).count()>=24) return false;
+        var m=new CompoundTag();
+        m.putString("sender",p.getGameProfile().getName());
+        m.putString("recipient",to.getGameProfile().getName());
+        m.putString("color",color.getName());
+        m.putString("note",note);
+        if(!reserve(world,stack,m,to.getUUID(),"gift")) return false;
+        p.setItemInHand(InteractionHand.OFF_HAND,ItemStack.EMPTY);
+        box.shrink(1);
+        p.getInventory().setChanged();
+        to.sendSystemMessage(PartnerCommands.text("fabric.arrival",p.getGameProfile().getName()));
+        return true;
+    }
+
+    static boolean reserve(ServerLevel world,ItemStack stack,CompoundTag m,UUID to,String kind) {
+        var ledger=FabricLedger.get(world);
+        var id=FabricPartners.id(stack);
+        if(!ledger.matches(stack) || ledger.placed(id)) return false;
+        m.putUUID("from",ledger.identity(id).getUUID("owner"));
+        m.putUUID("to",to);
+        m.putString("kind",kind);
+        m.put("stack",stack.save(world.registryAccess()));
+        if(!valid(m,m.getUUID("from"))) return false;
+        ledger.parcels.put(id.toString(),m);
+        ledger.index(id,m);
+        ledger.flush(world);
+        return true;
+    }
+
+    static boolean redirect(Player p,UUID id,boolean recall) {
+        var world=(ServerLevel)p.level();
+        var m=FabricLedger.get(world).parcels.getCompound(id.toString());
+        if(!p.isAlive() || p.isSpectator() || !"gift".equals(m.getString("kind")) || m.contains("ticket")
+                || !m.getUUID(recall?"from":"to").equals(p.getUUID())) return false;
+        m.putUUID("to",m.getUUID("from"));
+        m.putString("kind","declined");
+        FabricLedger.get(world).flush(world);
+        return true;
+    }
+
+    private static void remember(FabricLedger ledger,UUID player,UUID id,CompoundTag m) {
+        var entries=ledger.history.getList(player.toString(),10);
+        var entry=new CompoundTag();
+        entry.putUUID("serial",id);
+        for(String field:List.of("sender","recipient","note","color")) entry.putString(field,m.getString(field));
+        entries.add(0,entry);
+        while(entries.size()>8) entries.remove(8);
+        ledger.history.put(player.toString(),entries);
+    }
+
+    static boolean claim(Player p,UUID id) {
+        if(!p.isAlive() || p.isSpectator() || !(p.level() instanceof ServerLevel world)) return false;
+        var ledger=FabricLedger.get(world);
+        var m=ledger.parcels.getCompound(id.toString());
+        if(!m.hasUUID("to") || !p.getUUID().equals(m.getUUID("to"))) return false;
+        var stack=ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElse(ItemStack.EMPTY);
+        if(!id.equals(FabricPartners.id(stack)) || !ledger.authentic(stack)
+                || !RoleLifecycle.interactive(FabricPartners.role(stack))) return false;
+        var inv=p.getInventory();
+        int slot=inv.getFreeSlot();
+        boolean resume=m.hasUUID("ticket");
+        if(!resume && slot<0) return false;
+        for(var other:world.getServer().getPlayerList().getPlayers())
+            if(other!=p && FabricPartners.duplicate(other,id,null)) return false;
+        UUID ticket=resume?m.getUUID("ticket"):UUID.randomUUID();
+        CustomData.update(DataComponents.CUSTOM_DATA,stack,t->{
+            t.putUUID(CompanionIdentity.HOLDER,p.getUUID());
+            t.putUUID(RECEIPT,ticket);
+        });
+        // Only an exact previously staged stack can finish an interrupted handoff.
+        boolean found=false;
+        for(int i=0;i<inv.getContainerSize();i++) {
+            var existing=inv.getItem(i);
+            if(!id.equals(FabricPartners.id(existing))) continue;
+            if(found || !resume || !ItemStack.matches(stack,existing)) return false;
+            found=true;
+            stack=existing;
+        }
+        if(resume!=found || id.equals(FabricPartners.id(p.containerMenu.getCarried()))) return false;
+        if(!resume) {
+            m.putUUID("ticket",ticket);
+            ledger.index(id,m);
+            ledger.flush(world);
+            inv.setItem(slot,stack);
+            inv.setChanged();
+        }
+        if(p instanceof ServerPlayer player && !saved(player,stack)) return false;
+        var row=ledger.identity(id);
+        boolean reunion=row.getCompound("profiles").contains(p.getUUID().toString());
+        row.putUUID("receipt",ticket);
+        row.putUUID("owner",p.getUUID());
+        ledger.parcels.remove(id.toString());
+        var queue=ledger.automatic.get(p.getUUID());
+        if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
+        PartnerLife.met(p,stack);
+        if("gift".equals(m.getString("kind"))) {
+            remember(ledger,m.getUUID("from"),id,m);
+            remember(ledger,p.getUUID(),id,m);
+            PartnerLife.event(p,stack,"gift");
+            if(reunion) PartnerLife.event(p,stack,"reunion");
+        } else PartnerLife.event(p,stack,"returned");
+        ledger.flush(world);
+        return true;
+    }
+
+    private static boolean saved(ServerPlayer p,ItemStack stack) {
+        var server=p.getServer();
+        ((PlayerListAccess)server.getPlayerList()).bappSave(p);
+        var path=server.getWorldPath(LevelResource.PLAYER_DATA_DIR).resolve(p.getUUID()+".dat");
+        try {
+            var data=NbtIo.readCompressed(path,NbtAccounter.create(64L*1024*1024));
+            return data.getList("Inventory",10).stream().anyMatch(t->ItemStack.matches(stack,
+                    ItemStack.parse(p.registryAccess(),t).orElse(ItemStack.EMPTY)));
+        } catch(IOException error) {
+            com.mojang.logging.LogUtils.getLogger().error("BAPP delivery paused for {}",FabricPartners.id(stack),error);
+            return false;
+        }
+    }
+}

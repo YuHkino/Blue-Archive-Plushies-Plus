@@ -25,12 +25,13 @@ public final class Bapp implements ModInitializer {
     static final int MAX_DESIGNS=1000,MAX_ID_LENGTH=128;
     // Unsupported rule types are rejected at catalogue load.
     static boolean pinned(PlushEntity doll) { return false; }
-    static boolean bondAtLeast(net.minecraft.world.entity.player.Player p,ItemStack stack,int level) { return false; }
+    static boolean bondAtLeast(net.minecraft.world.entity.player.Player p,ItemStack stack,int level) { return PartnerLife.level(p,stack)>=level && PartnerLife.owned(p,stack); }
     static final SewingStation STATION=new SewingStation() {
         @Override protected net.minecraft.world.MenuProvider menu(net.minecraft.world.inventory.ContainerLevelAccess access) {
             return SewingMenu.provider(getName(),access);
         }
     };
+    static final Item GIFT=new Item(new Item.Properties());
     static final Item PATTERN=new Item(new Item.Properties());
     static MenuType<SewingMenu> menu;
     static BlockEntityType<PlushEntity> type;
@@ -76,6 +77,12 @@ public final class Bapp implements ModInitializer {
         menu=Registry.register(BuiltInRegistries.MENU,id("sewing_station"),
                 new ExtendedScreenHandlerType<>(SewingMenu::new,SewingMenu.CODEC));
         SewingMenu.init();
+        PartnerLife.init();
+        PartnerBuffs.init();
+        PartnerRescue.init();
+        PartnerRecovery.init();
+        Registry.register(BuiltInRegistries.ITEM,id("gift_box"),GIFT);
+        PartnerCommands.init();
         try { Patterns.init(read("buffs")); } catch(IOException ex) { throw new UncheckedIOException(ex); }
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,id("plushies"),FabricItemGroup.builder()
                 .title(Component.translatable(ID+".title"))
@@ -83,6 +90,7 @@ public final class Bapp implements ModInitializer {
                 .displayItems((params,out)->{
                     out.accept(STATION);
                     out.accept(PATTERN);
+                    out.accept(GIFT);
                     RoleLifecycle.designs().forEach(role->out.accept(PLUSHIES.get(role)));
                 }).build());
     }

@@ -14,7 +14,17 @@ import net.minecraft.world.level.storage.LevelResource;
 /** Server thread only. One overworld ledger, never an incomplete writer of NeoForge schema 3. */
 final class FabricLedger extends SavedData {
     static final String NAME=CompanionIdentity.FABRIC_FILE;
-    private static final int SCHEMA=1;
+    private static final int SCHEMA=2;
+    final CompoundTag parcels;
+    final CompoundTag history;
+    final Map<UUID,Set<UUID>> automatic=new HashMap<>();
+
+    void index(UUID id,CompoundTag parcel) {
+        if("auto".equals(parcel.getString("kind")) || parcel.hasUUID("ticket"))
+            automatic.computeIfAbsent(parcel.getUUID("to"),ignored->new LinkedHashSet<>()).add(id);
+    }
+
+    CompoundTag anchor(UUID id) { return anchors.getCompound(id.toString()); }
     private final UUID world;
     private final CompoundTag identities;
     private final CompoundTag anchors;
@@ -23,6 +33,8 @@ final class FabricLedger extends SavedData {
 
     FabricLedger() {
         world=UUID.randomUUID();
+        parcels=new CompoundTag();
+        history=new CompoundTag();
         identities=new CompoundTag();
         anchors=new CompoundTag();
         quarantine=new CompoundTag();
@@ -38,8 +50,8 @@ final class FabricLedger extends SavedData {
     }
 
     FabricLedger(CompoundTag root) {
-        require(root.contains("storage_schema",Tag.TAG_INT) && root.getInt("storage_schema")==SCHEMA
-                && root.contains("minimum_reader",Tag.TAG_INT) && root.getInt("minimum_reader")==SCHEMA
+        require(root.contains("storage_schema",Tag.TAG_INT) && Set.of(1,SCHEMA).contains(root.getInt("storage_schema"))
+                && root.contains("minimum_reader",Tag.TAG_INT) && root.getInt("minimum_reader")==root.getInt("storage_schema")
                 && "complete".equals(root.getString("migration_state"))
                 && !root.getString("last_writer").isBlank() && root.hasUUID("world"),"header");
         for(String name:List.of("roles","identities","anchors","quarantine"))
@@ -48,13 +60,33 @@ final class FabricLedger extends SavedData {
         require(!roles.isEmpty(),"missing role history");
         RoleLifecycle.validateHistory(roles);
         world=root.getUUID("world");
+        if(root.getInt("storage_schema")==2)
+            require(root.contains("parcels",10) && root.contains("history",10),"mail");
+        else require(!root.contains("parcels") && !root.contains("history"),"mixed format");
+        parcels=root.getCompound("parcels").copy();
+        history=root.getCompound("history").copy();
         identities=root.getCompound("identities").copy();
         anchors=root.getCompound("anchors").copy();
         quarantine=root.getCompound("quarantine").copy();
         for(String key:identities.getAllKeys()) {
             serial(key);
             var row=identities.getCompound(key);
+            PartnerLife.check(row);
+            require(!row.contains("receipt") || row.hasUUID("receipt"),"receipt");
             require(row.hasUUID("owner") && roles.contains(row.getString("role"),Tag.TAG_COMPOUND),key);
+        }
+        for(String key:history.getAllKeys()) {
+            serial(key);
+            require(history.get(key) instanceof ListTag list && list.size()<=8 && list.getElementType()==10,"history");
+            for(var entry:history.getList(key,10))
+                require(((CompoundTag)entry).hasUUID("serial"),"history serial");
+        }
+        for(String key:parcels.getAllKeys()) {
+            serial(key);
+            var m=parcels.getCompound(key);
+            require(contains(UUID.fromString(key)) && !anchors.contains(key)
+                    && PartnerMail.valid(m,identities.getCompound(key).getUUID("owner")),"parcel "+key);
+            index(UUID.fromString(key),m);
         }
         for(String key:anchors.getAllKeys()) {
             var pos=anchors.getCompound(key);
@@ -125,6 +157,8 @@ final class FabricLedger extends SavedData {
         root.put("roles",RoleLifecycle.history());
         root.put("identities",identities.copy());
         root.put("anchors",anchors.copy());
+        root.put("history",history.copy());
+        root.put("parcels",parcels.copy());
         root.put("quarantine",quarantine.copy());
         return root;
     }
@@ -148,6 +182,8 @@ final class FabricLedger extends SavedData {
         } catch(IOException e) { throw new UncheckedIOException("Cannot save Fabric companion ledger",e); }
     }
 
+    CompoundTag identity(UUID id) { return identities.getCompound(id.toString()); }
+
     int size() { return identities.size(); }
     boolean contains(UUID id) { return identities.contains(id.toString()); }
     void register(UUID id,UUID owner,String role) {
@@ -156,9 +192,21 @@ final class FabricLedger extends SavedData {
         setDirty();
     }
 
+    void flush(ServerLevel level) {
+        setDirty();
+        save(level.getServer().getWorldPath(LevelResource.ROOT).resolve("data").resolve(NAME+".dat").toFile(),
+                level.registryAccess());
+    }
+
     boolean matches(ItemStack stack) {
         var id=FabricPartners.id(stack);
+        return id!=null && !parcels.contains(id.toString()) && authentic(stack);
+    }
+
+    boolean authentic(ItemStack stack) {
+        var id=FabricPartners.id(stack);
         return id!=null && FabricPartners.numbered(stack)
+                && PartnerMail.receipt(identity(id),stack)
                 && CompanionIdentity.matches(identities.getCompound(id.toString()),
                         CompanionIdentity.read(stack,CompanionIdentity.HOLDER),FabricPartners.role(stack));
     }
