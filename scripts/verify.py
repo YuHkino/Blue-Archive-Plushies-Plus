@@ -36,7 +36,8 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf-8')
     optional = next(part for part in metadata.split(f'[[dependencies.{ns}]]') if 'modId="jei"' in part)
     assert 'type="optional"' in optional and 'side="CLIENT"' in optional
-    assert not any(p.startswith('mezz/jei/') for p in jar.namelist())
+    assert not any(p.startswith(('mezz/jei/', 'com/github/tartaricacid/netmusic/', 'dev/felnull/imp/'))
+                   for p in jar.namelist())
     for cls in ('PlushJeiPlugin', 'SewingCategory', 'SewingTransfer', 'BondTesterCategory', 'BondTesterGuide'):
         data = jar.read('dev/bapp/client/jei/'+cls+'.class')
         if cls == 'PlushJeiPlugin':

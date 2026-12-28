@@ -9,7 +9,7 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.neoforged.neoforge.event.VanillaGameEvent;
 import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
-/** Server-thread only. No block scans, chunk loads or per-note broadcasts. */
+/** Server-thread only. Vanilla events take priority over optional nearby sources. */
 public final class Music {
     private static final int RANGE = 16, MAX_GAP = 24;
     private static final Map<Level, Music> LEVELS = new WeakHashMap<>();
@@ -99,6 +99,7 @@ public final class Music {
             for (Source s : music.records.values()) if (s.near(pos)) return s.clock;
             for (Source s : music.notes) if (s.clock.beat() > 0 && s.near(pos)) return s.clock;
         }
-        return Dance.IDLE;
+        return level instanceof net.minecraft.server.level.ServerLevel server
+                ? ExternalMusic.at(server,pos) : Dance.IDLE;
     }
 }

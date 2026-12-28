@@ -176,6 +176,7 @@ The station and slate have shaped recipes. Other craftable items in this table a
 | Wear it | Put it in the helmet slot. A companion can supply its installed buff if neither hand has an active one. Wearing it grants no armor, totem protection or dancing. |
 | Pose Pin | Combine one iron nugget and one lapis lazuli. Use the reusable pin on a placed plush to keep its current facing and relax to normal size. It stops dancing but still responds to squeezes. Pin it again to resume. The lock survives pickup. |
 | Dance together | Play a record within 16 blocks, or trigger a note block at least three times in a row. Plushies sharing the same music source spin and bounce in sync; ones placed later join in too. Place them facing the same direction for a matching line-up. |
+| Optional music mods (1.1 beta only) | Try a NetMusic player or broadcasting megaphone, or an Iam Music Player Renewed boombox, within 16 blocks. Plushies use a fixed beat while the server reports playback. This counts for music conditions. Specific disc requirements still need the named record. The RC.1 download above predates this feature. |
 
 **Not dancing to a note block?** A chord counts as one pulse. Space the pulses 2–24 game ticks apart (0.1–1.2 seconds at 20 TPS). Try three pulses half a second apart. Check the Pose Pin, distance and client setting `musicDance`. Turn off `musicRotation` to keep the bounce without the spin.
 

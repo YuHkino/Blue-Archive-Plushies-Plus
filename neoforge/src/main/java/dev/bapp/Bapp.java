@@ -83,6 +83,7 @@ public final class Bapp {
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::bed);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::boss);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::tame);
+        ExternalMusic.register();
         events.addListener(Music::tick);
         events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);

@@ -1,5 +1,7 @@
 # 交接索引
 
+1.1 [可选音乐联动与隔离测试](music-1.1.md)。
+
 Beta.6 [变体解锁与 Studio 对接](beta6.md)。
 
 Beta.5-dev.5 [整合验收与 RC 实测清单](beta5-dev5.md)。
