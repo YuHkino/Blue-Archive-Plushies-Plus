@@ -20,7 +20,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 
 public final class Bapp implements ModInitializer {
-    static final String ID="blue_archive_plushies_plus";
+    public static final String ID="blue_archive_plushies_plus";
     static final Map<String,PlushItem> PLUSHIES=new LinkedHashMap<>();
     static final int MAX_DESIGNS=1000,MAX_ID_LENGTH=128;
     // Unsupported rule types are rejected at catalogue load.
@@ -32,6 +32,8 @@ public final class Bapp implements ModInitializer {
         }
     };
     static final Item TABLET=new TabletItem();
+    public static final Map<String,Integer> COLORS=new LinkedHashMap<>();
+    static final Item ACTION_CONTROLLER=new ActionController();
     static final Item GIFT=new Item(new Item.Properties());
     static final Item PATTERN=new Item(new Item.Properties());
     static MenuType<SewingMenu> menu;
@@ -64,6 +66,7 @@ public final class Bapp implements ModInitializer {
                 checkWorld(server.getWorldPath(LevelResource.ROOT).resolve("data")));
         try {
             rules=read("variant_unlocks");
+            read("colors").entrySet().forEach(e->COLORS.put(e.getKey(),Integer.parseInt(e.getValue().getAsString(),16)));
             for(String role:RoleLifecycle.load(read("plushies").keySet())) {
                 var block=Registry.register(BuiltInRegistries.BLOCK,id(role),new PlushBlock());
                 PLUSHIES.put(role,Registry.register(BuiltInRegistries.ITEM,id(role),new PlushItem(block)));
@@ -85,6 +88,10 @@ public final class Bapp implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM,id("gift_box"),GIFT);
         Registry.register(BuiltInRegistries.ITEM,id("plush_handbook"),TABLET);
         TabletNetwork.init();
+        PressIntent.init();
+        Registry.register(BuiltInRegistries.ITEM,id("action_controller"),ACTION_CONTROLLER);
+        Motions.catalogue();
+        ActionWheel.register();
         PartnerCommands.init();
         try { Patterns.init(read("buffs")); } catch(IOException ex) { throw new UncheckedIOException(ex); }
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB,id("plushies"),FabricItemGroup.builder()
@@ -95,6 +102,7 @@ public final class Bapp implements ModInitializer {
                     out.accept(PATTERN);
                     out.accept(GIFT);
                     out.accept(TABLET);
+                    out.accept(ACTION_CONTROLLER);
                     RoleLifecycle.designs().forEach(role->out.accept(PLUSHIES.get(role)));
                 }).build());
     }

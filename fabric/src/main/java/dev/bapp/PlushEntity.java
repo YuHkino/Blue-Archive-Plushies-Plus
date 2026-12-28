@@ -20,12 +20,32 @@ final class PlushEntity extends BlockEntity {
         // A fresh command-placed block has no item payload. Never override an existing anchor.
         stored=new ItemStack(state.getBlock());
     }
+    long lastParticle=Long.MIN_VALUE;
+    String action=MusicWheel.DEFAULT;
+    long actionStart=Long.MIN_VALUE;
+    String action() { return action; }
+    boolean selectAction(String id,long tick) {
+        if(!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        var next=Motions.catalogue().wheel().resolve(target(),id);
+        if(!next.id().equals(id)) return false;
+        Motions.select(stored,id);
+        action=id;
+        actionStart=next.oneShot()?tick:Long.MIN_VALUE;
+        setChanged();
+        sync();
+        return true;
+    }
+    private void restoreAction() {
+        action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
+        actionStart=Long.MIN_VALUE;
+    }
     String target() {
         return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath();
     }
     void store(ItemStack stack) {
         unreadable=null;
         stored=stack.copyWithCount(1);
+        restoreAction();
         if(level instanceof net.minecraft.server.level.ServerLevel world && !standard())
             FabricLedger.get(world).place(stored,world,worldPosition);
         setChanged();
@@ -63,12 +83,49 @@ final class PlushEntity extends BlockEntity {
             if(stack.is(getBlockState().getBlock().asItem()) && stack.getCount()==1
                     && (FabricPartners.standard(stack) || FabricPartners.numbered(stack))) {
                 stored=stack;
+                restoreAction();
                 unreadable=null;
             }
         }
+        if(tag.contains("action")) {
+            action=tag.getString("action");
+            actionStart=tag.getLong("actionStart");
+        }
+        if(tag.contains("press")) press=new Press(tag.getLong("press"),tag.getLong("release"));
         if(tag.contains("beat")) clock=new Dance(tag.getLong("start"),tag.getInt("beat"),tag.getLong("stop"));
     }
+    private java.util.UUID holder;
+    private long heartbeat;
+
+    private void sync() {
+        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+    }
+
+    boolean begin(net.minecraft.world.entity.player.Player p) {
+        long now=level.getGameTime();
+        expire(now);
+        if(holder!=null) return holder.equals(p.getUUID());
+        holder=p.getUUID();
+        heartbeat=now;
+        press=new Press(now,-1);
+        sync();
+        return true;
+    }
+    void refresh(java.util.UUID player,boolean hold,long now) {
+        if(!player.equals(holder)) return;
+        if(hold) heartbeat=now;
+        else {
+            holder=null;
+            press=press.stopping(now);
+            sync();
+        }
+    }
+    void expire(long now) {
+        if(holder!=null && now-heartbeat>8) refresh(holder,false,now);
+    }
+
     void music(Level world) {
+        expire(world.getGameTime());
         if(world.getGameTime()%20==0 && world instanceof net.minecraft.server.level.ServerLevel server
                 && FabricPartners.numbered(stored) && validPlacement())
             PartnerLife.nearby(server,this,stored);
@@ -83,6 +140,10 @@ final class PlushEntity extends BlockEntity {
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         var tag=new CompoundTag();
+        tag.putString("action",action);
+        tag.putLong("actionStart",actionStart);
+        tag.putLong("press",press.start());
+        tag.putLong("release",press.stop());
         tag.putLong("start",clock.start());
         tag.putInt("beat",clock.beat());
         tag.putLong("stop",clock.stop());

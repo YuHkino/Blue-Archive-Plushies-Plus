@@ -105,18 +105,11 @@ public final class PlushBlock extends Block implements EntityBlock {
                     Patterns.signal(player,asItem(),"retrieve","");
                 }
             } else {
-                level.blockEvent(pos,this,1,0);
+                if(!doll.begin(player)) return InteractionResult.FAIL;
                 Patterns.press(player,asItem(),Music.at(level,pos).beat()>0,doll);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
-    }
-
-    @Override protected boolean triggerEvent(BlockState state,Level level,BlockPos pos,int id,int value) {
-        if(id!=1 || !(level.getBlockEntity(pos) instanceof PlushEntity doll)) return false;
-        long now=level.getGameTime();
-        doll.press=new dev.bapp.core.Press(now,now+10);
-        return true;
     }
 
     @Override public <T extends BlockEntity> net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(

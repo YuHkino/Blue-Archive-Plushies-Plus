@@ -72,8 +72,9 @@ final class ActionWheelScreen extends Screen {
                 g.drawCenteredString(font,lines.get(i),x,lineY+i*font.lineHeight,
                         !overflow && !enabled(layout.ring().get(slot))?0xff7890a4:TEXT);
         }
-        var item=Bapp.PLUSHIES.get(offer.target());
-        if(item!=null) {
+        var item=net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
+                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Bapp.ID,offer.target()));
+        if(item.isPresent()) {
             float scale=inner*1.5f/16;
             g.pose().pushPose();
             g.pose().translate(cx-8*scale,cy-8*scale,0);

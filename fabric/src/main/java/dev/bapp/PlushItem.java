@@ -8,7 +8,10 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
 
-final class PlushItem extends BlockItem implements Equipable {
+public final class PlushItem extends BlockItem implements Equipable {
+    public static boolean squeezing(Player p,InteractionHand hand) {
+        return p!=null && p.isUsingItem() && p.getUsedItemHand()==hand && p.getUseItem().getItem() instanceof PlushItem;
+    }
     PlushItem(PlushBlock block) { super(block,new Item.Properties().stacksTo(16)); }
     @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.HEAD; }
     @Override public int getUseDuration(ItemStack stack,LivingEntity entity) { return 72000; }

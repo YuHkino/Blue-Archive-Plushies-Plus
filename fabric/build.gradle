@@ -30,6 +30,8 @@ processResources {
     inputs.property 'modVersion', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }
     from('../src/main/resources') {
+        include 'data/*/recipe/action_controller.json', 'data/*/advancement/recipes/misc/action_controller.json'
+        include 'bapp/colors.json', 'bapp/materials.json', 'bapp/motions.json', 'bapp/motions/*.json'
         include 'bapp/effects.json', 'bapp/unlock_events.json', 'bapp/buffs.json', 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/variant_unlocks.json'
         include 'assets/*/profiles/**', 'assets/*/lang/**', 'assets/*/textures/**', 'assets/*/models/**', 'assets/*/blockstates/**'
         include 'data/*/advancement/companions/*.json'

@@ -62,7 +62,7 @@ class MotionValidationTests(unittest.TestCase):
             core=ROOT/'common/src/main/java/dev/bapp/core'
             subprocess.run([tool('javac'),'--release','21','-encoding','UTF-8','-cp',str(gson),'-d',str(folder),
                             str(core/'Dance.java'),str(core/'MotionClip.java'),str(core/'MusicWheel.java'),
-                            str(ROOT/'neoforge/src/main/java/dev/bapp/MotionDraft.java'),str(harness)],check=True)
+                            str(ROOT/'common/minecraft-1.21.1/src/main/java/dev/bapp/MotionDraft.java'),str(harness)],check=True)
             result=subprocess.run([tool('java'),'-cp',str(folder)+os.pathsep+str(gson),'dev.bapp.MotionValidationCheck',str(inputs)],
                                   check=True,capture_output=True,text=True)
         java=result.stdout.splitlines()

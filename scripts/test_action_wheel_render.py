@@ -8,7 +8,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = ROOT/'neoforge/src/main/java/dev/bapp/client/ActionWheelScreen.java'
+SCREEN = ROOT/'common/minecraft-1.21.1/src/main/java/dev/bapp/client/ActionWheelScreen.java'
 
 HARNESS = r'''
 import java.util.*;

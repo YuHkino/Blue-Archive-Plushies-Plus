@@ -3,5 +3,6 @@
   "package": "dev.bapp.mixin",
   "compatibilityLevel": "JAVA_21",
   "mixins": ["ServerLevelMixin", "PlayerListAccess", "DropMixin", "PlayerDeathMixin"],
+  "client": ["PlushHandMixin"],
   "injectors": {"defaultRequire": 1}
 }

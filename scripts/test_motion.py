@@ -176,7 +176,7 @@ class MotionTests(unittest.TestCase):
         java_home = os.environ.get('JAVA_HOME')
         def tool(name):
             return str(Path(java_home) / 'bin' / (name + ('.exe' if os.name == 'nt' else ''))) if java_home else shutil.which(name)
-        source = (ROOT / 'neoforge/src/main/java/dev/bapp/client/MotionModels.java').read_text(encoding='utf8')
+        source = (ROOT / 'common/minecraft-1.21.1/src/main/java/dev/bapp/client/MotionModels.java').read_text(encoding='utf8')
         start = source.index('    static void transform(')
         # Reuse brace extraction against a temporary signature, without changing the method body.
         method = handler(source[start:].replace('static void transform(', '@Override public boolean transform(', 1), 'transform')

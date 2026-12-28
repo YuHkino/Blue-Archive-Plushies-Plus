@@ -23,6 +23,10 @@
 
 [纯逻辑](../common/src/main/java/dev/bapp/core) 不依赖游戏。[1.21.1 共享实现](../common/minecraft-1.21.1/src/main/java/dev/bapp) 允许 Minecraft 类型，包含 StudentCatalog、CompanionIdentity、RoleLifecycle、SewingStation、SewingCosts、SewingWire、VariantRules 和 VariantEvent。两端分别编译，平台入口、事件挂接、菜单、存储和网络封装独立提供。[Fabric 工程](../fabric/README.md) 单独构建，不能与 NeoForge 工程合并为一个类路径。
 
+## 1.21.1 共享动作与渲染
+
+[共享目录](../common/minecraft-1.21.1/src/main/java/dev/bapp)包含 Motions、MotionDraft、客户端 MotionModels、ActionWheelScreen、IdleQuads 和仅客户端加载的 PlushHandMixin。两端分别提供 ActionWheel 的网络注册与物品权限、PlushMaterials 的额外模型注册。公共代码使用相同 Java 包名，每个平台独立编译，专服不加载客户端绘制类。Fabric 的 [MotionClient](../fabric/src/main/java/dev/bapp/client/MotionClient.java) 负责模型重载和提交，[FabricInput](../fabric/src/main/java/dev/bapp/FabricInput.java) 跟踪手持与地面按压。见[测试与适配边界](handoffs/fabric-batch6.md)。
+
 ## Fabric 平板
 
 [TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 在服务端校验持有、会话和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 按登记人或收发双方生成最小必要数据，每批至多 32 条；会话只接受一次有界请求，回复时换发凭据。归属索引由台账加载时重建，登记及签收时更新。收藏记录沿用玩家附件，与已学纸样分开。客户端 [TabletScreen](../fabric/src/main/java/dev/bapp/TabletScreen.java) 处理六个入口和缩放命中，[TabletRoster](../fabric/src/main/java/dev/bapp/TabletRoster.java) 用共享 StudentCatalog 读取资料。见[试用说明](../fabric/README.md#夏莱平板)。

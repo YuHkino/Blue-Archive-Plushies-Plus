@@ -837,4 +837,97 @@ public final class FabricTests implements FabricGameTest {
         h.assertTrue(TabletNetwork.handle(p,stolen).data().getString("result").equals("done"),"owner retains claim");
         h.succeed();
     }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void heldPress(GameTestHelper h) {
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos,Bapp.PLUSHIES.get("hina").getBlock());
+        var player=h.makeMockPlayer(GameType.SURVIVAL);
+        var doll=(PlushEntity)h.getLevel().getBlockEntity(h.absolutePos(pos));
+        h.assertTrue(doll.begin(player),"begin");
+        long start=doll.press.start();
+        doll.refresh(java.util.UUID.randomUUID(),false,start+1);
+        doll.refresh(player.getUUID(),true,start+6);
+        doll.expire(start+12);
+        h.assertTrue(doll.press.holding() && doll.press.squash(start+12,0).height()<.7,"held");
+        var snapshot=doll.getUpdateTag(h.getLevel().registryAccess());
+        h.assertTrue(snapshot.getLong("press")==start && snapshot.getLong("release")==-1
+                && !snapshot.contains("stack"),"clock only");
+        doll.expire(start+16);
+        h.assertTrue(!doll.press.holding() && doll.press.squash(start+20,0).height()>1
+                && doll.press.squash(start+60,0).height()==1,"timeout and rebound");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void actionWheel(GameTestHelper h) {
+        var world=h.getLevel();
+        var player=new net.minecraft.server.level.ServerPlayer(world.getServer(),world,
+                new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(),"Wheel"),
+                net.minecraft.server.level.ClientInformation.createDefault());
+        player.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.ACTION_CONTROLLER));
+        var stack=new ItemStack(Bapp.PLUSHIES.get("rio"));
+        player.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var offer=ActionWheel.offer(player,null);
+        player.setItemInHand(InteractionHand.OFF_HAND,stack.copy());
+        h.assertTrue(!ActionWheel.choose(player,offer.token(),"sakurono_rio"),"swapped stack");
+        player.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var next=ActionWheel.offer(player,null);
+        h.assertTrue(ActionWheel.choose(player,next.token(),"sakurono_rio")
+                && !ActionWheel.choose(player,next.token(),"default") && FabricPartners.standard(stack),"single-use token");
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos,Bapp.PLUSHIES.get("rio").getBlock());
+        var doll=(PlushEntity)world.getBlockEntity(h.absolutePos(pos));
+        doll.store(stack);
+        h.assertTrue(doll.action().equals("sakurono_rio") && doll.actionStart==Long.MIN_VALUE
+                && !doll.selectAction("sakurono_haruka",12) && doll.selectAction("sakurono_rio",13),"role and replay");
+        var view=doll.getUpdateTag(world.registryAccess());
+        h.assertTrue(view.getLong("actionStart")==13 && !view.contains("stack"),"viewer sync");
+        var saved=doll.saveWithoutMetadata(world.registryAccess());
+        doll.loadWithComponents(saved,world.registryAccess());
+        h.assertTrue(doll.actionStart==Long.MIN_VALUE && doll.action().equals("sakurono_rio")
+                && !saved.contains("actionStart"),"persist selection only");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void layersAndEquipment(GameTestHelper h) throws Exception {
+        var wearer=h.makeMockPlayer(GameType.SURVIVAL);
+        for(String id:RoleLifecycle.designs()) {
+            var stack=new ItemStack(Bapp.PLUSHIES.get(id));
+            h.assertTrue(wearer.getEquipmentSlotForItem(stack)
+                    ==net.minecraft.world.entity.EquipmentSlot.HEAD,"head "+id);
+            try(var in=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/models/item/"+id+".json")) {
+                var model=com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(in,
+                        java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+                h.assertTrue(model.getAsJsonObject("display").has("head"),"head transform "+id);
+            }
+        }
+        h.assertTrue(Bapp.class.getResource("/assets/"+Bapp.ID+
+                "/models/block/layers/koyuki-ice/translucent.json")!=null,"ice overlay");
+        var policy=dev.bapp.core.FeedbackPolicy.Density.STANDARD;
+        h.assertTrue(policy.allowance(6,0,0,4)==0 && policy.allowance(6,1,4,4)==0
+                && policy.allowance(6,1,0,4)==1,"particle cap");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void poseParity(GameTestHelper h) {
+        var samples=new dev.bapp.core.Dance.Samples();
+        for(int frame=0;frame<120;frame++) for(int i=0;i<128;i++) {
+            var d=new dev.bapp.core.Dance(i%8,10,frame<64?-1:64);
+            float partial=(frame%3)/3f;
+            h.assertTrue(samples.get(d,frame,partial).equals(d.sample(frame,partial)),"shared clock differs");
+        }
+        var slides=new dev.bapp.core.MotionClip.Samples();
+        for(var entry:Motions.catalogue().entries().values()) {
+            var track=entry.action().clip().root();
+            for(int i=0;i<100;i++) {
+                double t=i/10.;
+                h.assertTrue(slides.get(track,t).equals(track.sample(t)) && slides.get(track,t)==slides.get(track,t),
+                        "motion cache mismatch");
+            }
+        }
+        h.succeed();
+    }
 }
