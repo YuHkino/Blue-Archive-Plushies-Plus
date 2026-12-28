@@ -98,7 +98,7 @@ public final class Patterns {
         }
     }
 
-    static String student(String role) {
+    public static String student(String role) {
         var rule=rules.get(role);
         return rule==null?role:rule.base();
     }

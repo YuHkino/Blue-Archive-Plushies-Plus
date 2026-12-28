@@ -1,6 +1,6 @@
 # Fabric 1.21.1 实验版
 
-第六批检查点为 `1.2.0-beta.2-dev.4`，第五批检查点为 `1.2.0-beta.2-dev.3`，第四批检查点为 `1.2.0-beta.2-dev.2`，前三批检查点为 `1.2.0-beta.2-dev.1`。由 Fabric 移植提交 3375bf7 继续开发，沿用根版本号并附加 +fabric.experimental。功能范围以本页为准。独立 Gradle 工程，根构建继续产出 NeoForge 版。开发环境使用 JDK 21、Gradle 9.2.1、Fabric Loom 1.14.10、Loader 0.18.4 和 Fabric API 0.116.19+1.21.1。
+第七批开发版为 `1.2.0-beta.2-dev.5`。第六批检查点为 `1.2.0-beta.2-dev.4`，第五批检查点为 `1.2.0-beta.2-dev.3`，第四批检查点为 `1.2.0-beta.2-dev.2`，前三批检查点为 `1.2.0-beta.2-dev.1`。由 Fabric 移植提交 3375bf7 继续开发，沿用根版本号并附加 +fabric.experimental。功能范围以本页为准。独立 Gradle 工程，根构建继续产出 NeoForge 版。开发环境使用 JDK 21、Gradle 9.2.1、Fabric Loom 1.14.10、Loader 0.18.4 和 Fabric API 0.116.19+1.21.1。
 
 **只用新建测试世界。** 两端使用相同 Fabric 实验版及 Fabric API。不要与 NeoForge 版混装，不要用这个 JAR 打开原版模组的世界。启动检查会拒绝带有 NeoForge 伙伴台账或交接日志的世界，但不能识别所有旧档。没有跨加载器迁移或回退功能。
 
@@ -12,6 +12,19 @@
 ```
 
 Windows 使用 gradlew.bat。成品位于 fabric/build/libs/。单独执行 build 不会运行 GameTest。测试世界位于 fabric/run/。原有 scripts/loader-probe/fabric 仍是单款探针。
+
+## 语音、字幕与音乐
+
+普通版无需录音。在客户端启用一份配套语音资源包，或单独安装内置语音版 JAR。不要同时放入两份模组。打开平板图鉴，选择已收集款式，切换到语音页可分类试听。设置页可调音量、字幕、事件语音和闲聊频率。字幕跟随游戏语言。缺录音的款式保持静音。
+
+在有私有素材的本地工作区，用下列命令从普通包生成测试版。将路径换为实际文件，选择未使用的目录标签。加 `--pack-only` 只生成 ZIP。遵守[语音素材说明](../docs/VOICE_PACK.md)。
+
+```sh
+python -B scripts/voice_pack.py <fabric-ordinary.jar> voices/listened32.json fabric07
+python -B scripts/verify_voice_library.py <combined-local-ja.jar>
+```
+
+唱片机和音符盒优先。NetMusic 与 Iam Music Player Renewed 可选，联动读取服务端播放状态和位置，使用固定节拍。普通测试不需要它们。要复测双模组环境，把对应 Fabric 版本和依赖放到 `fabric/build/music-gametest/mods/`，从仓库根目录执行 `./gradlew -p fabric -PbappMusicFixtures runGametest`。该任务使用独立目录并要求两者同时加载。版本、限制和实机清单见[第七批记录](../docs/handoffs/fabric-batch7.md)。
 
 ## 试用
 
@@ -63,11 +76,11 @@ Windows 使用 gradlew.bat。成品位于 fabric/build/libs/。单独执行 buil
 
 - v1 纸样、音乐、细雪、副手、矿车、爆炸和群系探索。v2 支持 press 的 all / any 条件组合。
 - v3 使用与 NeoForge 相同的[事件参数规范](../docs/STUDIO_UNLOCKS.md)。本阶段支持 press、ride、swim、dive、glide、sprint、crouch、climb、burning、freezing、levitating、explosion、hold、place、retrieve、wear、squeeze、mine、travel、kill、bond、rescue。手持和头戴状态每 10 游戏刻检查一次。
-- 暂不支持 pinned 条件及其余事件。活动角色使用未接入的事件会在初始化时报告角色 ID 与规则。该检查尚未接入 Studio。音乐仅接原版唱片与音符盒。
+- 暂不支持 pinned 条件及其余事件。活动角色使用未接入的事件会在初始化时报告角色 ID 与规则。该检查尚未接入 Studio。通用音乐条件可由外部声源满足，指定唱片仍需原版唱片机。
 
 ## 验证边界
 
 - 复用 common 中的纯逻辑、1.21.1 共享实现、四语文本和模型资源。Fabric 无需读取 NeoForge 工程。Fabric 使用独立的方块实体、玩家附件、菜单同步及游戏事件接入。
 - Fabric GameTest 覆盖目录、放置与收回、组件序列化、半砖与掉落、配方、缝制扣料、按压和解锁条件、节拍以及旧档标记拒绝。部分条件直接调用规则方法，未模拟整个游戏过程。另有伙伴身份跨进程验证，详见[前三批记录](../docs/handoffs/fabric-development.md)、[第四批记录](../docs/handoffs/fabric-batch4.md)和[平板记录](../docs/handoffs/fabric-batch5.md)。
-- 尚未移植完整定位高亮、伙伴档案清除与解除登记、管理员核销工具、定姿针、完整语音系统、JEI 集成。没有第三方容器兼容保证。
+- 尚未移植完整定位高亮、伙伴档案清除与解除登记、管理员核销工具、定姿针、JEI 集成。没有第三方容器兼容保证。
 - 尚需在真实客户端检查模型、手持、头戴、透明材质、菜单及四语排版，并在双人专服验证同步、断线重连和重启。未宣称与 NeoForge 功能对等或可公开发行。

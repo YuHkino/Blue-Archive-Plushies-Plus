@@ -89,6 +89,8 @@ public final class Bapp implements ModInitializer {
         Registry.register(BuiltInRegistries.ITEM,id("plush_handbook"),TABLET);
         TabletNetwork.init();
         PressIntent.init();
+        VoiceCue.register();
+        ExternalMusic.register(net.fabricmc.loader.api.FabricLoader.getInstance()::isModLoaded);
         Registry.register(BuiltInRegistries.ITEM,id("action_controller"),ACTION_CONTROLLER);
         Motions.catalogue();
         ActionWheel.register();

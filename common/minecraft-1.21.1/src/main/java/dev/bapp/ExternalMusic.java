@@ -8,7 +8,6 @@ import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
-import net.neoforged.fml.ModList;
 
 /** Server thread only. Optional mods need no compile-time dependency or client hooks. */
 final class ExternalMusic {
@@ -28,7 +27,6 @@ final class ExternalMusic {
     interface Factory { Provider create() throws ReflectiveOperationException; }
 
     private static void optional(String id,Factory factory) {
-        if(!ModList.get().isLoaded(id)) return;
         try {
             providers.add(factory.create());
         } catch(ReflectiveOperationException | RuntimeException | LinkageError ex) {
@@ -36,10 +34,10 @@ final class ExternalMusic {
         }
     }
 
-    static void register() {
+    static void register(java.util.function.Predicate<String> loaded) {
         providers.clear();
-        optional("iammusicplayer",ImpMusic::new);
-        optional("netmusic",NetMusicSource::new);
+        if(loaded.test("iammusicplayer")) optional("iammusicplayer",ImpMusic::new);
+        if(loaded.test("netmusic")) optional("netmusic",NetMusicSource::new);
     }
 
     static Dance at(ServerLevel world,BlockPos pos) {

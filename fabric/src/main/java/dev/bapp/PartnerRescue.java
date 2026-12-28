@@ -41,6 +41,7 @@ final class PartnerRescue {
             CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.remove(KEY));
             p.getInventory().setChanged();
             p.setHealth(1);
+            VoiceCue.send(p,stack,"rescue");
             PartnerLife.event(p,stack,"rescue");
             Patterns.signal(p,stack.getItem(),"rescue","");
             p.removeAllEffects();

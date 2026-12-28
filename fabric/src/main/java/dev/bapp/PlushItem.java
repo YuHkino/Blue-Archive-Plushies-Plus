@@ -15,8 +15,14 @@ public final class PlushItem extends BlockItem implements Equipable {
     PlushItem(PlushBlock block) { super(block,new Item.Properties().stacksTo(16)); }
     @Override public EquipmentSlot getEquipmentSlot() { return EquipmentSlot.HEAD; }
     @Override public int getUseDuration(ItemStack stack,LivingEntity entity) { return 72000; }
+    @Override public void onUseTick(Level level,LivingEntity user,ItemStack stack,int remaining) {
+        if(!level.isClientSide && getUseDuration(stack,user)-remaining==12) VoiceCue.send(user,stack,"hold");
+    }
     @Override public void releaseUsing(ItemStack stack,Level level,LivingEntity user,int remaining) {
-        if(!level.isClientSide && user instanceof Player p && getUseDuration(stack,user)-remaining>=4) {
+        if(!level.isClientSide && user instanceof Player p) {
+            int duration=getUseDuration(stack,user)-remaining;
+            VoiceCue.send(p,stack,duration<4?"chat":"release");
+            if(duration<4) return;
             PartnerLife.event(p,stack,"hug");
             Patterns.signal(p,this,"squeeze","");
         }

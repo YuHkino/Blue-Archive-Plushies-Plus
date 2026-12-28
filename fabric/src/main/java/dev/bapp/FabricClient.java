@@ -17,9 +17,12 @@ import net.minecraft.world.level.block.state.BlockState;
 public final class FabricClient implements ClientModInitializer {
     private static final Dance.Samples SAMPLES=new Dance.Samples();
 
+    static final TabletPreferences PREFERENCES=new TabletPreferences();
+
     @Override public void onInitializeClient() {
         TabletScreen.register();
         MotionClient.init();
+        dev.bapp.client.Feedback.init();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FabricInput::tick);
         MenuScreens.register(Bapp.menu,SewingScreen::new);
         BlockEntityRendererRegistry.register(Bapp.type,context->FabricClient::placed);

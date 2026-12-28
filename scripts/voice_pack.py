@@ -13,6 +13,10 @@ ns = 'blue_archive_plushies_plus'
 assets = 'assets/'+ns+'/'
 variant = {'beena':'hina'}
 jar_prefix = 'BlueArchivePlushiesPlus-neoforge-1.21.1-'
+fabric_prefix = 'blue-archive-plushies-plus-fabric-1.21.1-'
+fabric_suffix = '+fabric.experimental'
+
+
 def resolve(name, pools, speakers, parents):
     if speakers is None:
         return pools.get(variant.get(name,name.split('-')[0]))
@@ -28,8 +32,14 @@ def resolve(name, pools, speakers, parents):
 
 def test_build_dir(base):
     version = base.stem[len(jar_prefix):] if base.stem.startswith(jar_prefix) else ''
+    if base.name.startswith(fabric_prefix) and base.name.endswith(fabric_suffix+'.jar'):
+        version = base.stem[len(fabric_prefix):-len(fabric_suffix)]
+        with zipfile.ZipFile(base) as jar:
+            meta = json.loads(jar.read('fabric.mod.json'))
+            if meta.get('id') != ns or meta.get('version') != version+fabric_suffix:
+                raise ValueError('Fabric seed metadata mismatch')
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.-]*', version):
-        raise SystemExit('Unexpected base JAR name (expected '+jar_prefix+'<version>.jar): '+base.name)
+        raise SystemExit('Unexpected NeoForge or Fabric base JAR name: '+base.name)
     return root/'test-builds'/version
 
 def prepare(selection, catalogue, speakers, families, *, check_only=False):

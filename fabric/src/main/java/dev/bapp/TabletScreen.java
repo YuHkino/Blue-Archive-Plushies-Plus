@@ -1,6 +1,8 @@
 package dev.bapp;
 
 import java.util.*;
+import dev.bapp.client.Feedback;
+import dev.bapp.core.VoiceSchedule;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -21,7 +23,66 @@ final class TabletScreen extends Screen {
     private View view;
     private int app=-1,mx,my;
     private boolean adopting,confirm,starred;
-    private final TabletPreferences preferences=new TabletPreferences();
+    private boolean listening,missing;
+    private int voiceIndex,group,revision=-1;
+    private String voiceRole="";
+    private List<StudentCatalog.Line> voices=List.of(),filtered=List.of();
+    private List<String> groups=List.of();
+
+    private void clearVoice() {
+        Feedback.stopPreview();
+        voiceRole="";
+        group=voiceIndex=0;
+        missing=false;
+        groups=List.of();
+        voices=filtered=List.of();
+    }
+    @Override public void removed() {
+        clearVoice();
+        super.removed();
+    }
+    private void moveVoice(int delta) {
+        if(filtered.isEmpty()) return;
+        Feedback.stopPreview();
+        missing=false;
+        voiceIndex=Math.floorMod(voiceIndex+delta,filtered.size());
+        scroll=0;
+    }
+    private Component category(String key) {
+        return StudentCatalog.ACTIONS.contains(key)?tr("file."+key):Component.translatable(key);
+    }
+    private void listen(GuiGraphics g,String role,boolean collected) {
+        if(!role.equals(voiceRole) || revision!=Feedback.revision()) {
+            clearVoice();
+            voiceRole=role;
+            revision=Feedback.revision();
+            voices=filtered=Feedback.library(role,collected);
+            groups=voices.stream().map(StudentCatalog.Line::category).distinct().toList();
+        }
+        if(filtered.isEmpty()) {
+            g.drawWordWrap(font,tr(collected?"file.silent":"file.locked"),151,89,195,INK);
+            return;
+        }
+        button(g,150,65,205,group==0?tr("file.all"):category(groups.get(group-1)),()->{
+            group=(group+1)%(groups.size()+1);
+            filtered=group==0?voices:voices.stream().filter(l->l.category().equals(groups.get(group-1))).toList();
+            voiceIndex=0;
+            moveVoice(0);
+        });
+        var line=filtered.get(voiceIndex);
+        var name=line.title().isEmpty()?category(line.category()):Component.translatable(line.title());
+        text(g,Component.literal((voiceIndex+1)+"/"+filtered.size()+" · ").append(name),150,91,204,BLUE);
+        var caption=line.captions().get(minecraft.getLanguageManager().getSelected());
+        details(g,font.split(caption==null?tr("file.untranslated"):Component.literal(caption),200),109,7);
+        button(g,149,197,60,tr("file.before"),()->moveVoice(-1));
+        String key=Feedback.volume<=0?"muted":missing?"unavailable":Feedback.previewing()?"stop":"play";
+        button(g,213,197,77,tr("file."+key),()->{
+            if(Feedback.previewing()) Feedback.stopPreview();
+            else missing=!Feedback.audition(line);
+        });
+        button(g,294,197,62,tr("file.after"),()->moveVoice(1));
+    }
+    private final TabletPreferences preferences=FabricClient.PREFERENCES;
 
     private void savePreferences() {
         if(!preferences.save()) {
@@ -31,15 +92,37 @@ final class TabletScreen extends Screen {
     }
 
     private void settings(GuiGraphics g) {
-        text(g,PartnerCommands.text("fabric.display"),23,60,310,INK);
+        text(g,PartnerCommands.text("fabric.display"),22,40,310,INK);
         for(int i=0;i<TabletPreferences.MODES.size();i++) {
             String mode=TabletPreferences.MODES.get(i);
-            if(mode.equals(preferences.display)) g.fill(20,87+32*i,351,110+32*i,0xff36dace);
-            button(g,23,90+32*i,325,PartnerCommands.text("configuration.serialDisplay."+mode),()->{
+            if(mode.equals(preferences.display)) g.fill(18+112*i,54,130+112*i,77,0xff36dace);
+            button(g,21+112*i,57,106,PartnerCommands.text("configuration.serialDisplay."+mode),()->{
                 preferences.display=mode;
                 savePreferences();
             });
         }
+        button(g,21,90,330,PartnerCommands.text("configuration.voiceVolume").append(" · "+Math.round(100*Feedback.volume)+"%"),()->{
+            int v=Math.round(Feedback.volume*100);
+            Feedback.volume=(v>=100?0:(v/10+1)*10)/100f;
+            Feedback.stop();
+            savePreferences();
+        });
+        button(g,21,119,330,PartnerCommands.text("fabric.captions").append(" · ").append(
+                Component.translatable(Feedback.captions?"options.on":"options.off")),()->{
+            Feedback.captions=!Feedback.captions;
+            savePreferences();
+        });
+        button(g,21,148,330,PartnerCommands.text("configuration.voiceEvents").append(" · ").append(
+                Component.translatable(Feedback.events?"options.on":"options.off")),()->{
+            Feedback.events=!Feedback.events;
+            savePreferences();
+        });
+        button(g,21,177,330,PartnerCommands.text("configuration.voiceRate").append(" · ").append(
+                PartnerCommands.text("configuration.voiceRate."+Feedback.rate.name().toLowerCase(Locale.ROOT))),()->{
+            var rates=VoiceSchedule.Rate.values();
+            Feedback.rate=rates[(Feedback.rate.ordinal()+1)%rates.length];
+            savePreferences();
+        });
     }
     private void serial(List<net.minecraft.util.FormattedCharSequence> lines,UUID id) {
         if(!preferences.display.equals("hidden"))
@@ -208,13 +291,13 @@ final class TabletScreen extends Screen {
         box.setHint(hint);
         return box;
     }
-    private void resetList() { offset=selected=scroll=lastOffset=lastScroll=0; }
+    private void resetList() { clearVoice(); offset=selected=scroll=lastOffset=lastScroll=0; }
     private void list(GuiGraphics g,List<Component> labels,int y,int rows) {
         lastOffset=Math.max(0,labels.size()-rows);
         offset=Math.min(lastOffset,offset);
         for(int i=offset;i<Math.min(offset+rows,labels.size());i++) {
             int at=y+18*(i-offset),index=i;
-            var h=new Hit(10,at,124,17,()->{ selected=index; scroll=0; });
+            var h=new Hit(10,at,124,17,()->{ clearVoice(); selected=index; scroll=0; });
             buttons.add(h);
             g.fill(10,at,134,at+17,i==selected?BLUE:h.has(mx,my)?0xffa3efff:WHITE);
             text(g,labels.get(i),14,at+4,116,i==selected?WHITE:INK);
@@ -264,7 +347,13 @@ final class TabletScreen extends Screen {
         g.fill(142,39,363,221,WHITE);
         g.renderItem(new ItemStack(Bapp.PLUSHIES.get(id)),149,44);
         text(g,Bapp.PLUSHIES.get(id).getDescription(),170,49,187,INK);
-        details(g,roster.lines(id,owned.contains(id),learned.contains(id)),65,14);
+        button(g,145,6,102,tr(listening?"profile":"file.voice"),()->{
+            clearVoice();
+            listening=!listening;
+            scroll=lastScroll=0;
+        });
+        if(listening) listen(g,id,owned.contains(id));
+        else details(g,roster.lines(id,owned.contains(id),learned.contains(id)),65,14);
     }
 
     @Override public boolean mouseScrolled(double x,double y,double dx,double dy) {
@@ -327,6 +416,7 @@ final class TabletScreen extends Screen {
             return;
         }
         app=index;
+        listening=false;
         resetList();
         search.setFocused(false);
         search.setValue("");

@@ -8,7 +8,7 @@
 
 ## 当前平台
 
-Beta.5：[本地构建目标查询](development.md#local-integration-build) `python -B scripts/local_bundle.py --targets` 只把 NeoForge 1.21.1 列为完整目标。Fabric 仅原有单款样例，Forge 阻塞；不能跨加载器安装 JAR，不承诺跨端联机或存档互换。详见[评估记录](handoffs/beta5.md)。
+Beta.5：[本地构建目标查询](development.md#local-integration-build) `python -B scripts/local_bundle.py --targets` 只把 NeoForge 1.21.1 列为完整目标。Fabric 可通过[独立工程](../fabric/README.md)构建实验版，Forge 阻塞；不能跨加载器安装 JAR，不承诺跨端联机或存档互换。详见[评估记录](handoffs/beta5.md)。
 
 基线见 [当前状态](DEVELOPMENT_STATUS.md)。下表区分声明范围、实际测试和意向，未列出不等于兼容。
 
@@ -24,7 +24,7 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 | 扩展槽 | 兼容模块可在 common setup 调用 `dev.bapp.StorageAdapters.register` 注册只读视图，返回值用于注销。只提供原版和无方向能力未覆盖的独立槽位；不适用返回 null，读取失败抛异常。 | 不主动加载区块，不暴露完整虚拟仓库。探测异常或预算耗尽按未知处理，可能延迟交接；无法发现未暴露的私有数据。由墓碑统一接管时可关掉 `keepMaxBond`。 |
 | 存档升级 | 本测试版要求格式 3 和分片日志；遇旧格式请保留旧世界，另建测试世界 | 分片日志不能用旧版直接读取。先备份世界，回退时整体恢复。普通娃娃按完整组件最多堆叠 16，旧编号及伙伴单只。第三方存储须保留组件并遵守实例堆叠上限；不写回私有格式，不保证修复剥离组件或强行合并的外部物品。 |
 | Studio | 本体可独立构建运行，已增加资源结构版本 1，见 [接口清单](RESOURCE_CONTRACT.md) | 尚未完成 Studio 导入、编辑、导出往返验证。版本字段不表示 Studio 已支持。 |
-| Fabric 1.21.1 | [独立实验工程](../fabric/README.md) | 限新测试世界。Fabric 第四批读格式 1/2、写格式 2，前三批仅支持格式 1。与 NeoForge 格式 3 独立，不能互换存档或混装。见[备份说明](../fabric/README.md#伙伴登记与存档)。 |
+| Fabric 1.21.1 | [独立实验工程](../fabric/README.md)，含[可选音乐模组测试](handoffs/fabric-batch7.md) | 限新测试世界。Fabric 第四批读格式 1/2、写格式 2，前三批仅支持格式 1。与 NeoForge 格式 3 独立，不能互换存档或混装。见[备份说明](../fabric/README.md#伙伴登记与存档)。 |
 | 其他高低版本、Forge | 未提供构建或支持 | 保持独立验证，不引入强制多加载器框架。 |
 
 ## 兼容检查

@@ -225,6 +225,16 @@ class Rules(unittest.TestCase):
             try:
                 voice_pack.root=root
                 seed=base.read_bytes()
+                fabric=root/(voice_pack.fabric_prefix+'test'+voice_pack.fabric_suffix+'.jar')
+                fabric.write_bytes(seed)
+                with zipfile.ZipFile(fabric,'a') as z:
+                    z.writestr('fabric.mod.json',json.dumps(dict(id=voice_pack.ns,version='test'+voice_pack.fabric_suffix)))
+                portable=voice_pack.build(fabric,spec,'fabric',pack_only=True)
+                self.assertEqual(portable.parent,root/'test-builds'/'test'/'fabric')
+                renamed=root/fabric.name.replace('test+', 'wrong+')
+                renamed.write_bytes(fabric.read_bytes())
+                with self.assertRaises(ValueError):
+                    voice_pack.test_build_dir(renamed)
                 pack=voice_pack.build(base,spec,'standalone',pack_only=True)
                 self.assertEqual(list(pack.parent.iterdir()),[pack])
                 self.assertEqual(base.read_bytes(),seed)

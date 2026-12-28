@@ -8,5 +8,6 @@
   "blue_archive_plushies_plus.fabric.home": "Home",
   "blue_archive_plushies_plus.fabric.filter": "Starred only",
   "blue_archive_plushies_plus.fabric.display": "Profile ID display",
-  "blue_archive_plushies_plus.fabric.save_error": "Could not save client settings"
+  "blue_archive_plushies_plus.fabric.save_error": "Could not save client settings",
+  "blue_archive_plushies_plus.fabric.captions": "Voice captions"
 }

@@ -94,6 +94,6 @@ public final class Music {
             for (Source s : music.records.values()) if (s.near(pos)) return s.clock;
             for (Source s : music.notes) if (s.clock.beat() > 0 && s.near(pos)) return s.clock;
         }
-        return Dance.IDLE;
+        return level instanceof net.minecraft.server.level.ServerLevel server ? ExternalMusic.at(server,pos) : Dance.IDLE;
     }
 }

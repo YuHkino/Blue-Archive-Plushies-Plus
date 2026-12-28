@@ -35,7 +35,7 @@
 
 [build.gradle](../build.gradle) 将以下源码目录编入同一 main source set，产出一个 NeoForge JAR。目录分工不是已经拆分的核心库。
 
-多加载器的目标边界见[统一主线方案](DECISIONS.md#12-多加载器开发与分支管理)。[MusicSources](../common/src/main/java/dev/bapp/core/MusicSources.java) 管理音源快照、距离选择和节拍。NeoForge 的 `ExternalMusic` 负责按维度隔离、绑定可选模组、控制轮询和错误重试。原版事件由 `Music` 优先处理。详见[音乐测试记录](handoffs/music-1.1.md)。
+多加载器的目标边界见[统一主线方案](DECISIONS.md#12-多加载器开发与分支管理)。[MusicSources](../common/src/main/java/dev/bapp/core/MusicSources.java) 管理音源快照、距离选择和节拍。NeoForge 与 Fabric 各自检测可选模组，1.21.1 共享目录中的 `ExternalMusic` 负责按维度隔离、绑定可选模组、控制轮询和错误重试。原版事件由 `Music` 优先处理。详见 [NeoForge 测试](handoffs/music-1.1.md)和 [Fabric 测试](handoffs/fabric-batch7.md)。两端共用 `StudentResources` 读取档案与语音清单，分别接入资源重载、客户端音频和界面。
 
 | 边界 | 实现与职责 |
 |---|---|
