@@ -8,7 +8,7 @@
 
 ## 当前平台
 
-Beta.5：[本地构建目标查询](development.md#local-integration-build) `python -B scripts/local_bundle.py --targets` 只把 NeoForge 1.21.1 列为完整目标。Fabric 仅原有单款样例，Forge 阻塞；不能跨加载器安装 JAR，不承诺跨端联机或存档互换。详见[评估记录](handoffs/beta5.md)。
+Beta.5：[本地构建目标查询](development.md#local-integration-build) `python -B scripts/local_bundle.py --targets` 只把 NeoForge 1.21.1 列为完整目标。Fabric 当时仅有单款样例，Forge 阻塞；不能跨加载器安装 JAR，不承诺跨端联机或存档互换。详见[评估记录](handoffs/beta5.md)。
 
 基线见 [当前状态](DEVELOPMENT_STATUS.md)。下表区分声明范围、实际测试和意向，未列出不等于兼容。
 
@@ -24,7 +24,8 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 | 扩展槽 | 兼容模块可在 common setup 调用 `dev.bapp.StorageAdapters.register` 注册只读视图，返回值用于注销。只提供原版和无方向能力未覆盖的独立槽位；不适用返回 null，读取失败抛异常。 | 不主动加载区块，不暴露完整虚拟仓库。探测异常或预算耗尽按未知处理，可能延迟交接；无法发现未暴露的私有数据。由墓碑统一接管时可关掉 `keepMaxBond`。 |
 | 存档升级 | 本测试版要求格式 3 和分片日志；遇旧格式请保留旧世界，另建测试世界 | 分片日志不能用旧版直接读取。先备份世界，回退时整体恢复。普通娃娃按完整组件最多堆叠 16，旧编号及伙伴单只。第三方存储须保留组件并遵守实例堆叠上限；不写回私有格式，不保证修复剥离组件或强行合并的外部物品。 |
 | Studio | 本体可独立构建运行，已增加资源结构版本 1，见 [接口清单](RESOURCE_CONTRACT.md) | 尚未完成 Studio 导入、编辑、导出往返验证。版本字段不表示 Studio 已支持。 |
-| 其他高低版本、Fabric、Forge | 未提供构建或支持 | 不主动启动移植，不引入强制多加载器框架。 |
+| Fabric 1.21.1 | [独立实验工程](../fabric/README.md) | 仅普通娃娃和缝制等子集，限新测试世界。 |
+| 其他高低版本、Forge | 未提供构建或支持 | 不主动启动移植，不引入强制多加载器框架。 |
 
 ## 兼容检查
 
@@ -40,9 +41,9 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 
 ## 三加载器同步更新评估
 
-结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；现在只交付 NeoForge。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
+结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；完整目标仍为 NeoForge。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
 
-[Beta.5 样例](handoffs/beta5.md)：Fabric 在开发环境完成单款服务端流程；Forge 仅通过 API 签名编译，正式工具链尚未打通。根构建仍仅 NeoForge，尚无可交付的 Forge 或 Fabric 版。
+[Beta.5 样例](handoffs/beta5.md)：Fabric 在开发环境完成单款服务端流程；Forge 仅通过 API 签名编译，正式工具链尚未打通。根构建仍仅 NeoForge，独立 Fabric 实验版范围见上表。
 
 | 阶段 | 范围 | 通过条件 |
 |---|---|---|

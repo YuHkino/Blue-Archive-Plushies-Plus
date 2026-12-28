@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "id": "blue_archive_plushies_plus",
+  "version": "${version}",
+  "name": "Blue Archive Plushies Plus (Fabric experimental)",
+  "environment": "*",
+  "mixins": ["bapp.fabric.mixins.json"],
+  "entrypoints": {
+    "main": ["dev.bapp.Bapp"],
+    "client": ["dev.bapp.FabricClient"],
+    "fabric-gametest": ["dev.bapp.FabricTests"]
+  },
+  "depends": {
+    "minecraft": "1.21.1",
+    "java": ">=21",
+    "fabricloader": ">=0.18.4",
+    "fabric-api": ">=0.116.19"
+  }
+}
