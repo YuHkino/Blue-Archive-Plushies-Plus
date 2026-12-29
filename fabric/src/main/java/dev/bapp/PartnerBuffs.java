@@ -38,6 +38,26 @@ final class PartnerBuffs {
         });
     }
 
+    private static final Map<String,String> recommended=new HashMap<>();
+
+    static void recommendations(com.google.gson.JsonObject buffs) {
+        buffs.entrySet().forEach(entry->{
+            var row=entry.getValue().getAsJsonObject();
+            var id=ResourceLocation.parse(row.get("effect").getAsString());
+            if(!id.getNamespace().equals("minecraft") || !choices.containsKey(id.getPath()))
+                throw new IllegalArgumentException("Invalid recommended effect for "+entry.getKey());
+            recommended.put(entry.getKey(),id.getPath());
+            if(row.has("variants")) for(var variant:row.getAsJsonArray("variants"))
+                recommended.put(variant.getAsString(),id.getPath());
+        });
+    }
+    static String recommendation(ItemStack stack) { return recommended.get(FabricPartners.role(stack)); }
+    static int preferred(ItemStack stack) {
+        var key=choice(stack);
+        if(!choices.containsKey(key)) key=recommendation(stack);
+        return Math.max(0,List.copyOf(choices.keySet()).indexOf(key));
+    }
+
     static String choice(ItemStack stack) {
         var id=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe().getString(KEY);
         return id.startsWith("minecraft:")?id.substring(10):id;

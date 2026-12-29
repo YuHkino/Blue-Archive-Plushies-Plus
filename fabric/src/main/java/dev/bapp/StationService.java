@@ -33,9 +33,24 @@ record StationService(String effect) {
         if(charge()) return List.of(new ItemStack(Items.TOTEM_OF_UNDYING));
         return PartnerBuffs.COST.needs().stream().map(need->need.sample(0).copyWithCount(need.count())).toList();
     }
-    String error(Player p) {
-        var stack=p.getOffhandItem();
-        if(!FabricPartners.numbered(stack)) return "fabric.offhand";
+    record Plan(int slot,String error) {}
+    Plan plan(SewingMenu menu,Player player) {
+        if(!menu.getCarried().isEmpty()) return new Plan(-1,"viewer.cursor");
+        var stack=menu.doll();
+        int move=-1;
+        if(stack.isEmpty()) {
+            for(int i=1;i<menu.slots.size();i++) {
+                var candidate=menu.getSlot(i).getItem();
+                if(!menu.eligible(candidate)) continue;
+                if(move>=0) return new Plan(-1,"viewer.choose");
+                move=i;
+                stack=candidate;
+            }
+        }
+        return new Plan(move,error(player,stack));
+    }
+    String error(Player p,ItemStack stack) {
+        if(!FabricPartners.numbered(stack)) return "viewer.insert";
         if(!p.getUUID().equals(CompanionIdentity.read(stack,CompanionIdentity.HOLDER))) return "fabric.owner";
         if(charge()) return PartnerRescue.charged(stack)?"viewer.charged":null;
         if(!PartnerBuffs.choices.containsKey(effect)) return "fabric.preview";

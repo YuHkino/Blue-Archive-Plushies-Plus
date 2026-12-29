@@ -21,5 +21,7 @@
   "blue_archive_plushies_plus.fabric.sent": "보낸 편지",
   "blue_archive_plushies_plus.fabric.all": "전체",
   "blue_archive_plushies_plus.fabric.preview": "도안을 배우거나 새로고침 후 작업대를 다시 여세요",
-  "blue_archive_plushies_plus.fabric.eligible": "%s 대조 가능. 변경 사항 없음."
+  "blue_archive_plushies_plus.fabric.eligible": "%s 대조 가능. 변경 사항 없음.",
+  "blue_archive_plushies_plus.fabric.visual": "동작 및 알림",
+  "blue_archive_plushies_plus.fabric.general": "일반"
 }

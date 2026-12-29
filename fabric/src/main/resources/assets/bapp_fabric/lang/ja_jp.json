@@ -21,5 +21,7 @@
   "blue_archive_plushies_plus.fabric.sent": "送信済み",
   "blue_archive_plushies_plus.fabric.all": "すべて",
   "blue_archive_plushies_plus.fabric.preview": "型紙を習得するか、再読み込み後に作業台を開き直してください",
-  "blue_archive_plushies_plus.fabric.eligible": "%s は照合可能です。変更はありません。"
+  "blue_archive_plushies_plus.fabric.eligible": "%s は照合可能です。変更はありません。",
+  "blue_archive_plushies_plus.fabric.visual": "動作と通知",
+  "blue_archive_plushies_plus.fabric.general": "一般"
 }

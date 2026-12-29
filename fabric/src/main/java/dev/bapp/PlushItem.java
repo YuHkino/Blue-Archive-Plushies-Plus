@@ -32,12 +32,12 @@ public final class PlushItem extends BlockItem implements Equipable {
         var player=context.getPlayer();
         if(context.getLevel() instanceof net.minecraft.server.level.ServerLevel world
                 && !FabricPartners.canPlace(world,player,stack)) return InteractionResult.FAIL;
-        // BlockItem normally retains a creative stack. A numbered doll must move, never clone.
-        boolean consume=player!=null && player.getAbilities().instabuild && FabricPartners.numbered(stack);
+        var original=player!=null && player.getAbilities().instabuild && !context.getLevel().isClientSide
+                && FabricPartners.numbered(stack)?stack.copy():ItemStack.EMPTY;
         var result=super.place(context);
-        if(consume && result.consumesAction() && !context.getLevel().isClientSide) {
+        if(!original.isEmpty() && result.consumesAction()) {
             // Creative game mode restores the count on its old stack object after useOn.
-            if(player.getItemInHand(context.getHand())==stack) player.setItemInHand(context.getHand(),ItemStack.EMPTY);
+            if(player.getItemInHand(context.getHand())==stack) player.setItemInHand(context.getHand(),FabricPartners.creativeCopy(player,original));
             stack.setCount(0);
         }
         return result;
@@ -45,11 +45,22 @@ public final class PlushItem extends BlockItem implements Equipable {
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,
             java.util.List<net.minecraft.network.chat.Component> lines,TooltipFlag flags) {
         super.appendHoverText(stack,context,lines,flags);
-        if(PartnerRescue.charged(stack)) lines.add(PartnerCommands.text("charged"));
-        var effect=PartnerBuffs.choices.get(PartnerBuffs.choice(stack));
-        if(effect!=null) lines.add(effect.value().getDisplayName());
-        if(FabricPartners.numbered(stack)) lines.add(net.minecraft.network.chat.Component.translatable(
-                Bapp.ID+".album.shortId",CompanionIdentity.shortId(FabricPartners.id(stack))));
+        if(FabricPartners.numbered(stack)) lines.add(PartnerCommands.text("album.shortId",
+                CompanionIdentity.shortId(FabricPartners.id(stack))).withStyle(net.minecraft.ChatFormatting.AQUA));
+        if(PosePin.pinned(stack)) lines.add(PartnerCommands.text("pin.lock").withStyle(net.minecraft.ChatFormatting.AQUA));
+        if(FabricPartners.standard(stack)) {
+            lines.add(PartnerCommands.text("sew.standard").withStyle(net.minecraft.ChatFormatting.GRAY));
+            return;
+        }
+        boolean charged=PartnerRescue.charged(stack);
+        lines.add(PartnerCommands.text(charged?"charged":"charge_hint")
+                .withStyle(charged?net.minecraft.ChatFormatting.AQUA:net.minecraft.ChatFormatting.GRAY));
+        String key=PartnerBuffs.choice(stack);
+        var effect=PartnerBuffs.choices.get(key);
+        if(effect!=null) lines.add(PartnerCommands.text("buff",effect.value().getDisplayName())
+                .withStyle(net.minecraft.ChatFormatting.BLUE));
+        else lines.add(PartnerCommands.text(key.equals("off")?"sew.off":"sew.locked")
+                .withStyle(net.minecraft.ChatFormatting.GRAY));
     }
     @Override public InteractionResult useOn(UseOnContext context) {
         return context.getClickedFace()==Direction.UP ? super.useOn(context) : InteractionResult.PASS;

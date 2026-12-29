@@ -31,7 +31,7 @@ public final class FrameGuard {
         if(!(frame.level() instanceof ServerLevel) || !(frame.getItem().getItem() instanceof PlushItem)) return;
         track(frame,true);
         if(p.hasInfiniteMaterials() && FabricPartners.numbered(frame.getItem()))
-            p.setItemInHand(hand,ItemStack.EMPTY);
+            p.setItemInHand(hand,FabricPartners.creativeCopy(p,frame.getItem()));
         if(!frame.getDirection().getAxis().isHorizontal())
             frame.setRotation(rotationFor(frame.getDirection(),p.getX()-frame.getX(),p.getZ()-frame.getZ(),p.getYRot()));
     }

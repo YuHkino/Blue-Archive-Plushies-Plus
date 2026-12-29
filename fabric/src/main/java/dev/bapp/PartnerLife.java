@@ -37,8 +37,10 @@ final class PartnerLife {
                 if(key.equals("wither") || key.equals("end_city")) {
                     if(owned(p,stack) && history()) {
                         var ledger=FabricLedger.get((ServerLevel)p.level());
-                        var row=ledger.identity(FabricPartners.id(stack));
-                        if(!row.contains(key)) { row.putLong(key,day(p)); ledger.setDirty(); }
+                        var personal=profile(p,stack);
+                        if(personal==null) continue;
+                        var dates=child(personal,"adventures");
+                        if(!dates.contains(key)) { dates.putLong(key,day(p)); ledger.setDirty(); }
                     }
                 } else event(p,stack,key);
             }
@@ -48,6 +50,7 @@ final class PartnerLife {
     static boolean history() { return PartnerSettings.enabled("detailedCompanionHistory",true); }
 
     static void init() {
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(BondNotice.TYPE,BondNotice.CODEC);
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p,level,hand,hit)->{
             if(!level.isClientSide && level.isDay() && level.dimensionType().bedWorks()
                     && level.getBlockState(hit.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))
@@ -103,7 +106,7 @@ final class PartnerLife {
         var r=child(profiles,p.getUUID().toString());
         if(!r.contains("bond")) {
             r.putInt("bond",0);
-            remember(p,r,"met",0);
+            remember(p,stack,r,"met",0);
             ledger.setDirty();
         }
         return r;
@@ -115,10 +118,16 @@ final class PartnerLife {
         if(row.hasUUID("erasedFor") && row.getUUID("erasedFor").equals(p.getUUID())) row.remove("erasedFor");
     }
 
+    private static void updateName(CompoundTag profile,ItemStack stack) {
+        var name=stack.get(net.minecraft.core.component.DataComponents.CUSTOM_NAME);
+        if(name==null) profile.remove("name");
+        else profile.putString("name",name.getString(64));
+    }
     static void met(Player p,ItemStack stack) {
         resume(p,stack);
         var r=profile(p,stack);
         if(r!=null) {
+            updateName(r,stack);
             var row=FabricLedger.get((ServerLevel)p.level()).identity(FabricPartners.id(stack));
             var tag=stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
                     net.minecraft.world.item.component.CustomData.EMPTY).getUnsafe();
@@ -127,7 +136,7 @@ final class PartnerLife {
                 if(!value.isEmpty() && value.length()<=32) row.putString(key,value);
             }
         }
-        if(r!=null && Patterns.special(FabricPartners.role(stack))) remember(p,r,"variant",5);
+        if(r!=null && Patterns.special(FabricPartners.role(stack))) remember(p,stack,r,"variant",5);
     }
 
     static int level(Player p,ItemStack stack) {
@@ -135,24 +144,34 @@ final class PartnerLife {
         return Bond.level(r==null?0:r.getInt("bond"));
     }
     private static long day(Player p) { return 1+p.getServer().overworld().getDayTime()/24000; }
-    private static void gain(Player p,CompoundTag r,int units) {
+    private static void gain(Player p,ItemStack stack,CompoundTag r,int units) {
         int next=Bond.add(r.getInt("bond"),units);
         if(Bond.level(next)>Bond.level(r.getInt("bond")))
-            p.displayClientMessage(PartnerCommands.text("album.rank"+Bond.level(next)),true);
+            BondNotice.send(p,stack,Bond.level(next),false);
         r.putInt("bond",next);
-        if(next==Bond.MAX) remember(p,r,"close",0);
+        if(next==Bond.MAX) remember(p,stack,r,"close",0);
+    }
+    static int adjustTestBond(Player p,ItemStack stack,int points) {
+        if(!BondTester.allowed(p) || !owned(p,stack) || !p.isAlive()
+                || !FabricPartners.canPlace((ServerLevel)p.level(),p,stack)) return -1;
+        resume(p,stack);
+        var r=profile(p,stack);
+        if(r==null) return -1;
+        gain(p,stack,r,Math.clamp((long)points*Bond.UNIT,-Bond.MAX,Bond.MAX));
+        FabricLedger.get((ServerLevel)p.level()).setDirty();
+        return r.getInt("bond");
     }
     static void award(Player p,String key) {
         if(!(p instanceof net.minecraft.server.level.ServerPlayer player) || player.connection==null) return;
         var advancement=player.getServer().getAdvancements().get(Bapp.id("companions/"+key));
         if(advancement!=null) player.getAdvancements().award(advancement,"event");
     }
-    private static void remember(Player p,CompoundTag r,String key,int points) {
+    private static void remember(Player p,ItemStack stack,CompoundTag r,String key,int points) {
         var memories=child(r,"memories");
         if(memories.contains(key)) return;
         memories.putLong(key,day(p));
         award(p,key);
-        if(points>0) gain(p,r,points*Bond.UNIT);
+        if(points>0) gain(p,stack,r,points*Bond.UNIT);
     }
     static void event(Player p,ItemStack stack,String key) {
         if(!key.equals("music") && !key.equals("party")) resume(p,stack);
@@ -172,15 +191,15 @@ final class PartnerLife {
             if(!waiting || hug) {
                 r.putLong(key,r.getLong(key)+1);
                 var total=ledger.identity(FabricPartners.id(stack));
-                total.putLong(key,total.getLong(key)+1);
+                if(history()) total.putLong(key,total.getLong(key)+1);
             }
             if(waiting) return;
             r.putLong(last,now);
-            gain(p,r,(rescue?50:hug?2:3)*Bond.UNIT);
-            if(rescue && r.getLong(key)>=5) remember(p,r,"five",20);
-            if(rescue && r.getCompound("memories").getLong("met")==day(p)) remember(p,r,"same_day",10);
+            gain(p,stack,r,(rescue?50:hug?2:3)*Bond.UNIT);
+            if(rescue && r.getLong(key)>=5) remember(p,stack,r,"five",20);
+            if(rescue && r.getCompound("memories").getLong("met")==day(p)) remember(p,stack,r,"same_day",10);
         }
-        remember(p,r,key,key.equals("reunion")?10:5);
+        remember(p,stack,r,key,key.equals("reunion")?10:5);
     }
 
     static void second(Player p,ItemStack stack,Bond.Mode mode,double distance) {
@@ -198,37 +217,39 @@ final class PartnerLife {
                 total.putDouble("totalMeters",total.getDouble("totalMeters")+old.getDouble("meters"));
             }
         }
-        total.putLong("totalTime",total.getLong("totalTime")+1);
+        updateName(r,stack);
+        boolean detailed=history();
+        if(detailed) total.putLong("totalTime",total.getLong("totalTime")+1);
         long today=day(p);
         if(today>r.getLong("checkedDay")) {
             r.putLong("checkedDay",today);
             var dates=dev.bapp.core.Memories.anniversaries(r.getCompound("memories").getLong("met"),today);
             if(!dates.isEmpty() && dates.getLast()>r.getInt("anniversary")) {
                 r.putInt("anniversary",dates.getLast());
-                p.displayClientMessage(PartnerCommands.text("album.anniversary",dates.getLast()),true);
+                BondNotice.send(p,stack,dates.getLast(),true);
             }
         }
         r.putLong("second",now);
         r.putLong("time",r.getLong("time")+1);
-        gain(p,r,mode.units);
-        if(mode==Bond.Mode.WORN) remember(p,r,"wear",5);
-        for(int h=1;h<=100;h*=10) if(r.getLong("time")>=h*3600) remember(p,r,"hour"+h,10);
+        gain(p,stack,r,mode.units);
+        if(mode==Bond.Mode.WORN) remember(p,stack,r,"wear",5);
+        for(int h=1;h<=100;h*=10) if(r.getLong("time")>=h*3600) remember(p,stack,r,"hour"+h,10);
         if(mode==Bond.Mode.NEARBY) return;
         double meters=r.getDouble("meters")+Bond.distance(distance);
-        total.putDouble("totalMeters",total.getDouble("totalMeters")+Bond.distance(distance));
+        if(detailed) total.putDouble("totalMeters",total.getDouble("totalMeters")+Bond.distance(distance));
         r.putDouble("meters",meters);
-        for(int km=1;km<=100;km*=10) if(meters>=km*1000) remember(p,r,"km"+km,10);
+        for(int km=1;km<=100;km*=10) if(meters>=km*1000) remember(p,stack,r,"km"+km,10);
         var dim=p.level().dimension();
         var worlds=child(r,"worlds");
         String key=dim.location().toString();
         if(!worlds.contains(key)) {
             worlds.putBoolean(key,true);
-            if(dim!=net.minecraft.world.level.Level.OVERWORLD) gain(p,r,30*Bond.UNIT);
+            if(dim!=net.minecraft.world.level.Level.OVERWORLD) gain(p,stack,r,30*Bond.UNIT);
         }
-        if(dim==net.minecraft.world.level.Level.NETHER) remember(p,r,"nether",10);
-        if(dim==net.minecraft.world.level.Level.END) remember(p,r,"end",10);
-        if(p.isFallFlying()) remember(p,r,"flight",10);
-        if(p.isInPowderSnow && FabricPartners.role(stack).equals("koyuki-ice")) remember(p,r,"snow",15);
+        if(dim==net.minecraft.world.level.Level.NETHER) remember(p,stack,r,"nether",10);
+        if(dim==net.minecraft.world.level.Level.END) remember(p,stack,r,"end",10);
+        if(p.isFallFlying()) remember(p,stack,r,"flight",10);
+        if(p.isInPowderSnow && FabricPartners.role(stack).equals("koyuki-ice")) remember(p,stack,r,"snow",15);
     }
 
     private static void sample(Player p) {

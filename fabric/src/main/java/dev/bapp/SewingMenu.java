@@ -57,21 +57,36 @@ final class SewingMenu extends AbstractContainerMenu {
 
     private static void reload(MinecraftServer server) {
         try(var reader=server.getResourceManager().openAsReader(Bapp.id("sewing.json"))) {
+            costs=validated(reader,costs);
+        } catch(IOException invalid) {
+            com.mojang.logging.LogUtils.getLogger().warn("Cannot open sewing.json, keeping previous snapshot",invalid);
+        }
+    }
+
+    static SewingCosts.Book validated(Reader reader,SewingCosts.Book previous) {
+        try {
             var next=SewingCosts.read(reader);
             int entries=0;
             for(var cost:next.overrides().values())
                 entries+=cost.first().options().size()+cost.second().options().size();
             if(entries>100000 || next.overrides().size()>Bapp.MAX_DESIGNS)
                 throw new IllegalArgumentException("Sewing snapshot too large");
-            costs=next;
+            return next;
         } catch(IOException | RuntimeException invalid) {
-            costs=null;
-            com.mojang.logging.LogUtils.getLogger().warn("Sewing disabled: invalid sewing data",invalid);
+            com.mojang.logging.LogUtils.getLogger().warn("Invalid sewing.json, previous snapshot available={}",previous!=null,invalid);
+            return previous;
         }
     }
 
     private final ContainerLevelAccess access;
     private final Player owner;
+    private final net.minecraft.world.SimpleContainer work=new net.minecraft.world.SimpleContainer(1);
+
+    ItemStack doll() { return work.getItem(0); }
+    boolean eligible(ItemStack stack) {
+        return FabricPartners.numbered(stack) && RoleLifecycle.interactive(FabricPartners.role(stack))
+                && owner.getUUID().equals(CompanionIdentity.read(stack,CompanionIdentity.HOLDER));
+    }
     private final ContainerData known=new SimpleContainerData(RoleLifecycle.designs().size());
 
     SewingMenu(int id,Inventory inventory,SewingCosts.Book snapshot) {
@@ -86,8 +101,12 @@ final class SewingMenu extends AbstractContainerMenu {
         this.access=access;
         owner=inventory.player;
         addDataSlots(known);
-        addSlot(new Slot(inventory,40,151,119));
+        addSlot(new Slot(work,0,151,119) {
+            @Override public boolean mayPlace(ItemStack stack) { return eligible(stack); }
+            @Override public int getMaxStackSize() { return 1; }
+        });
         for(int i=0;i<36;i++) addSlot(new Slot(inventory,(i+9)%36,8+i%9*18,140+i/9*18+(i>=27?4:0)));
+        addSlot(new Slot(inventory,40,130,119));
         refresh();
     }
     private void refresh() {
@@ -108,12 +127,33 @@ final class SewingMenu extends AbstractContainerMenu {
     @Override public boolean stillValid(Player p) {
         return p==owner && prices!=null && (p.level().isClientSide || prices==costs) && stillValid(access,p,Bapp.STATION);
     }
-    @Override public ItemStack quickMoveStack(Player p,int index) { return ItemStack.EMPTY; }
+    @Override public ItemStack quickMoveStack(Player player,int index) {
+        if (index<0 || index>=slots.size() || !stillValid(player)) return ItemStack.EMPTY;
+        var slot = slots.get(index);
+        if (!slot.hasItem()) return ItemStack.EMPTY;
+        ItemStack stack = slot.getItem(), original = stack.copy();
+        if(index!=0 && (!doll().isEmpty() || !getSlot(0).mayPlace(stack))) return ItemStack.EMPTY;
+        if (index==0 ? !moveItemStackTo(stack,1,37,true) : !moveItemStackTo(stack,0,1,false))
+            return ItemStack.EMPTY;
+        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
+        slot.onTake(player,stack);
+        return original;
+    }
+
+    @Override public void removed(Player player) {
+        super.removed(player);
+        if (!player.level().isClientSide && !doll().isEmpty()) {
+            var stack = work.removeItemNoUpdate(0);
+            if (player.isAlive() && !(player instanceof net.minecraft.server.level.ServerPlayer server && server.hasDisconnected()))
+                player.getInventory().placeItemBackInInventory(stack);
+            else player.drop(stack,false);
+        }
+    }
 
     // Each action encodes both role and intent. A repeated learn packet cannot spend wool.
     @Override public boolean clickMenuButton(Player p,int button) {
         var roles=RoleLifecycle.designs();
-        if(button<0 || p.level().isClientSide || p.isSpectator() || !p.isAlive() || !stillValid(p)) return false;
+        if(!getCarried().isEmpty() || button<0 || p.level().isClientSide || p.isSpectator() || !p.isAlive() || !stillValid(p)) return false;
         if(button==ADOPT) {
             boolean ok=FabricPartners.adopt(p);
             p.displayClientMessage(Component.translatable(Bapp.ID+(ok?".album.adoptDone":".album.adoptFailed")),true);
@@ -121,11 +161,12 @@ final class SewingMenu extends AbstractContainerMenu {
             return ok;
         }
         if(button>ADOPT && button<BATCH) {
-            var stack=p.getOffhandItem();
+            var stack=doll();
+            if(!eligible(stack)) return false;
             if(!FabricPartners.canPlace((net.minecraft.server.level.ServerLevel)p.level(),p,stack)) return false;
             boolean ok;
             if(button==CHARGE) {
-                var fuel=p.getInventory().items.stream().filter(s->s.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING))
+                var fuel=p.isCreative()?new ItemStack(net.minecraft.world.item.Items.TOTEM_OF_UNDYING):p.getInventory().items.stream().filter(s->s.is(net.minecraft.world.item.Items.TOTEM_OF_UNDYING))
                         .findFirst().orElse(ItemStack.EMPTY);
                 ok=PartnerRescue.charge(p,stack,fuel);
             } else {
@@ -134,6 +175,7 @@ final class SewingMenu extends AbstractContainerMenu {
                 ok=PartnerBuffs.install(p,stack,key);
             }
             if(!ok) return missing(p);
+            work.setChanged();
             broadcastChanges();
             return true;
         }

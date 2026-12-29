@@ -69,6 +69,7 @@ final class PartnerMail {
         if(!valid(m,m.getUUID("from"))) return false;
         ledger.parcels.put(id.toString(),m);
         ledger.index(id,m);
+        ledger.record(id,"reserve_"+kind);
         ledger.flush(world);
         return true;
     }
@@ -83,9 +84,9 @@ final class PartnerMail {
                 || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))
                 || !java.util.Set.of("auto","lost").contains(m.getString("kind")) || m.contains("ticket")
                 || !ItemStack.matches(stack,ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElse(ItemStack.EMPTY))
-                || FabricPartners.duplicate(p,id,stack) || FabricPartners.inEnderChest(p,id)) return false;
+                || FabricPartners.duplicate(p,id,stack)) return false;
         for(var other:world.getServer().getPlayerList().getPlayers())
-            if(other!=p && (FabricPartners.duplicate(other,id,null) || FabricPartners.inEnderChest(other,id))) return false;
+            if(other!=p && FabricPartners.duplicate(other,id,null)) return false;
         return true;
     }
 
@@ -93,6 +94,7 @@ final class PartnerMail {
         if(!canReconcile(p,id)) return false;
         var world=(ServerLevel)p.level();
         var ledger=FabricLedger.get(world);
+        ledger.record(id,"reconcile");
         ledger.parcels.remove(id.toString());
         var queue=ledger.automatic.get(p.getUUID());
         if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
@@ -107,6 +109,7 @@ final class PartnerMail {
                 || !m.getUUID(recall?"from":"to").equals(p.getUUID())) return false;
         m.putUUID("to",m.getUUID("from"));
         m.putString("kind","declined");
+        FabricLedger.get(world).record(id,recall?"recall":"return");
         FabricLedger.get(world).flush(world);
         return true;
     }
@@ -126,7 +129,9 @@ final class PartnerMail {
         if(!p.isAlive() || p.isSpectator() || !(p.level() instanceof ServerLevel world)) return false;
         var ledger=FabricLedger.get(world);
         var m=ledger.parcels.getCompound(id.toString());
-        if(!m.hasUUID("to") || !p.getUUID().equals(m.getUUID("to"))) return false;
+        if(!m.hasUUID("to") || !p.getUUID().equals(m.getUUID("to")) || ledger.placed(id) || ledger.framed(id)
+                || FabricPartners.inEnderChest(p,id)
+                || p.containerMenu instanceof SewingMenu menu && id.equals(FabricPartners.id(menu.doll()))) return false;
         var stack=ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElse(ItemStack.EMPTY);
         if(!id.equals(FabricPartners.id(stack)) || !ledger.authentic(stack)
                 || !RoleLifecycle.interactive(FabricPartners.role(stack))) return false;
@@ -154,6 +159,7 @@ final class PartnerMail {
         if(!resume) {
             m.putUUID("ticket",ticket);
             ledger.index(id,m);
+            ledger.record(id,"ticket");
             ledger.flush(world);
             inv.setItem(slot,stack);
             inv.setChanged();
@@ -163,11 +169,13 @@ final class PartnerMail {
         boolean reunion=row.getCompound("profiles").contains(p.getUUID().toString());
         row.putUUID("receipt",ticket);
         ledger.transfer(id,p.getUUID());
+        ledger.record(id,"claim_"+m.getString("kind"));
         ledger.parcels.remove(id.toString());
         var queue=ledger.automatic.get(p.getUUID());
         if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
         PartnerLife.met(p,stack);
         if("gift".equals(m.getString("kind"))) {
+            if(PartnerLife.history()) ledger.rememberSender(id,m.getUUID("from"));
             remember(ledger,m.getUUID("from"),id,m);
             remember(ledger,p.getUUID(),id,m);
             PartnerLife.event(p,stack,"gift");

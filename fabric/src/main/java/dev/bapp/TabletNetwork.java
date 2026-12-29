@@ -13,8 +13,11 @@ import net.minecraft.world.entity.player.Player;
 final class TabletNetwork {
     static final UUID NONE=new UUID(0,0);
     enum Op { HOME, ROSTER, PARTNERS, ADOPT, LOCATE, MAIL, SEND, CLAIM, RETURN, RECALL, HISTORY, ERASE, RETIRE }
-    record Request(UUID token,Op op,UUID id,int page,String name,String note,int color) implements CustomPacketPayload {
-        static final Type<Request> TYPE=new Type<>(Bapp.id("tablet_request"));
+    record Request(UUID token,Op op,UUID id,int page,String name,String note,int color,BitSet roles) implements CustomPacketPayload {
+        Request(UUID token,Op op,UUID id,int page,String name,String note,int color) {
+            this(token,op,id,page,name,note,color,new BitSet());
+        }
+        static final Type<Request> TYPE=new Type<>(Bapp.id("tablet_request_v2"));
         static final StreamCodec<RegistryFriendlyByteBuf,Request> CODEC=StreamCodec.of((b,r)->{
             b.writeUUID(r.token);
             b.writeEnum(r.op);
@@ -23,8 +26,16 @@ final class TabletNetwork {
             b.writeUtf(r.name,128);
             b.writeUtf(r.note,80);
             b.writeByte(r.color);
-        },b->new Request(b.readUUID(),b.readEnum(Op.class),b.readUUID(),b.readVarInt(),
-                b.readUtf(128),b.readUtf(80),b.readUnsignedByte()));
+            if(r.op==Op.PARTNERS || r.op==Op.LOCATE || r.op==Op.ERASE || r.op==Op.RETIRE || r.op==Op.ADOPT)
+                b.writeByteArray(r.roles.toByteArray());
+        },b->{
+            var token=b.readUUID();
+            var op=b.readEnum(Op.class);
+            var request=new Request(token,op,b.readUUID(),b.readVarInt(),b.readUtf(128),b.readUtf(80),b.readUnsignedByte());
+            if(op==Op.PARTNERS || op==Op.LOCATE || op==Op.ERASE || op==Op.RETIRE || op==Op.ADOPT)
+                request.roles.or(BitSet.valueOf(b.readByteArray((Bapp.MAX_DESIGNS+7)/8)));
+            return request;
+        });
         public Type<Request> type() { return TYPE; }
     }
 
@@ -89,8 +100,14 @@ final class TabletNetwork {
                 if(r.op==Op.LOCATE && p instanceof ServerPlayer server)
                     data.putString("location",net.minecraft.network.chat.Component.Serializer.toJson(
                             PartnerLocator.find(server,r.id),server.registryAccess()));
-                data.putInt("order",Math.clamp(r.color,0,4));
-                TabletPages.partners(p,r.page,data);
+                data.putInt("order",Math.clamp(r.color&7,0,4));
+                data.putBoolean("carried",(r.color&8)!=0);
+                data.putBoolean("gifted",(r.color&16)!=0);
+                var hints=new HashSet<String>();
+                var designs=RoleLifecycle.designs();
+                for(int i=r.roles.nextSetBit(0);i>=0 && i<designs.size();i=r.roles.nextSetBit(i+1))
+                    hints.add(designs.get(i));
+                TabletPages.partners(p,r.page,data,r.note.trim().toLowerCase(Locale.ROOT),hints);
             }
             case SEND -> {
                 var target=r.name.matches("[A-Za-z0-9_]{1,16}")?p.getServer().getPlayerList().getPlayerByName(r.name):null;

@@ -33,6 +33,8 @@ public final class Bapp implements ModInitializer {
     };
     static final Item TABLET=new TabletItem();
     public static final Map<String,Integer> COLORS=new LinkedHashMap<>();
+    static final Item BOND_PLUS=new BondTester(true);
+    static final Item BOND_MINUS=new BondTester(false);
     static final Item PIN=new PosePin();
     static final Item ACTION_CONTROLLER=new ActionController();
     static final Item GIFT=new Item(new Item.Properties());
@@ -80,10 +82,13 @@ public final class Bapp implements ModInitializer {
         Registry.register(BuiltInRegistries.BLOCK,id("sewing_station"),STATION);
         Registry.register(BuiltInRegistries.ITEM,id("sewing_station"),new BlockItem(STATION,new Item.Properties()));
         Registry.register(BuiltInRegistries.ITEM,id("blank_pattern"),PATTERN);
+        Registry.register(BuiltInRegistries.ITEM,id("bond_test_plus"),BOND_PLUS);
+        Registry.register(BuiltInRegistries.ITEM,id("bond_test_minus"),BOND_MINUS);
         menu=Registry.register(BuiltInRegistries.MENU,id("sewing_station"),
                 new ExtendedScreenHandlerType<>(SewingMenu::new,SewingMenu.CODEC));
         SewingMenu.init();
         FrameGuard.init();
+        PartnerLocator.init();
         PartnerLife.init();
         PartnerBuffs.init();
         PartnerRescue.init();
@@ -111,6 +116,8 @@ public final class Bapp implements ModInitializer {
                     out.accept(TABLET);
                     out.accept(ACTION_CONTROLLER);
                     out.accept(PIN);
+                    out.accept(BOND_PLUS);
+                    out.accept(BOND_MINUS);
                     RoleLifecycle.designs().forEach(role->out.accept(PLUSHIES.get(role)));
                 }).build());
     }

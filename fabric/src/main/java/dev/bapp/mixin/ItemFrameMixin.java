@@ -29,6 +29,12 @@ abstract class ItemFrameMixin {
     private void bapp$remove(ItemStack stack,boolean update,CallbackInfo ci) {
         FrameGuard.track((ItemFrame)(Object)this,false);
     }
+    @Inject(method="setItem(Lnet/minecraft/world/item/ItemStack;Z)V",at=@At("RETURN"))
+    private void bapp$track(ItemStack stack,boolean update,CallbackInfo ci) {
+        var frame=(ItemFrame)(Object)this;
+        if(frame.level() instanceof net.minecraft.server.level.ServerLevel world && FrameGuard.partner(frame)
+                && world.getEntity(frame.getUUID())==frame) FrameGuard.track(frame,true);
+    }
     @Inject(method="getPickResult",at=@At("RETURN"),cancellable=true)
     private void bapp$pick(CallbackInfoReturnable<ItemStack> ci) {
         ci.setReturnValue(FrameGuard.pick(ci.getReturnValue()));

@@ -29,7 +29,7 @@ final class FabricInput {
             if(!p.isUsingItem() || !(stack.getItem() instanceof PlushItem)) continue;
             var old=active.get(stack);
             if(old==null || old.last<tick-1)
-                active.put(stack,new Grip(Squeeze.choose(java.util.concurrent.ThreadLocalRandom.current().nextInt(4)),tick,tick));
+                active.put(stack,new Grip(FabricClient.PREFERENCES.side?Squeeze.choose(java.util.concurrent.ThreadLocalRandom.current().nextInt(4)):Squeeze.Kind.PRESS,tick,tick));
             else active.put(stack,new Grip(old.kind,old.start,tick));
         }
         var p=mc.player;

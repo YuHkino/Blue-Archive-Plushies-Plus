@@ -8,6 +8,16 @@ import net.minecraft.world.entity.player.Inventory;
 final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     private boolean partner,upgrade,focusCharge;
     private int copies=1,effect;
+    private net.minecraft.world.item.ItemStack observed=net.minecraft.world.item.ItemStack.EMPTY;
+    private void syncEffect() {
+        var current=menu.getSlot(0).getItem();
+        if(!net.minecraft.world.item.ItemStack.matches(observed,current)) {
+            observed=current.copy();
+            effect=PartnerBuffs.preferred(current);
+            focusCharge=false;
+            controls();
+        }
+    }
     private Component tr(String key) { return PartnerCommands.text("sew."+key); }
     private void click(int button) { minecraft.gameMode.handleInventoryButtonClick(menu.containerId,button); }
     private void button(int x,int y,int w,Component text,Component hint,Runnable action) {
@@ -21,13 +31,14 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     private void controls() {
         clearWidgets();
         var tab=tr(upgrade?"designs":"upgrade");
-        button(7,118,117,tab,PartnerCommands.text("fabric.upgrade"),()->{ upgrade=!upgrade; focusCharge=false; controls(); });
+        button(7,118,117,tab,tr("insertHint"),()->{ upgrade=!upgrade; focusCharge=false; controls(); });
         if(!upgrade) {
             button(7,97,59,tr(partner?"partner":"plain"),tr("partnerHint"),()->{ partner=!partner; controls(); });
-            if(!partner) button(68,97,38,Component.literal("×"+copies),tr("make"),()->{
-                copies=copies==16?1:copies*2; controls();
-            });
-            button(108,97,61,PartnerCommands.text("album.adoptButton"),PartnerCommands.text("album.adoptDetails"),
+            if(!partner) {
+                button(68,97,15,Component.literal("−"),tr("make"),()->copies=Math.max(1,copies-1));
+                button(100,97,15,Component.literal("+"),tr("make"),()->copies=Math.min(16,copies+1));
+            }
+            button(117,97,52,PartnerCommands.text("album.adoptButton"),PartnerCommands.text("album.adoptDetails"),
                     ()->click(SewingMenu.ADOPT));
             return;
         }
@@ -45,7 +56,7 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         imageHeight=224;
     }
     @Override protected void renderLabels(GuiGraphics g,int x,int y) {
-        g.drawString(font,title,titleLabelX,titleLabelY,0xff263849,false);
+        if(!upgrade) g.drawString(font,title,titleLabelX,titleLabelY,0xff263849,false);
     }
 
     private int row,highlight=-1;
@@ -67,11 +78,17 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         g.fill(left,top,left+imageWidth,top+imageHeight,0xffc6c6c6);
         for(var slot:menu.slots)
             g.fill(left+slot.x-1,top+slot.y-1,left+slot.x+16,top+slot.y+16,0xff868686);
+        if(!upgrade && !partner) g.drawCenteredString(font,""+copies,left+91,top+102,0xff203e60);
         if(upgrade) {
             if(focusCharge) g.renderOutline(left+6,top+86,81,20,0xff0054aa);
-            var stack=minecraft.player.getOffhandItem();
+            var stack=menu.getSlot(0).getItem();
+            var recommended=PartnerBuffs.choices.get(PartnerBuffs.recommendation(stack));
+            if(recommended!=null) {
+                var hint=PartnerCommands.text("sew.recommend",recommended.value().getDisplayName());
+                g.drawString(font,font.plainSubstrByWidth(hint.getString(),161),left+8,top+13,0xff146cbc,false);
+            }
             var buff=PartnerBuffs.choices.get(PartnerBuffs.choice(stack));
-            var active=!FabricPartners.numbered(stack)?PartnerCommands.text("fabric.offhand"):
+            var active=!FabricPartners.numbered(stack)?tr("insertHint"):
                     buff==null?tr(PartnerBuffs.choice(stack).equals("locked")?"locked":"off"):
                     tr("applied").copy().append(" ").append(buff.value().getDisplayName());
             g.drawString(font,font.plainSubstrByWidth(active.getString(),161),left+8,top+24,0xff263849,false);
@@ -96,6 +113,7 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
     }
 
     @Override public void render(GuiGraphics g,int x,int y,float partial) {
+        syncEffect();
         if(menu.servicePreview!=null) {
             var service=menu.servicePreview;
             menu.servicePreview=null;
@@ -114,7 +132,13 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
         super.render(g,x,y,partial);
         renderTooltip(g,x,y);
         int i=cell(x,y);
-        if(i<0) return;
+        if(i<0) {
+            if(hoveredSlot!=null && !hoveredSlot.hasItem()) {
+                if(hoveredSlot.index==0) g.renderTooltip(font,tr("slot"),x,y);
+                if(hoveredSlot.index==37) g.renderTooltip(font,PartnerCommands.text("album.adoptButton"),x,y);
+            }
+            return;
+        }
         String id=RoleLifecycle.designs().get(i);
         var text=Bapp.PLUSHIES.get(id).getDescription().copy().append("\n");
         if(!canMake(i) && Patterns.special(id)) text.append(Patterns.hint(id));
@@ -126,8 +150,11 @@ final class SewingScreen extends AbstractContainerScreen<SewingMenu> {
             else {
                 var cost=menu.price(id);
                 for(var need:cost.needs()) {
-                    if(need!=cost.first()) text.append(" + ");
-                    text.append(need.sample(minecraft.level.getGameTime()).getHoverName()).append(" × "+(need.count()*(partner?1:copies)));
+                    int have=0;
+                    for(var stack:minecraft.player.getInventory().items)
+                        if(!stack.isEmpty() && need.options().contains(stack.getItem())) have+=stack.getCount();
+                    text.append("\n").append(PartnerCommands.text("sew.count",
+                            need.sample(minecraft.level.getGameTime()).getHoverName(),have,need.count()*(partner?1:copies)));
                 }
             }
         }

@@ -41,6 +41,7 @@ public final class Patterns {
     }
 
     static void init(JsonObject buffs) {
+        PartnerBuffs.recommendations(buffs);
         var bases=new LinkedHashMap<String,String>();
         var root=Bapp.rules;
         int version=VariantRules.number(root,"version");

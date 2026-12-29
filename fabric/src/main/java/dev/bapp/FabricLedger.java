@@ -29,6 +29,32 @@ final class FabricLedger extends SavedData {
     private final CompoundTag identities;
     private final Map<UUID,NavigableSet<UUID>> byOwner=new HashMap<>();
 
+    private final Map<UUID,NavigableSet<UUID>> bySender=new HashMap<>();
+
+    private void indexSender(UUID id,UUID sender) {
+        bySender.computeIfAbsent(sender,k->new TreeSet<>()).add(id);
+    }
+
+    void rememberSender(UUID id,UUID sender) {
+        var row=identity(id);
+        var senders=row.getCompound("senders");
+        senders.putBoolean(sender.toString(),true);
+        row.put("senders",senders);
+        indexSender(id,sender);
+        setDirty();
+    }
+
+    Set<UUID> sentBy(UUID sender) {
+        var result=new TreeSet<UUID>();
+        var known=bySender.get(sender);
+        if(known!=null) result.addAll(known);
+        for(var entry:history.getList(sender.toString(),10)) {
+            var letter=(CompoundTag)entry;
+            if(letter.getBoolean("sent")) result.add(letter.getUUID("serial"));
+        }
+        return result;
+    }
+
     private void indexOwner(UUID id,UUID owner) {
         byOwner.computeIfAbsent(owner,ignored->new TreeSet<>()).add(id);
     }
@@ -43,7 +69,13 @@ final class FabricLedger extends SavedData {
         var ids=byOwner.get(owner);
         ids.remove(id);
         if(ids.isEmpty()) byOwner.remove(owner);
+        for(var key:identity(id).getCompound("senders").getAllKeys()) {
+            var sender=UUID.fromString(key);
+            var sent=bySender.get(sender);
+            if(sent!=null && sent.remove(id) && sent.isEmpty()) bySender.remove(sender);
+        }
         identities.remove(id.toString());
+        record(id,"unlink");
         for(String key:new HashSet<>(history.getAllKeys())) {
             var list=history.getList(key,10);
             list.removeIf(t->id.equals(((CompoundTag)t).getUUID("serial")));
@@ -66,6 +98,73 @@ final class FabricLedger extends SavedData {
     private final CompoundTag anchors;
     private final Map<String,UUID> positions=new HashMap<>();
     private final CompoundTag quarantine;
+    private final ListTag journal=new ListTag();
+    private static final int JOURNAL_LIMIT=128;
+
+    // Diagnostic trail only. The parcel and its ticket remain the authority for recovery.
+    void record(UUID id,String action) {
+        var entry=new CompoundTag();
+        entry.putUUID("serial",id);
+        entry.putString("action",action);
+        entry.putLong("time",System.currentTimeMillis());
+        if(journal.size()==JOURNAL_LIMIT) journal.remove(0);
+        journal.add(entry);
+        setDirty();
+    }
+    String lastAction(UUID id) {
+        for(int i=journal.size()-1;i>=0;i--) {
+            var entry=journal.getCompound(i);
+            if(id.equals(entry.getUUID("serial"))) return entry.getString("action")+"@"+entry.getLong("time");
+        }
+        return "none";
+    }
+
+    private boolean queued(UUID owner,UUID id) {
+        var parcel=parcels.getCompound(id.toString());
+        return parcel.hasUUID("to") && owner.equals(parcel.getUUID("to"))
+                && ("auto".equals(parcel.getString("kind")) || parcel.hasUUID("ticket"));
+    }
+
+    // Never remove a parcel, item, receipt, identity, or quarantine record.
+    int cleanup(boolean apply) {
+        int stale=0;
+        for(var owners=automatic.entrySet().iterator();owners.hasNext();) {
+            var entry=owners.next();
+            for(var ids=entry.getValue().iterator();ids.hasNext();) {
+                if(queued(entry.getKey(),ids.next())) continue;
+                stale++;
+                if(apply) ids.remove();
+            }
+            if(apply && entry.getValue().isEmpty()) owners.remove();
+        }
+        return stale;
+    }
+
+    String audit(ServerLevel world) {
+        int invalid=0,overlap=0,missing=0;
+        for(String key:parcels.getAllKeys()) {
+            var id=UUID.fromString(key);
+            var parcel=parcels.getCompound(key);
+            if(!contains(id) || !PartnerMail.valid(parcel,identity(id).getUUID("owner"))) { invalid++; continue; }
+            var stack=ItemStack.parse(world.registryAccess(),parcel.getCompound("stack")).orElse(ItemStack.EMPTY);
+            if(!id.equals(FabricPartners.id(stack)) || !authentic(stack)) invalid++;
+            var to=parcel.getUUID("to");
+            if(queued(to,id) && !automatic.getOrDefault(to,Set.of()).contains(id)) missing++;
+            if(placed(id)) overlap++;
+        }
+        for(var entry:frames.entrySet()) {
+            UUID id=entry.getKey();
+            if(entry.getValue().size()>1 || !contains(id) || placed(id) || parcels.contains(id.toString())) overlap++;
+        }
+        for(String key:identities.getAllKeys()) {
+            var id=UUID.fromString(key);
+            var owner=identity(id).getUUID("owner");
+            if(!byOwner.containsKey(owner) || !byOwner.get(owner).contains(id)) invalid++;
+        }
+        int stale=cleanup(false);
+        return " inconsistent="+(invalid+overlap+missing+stale)+" invalid="+invalid+" overlap="+overlap
+                +" missingQueue="+missing+" stale="+stale;
+    }
 
     FabricLedger() {
         world=UUID.randomUUID();
@@ -104,6 +203,16 @@ final class FabricLedger extends SavedData {
         identities=root.getCompound("identities").copy();
         anchors=root.getCompound("anchors").copy();
         quarantine=root.getCompound("quarantine").copy();
+        if(root.contains("recentActions")) {
+            require(root.get("recentActions") instanceof ListTag list && list.size()<=JOURNAL_LIMIT
+                    && (list.isEmpty() || list.getElementType()==Tag.TAG_COMPOUND),"journal");
+            for(var tag:root.getList("recentActions",Tag.TAG_COMPOUND)) {
+                var entry=(CompoundTag)tag;
+                require(entry.hasUUID("serial") && entry.getString("action").matches("[a-z_]{1,32}")
+                        && entry.contains("time",Tag.TAG_LONG),"journal entry");
+                journal.add(entry.copy());
+            }
+        }
         for(String key:identities.getAllKeys()) {
             serial(key);
             var row=identities.getCompound(key);
@@ -111,6 +220,8 @@ final class FabricLedger extends SavedData {
             require(!row.contains("receipt") || row.hasUUID("receipt"),"receipt");
             require(row.hasUUID("owner") && roles.contains(row.getString("role"),Tag.TAG_COMPOUND),key);
             indexOwner(UUID.fromString(key),row.getUUID("owner"));
+            for(var sender:row.getCompound("senders").getAllKeys())
+                if(row.getCompound("senders").getBoolean(sender)) indexSender(UUID.fromString(key),UUID.fromString(sender));
         }
         for(String key:history.getAllKeys()) {
             serial(key);
@@ -197,6 +308,7 @@ final class FabricLedger extends SavedData {
         root.put("history",history.copy());
         root.put("parcels",parcels.copy());
         root.put("quarantine",quarantine.copy());
+        if(!journal.isEmpty()) root.put("recentActions",journal.copy());
         return root;
     }
 
@@ -224,19 +336,20 @@ final class FabricLedger extends SavedData {
     int size() { return identities.size(); }
     String summary() {
         return "BAPP identities="+size()+" placed="+anchors.size()+" loadedFrameIds="+frames.size()
-                +" parcels="+parcels.size()+" quarantine="+quarantine.size();
+                +" parcels="+parcels.size()+" quarantine="+quarantine.size()+" journal="+journal.size()
+                +" queued="+automatic.values().stream().mapToInt(Set::size).sum();
     }
     String inspect(UUID id) {
         var parcel=parcels.getCompound(id.toString());
         return "BAPP "+id+" active="+contains(id)+" placed="+placed(id)+" loadedFrame="+framed(id)
-                +" desk="+(parcel.isEmpty()?"none":parcel.getString("kind"))+" pending="+parcel.hasUUID("ticket");
+                +" desk="+(parcel.isEmpty()?"none":parcel.getString("kind"))+" pending="+parcel.hasUUID("ticket")+" latest="+lastAction(id);
     }
     boolean contains(UUID id) { return identities.contains(id.toString()); }
     void register(UUID id,UUID owner,String role) {
         require(!contains(id) && RoleLifecycle.interactive(role),"duplicate or unknown registration");
         identities.put(id.toString(),CompanionIdentity.entry(owner,role));
         indexOwner(id,owner);
-        setDirty();
+        record(id,"register");
     }
 
     void flush(ServerLevel level) {

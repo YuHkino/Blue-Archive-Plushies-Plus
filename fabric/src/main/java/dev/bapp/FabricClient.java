@@ -15,7 +15,7 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 
 public final class FabricClient implements ClientModInitializer {
-    private static final Dance.Samples SAMPLES=new Dance.Samples();
+    private static final Dance.Samples SAMPLES=new Dance.Samples(), DISTANT=new Dance.Samples();
 
     static final TabletPreferences PREFERENCES=new TabletPreferences();
 
@@ -29,11 +29,17 @@ public final class FabricClient implements ClientModInitializer {
                     (handler,mc)->Prices.update(null));
         }
         LocationHint.init();
+        NoticeHud.init();
         MotionClient.init();
         dev.bapp.client.Feedback.init();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FabricInput::tick);
         MenuScreens.register(Bapp.menu,SewingScreen::new);
-        BlockEntityRendererRegistry.register(Bapp.type,context->FabricClient::placed);
+        BlockEntityRendererRegistry.register(Bapp.type,context->new net.minecraft.client.renderer.blockentity.BlockEntityRenderer<PlushEntity>() {
+            @Override public int getViewDistance() { return PREFERENCES.range; }
+            @Override public void render(PlushEntity doll,float partial,PoseStack pose,MultiBufferSource buffers,int light,int overlay) {
+                placed(doll,partial,pose,buffers,light,overlay);
+            }
+        });
         for(var item:Bapp.PLUSHIES.values())
             BuiltinItemRendererRegistry.INSTANCE.register(item,FabricClient::held);
     }
@@ -73,15 +79,23 @@ public final class FabricClient implements ClientModInitializer {
     private static void placed(PlushEntity doll,float partial,PoseStack pose,MultiBufferSource buffers,
                                int light,int overlay) {
         long tick=doll.getLevel().getGameTime();
-        FabricParticles.observe(doll,tick);
-        var action=doll.pinned() || MusicWheel.DEFAULT.equals(doll.action)?null:Motions.catalogue().wheel().resolve(doll.target(),doll.action);
+        if(PREFERENCES.dance || doll.press.holding()) FabricParticles.observe(doll,tick);
+        var action=!PREFERENCES.dance || doll.pinned() || MusicWheel.DEFAULT.equals(doll.action)?null:Motions.catalogue().wheel().resolve(doll.target(),doll.action);
         var time=action!=null && action.clip()!=null && (!action.oneShot() || doll.actionStart!=Long.MIN_VALUE)
                 ? action.time(doll.clock,doll.actionStart,tick,partial):java.util.OptionalDouble.empty();
         if(time.isPresent() && !MotionClient.compatible(doll.target(),action)) time=java.util.OptionalDouble.empty();
-        var dance=time.isPresent()?Dance.REST:doll.pinned()?doll.dancePose(tick,partial):SAMPLES.get(doll.clock,tick,partial);
+        var dance=Dance.REST;
+        if(PREFERENCES.dance && time.isEmpty()) {
+            if(doll.pinned()) dance=doll.dancePose(tick,partial);
+            else if(doll.clock.beat()>0) {
+                boolean distant=PREFERENCES.full<PREFERENCES.range && doll.clock.stop()<0
+                        && !doll.getBlockPos().closerToCenterThan(Minecraft.getInstance().gameRenderer.getMainCamera().getPosition(),PREFERENCES.full);
+                dance=distant?DISTANT.get(doll.clock,tick,0):SAMPLES.get(doll.clock,tick,partial);
+            }
+        }
         var press=doll.press.squash(tick,partial);
         var state=doll.getBlockState();
-        draw(state,pose,buffers,light,overlay,doll.yaw(dance.degrees()),
+        draw(state,pose,buffers,light,overlay,doll.yaw(PREFERENCES.spin?dance.degrees():0),
                 dance.width()*press.width(),dance.height()*press.height(),0,doll,time.isPresent()?action:null,time.orElse(0));
     }
 

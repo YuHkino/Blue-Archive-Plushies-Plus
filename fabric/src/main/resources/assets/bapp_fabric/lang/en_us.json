@@ -21,5 +21,7 @@
   "blue_archive_plushies_plus.fabric.sent": "Sent",
   "blue_archive_plushies_plus.fabric.all": "All",
   "blue_archive_plushies_plus.fabric.preview": "Learn the pattern or reopen the station after a reload",
-  "blue_archive_plushies_plus.fabric.eligible": "%s eligible for reconciliation. No change made."
+  "blue_archive_plushies_plus.fabric.eligible": "%s eligible for reconciliation. No change made.",
+  "blue_archive_plushies_plus.fabric.visual": "Motion & alerts",
+  "blue_archive_plushies_plus.fabric.general": "General"
 }

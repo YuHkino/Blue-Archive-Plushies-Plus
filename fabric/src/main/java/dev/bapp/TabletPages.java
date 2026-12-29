@@ -47,28 +47,46 @@ final class TabletPages {
         return row;
     }
     static void partners(Player p,int page,CompoundTag data) {
+        partners(p,page,data,"",Set.of());
+    }
+
+    private record Match(UUID id,long value) {}
+    static void partners(Player p,int page,CompoundTag data,String query,Set<String> roles) {
         var ledger=FabricLedger.get((ServerLevel)p.level());
         var rows=new ListTag();
-        int count=0;
-        Iterable<UUID> ids=ledger.ownedBy(p.getUUID());
-        int mode=data.getInt("order");
-        if(mode==4) {
-            var carried=new LinkedHashSet<UUID>();
+        int count=0,mode=data.getInt("order");
+        String owner=p.getUUID().toString();
+        var held=new LinkedHashSet<UUID>();
+        if(data.getBoolean("carried")) {
             for(int i=0;i<p.getInventory().getContainerSize();i++) {
                 var stack=p.getInventory().getItem(i);
-                if(PartnerLife.owned(p,stack)) carried.add(FabricPartners.id(stack));
+                if(PartnerLife.owned(p,stack)) held.add(FabricPartners.id(stack));
             }
-            ids=carried;
-        } else if(mode>=1 && mode<=3) {
-            var sorted=new ArrayList<UUID>();
-            ids.forEach(sorted::add);
-            String key=switch(mode) { case 1->"second"; case 2->"bond"; default->"time"; };
-            String owner=p.getUUID().toString();
-            sorted.sort(Comparator.<UUID>comparingLong(id->ledger.identity(id).getCompound("profiles")
-                    .getCompound(owner).getLong(key)).reversed());
-            ids=sorted;
         }
+        boolean gifted=data.getBoolean("gifted");
+        Iterable<UUID> ids=gifted?ledger.sentBy(p.getUUID()):data.getBoolean("carried")?held:ledger.ownedBy(p.getUUID());
+        var sorted=new ArrayList<Match>();
         for(UUID id:ids) {
+            var record=ledger.identity(id);
+            if(record.isEmpty() || (data.getBoolean("carried") && !held.contains(id))) continue;
+            var r=record.getCompound("profiles").getCompound(owner);
+            String role=record.getString("role");
+            if(!query.isEmpty() && !roles.contains(role) && !role.contains(query) && !id.toString().contains(query)
+                    && !r.getString("name").toLowerCase(Locale.ROOT).contains(query)
+                    && !CompanionIdentity.shortId(id).toLowerCase(Locale.ROOT).contains(query)) continue;
+            long value=switch(mode) {
+                case 1->r.getLong("second");
+                case 2->r.getInt("bond");
+                case 3->r.getLong("time");
+                case 4->r.getCompound("memories").getLong("met");
+                default->0;
+            };
+            sorted.add(new Match(id,value));
+        }
+        if(mode>0) sorted.sort(Comparator.comparingLong(Match::value).reversed());
+        page=Math.min(page,Math.max(0,(sorted.size()-1)/SIZE));
+        for(var match:sorted) {
+            var id=match.id();
             if(count++<page*SIZE) continue;
             if(rows.size()==SIZE) { data.putBoolean("more",true); break; }
             var identity=ledger.identity(id);
@@ -76,15 +94,21 @@ final class TabletPages {
             var row=new CompoundTag();
             row.putUUID("id",id);
             row.putString("role",identity.getString("role"));
+            if(profile.getString("name").length()<=64) row.putString("name",profile.getString("name"));
             row.putInt("bond",profile.getInt("bond"));
             row.putLong("time",profile.getLong("time"));
             row.putDouble("meters",profile.getDouble("meters"));
-            if(PartnerLife.history()) {
+            if(!p.getUUID().equals(identity.getUUID("owner"))) row.putBoolean("away",true);
+            else if(PartnerLife.history()) {
                 row.putBoolean("history",true);
-                for(String key:java.util.List.of("hug","music","rescue","gifts","wither","end_city"))
+                for(String key:java.util.List.of("hug","music","rescue","gifts"))
                     row.putLong(key,identity.getLong(key));
-                row.putLong("totalTime",Math.max(identity.getLong("totalTime"),profile.getLong("time")));
-                row.putDouble("totalMeters",Math.max(identity.getDouble("totalMeters"),profile.getDouble("meters")));
+                for(String key:java.util.List.of("wither","end_city")) {
+                    row.putLong(key,profile.getCompound("adventures").getLong(key));
+                    if(identity.getLong(key)>0) row.putLong("legacy_"+key,identity.getLong(key));
+                }
+                row.putLong("totalTime",identity.contains("totalTime")?identity.getLong("totalTime"):profile.getLong("time"));
+                row.putDouble("totalMeters",identity.contains("totalMeters")?identity.getDouble("totalMeters"):profile.getDouble("meters"));
                 for(String key:java.util.List.of("maker","made"))
                     if(identity.getString(key).length()<=32) row.putString(key,identity.getString(key));
             }

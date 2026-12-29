@@ -82,9 +82,6 @@ final class FabricPartners {
         var stack=p.getOffhandItem();
         if(!id.equals(id(stack)) || !canPlace(world,p,stack) || !PartnerLife.owned(p,stack)
                 || PartnerRescue.charged(stack) || !"locked".equals(PartnerBuffs.choice(stack))) return false;
-        if(inEnderChest(p,id)) return false;
-        for(var other:world.getServer().getPlayerList().getPlayers())
-            if(other!=p && inEnderChest(other,id)) return false;
         var plain=plainCopy(stack);
         if(!standard(plain)) return false;
         ledger.unlink(id);
@@ -92,11 +89,18 @@ final class FabricPartners {
         return true;
     }
 
+    static ItemStack creativeCopy(Player player,ItemStack original) {
+        var plain=plainCopy(original);
+        if(!PartnerLife.owned(player,original) || !PartnerSettings.registration()) return plain;
+        var copy=enroll(player,plain,false);
+        return copy.isEmpty()?plain:copy;
+    }
+
     static ItemStack plainCopy(ItemStack stack) {
         var plain=stack.copy();
         CustomData.update(DataComponents.CUSTOM_DATA,plain,t->{
             for(String key:java.util.List.of(SERIAL,HOLDER,PREFIX+"maker",PREFIX+"made",PREFIX+"charged",
-                    PREFIX+"receipt",PREFIX+"ability")) t.remove(key);
+                    PREFIX+"receipt",PREFIX+"ability",PREFIX+"erased_for")) t.remove(key);
         });
         plain.set(DataComponents.MAX_STACK_SIZE,stack.getItem().getDefaultMaxStackSize());
         plain.remove(DataComponents.FIRE_RESISTANT);
@@ -124,7 +128,8 @@ final class FabricPartners {
             if(stack==source && !skipped) { skipped=true; continue; }
             if(stack.getItem() instanceof PlushItem && serial.equals(id(stack))) return true;
         }
-        return serial.equals(id(p.containerMenu.getCarried()));
+        if(p.containerMenu instanceof SewingMenu menu && menu.doll()!=source && serial.equals(id(menu.doll()))) return true;
+        return serial.equals(id(p.containerMenu.getCarried())) || inEnderChest(p,serial);
     }
 
     static boolean canPlace(ServerLevel world,Player p,ItemStack stack) {

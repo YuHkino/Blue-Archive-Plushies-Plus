@@ -8,6 +8,18 @@ import static net.minecraft.commands.Commands.*;
 final class PartnerCommands {
     private PartnerCommands() {}
     static net.minecraft.network.chat.MutableComponent text(String key,Object... args) { return Component.translatable(Bapp.ID+"."+key,args); }
+    private static int storage(net.minecraft.commands.CommandSourceStack source,String action) {
+        var ledger=FabricLedger.get(source.getLevel());
+        String detail=switch(action) {
+            case "audit" -> ledger.audit(source.getLevel());
+            case "preview","confirm" -> " stale="+ledger.cleanup(action.equals("confirm"));
+            default -> "";
+        };
+        if(action.equals("confirm")) com.mojang.logging.LogUtils.getLogger()
+                .info("BAPP queue cleanup by {}{}",source.getTextName(),detail);
+        source.sendSuccess(()->Component.literal(ledger.summary()+detail),false);
+        return 1;
+    }
     static void init() {
         CommandRegistrationCallback.EVENT.register((dispatcher,access,environment)->{
             var root=literal("bapp");
@@ -51,12 +63,14 @@ final class PartnerCommands {
                         ctx.getSource().sendSuccess(()->Component.literal(ledger.inspect(id)),false);
                         return 1;
                     })));
-            root.then(literal("storage").requires(s->s.hasPermission(3)).then(literal("status").executes(ctx->{
-                var ledger=FabricLedger.get(ctx.getSource().getLevel());
-                ctx.getSource().sendSuccess(()->Component.literal(ledger.summary()),false);
-                return 1;
-            })));
-            root.then(literal("reconcile").requires(s->s.hasPermission(2))
+            var storage=literal("storage").requires(s->s.hasPermission(3));
+            for(String action:java.util.List.of("status","audit"))
+                storage.then(literal(action).executes(ctx->storage(ctx.getSource(),action)));
+            var cleanup=literal("cleanup");
+            for(String action:java.util.List.of("preview","confirm"))
+                cleanup.then(literal(action).executes(ctx->storage(ctx.getSource(),action)));
+            root.then(storage.then(cleanup));
+            root.then(literal("reconcile").requires(s->s.hasPermission(3))
                     .then(argument("player",net.minecraft.commands.arguments.EntityArgument.player())
                     .then(argument("id",net.minecraft.commands.arguments.UuidArgument.uuid())
                     .executes(ctx->{

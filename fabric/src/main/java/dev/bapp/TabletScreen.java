@@ -93,7 +93,30 @@ final class TabletScreen extends Screen {
         }
     }
 
+    private boolean visual;
+    private void option(GuiGraphics g,int y,String key,Component value,Runnable change) {
+        button(g,21,y,330,PartnerCommands.text("configuration."+key).append(" · ").append(value),()->{
+            change.run();
+            savePreferences();
+        });
+    }
+    private Component on(boolean value) { return Component.translatable(value?"options.on":"options.off"); }
     private void settings(GuiGraphics g) {
+        button(g,145,6,102,PartnerCommands.text(visual?"fabric.general":"fabric.visual"),()->visual=!visual);
+        if(visual) {
+            option(g,37,"musicDance",on(preferences.dance),()->preferences.dance=!preferences.dance);
+            option(g,61,"musicRotation",on(preferences.spin),()->preferences.spin=!preferences.spin);
+            option(g,85,"sideSqueeze",on(preferences.side),()->preferences.side=!preferences.side);
+            option(g,109,"plushRenderDistance",Component.literal(""+preferences.range),
+                    ()->preferences.range=preferences.range>=128?16:Math.min(128,preferences.range+16));
+            option(g,133,"fullDanceDistance",Component.literal(""+preferences.full),
+                    ()->preferences.full=preferences.full>=128?8:Math.min(128,preferences.full+8));
+            option(g,157,"bondNotices",on(preferences.bond),()->preferences.bond=!preferences.bond);
+            option(g,181,"anniversaryNotices",on(preferences.anniversary),()->preferences.anniversary=!preferences.anniversary);
+            option(g,205,"noticeDuration",Component.literal(preferences.duration+"%"),
+                    ()->preferences.duration=preferences.duration>=300?50:Math.min(300,preferences.duration+25));
+            return;
+        }
         text(g,PartnerCommands.text("fabric.display"),22,40,310,INK);
         for(int i=0;i<TabletPreferences.MODES.size();i++) {
             String mode=TabletPreferences.MODES.get(i);
@@ -212,7 +235,7 @@ final class TabletScreen extends Screen {
     }
 
     private List<net.minecraft.client.gui.components.EditBox> fields() {
-        if(app==0) return List.of(search);
+        if(app==0 || app==1) return List.of(search);
         if(app==2 && !confirm && data.hasUUID("partner")) return List.of(recipient,note);
         return List.of();
     }
@@ -232,23 +255,39 @@ final class TabletScreen extends Screen {
         var item=Bapp.PLUSHIES.get(id);
         return item==null?tr("unknownPartner"):item.getDescription();
     }
-    private int order;
+    private int order=preferences.order;
+    private boolean carried=preferences.carried,gifted=preferences.sent;
+    private String submitted="";
     private boolean sentOnly;
-    private void partners(GuiGraphics g) {
+    private void filter() {
+        adopting=false;
+        submitted=search.getValue().trim();
+        search.setFocused(false);
+        preferences.order=order;
+        preferences.carried=carried;
+        preferences.sent=gifted;
+        savePreferences();
+        page(Op.PARTNERS,0);
+    }
+    private void partners(GuiGraphics g,float delta) {
         var label=switch(order) {
             case 1->tr("order.recent"); case 2->tr("order.bond"); case 3->tr("order.time");
-            case 4->PartnerCommands.text("fabric.carried"); default->PartnerCommands.text("fabric.all");
+            case 4->tr("order.met"); default->PartnerCommands.text("fabric.all");
         };
-        button(g,145,6,102,label,()->{order=(order+1)%5;page(Op.PARTNERS,0);});
+        button(g,145,6,102,label,()->{order=(order+1)%5;filter();});
+        search.render(g,mx,my,delta);
+        button(g,137,39,46,tr("searchGo"),this::filter);
+        button(g,187,39,83,Component.literal(carried?"✓ ":"").append(tr("carriedOnly")),()->{carried=!carried;filter();});
+        button(g,274,39,85,Component.literal(gifted?"✓ ":"").append(tr("sentOnly")),()->{gifted=!gifted;filter();});
         var rows=data.getList("rows",10);
         var names=new ArrayList<Component>();
         for(int i=0;i<rows.size();i++) {
             var row=rows.getCompound(i);
             var id=row.getUUID("id");
             names.add(Component.literal(data.hasUUID("partner") && data.getUUID("partner").equals(id)?"◆ ":"")
-                    .append(role(row.getString("role"))).append(preferences.display.equals("hidden")?"":" "+CompanionIdentity.shortId(id)));
+                    .append(row.getString("name").isBlank()?role(row.getString("role")):Component.literal(row.getString("name"))).append(preferences.display.equals("hidden")?"":" "+CompanionIdentity.shortId(id)));
         }
-        list(g,names,41,10);
+        list(g,names,64,9);
         pager(g,Op.PARTNERS);
         if(data.contains("adopt")) button(g,166,233,194,tr(adopting?"adoptConfirm":"adoptButton"),()->{
             if(!adopting) adopting=true;
@@ -259,8 +298,8 @@ final class TabletScreen extends Screen {
             }
         });
         if(adopting) {
-            text(g,role(data.getString("adopt")),151,55,200,INK);
-            g.drawWordWrap(font,tr("adoptDetails"),151,76,198,INK);
+            text(g,role(data.getString("adopt")),151,65,200,INK);
+            g.drawWordWrap(font,tr("adoptDetails"),151,82,198,INK);
             button(g,151,169,95,tr("cancel"),()->adopting=false);
             return;
         }
@@ -269,8 +308,8 @@ final class TabletScreen extends Screen {
         var id=row.getUUID("id");
         if(management!=0 && id.equals(managing)) {
             String key=management==1?"erase":management==2?"retire":"retireFinal";
-            text(g,tr(key+"Title"),149,46,206,BLUE);
-            g.drawWordWrap(font,tr(key+"Warning").copy().append(" ").append(tr(key+"Details")),149,68,201,INK);
+            text(g,tr(key+"Title"),149,64,206,BLUE);
+            g.drawWordWrap(font,tr(key+"Warning").copy().append(" ").append(tr(key+"Details")),149,84,201,INK);
             button(g,149,198,87,tr("cancel"),()->management=0);
             button(g,239,198,117,tr(management==1?"eraseConfirm":"retire"),()->{
                 if(management==2) { management++; return; }
@@ -279,12 +318,13 @@ final class TabletScreen extends Screen {
             });
             return;
         }
-        if(!data.contains("adopt")) {
+        if(!data.contains("adopt") && !row.getBoolean("away")) {
             button(g,162,233,94,tr("eraseRecord"),()->{ managing=id; management=1; });
             button(g,259,233,97,tr("retire"),()->{ managing=id; management=2; });
         }
         int units=row.getInt("bond");
         var lines=new ArrayList<net.minecraft.util.FormattedCharSequence>();
+        if(!row.getString("name").isBlank()) lines.addAll(font.split(Component.literal(row.getString("name")),202));
         lines.addAll(font.split(role(row.getString("role")),202));
         serial(lines,id);
         lines.addAll(font.split(tr("bond").copy().append("  "+units/dev.bapp.core.Bond.UNIT+" · ")
@@ -297,6 +337,9 @@ final class TabletScreen extends Screen {
             lines.addAll(font.split(tr("hug").copy().append(" "+row.getLong("hug")+" · ").append(tr("sessions"))
                     .append(" "+row.getLong("music")+" · ").append(tr("rescue")).append(" "+row.getLong("rescue")),202));
             lines.addAll(font.split(PartnerCommands.text("fabric.gifts",row.getLong("gifts")),202));
+            for(String key:List.of("wither","end_city")) if(row.getLong("legacy_"+key)>0)
+                lines.addAll(font.split(tr("total").copy().append(" · ").append(tr("day",row.getLong("legacy_"+key)))
+                        .append(" · ").append(PartnerCommands.text("fabric."+key)),202));
             for(String key:List.of("wither","end_city")) if(row.getLong(key)>0)
                 lines.addAll(font.split(tr("day",row.getLong(key)).copy().append(" · ").append(PartnerCommands.text("fabric."+key)),202));
         }
@@ -305,9 +348,10 @@ final class TabletScreen extends Screen {
         keys.sort(Comparator.comparingLong(events::getLong).thenComparing(k->k));
         for(var key:keys) lines.addAll(font.split(tr("day",events.getLong(key)).copy().append(" · ")
                 .append(PartnerCommands.text("memory."+key)),202));
-        details(g,lines,43,13);
+        details(g,lines,64,12);
         button(g,148,200,101,tr("copySerial"),()->minecraft.keyboardHandler.setClipboard(id.toString()));
-        button(g,254,200,104,tr("locate"),()->send(Op.LOCATE,id,data.getInt("page"),"","",0));
+        if(row.getBoolean("away")) text(g,tr("sentOnly"),254,205,104,BLUE);
+        else button(g,254,200,104,tr("locate"),()->send(Op.LOCATE,id,data.getInt("page"),"","",0));
     }
     private float scale,left,top;
     private long waiting;
@@ -321,7 +365,7 @@ final class TabletScreen extends Screen {
             recipient=field(22,69,320,16,tr("recipient"));
             note=field(22,107,320,80,tr("message"));
             search=field(12,40,119,64,tr("search"));
-            search.setResponder(s->resetList());
+            search.setResponder(s->{ if(app==0) resetList(); });
         }
     }
     private net.minecraft.client.gui.components.EditBox field(int x,int y,int w,int max,Component hint) {
@@ -435,10 +479,20 @@ final class TabletScreen extends Screen {
     private void send(Op op,UUID id,int page,String name,String message,int color) {
         if(waiting!=0) return;
         waiting=net.minecraft.Util.getMillis();
-        if(app==1) color=order;
+        var roles=new BitSet();
+        if(app==1) {
+            color=order|(carried?8:0)|(gifted?16:0);
+            message=submitted;
+            if(!submitted.isEmpty()) {
+                String text=submitted.toLowerCase(Locale.ROOT);
+                var designs=RoleLifecycle.designs();
+                for(int i=0;i<designs.size();i++)
+                    if(role(designs.get(i)).getString().toLowerCase(Locale.ROOT).contains(text)) roles.set(i);
+            }
+        }
         if(op==Op.HISTORY) color=sentOnly?1:0;
         if(op==Op.LOCATE) LocationHint.select(id);
-        ClientPlayNetworking.send(new Request(view.token(),op,id,page,name,message,color));
+        ClientPlayNetworking.send(new Request(view.token(),op,id,page,name,message,color,roles));
     }
     private void ask(Op op) { send(op,NONE,0,"","",0); }
 
@@ -457,6 +511,7 @@ final class TabletScreen extends Screen {
                     minecraft.getConnection().getAdvancements(),this));
             return;
         }
+        submitted="";
         app=index;
         listening=false;
         resetList();
@@ -523,13 +578,13 @@ final class TabletScreen extends Screen {
         g.fill(0,0,W,H,0xffe2f4fb);
         g.fill(0,0,W,30,INK);
         g.fill(0,227,W,H,INK);
-        text(g,app<0?title:tr(NAV[app]),12,11,220,WHITE);
+        text(g,app<0?title:tr(NAV[app]),12,11,app==1?128:220,WHITE);
         button(g,338,6,24,Component.literal("×"),this::onClose);
         if(app>=0) button(g,253,6,80,PartnerCommands.text("fabric.home"),()->launch(-1));
         if(waiting!=0) text(g,Component.literal("…"),178,120,32,BLUE);
         else if(app<0) home(g);
         else if(app==0) directory(g,delta);
-        else if(app==1) partners(g);
+        else if(app==1) partners(g,delta);
         else if(app==2) compose(g,delta);
         else if(app==3) mailbox(g);
         else if(app==5) settings(g);
@@ -558,6 +613,10 @@ final class TabletScreen extends Screen {
         return false;
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
+        if(app==1 && waiting==0 && search.isFocused() && (key==257 || key==335)) {
+            filter();
+            return true;
+        }
         if(key==256 && app>=0 && waiting==0) {
             if(management!=0) { management=0; buttons.clear(); }
             else if(confirm || adopting) { confirm=adopting=false; buttons.clear(); }

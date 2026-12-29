@@ -23,6 +23,8 @@ public final class FabricJei implements IModPlugin {
     private static final RecipeType<Entry> SEW=RecipeType.create(Bapp.ID,"sew",Entry.class);
     private static final RecipeType<StationService> UPGRADE=RecipeType.create(Bapp.ID,"upgrade",StationService.class);
     private static final RecipeType<StationService> CHARGE=RecipeType.create(Bapp.ID,"charge",StationService.class);
+    private record BondTesterGuide(ResourceLocation id,ItemStack item,boolean increase) {}
+    private static final RecipeType<BondTesterGuide> TEST=RecipeType.create(Bapp.ID,"bond_test",BondTesterGuide.class);
     private List<Entry> registered=List.of();
     private final Set<Entry> indexed=new HashSet<>();
 
@@ -38,6 +40,7 @@ public final class FabricJei implements IModPlugin {
         var icon=registration.getJeiHelpers().getGuiHelper().createDrawableItemStack(new ItemStack(Bapp.STATION));
         var gui=registration.getJeiHelpers().getGuiHelper();
         registration.addRecipeCategories(new Category(icon),
+                new TestCategory(TEST,gui.createDrawableItemStack(new ItemStack(Bapp.BOND_PLUS))),
                 new ServiceCategory(UPGRADE,gui.createDrawableItemStack(new ItemStack(Items.AMETHYST_SHARD))),
                 new ServiceCategory(CHARGE,gui.createDrawableItemStack(new ItemStack(Items.TOTEM_OF_UNDYING))));
     }
@@ -47,11 +50,12 @@ public final class FabricJei implements IModPlugin {
         indexed.clear();
         indexed.addAll(registered);
         registration.addRecipes(SEW,registered);
+        registration.addRecipes(TEST,TestCategory.entries());
         registration.addRecipes(UPGRADE,StationService.buffs());
         registration.addRecipes(CHARGE,List.of(StationService.CHARGE));
         var dolls=RoleLifecycle.designs().stream().map(id->new ItemStack(Bapp.PLUSHIES.get(id))).toList();
         registration.addIngredientInfo(dolls,mezz.jei.api.constants.VanillaTypes.ITEM_STACK,
-                PartnerCommands.text("fabric.upgrade"),PartnerCommands.text("viewer.guardian"));
+                PartnerCommands.text("sew.upgradeCost"),PartnerCommands.text("viewer.guardian"));
     }
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
         if(!JeiFeatures.SUPPORTED) return;
@@ -72,6 +76,7 @@ public final class FabricJei implements IModPlugin {
                 net.minecraft.world.entity.player.Player player,boolean max,boolean transfer) {
             if(player.containerMenu!=menu || player.isSpectator()) return helper.createInternalError();
             if(!menu.getCarried().isEmpty()) return helper.createUserErrorWithTooltip(PartnerCommands.text("viewer.cursor"));
+            if(!menu.doll().isEmpty()) return helper.createUserErrorWithTooltip(PartnerCommands.text("viewer.clear"));
             int index=menu.transferIndex(recipe.role,recipe.cost);
             if(index<0) return helper.createUserErrorWithTooltip(PartnerCommands.text("fabric.preview"));
             if(transfer) { menu.servicePreview=null; menu.preview=index; }
@@ -117,10 +122,63 @@ public final class FabricJei implements IModPlugin {
                 net.minecraft.world.entity.player.Player player,boolean max,boolean transfer) {
             if(player.containerMenu!=menu || player.isSpectator()) return helper.createInternalError();
             if(!menu.getCarried().isEmpty()) return helper.createUserErrorWithTooltip(PartnerCommands.text("viewer.cursor"));
-            String error=recipe.error(player);
-            if(error!=null) return helper.createUserErrorWithTooltip(PartnerCommands.text(error));
-            if(transfer) { menu.preview=-1; menu.servicePreview=recipe; }
+            var plan=recipe.plan(menu,player);
+            if(plan.error()!=null) return helper.createUserErrorWithTooltip(PartnerCommands.text(plan.error()));
+            if(transfer) {
+                if(plan.slot()>=0) {
+                    var mode=Minecraft.getInstance().gameMode;
+                    if(mode==null) return helper.createInternalError();
+                    mode.handleInventoryMouseClick(menu.containerId,plan.slot(),0,
+                            net.minecraft.world.inventory.ClickType.QUICK_MOVE,player);
+                }
+                menu.preview=-1;
+                menu.servicePreview=recipe;
+            }
             return null;
+        }
+    }
+
+    private record TestCategory(RecipeType<BondTesterGuide> type,IDrawable icon)
+            implements IRecipeCategory<BondTesterGuide> {
+        static List<BondTesterGuide> entries() {
+            return List.of(
+                    new BondTesterGuide(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"bond_test/plus"),
+                            new ItemStack(Bapp.BOND_PLUS),true),
+                    new BondTesterGuide(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"bond_test/minus"),
+                            new ItemStack(Bapp.BOND_MINUS),false));
+        }
+
+        @Override public RecipeType<BondTesterGuide> getRecipeType() { return type; }
+        @Override public Component getTitle() { return Component.translatable(Bapp.ID+".viewer.bond_test"); }
+        @Override public IDrawable getIcon() { return icon; }
+        @Override public int getWidth() { return 176; }
+        @Override public int getHeight() { return 98; }
+        @Override public ResourceLocation getRegistryName(BondTesterGuide guide) { return guide.id(); }
+
+        @Override public void setRecipe(IRecipeLayoutBuilder layout,BondTesterGuide guide,IFocusGroup focuses) {
+            layout.addOutputSlot(6,8).setOutputSlotBackground().addItemStack(guide.item());
+        }
+
+        @Override public void draw(BondTesterGuide guide,IRecipeSlotsView slots,GuiGraphics graphics,double mouseX,double mouseY) {
+            var font=Minecraft.getInstance().font;
+            var mode=Component.translatable(Bapp.ID+".viewer.bond_test."+(guide.increase()?"plus":"minus"));
+            int y=7;
+            var modeLines=font.split(mode,144);
+            for(var line:modeLines) {
+                graphics.drawString(font,line,31,y,guide.increase()?0xffb33155:0xff315eac,false);
+                y+=10;
+            }
+            var lines=List.of(
+                    Component.translatable(Bapp.ID+".viewer.bond_test.hold"),
+                    Component.translatable(Bapp.ID+".viewer.bond_test.action"),
+                    Component.translatable(Bapp.ID+".viewer.bond_test.access"));
+            y=Math.max(31,y+5);
+            for(var line:lines) {
+                for(var wrapped:font.split(line,168)) {
+                    graphics.drawString(font,wrapped,4,y,0xff294663,false);
+                    y+=10;
+                }
+            }
         }
     }
 
@@ -142,7 +200,7 @@ public final class FabricJei implements IModPlugin {
         }
         @Override public void draw(StationService entry,IRecipeSlotsView slots,GuiGraphics g,double x,double y) {
             background(g);
-            g.drawWordWrap(Minecraft.getInstance().font,entry.hint().copy().append(" ").append(PartnerCommands.text("fabric.offhand")),
+            g.drawWordWrap(Minecraft.getInstance().font,entry.hint().copy().append(" ").append(PartnerCommands.text("sew.insertHint")),
                     5,36,146,0xff16334d);
         }
     }

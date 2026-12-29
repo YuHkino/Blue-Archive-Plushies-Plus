@@ -12,12 +12,30 @@ final class TabletPreferences {
     static final List<String> MODES=List.of("hidden","short","full");
     final Set<String> favorites=new TreeSet<>();
     String display="short";
+    boolean dance=true,spin=true,side=true,bond=true,anniversary=true,carried,sent;
+    int range=64,full=128,duration=100,order=1;
+
+    static int number(Properties props,String key,int min,int max,int fallback) {
+        try { return Math.clamp(Integer.parseInt(props.getProperty(key,"")),min,max); }
+        catch(NumberFormatException ignored) { return fallback; }
+    }
 
     TabletPreferences() {
         if(!Files.isRegularFile(FILE)) return;
         try(var reader=Files.newBufferedReader(FILE)) {
             var props=new Properties();
             props.load(reader);
+            dance=Boolean.parseBoolean(props.getProperty("musicDance","true"));
+            spin=Boolean.parseBoolean(props.getProperty("musicRotation","true"));
+            side=Boolean.parseBoolean(props.getProperty("sideSqueeze","true"));
+            bond=Boolean.parseBoolean(props.getProperty("bondNotices","true"));
+            anniversary=Boolean.parseBoolean(props.getProperty("anniversaryNotices","true"));
+            carried=Boolean.parseBoolean(props.getProperty("partnerCarriedOnly","false"));
+            sent=Boolean.parseBoolean(props.getProperty("partnerSentOnly","false"));
+            range=number(props,"plushRenderDistance",16,128,64);
+            full=number(props,"fullDanceDistance",8,128,128);
+            duration=number(props,"noticeDurationPercent",50,300,100);
+            order=number(props,"partnerSort",0,4,1);
             Feedback.events=Boolean.parseBoolean(props.getProperty("events","true"));
             Feedback.captions=Boolean.parseBoolean(props.getProperty("captions","true"));
             String rate=props.getProperty("rate","NORMAL");
@@ -36,6 +54,17 @@ final class TabletPreferences {
     boolean save() {
         var props=new Properties();
         props.setProperty("display",display);
+        props.setProperty("musicDance",Boolean.toString(dance));
+        props.setProperty("musicRotation",Boolean.toString(spin));
+        props.setProperty("sideSqueeze",Boolean.toString(side));
+        props.setProperty("bondNotices",Boolean.toString(bond));
+        props.setProperty("anniversaryNotices",Boolean.toString(anniversary));
+        props.setProperty("partnerCarriedOnly",Boolean.toString(carried));
+        props.setProperty("partnerSentOnly",Boolean.toString(sent));
+        props.setProperty("plushRenderDistance",Integer.toString(range));
+        props.setProperty("fullDanceDistance",Integer.toString(full));
+        props.setProperty("noticeDurationPercent",Integer.toString(duration));
+        props.setProperty("partnerSort",Integer.toString(order));
         props.setProperty("volume",Integer.toString(Math.round(100*Feedback.volume)));
         props.setProperty("rate",Feedback.rate.name());
         props.setProperty("captions",Boolean.toString(Feedback.captions));

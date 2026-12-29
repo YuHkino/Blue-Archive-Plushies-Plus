@@ -21,5 +21,7 @@
   "blue_archive_plushies_plus.fabric.sent": "已寄出",
   "blue_archive_plushies_plus.fabric.all": "全部",
   "blue_archive_plushies_plus.fabric.preview": "请先学习纸样，数据重载后请重新打开缝纫台",
-  "blue_archive_plushies_plus.fabric.eligible": "%s 符合核对条件，尚未更改。"
+  "blue_archive_plushies_plus.fabric.eligible": "%s 符合核对条件，尚未更改。",
+  "blue_archive_plushies_plus.fabric.visual": "动作与通知",
+  "blue_archive_plushies_plus.fabric.general": "常规"
 }
