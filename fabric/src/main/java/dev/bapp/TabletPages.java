@@ -18,7 +18,7 @@ final class TabletPages {
             data.putBoolean("history",true);
             for(var entry:ledger.history.getList(p.getUUID().toString(),10)) {
                 var m=(CompoundTag)entry;
-                rows.add(letter(m,m.getUUID("serial")));
+                if(!data.getBoolean("sentOnly") || m.getBoolean("sent")) rows.add(letter(m,m.getUUID("serial")));
             }
             return;
         }
@@ -50,7 +50,25 @@ final class TabletPages {
         var ledger=FabricLedger.get((ServerLevel)p.level());
         var rows=new ListTag();
         int count=0;
-        for(UUID id:ledger.ownedBy(p.getUUID())) {
+        Iterable<UUID> ids=ledger.ownedBy(p.getUUID());
+        int mode=data.getInt("order");
+        if(mode==4) {
+            var carried=new LinkedHashSet<UUID>();
+            for(int i=0;i<p.getInventory().getContainerSize();i++) {
+                var stack=p.getInventory().getItem(i);
+                if(PartnerLife.owned(p,stack)) carried.add(FabricPartners.id(stack));
+            }
+            ids=carried;
+        } else if(mode>=1 && mode<=3) {
+            var sorted=new ArrayList<UUID>();
+            ids.forEach(sorted::add);
+            String key=switch(mode) { case 1->"second"; case 2->"bond"; default->"time"; };
+            String owner=p.getUUID().toString();
+            sorted.sort(Comparator.<UUID>comparingLong(id->ledger.identity(id).getCompound("profiles")
+                    .getCompound(owner).getLong(key)).reversed());
+            ids=sorted;
+        }
+        for(UUID id:ids) {
             if(count++<page*SIZE) continue;
             if(rows.size()==SIZE) { data.putBoolean("more",true); break; }
             var identity=ledger.identity(id);
@@ -61,6 +79,15 @@ final class TabletPages {
             row.putInt("bond",profile.getInt("bond"));
             row.putLong("time",profile.getLong("time"));
             row.putDouble("meters",profile.getDouble("meters"));
+            if(PartnerLife.history()) {
+                row.putBoolean("history",true);
+                for(String key:java.util.List.of("hug","music","rescue","gifts","wither","end_city"))
+                    row.putLong(key,identity.getLong(key));
+                row.putLong("totalTime",Math.max(identity.getLong("totalTime"),profile.getLong("time")));
+                row.putDouble("totalMeters",Math.max(identity.getDouble("totalMeters"),profile.getDouble("meters")));
+                for(String key:java.util.List.of("maker","made"))
+                    if(identity.getString(key).length()<=32) row.putString(key,identity.getString(key));
+            }
             var memories=profile.getCompound("memories");
             var events=new CompoundTag();
             for(String key:memories.getAllKeys())

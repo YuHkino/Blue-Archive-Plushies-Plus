@@ -61,7 +61,7 @@ final class PartnerMail {
     static boolean reserve(ServerLevel world,ItemStack stack,CompoundTag m,UUID to,String kind) {
         var ledger=FabricLedger.get(world);
         var id=FabricPartners.id(stack);
-        if(!ledger.matches(stack) || ledger.placed(id)) return false;
+        if(!ledger.matches(stack) || (ledger.placed(id) || ledger.framed(id))) return false;
         m.putUUID("from",ledger.identity(id).getUUID("owner"));
         m.putUUID("to",to);
         m.putString("kind",kind);
@@ -74,18 +74,25 @@ final class PartnerMail {
     }
 
     // Only an exact returned original can cancel an unclaimed recovery. Never synthesize an item.
-    static boolean reconcile(Player p,UUID id) {
+    static boolean canReconcile(Player p,UUID id) {
         if(!(p.level() instanceof ServerLevel world) || !p.isAlive() || p.isSpectator()) return false;
         var ledger=FabricLedger.get(world);
         var stack=p.getOffhandItem();
         var m=ledger.parcels.getCompound(id.toString());
-        if(!id.equals(FabricPartners.id(stack)) || !ledger.authentic(stack) || ledger.placed(id)
+        if(!id.equals(FabricPartners.id(stack)) || !ledger.authentic(stack) || (ledger.placed(id) || ledger.framed(id))
                 || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))
                 || !java.util.Set.of("auto","lost").contains(m.getString("kind")) || m.contains("ticket")
                 || !ItemStack.matches(stack,ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElse(ItemStack.EMPTY))
                 || FabricPartners.duplicate(p,id,stack) || FabricPartners.inEnderChest(p,id)) return false;
         for(var other:world.getServer().getPlayerList().getPlayers())
             if(other!=p && (FabricPartners.duplicate(other,id,null) || FabricPartners.inEnderChest(other,id))) return false;
+        return true;
+    }
+
+    static boolean reconcile(Player p,UUID id) {
+        if(!canReconcile(p,id)) return false;
+        var world=(ServerLevel)p.level();
+        var ledger=FabricLedger.get(world);
         ledger.parcels.remove(id.toString());
         var queue=ledger.automatic.get(p.getUUID());
         if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
@@ -108,6 +115,7 @@ final class PartnerMail {
         var entries=ledger.history.getList(player.toString(),10);
         var entry=new CompoundTag();
         entry.putUUID("serial",id);
+        entry.putBoolean("sent",player.equals(m.getUUID("from")));
         for(String field:List.of("sender","recipient","note","color")) entry.putString(field,m.getString(field));
         entries.add(0,entry);
         while(entries.size()>8) entries.remove(8);

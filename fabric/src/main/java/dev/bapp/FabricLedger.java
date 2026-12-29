@@ -222,6 +222,15 @@ final class FabricLedger extends SavedData {
     CompoundTag identity(UUID id) { return identities.getCompound(id.toString()); }
 
     int size() { return identities.size(); }
+    String summary() {
+        return "BAPP identities="+size()+" placed="+anchors.size()+" loadedFrameIds="+frames.size()
+                +" parcels="+parcels.size()+" quarantine="+quarantine.size();
+    }
+    String inspect(UUID id) {
+        var parcel=parcels.getCompound(id.toString());
+        return "BAPP "+id+" active="+contains(id)+" placed="+placed(id)+" loadedFrame="+framed(id)
+                +" desk="+(parcel.isEmpty()?"none":parcel.getString("kind"))+" pending="+parcel.hasUUID("ticket");
+    }
     boolean contains(UUID id) { return identities.contains(id.toString()); }
     void register(UUID id,UUID owner,String role) {
         require(!contains(id) && RoleLifecycle.interactive(role),"duplicate or unknown registration");
@@ -247,6 +256,19 @@ final class FabricLedger extends SavedData {
                 && PartnerMail.receipt(identity(id),stack)
                 && CompanionIdentity.matches(identities.getCompound(id.toString()),
                         CompanionIdentity.read(stack,CompanionIdentity.HOLDER),FabricPartners.role(stack));
+    }
+
+    // Loaded frames only. Their saved stack remains the authority.
+    private final Map<UUID,Set<UUID>> frames=new HashMap<>();
+    boolean framed(UUID id) { return frames.containsKey(id); }
+    void frame(UUID entity,ItemStack stack,boolean present) {
+        if(!FabricPartners.numbered(stack)) return;
+        var id=FabricPartners.id(stack);
+        if(present) frames.computeIfAbsent(id,k->new HashSet<>()).add(entity);
+        else {
+            var set=frames.get(id);
+            if(set!=null && set.remove(entity) && set.isEmpty()) frames.remove(id);
+        }
     }
 
     boolean placed(UUID id) { return anchors.contains(id.toString()); }

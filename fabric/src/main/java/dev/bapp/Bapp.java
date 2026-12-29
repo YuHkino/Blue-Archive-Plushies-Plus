@@ -57,11 +57,12 @@ public final class Bapp implements ModInitializer {
     }
 
     @Override public void onInitialize() {
+        PartnerSettings.load();
         ServerLifecycleEvents.SERVER_STARTED.register(server->FabricLedger.get(server.overworld()));
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level,p,pos,state,entity)->{
             if(!(state.getBlock() instanceof PlushBlock)) return true;
             if(!(entity instanceof PlushEntity doll) || !doll.readable()) return false;
-            return doll.validPlacement() && (doll.standard() || !p.isCreative());
+            return doll.validPlacement() && (doll.standard() || !p.isCreative() && PartnerSettings.allowed(p,doll.copy()));
         });
         ServerLifecycleEvents.SERVER_STARTING.register(server->
                 checkWorld(server.getWorldPath(LevelResource.ROOT).resolve("data")));
@@ -82,6 +83,7 @@ public final class Bapp implements ModInitializer {
         menu=Registry.register(BuiltInRegistries.MENU,id("sewing_station"),
                 new ExtendedScreenHandlerType<>(SewingMenu::new,SewingMenu.CODEC));
         SewingMenu.init();
+        FrameGuard.init();
         PartnerLife.init();
         PartnerBuffs.init();
         PartnerRescue.init();

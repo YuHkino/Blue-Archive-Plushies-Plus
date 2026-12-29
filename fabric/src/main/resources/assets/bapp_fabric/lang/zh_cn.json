@@ -11,5 +11,15 @@
   "blue_archive_plushies_plus.fabric.save_error": "无法保存客户端设置",
   "blue_archive_plushies_plus.fabric.captions": "角色字幕",
   "blue_archive_plushies_plus.fabric.reconciled": "已核销伙伴 %s 的待返还记录，保留副手原件。",
-  "blue_archive_plushies_plus.fabric.reconcileFailed": "无法核销 %s。请检查登记人、副手原件、重复物品和返还状态。"
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "无法核销 %s。请检查登记人、副手原件、重复物品和返还状态。",
+  "blue_archive_plushies_plus.fabric.gifts": "获赠次数 %s",
+  "blue_archive_plushies_plus.fabric.wither": "击败凋灵",
+  "blue_archive_plushies_plus.fabric.end_city": "末地城",
+  "blue_archive_plushies_plus.fabric.space": "请先腾出批量成品所需空间",
+  "blue_archive_plushies_plus.fabric.offhand": "将伙伴放入副手槽",
+  "blue_archive_plushies_plus.fabric.carried": "随身",
+  "blue_archive_plushies_plus.fabric.sent": "已寄出",
+  "blue_archive_plushies_plus.fabric.all": "全部",
+  "blue_archive_plushies_plus.fabric.preview": "请先学习纸样，数据重载后请重新打开缝纫台",
+  "blue_archive_plushies_plus.fabric.eligible": "%s 符合核对条件，尚未更改。"
 }

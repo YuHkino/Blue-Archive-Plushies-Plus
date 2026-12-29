@@ -174,6 +174,10 @@ final class TabletScreen extends Screen {
     private void mailbox(GuiGraphics g) {
         var rows=data.getList("rows",10);
         boolean history=data.getBoolean("history");
+        if(history) button(g,145,6,102,PartnerCommands.text(sentOnly?"fabric.sent":"fabric.all"),()->{
+            sentOnly=!sentOnly;
+            page(Op.HISTORY,0);
+        });
         var names=new ArrayList<Component>();
         for(int i=0;i<rows.size();i++) {
             var row=rows.getCompound(i);
@@ -228,7 +232,14 @@ final class TabletScreen extends Screen {
         var item=Bapp.PLUSHIES.get(id);
         return item==null?tr("unknownPartner"):item.getDescription();
     }
+    private int order;
+    private boolean sentOnly;
     private void partners(GuiGraphics g) {
+        var label=switch(order) {
+            case 1->tr("order.recent"); case 2->tr("order.bond"); case 3->tr("order.time");
+            case 4->PartnerCommands.text("fabric.carried"); default->PartnerCommands.text("fabric.all");
+        };
+        button(g,145,6,102,label,()->{order=(order+1)%5;page(Op.PARTNERS,0);});
         var rows=data.getList("rows",10);
         var names=new ArrayList<Component>();
         for(int i=0;i<rows.size();i++) {
@@ -279,6 +290,16 @@ final class TabletScreen extends Screen {
         lines.addAll(font.split(tr("bond").copy().append("  "+units/dev.bapp.core.Bond.UNIT+" · ")
                 .append(tr("rank"+dev.bapp.core.Bond.level(units))),202));
         lines.addAll(font.split(tr("time").copy().append("  "+row.getLong("time")+" s · "+(long)row.getDouble("meters")+" m"),202));
+        if(row.getBoolean("history")) {
+            if(!row.getString("maker").isEmpty()) lines.addAll(font.split(tr("maker").copy()
+                    .append(" "+row.getString("maker")+" · "+row.getString("made")),202));
+            lines.addAll(font.split(tr("total").copy().append(" "+row.getLong("totalTime")+" s · "+(long)row.getDouble("totalMeters")+" m"),202));
+            lines.addAll(font.split(tr("hug").copy().append(" "+row.getLong("hug")+" · ").append(tr("sessions"))
+                    .append(" "+row.getLong("music")+" · ").append(tr("rescue")).append(" "+row.getLong("rescue")),202));
+            lines.addAll(font.split(PartnerCommands.text("fabric.gifts",row.getLong("gifts")),202));
+            for(String key:List.of("wither","end_city")) if(row.getLong(key)>0)
+                lines.addAll(font.split(tr("day",row.getLong(key)).copy().append(" · ").append(PartnerCommands.text("fabric."+key)),202));
+        }
         var events=row.getCompound("memories");
         var keys=new ArrayList<>(events.getAllKeys());
         keys.sort(Comparator.comparingLong(events::getLong).thenComparing(k->k));
@@ -414,6 +435,9 @@ final class TabletScreen extends Screen {
     private void send(Op op,UUID id,int page,String name,String message,int color) {
         if(waiting!=0) return;
         waiting=net.minecraft.Util.getMillis();
+        if(app==1) color=order;
+        if(op==Op.HISTORY) color=sentOnly?1:0;
+        if(op==Op.LOCATE) LocationHint.select(id);
         ClientPlayNetworking.send(new Request(view.token(),op,id,page,name,message,color));
     }
     private void ask(Op op) { send(op,NONE,0,"","",0); }

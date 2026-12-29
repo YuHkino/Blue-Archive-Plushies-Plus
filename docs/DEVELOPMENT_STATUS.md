@@ -5,6 +5,7 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
+- `1.2.0-beta.2.1` 双端功能对齐检查点，Forge 移植暂缓。见[差异清单、测试矩阵及实机待验项](handoffs/beta2-1.md)。
 - `1.2.0-beta.2` 进入 Fabric 完整测试阶段，NeoForge 取消 JEI 安装版本限制。详见[测试记录](handoffs/beta2-acceptance.md)。
 - Fabric 第八批开发版 `1.2.0-beta.2-dev.6` 已接入[伙伴管理、定位提示、解锁事件、定姿与 JEI](handoffs/fabric-batch8.md)。客户端及真人联机待验。
 - Fabric 第七批检查点 `1.2.0-beta.2-dev.5`（develop `117ad43`）已接入[互动语音、四语字幕、平板鉴赏及可选音乐联动](handoffs/fabric-batch7.md)。待客户端和多人验收。

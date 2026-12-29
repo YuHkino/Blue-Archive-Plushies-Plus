@@ -39,7 +39,7 @@ final class FabricPartners {
 
     static ItemStack enroll(Player p,ItemStack source,boolean sewn) {
         if(!(p.level() instanceof ServerLevel world) || p.isSpectator() || !p.isAlive()
-                || !standard(source) || !RoleLifecycle.interactive(role(source))) return ItemStack.EMPTY;
+                || !PartnerSettings.registration() || !standard(source) || !RoleLifecycle.interactive(role(source))) return ItemStack.EMPTY;
         var ledger=FabricLedger.get(world);
         var result=source.copyWithCount(1);
         var id=UUID.randomUUID();
@@ -85,6 +85,14 @@ final class FabricPartners {
         if(inEnderChest(p,id)) return false;
         for(var other:world.getServer().getPlayerList().getPlayers())
             if(other!=p && inEnderChest(other,id)) return false;
+        var plain=plainCopy(stack);
+        if(!standard(plain)) return false;
+        ledger.unlink(id);
+        p.setItemInHand(InteractionHand.OFF_HAND,plain);
+        return true;
+    }
+
+    static ItemStack plainCopy(ItemStack stack) {
         var plain=stack.copy();
         CustomData.update(DataComponents.CUSTOM_DATA,plain,t->{
             for(String key:java.util.List.of(SERIAL,HOLDER,PREFIX+"maker",PREFIX+"made",PREFIX+"charged",
@@ -92,10 +100,7 @@ final class FabricPartners {
         });
         plain.set(DataComponents.MAX_STACK_SIZE,stack.getItem().getDefaultMaxStackSize());
         plain.remove(DataComponents.FIRE_RESISTANT);
-        if(!standard(plain)) return false;
-        ledger.unlink(id);
-        p.setItemInHand(InteractionHand.OFF_HAND,plain);
-        return true;
+        return plain;
     }
 
     static boolean adopt(Player p) {
@@ -127,7 +132,7 @@ final class FabricPartners {
         if(!numbered(stack) || p==null || p.isSpectator() || !p.isAlive()) return false;
         var ledger=FabricLedger.get(world);
         var serial=id(stack);
-        if(!ledger.matches(stack) || ledger.placed(serial) || duplicate(p,serial,stack)) return false;
+        if(!PartnerSettings.allowed(p,stack) || !ledger.matches(stack) || ledger.framed(serial) || ledger.placed(serial) || duplicate(p,serial,stack)) return false;
         for(var other:world.getServer().getPlayerList().getPlayers())
             if(other!=p && duplicate(other,serial,null)) return false;
         return true;

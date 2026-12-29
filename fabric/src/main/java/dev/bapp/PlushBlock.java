@@ -97,7 +97,7 @@ public final class PlushBlock extends Block implements EntityBlock {
         if(player.isShiftKeyDown() && (!player.mayBuild() || !level.mayInteract(player,pos)))
             return InteractionResult.FAIL;
         if(!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
-            if(!doll.validPlacement()) return InteractionResult.FAIL;
+            if(!doll.validPlacement() || !PartnerSettings.allowed(player,doll.copy())) return InteractionResult.FAIL;
             if(player.isShiftKeyDown()) {
                 var stack=doll.copy();
                 if(level.removeBlock(pos,false)) {

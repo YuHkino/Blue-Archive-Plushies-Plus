@@ -89,6 +89,7 @@ final class TabletNetwork {
                 if(r.op==Op.LOCATE && p instanceof ServerPlayer server)
                     data.putString("location",net.minecraft.network.chat.Component.Serializer.toJson(
                             PartnerLocator.find(server,r.id),server.registryAccess()));
+                data.putInt("order",Math.clamp(r.color,0,4));
                 TabletPages.partners(p,r.page,data);
             }
             case SEND -> {
@@ -104,6 +105,7 @@ final class TabletNetwork {
                     default -> true;
                 };
                 if(r.op!=Op.MAIL && r.op!=Op.HISTORY) data.putString("result",ok?"done":"failed");
+                data.putBoolean("sentOnly",r.op==Op.HISTORY && r.color==1);
                 TabletPages.mail(p,r.page,r.op==Op.HISTORY,data);
             }
         }
@@ -119,7 +121,7 @@ final class TabletNetwork {
             if(Patterns.known(p,role)) learned.putBoolean(role,true);
         }
         var off=p.getOffhandItem();
-        if(FabricPartners.standard(off)) data.putString("adopt",FabricPartners.role(off));
+        if(PartnerSettings.registration() && FabricPartners.standard(off)) data.putString("adopt",FabricPartners.role(off));
         if(PartnerLife.owned(p,off)) {
             data.putUUID("partner",FabricPartners.id(off));
             data.putString("role",FabricPartners.role(off));

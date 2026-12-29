@@ -12,8 +12,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
 
 public final class PartnerRecovery {
-    private static final boolean KEEP=Boolean.parseBoolean(System.getProperty("bapp.keepMaxBond","true"));
-    private static final boolean AUTO=Boolean.getBoolean("bapp.autoReturnExpired");
+    private static final boolean KEEP=PartnerSettings.enabled("keepMaxBond",true);
+    private static final boolean AUTO=PartnerSettings.enabled("autoReturnExpired",false);
 
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(server->{
@@ -53,7 +53,7 @@ public final class PartnerRecovery {
                 || FabricPartners.standard(stack) || stack.isEmpty()) return false;
         var ledger=FabricLedger.get(world);
         var id=FabricPartners.id(stack);
-        if(!ledger.matches(stack) || ledger.placed(id) || duplicate(world,id,null,stack)
+        if(!ledger.matches(stack) || (ledger.placed(id) || ledger.framed(id)) || duplicate(world,id,null,stack)
                 || !PartnerMail.reserve(world,stack,reason(falling),ledger.identity(id).getUUID("owner"),
                         falling || AUTO?"auto":"lost")) {
             ledger.preserve((CompoundTag)stack.save(world.registryAccess()),world,item.blockPosition());

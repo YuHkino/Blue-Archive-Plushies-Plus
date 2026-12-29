@@ -18,7 +18,7 @@ import net.minecraft.world.item.component.CustomData;
 final class PartnerBuffs {
     private static final String KEY=CompanionIdentity.PREFIX+"ability";
     static final Map<String,Holder<MobEffect>> choices=new LinkedHashMap<>();
-    private static final SewingCosts.Cost COST=new SewingCosts.Cost(
+    static final SewingCosts.Cost COST=new SewingCosts.Cost(
             new SewingCosts.Need(List.of(Items.AMETHYST_SHARD),1),new SewingCosts.Need(List.of(Items.STRING),2));
     private record Grant(MobEffectInstance instance,int amplifier,long expires) {}
     private static final Map<Player,Grant> grants=new WeakHashMap<>();

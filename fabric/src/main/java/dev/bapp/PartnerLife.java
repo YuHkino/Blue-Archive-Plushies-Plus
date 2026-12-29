@@ -31,11 +31,21 @@ final class PartnerLife {
                 case "trade" -> role.startsWith("yuuka");
                 case "wolf" -> role.equals("shiroko");
                 case "nap" -> role.startsWith("hoshino");
-                case "dragon" -> true;
+                case "dragon","wither","end_city" -> true;
                 default -> false;
-            }) event(p,stack,key);
+            }) {
+                if(key.equals("wither") || key.equals("end_city")) {
+                    if(owned(p,stack) && history()) {
+                        var ledger=FabricLedger.get((ServerLevel)p.level());
+                        var row=ledger.identity(FabricPartners.id(stack));
+                        if(!row.contains(key)) { row.putLong(key,day(p)); ledger.setDirty(); }
+                    }
+                } else event(p,stack,key);
+            }
         }
     }
+
+    static boolean history() { return PartnerSettings.enabled("detailedCompanionHistory",true); }
 
     static void init() {
         net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p,level,hand,hit)->{
@@ -45,6 +55,8 @@ final class PartnerLife {
             return net.minecraft.world.InteractionResult.PASS;
         });
         net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((victim,source)->{
+            if(victim instanceof net.minecraft.world.entity.boss.wither.WitherBoss && source.getEntity() instanceof Player killer)
+                milestone(killer,"wither");
             if(victim instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon)
                 for(Player p:victim.level().players()) if(p.distanceToSqr(victim)<128*128) milestone(p,"dragon");
         });
@@ -56,6 +68,8 @@ final class PartnerLife {
     static void check(CompoundTag row) {
         if(row.contains("erasedFor") && !row.hasUUID("erasedFor"))
             throw new IllegalStateException("Invalid erased profile owner");
+        if(row.getLong("totalTime")<0 || !Double.isFinite(row.getDouble("totalMeters")) || row.getDouble("totalMeters")<0)
+            throw new IllegalStateException("Invalid companion totals");
         if(!row.contains("profiles")) return;
         if(!row.contains("profiles",Tag.TAG_COMPOUND)) throw new IllegalStateException("Invalid profiles");
         var profiles=row.getCompound("profiles");
@@ -104,6 +118,15 @@ final class PartnerLife {
     static void met(Player p,ItemStack stack) {
         resume(p,stack);
         var r=profile(p,stack);
+        if(r!=null) {
+            var row=FabricLedger.get((ServerLevel)p.level()).identity(FabricPartners.id(stack));
+            var tag=stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                    net.minecraft.world.item.component.CustomData.EMPTY).getUnsafe();
+            for(String key:List.of("maker","made")) {
+                String value=tag.getString(CompanionIdentity.PREFIX+key);
+                if(!value.isEmpty() && value.length()<=32) row.putString(key,value);
+            }
+        }
         if(r!=null && Patterns.special(FabricPartners.role(stack))) remember(p,r,"variant",5);
     }
 
@@ -114,6 +137,8 @@ final class PartnerLife {
     private static long day(Player p) { return 1+p.getServer().overworld().getDayTime()/24000; }
     private static void gain(Player p,CompoundTag r,int units) {
         int next=Bond.add(r.getInt("bond"),units);
+        if(Bond.level(next)>Bond.level(r.getInt("bond")))
+            p.displayClientMessage(PartnerCommands.text("album.rank"+Bond.level(next)),true);
         r.putInt("bond",next);
         if(next==Bond.MAX) remember(p,r,"close",0);
     }
@@ -136,6 +161,10 @@ final class PartnerLife {
         var ledger=FabricLedger.get((ServerLevel)p.level());
         ledger.setDirty();
         long now=p.level().getGameTime();
+        if(key.equals("gift")) {
+            var row=ledger.identity(FabricPartners.id(stack));
+            row.putLong("gifts",row.getLong("gifts")+1);
+        }
         if(key.equals("hug") || key.equals("music") || key.equals("rescue")) {
             boolean hug=key.equals("hug"), rescue=key.equals("rescue");
             String last="last_"+key;
@@ -160,6 +189,25 @@ final class PartnerLife {
         long now=p.level().getGameTime();
         if(r.contains("second") && now-r.getLong("second")<20) return;
         FabricLedger.get((ServerLevel)p.level()).setDirty();
+        var total=FabricLedger.get((ServerLevel)p.level()).identity(FabricPartners.id(stack));
+        if(!total.contains("totalTime")) {
+            var profiles=total.getCompound("profiles");
+            for(String id:profiles.getAllKeys()) {
+                var old=profiles.getCompound(id);
+                total.putLong("totalTime",total.getLong("totalTime")+old.getLong("time"));
+                total.putDouble("totalMeters",total.getDouble("totalMeters")+old.getDouble("meters"));
+            }
+        }
+        total.putLong("totalTime",total.getLong("totalTime")+1);
+        long today=day(p);
+        if(today>r.getLong("checkedDay")) {
+            r.putLong("checkedDay",today);
+            var dates=dev.bapp.core.Memories.anniversaries(r.getCompound("memories").getLong("met"),today);
+            if(!dates.isEmpty() && dates.getLast()>r.getInt("anniversary")) {
+                r.putInt("anniversary",dates.getLast());
+                p.displayClientMessage(PartnerCommands.text("album.anniversary",dates.getLast()),true);
+            }
+        }
         r.putLong("second",now);
         r.putLong("time",r.getLong("time")+1);
         gain(p,r,mode.units);
@@ -167,6 +215,7 @@ final class PartnerLife {
         for(int h=1;h<=100;h*=10) if(r.getLong("time")>=h*3600) remember(p,r,"hour"+h,10);
         if(mode==Bond.Mode.NEARBY) return;
         double meters=r.getDouble("meters")+Bond.distance(distance);
+        total.putDouble("totalMeters",total.getDouble("totalMeters")+Bond.distance(distance));
         r.putDouble("meters",meters);
         for(int km=1;km<=100;km*=10) if(meters>=km*1000) remember(p,r,"km"+km,10);
         var dim=p.level().dimension();
@@ -186,6 +235,12 @@ final class PartnerLife {
         if(!p.isAlive() || p.isSpectator()) return;
         var s=samples.computeIfAbsent(p,k->new Sample());
         long now=p.level().getGameTime();
+        if(p.level() instanceof ServerLevel level && level.dimension()==net.minecraft.world.level.Level.END
+                && history() && (FabricPartners.numbered(p.getMainHandItem()) || FabricPartners.numbered(p.getOffhandItem())
+                || FabricPartners.numbered(p.getItemBySlot(EquipmentSlot.HEAD))) && level.hasChunkAt(p.blockPosition())
+                && level.structureManager().getStructureWithPieceAt(p.blockPosition(),
+                    entry->entry.is(net.minecraft.world.level.levelgen.structure.BuiltinStructures.END_CITY)).isValid())
+            milestone(p,"end_city");
         double d=s.last!=null && now-s.moved==20?p.position().distanceTo(s.last):0;
         s.moved=now;
         s.last=p.position();

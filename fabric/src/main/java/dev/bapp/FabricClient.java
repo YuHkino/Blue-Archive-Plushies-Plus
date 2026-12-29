@@ -38,6 +38,26 @@ public final class FabricClient implements ClientModInitializer {
             BuiltinItemRendererRegistry.INSTANCE.register(item,FabricClient::held);
     }
 
+    public static boolean framed(ItemStack stack,net.minecraft.core.Direction direction,PoseStack pose,
+                                 MultiBufferSource buffers,int light,int overlay) {
+        if(!(stack.getItem() instanceof PlushItem item)) return false;
+        pose.pushPose();
+        try {
+            framePose(pose,direction);
+            draw(item.getBlock().defaultBlockState(),pose,buffers,light,overlay,0,1,1,0,null,null,0);
+        } finally { pose.popPose(); }
+        return true;
+    }
+    private static void framePose(PoseStack poses,net.minecraft.core.Direction direction) {
+        if(direction.getAxis().isHorizontal()) {
+            poses.translate(-.5,-6.5/16,-.5-.32);
+        } else {
+            poses.mulPose(Axis.XP.rotationDegrees(-90));
+            if(direction==net.minecraft.core.Direction.DOWN) poses.mulPose(Axis.YP.rotationDegrees(180));
+            poses.translate(-.5,0,-.5);
+        }
+    }
+
     private static void held(ItemStack stack,ItemDisplayContext context,PoseStack pose,
                              MultiBufferSource buffers,int light,int overlay) {
         var poseValue=switch(context) {

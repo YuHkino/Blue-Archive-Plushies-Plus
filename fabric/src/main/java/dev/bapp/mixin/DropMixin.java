@@ -11,6 +11,10 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 @Mixin(ItemEntity.class)
 abstract class DropMixin {
     @Shadow private int age;
+    @Inject(method="playerTouch",at=@At("HEAD"),cancellable=true)
+    private void bapp$pickup(net.minecraft.world.entity.player.Player p,CallbackInfo ci) {
+        if(!dev.bapp.PartnerSettings.allowed(p,((ItemEntity)(Object)this).getItem())) ci.cancel();
+    }
 
     @Inject(method="tick",at=@At("HEAD"),cancellable=true)
     private void bappRecover(CallbackInfo ci) {

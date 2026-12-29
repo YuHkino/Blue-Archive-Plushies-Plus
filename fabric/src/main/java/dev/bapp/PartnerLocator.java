@@ -58,6 +58,34 @@ final class PartnerLocator {
             if(e instanceof ServerPlayer player && slot(ledger,id,player.getInventory())>=0)
                 return mark(p,"held",e.blockPosition());
         }
-        return status("missing","");
+        var found=container(world,p,ledger,id);
+        return found==null?status("missing",""):mark(p,"container",found);
+    }
+
+    // Visit nearest chunks first. Never unpack loot, invoke a mod inventory or request a chunk.
+    static BlockPos container(net.minecraft.server.level.ServerLevel world,net.minecraft.world.entity.player.Player p,
+                              FabricLedger ledger,UUID id) {
+        if(!ledger.contains(id) || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))) return null;
+        int budget=512;
+        var center=p.chunkPosition();
+        for(int r=0;r<=4;r++) for(int x=-r;x<=r;x++) for(int z=-r;z<=r;z++) {
+            if(Math.max(Math.abs(x),Math.abs(z))!=r) continue;
+            var chunk=world.getChunkSource().getChunkNow(center.x+x,center.z+z);
+            if(chunk==null) continue;
+            for(var be:chunk.getBlockEntities().values()) {
+                if(--budget<0) return null;
+                if(!be.getBlockPos().closerToCenterThan(p.position(),64)
+                        || !(be instanceof net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity box)
+                        || box.isRemoved() || box.getLootTable()!=null) continue;
+                var type=box.getType();
+                if(type!=net.minecraft.world.level.block.entity.BlockEntityType.CHEST
+                        && type!=net.minecraft.world.level.block.entity.BlockEntityType.TRAPPED_CHEST
+                        && type!=net.minecraft.world.level.block.entity.BlockEntityType.BARREL
+                        && type!=net.minecraft.world.level.block.entity.BlockEntityType.SHULKER_BOX) continue;
+                if(((dev.bapp.mixin.ContainerLock)box).bapp$lock().unlocksWith(ItemStack.EMPTY)
+                        && slot(ledger,id,box)>=0) return box.getBlockPos();
+            }
+        }
+        return null;
     }
 }

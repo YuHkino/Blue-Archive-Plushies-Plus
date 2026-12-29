@@ -1110,6 +1110,8 @@ public final class FabricTests implements FabricGameTest {
         p.getOffhandItem().set(DataComponents.CUSTOM_NAME,Component.literal("different"));
         h.assertTrue(!PartnerMail.reconcile(p,id),"reject modified return");
         p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        h.assertTrue(PartnerMail.canReconcile(p,id) && FabricLedger.get(h.getLevel()).inspect(id).contains("desk=")
+                && FabricLedger.get(h.getLevel()).parcels.contains(id.toString()),"dry run did not remove custody");
         h.assertTrue(PartnerMail.reconcile(p,id) && !PartnerMail.reconcile(p,id),"single reconciliation");
         p.getEnderChestInventory().setItem(0,stack.copy());
         h.assertTrue(!FabricPartners.manage(p,id,true),"refuse duplicate");
@@ -1184,6 +1186,141 @@ public final class FabricTests implements FabricGameTest {
         h.assertTrue(a.contains("wolf") && !a.contains("trade") && b.contains("trade") && !b.contains("wolf"),"role gates");
         PartnerLife.milestone(p,"dragon");
         h.assertTrue(a.contains("dragon") && b.contains("dragon"),"dragon");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void creativeFrame(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.CREATIVE);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var frame=new net.minecraft.world.entity.decoration.ItemFrame(h.getLevel(),h.absolutePos(new BlockPos(1,2,1)),Direction.UP);
+        p.getAbilities().instabuild=true;
+        p.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        frame.interact(p,InteractionHand.MAIN_HAND);
+        h.assertTrue(p.getMainHandItem().isEmpty() && FrameGuard.partner(frame),"creative insertion");
+        stack=frame.getItem().copy();
+        h.assertTrue(!FabricPartners.canPlace(h.getLevel(),p,stack) && !FabricPartners.numbered(frame.getPickResult()),"duplicate or pick");
+        frame.setItem(ItemStack.EMPTY);
+        h.assertTrue(FabricPartners.canPlace(h.getLevel(),p,stack),"frame released");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void placedBond(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.PLUSHIES.get("hina").getBlock());
+        var doll=(PlushEntity)h.getLevel().getBlockEntity(h.absolutePos(pos));
+        doll.store(stack);
+        h.assertTrue(doll.begin(p) && doll.begin(p),"press");
+        PartnerLife.second(p,stack,dev.bapp.core.Bond.Mode.HELD,3);
+        PartnerLife.second(p,stack,dev.bapp.core.Bond.Mode.HELD,3);
+        var data=new CompoundTag();
+        TabletPages.partners(p,0,data);
+        var row=data.getList("rows",10).getCompound(0);
+        h.assertTrue(row.getLong("hug")==1 && row.getLong("totalTime")==1 && row.getDouble("totalMeters")==3
+                && !row.contains("profiles") && !row.getString("maker").isEmpty(),"shared history");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void stationBatch(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.STATION);
+        p.setPos(h.absolutePos(pos).getCenter());
+        Patterns.learn(p,"hina");
+        var inv=p.getInventory();
+        var menu=new SewingMenu(3,inv,ContainerLevelAccess.create(h.getLevel(),h.absolutePos(pos)));
+        int button=SewingMenu.batch(RoleLifecycle.designs().indexOf("hina"),2);
+        inv.setItem(0,new ItemStack(Blocks.WHITE_WOOL,4));
+        inv.setItem(1,new ItemStack(Items.STRING,7));
+        h.assertTrue(!menu.clickMenuButton(p,button) && inv.getItem(0).getCount()==4,"atomic cost");
+        inv.getItem(1).grow(1);
+        h.assertTrue(!menu.clickMenuButton(p,Integer.MAX_VALUE) && menu.clickMenuButton(p,button)
+                && inv.countItem(Bapp.PLUSHIES.get("hina"))==2,"batch");
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        inv.setItem(3,new ItemStack(Items.STRING,2));
+        inv.setItem(4,new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(5,new ItemStack(Items.TOTEM_OF_UNDYING));
+        h.assertTrue(menu.clickMenuButton(p,SewingMenu.BUFF) && menu.clickMenuButton(p,SewingMenu.DISABLE)
+                && menu.clickMenuButton(p,SewingMenu.CHARGE) && PartnerRescue.charged(stack)
+                && inv.getItem(5).isEmpty(),"station upgrades");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void filtersAndChest(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos,Blocks.BARREL);
+        p.setPos(h.absolutePos(pos).getCenter());
+        var a=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        var b=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("rio")),false);
+        PartnerLife.event(p,a,"hug");
+        p.setItemInHand(InteractionHand.MAIN_HAND,b);
+        var data=new CompoundTag();
+        data.putInt("order",2);
+        TabletPages.partners(p,0,data);
+        h.assertTrue(data.getList("rows",10).getCompound(0).getUUID("id").equals(FabricPartners.id(a)),"bond order");
+        data.putInt("order",4);
+        TabletPages.partners(p,0,data);
+        h.assertTrue(data.getList("rows",10).size()==1 && data.getList("rows",10).getCompound(0).getUUID("id").equals(FabricPartners.id(b)),"carried");
+        var box=(net.minecraft.world.Container)h.getLevel().getBlockEntity(h.absolutePos(pos));
+        box.setItem(0,a);
+        var ledger=FabricLedger.get(h.getLevel());
+        h.assertTrue(h.absolutePos(pos).equals(PartnerLocator.container(h.getLevel(),p,ledger,FabricPartners.id(a)))
+                && PartnerLocator.container(h.getLevel(),h.makeMockPlayer(GameType.SURVIVAL),ledger,FabricPartners.id(a))==null,"owner only container");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void stationTransferPreview(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var menu=new SewingMenu(4,p.getInventory(),ContainerLevelAccess.NULL);
+        var cost=menu.price("hina");
+        h.assertTrue(menu.transferIndex("hina",cost)<0,"unlearned design");
+        Patterns.learn(p,"hina");
+        h.assertTrue(menu.transferIndex("hina",cost)==RoleLifecycle.designs().indexOf("hina")
+                && menu.transferIndex("hina",null)<0 && menu.transferIndex("invalid",cost)<0
+                && p.getInventory().isEmpty(),"preview validates snapshot without crafting");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void serviceRecipes(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var services=StationService.buffs();
+        var charge=StationService.CHARGE;
+        h.assertTrue(services.size()==PartnerBuffs.choices.size() && !services.isEmpty()
+                && services.stream().map(StationService::path).distinct().count()==services.size(),"one recipe per effect");
+        h.assertTrue(charge.error(p)!=null && charge.materials().size()==1
+                && charge.materials().getFirst().is(Items.TOTEM_OF_UNDYING),"charge needs partner and totem");
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var original=stack.copy();
+        for(var service:services) {
+            var needs=service.materials();
+            h.assertTrue(needs.size()==2 && needs.getFirst().is(Items.AMETHYST_SHARD) && needs.getFirst().getCount()==1
+                    && needs.getLast().is(Items.STRING) && needs.getLast().getCount()==2,"upgrade amounts");
+            h.assertTrue(service.error(p)==null && service.outputs().size()==RoleLifecycle.designs().size()
+                    && service.outputs().stream().noneMatch(FabricPartners::numbered),"preview without identity");
+        }
+        h.assertTrue(charge.error(p)==null && ItemStack.matches(original,stack),"read only preview");
+        var other=h.makeMockPlayer(GameType.SURVIVAL);
+        other.setItemInHand(InteractionHand.OFF_HAND,stack.copy());
+        h.assertTrue(charge.error(other)!=null,"wrong holder");
+        p.getInventory().setItem(1,new ItemStack(Items.AMETHYST_SHARD));
+        p.getInventory().setItem(2,new ItemStack(Items.STRING,2));
+        var first=services.getFirst();
+        h.assertTrue(PartnerBuffs.install(p,stack,first.effect()) && "viewer.active".equals(first.error(p))
+                && PartnerRescue.charge(p,stack,new ItemStack(Items.TOTEM_OF_UNDYING))
+                && "viewer.charged".equals(charge.error(p)) && first.effect().equals(PartnerBuffs.choice(stack)),"no double spend");
+        System.out.println("BAPP service previews: upgrades="+services.size()+" charge=1 designs="+charge.inputs().size());
         h.succeed();
     }
 }

@@ -151,6 +151,7 @@ final class PlushEntity extends BlockEntity {
         expire(now);
         if(holder!=null) return holder.equals(p.getUUID());
         holder=p.getUUID();
+        PartnerLife.event(p,stored,"hug");
         VoiceCue.send(p,stored,"chat");
         heartbeat=now;
         press=new Press(now,-1);

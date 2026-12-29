@@ -11,5 +11,15 @@
   "blue_archive_plushies_plus.fabric.save_error": "설정을 저장하지 못했습니다",
   "blue_archive_plushies_plus.fabric.captions": "음성 자막",
   "blue_archive_plushies_plus.fabric.reconciled": "%s의 반환 대기 기록을 삭제했습니다. 보조 손의 원본은 유지됩니다.",
-  "blue_archive_plushies_plus.fabric.reconcileFailed": "%s 확인 실패. 등록자, 보조 손의 원본, 중복 아이템 및 반환 상태를 확인하세요."
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "%s 확인 실패. 등록자, 보조 손의 원본, 중복 아이템 및 반환 상태를 확인하세요.",
+  "blue_archive_plushies_plus.fabric.gifts": "선물받은 횟수 %s",
+  "blue_archive_plushies_plus.fabric.wither": "위더 처치",
+  "blue_archive_plushies_plus.fabric.end_city": "엔드 도시",
+  "blue_archive_plushies_plus.fabric.space": "먼저 완성품 공간을 확보하세요",
+  "blue_archive_plushies_plus.fabric.offhand": "보조 손에 파트너를 놓으세요",
+  "blue_archive_plushies_plus.fabric.carried": "소지 중",
+  "blue_archive_plushies_plus.fabric.sent": "보낸 편지",
+  "blue_archive_plushies_plus.fabric.all": "전체",
+  "blue_archive_plushies_plus.fabric.preview": "도안을 배우거나 새로고침 후 작업대를 다시 여세요",
+  "blue_archive_plushies_plus.fabric.eligible": "%s 대조 가능. 변경 사항 없음."
 }

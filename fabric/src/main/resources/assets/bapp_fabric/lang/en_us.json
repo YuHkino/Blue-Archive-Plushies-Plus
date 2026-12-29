@@ -11,5 +11,15 @@
   "blue_archive_plushies_plus.fabric.save_error": "Could not save client settings",
   "blue_archive_plushies_plus.fabric.captions": "Voice captions",
   "blue_archive_plushies_plus.fabric.reconciled": "Cleared the pending return for %s. The original stays in the offhand.",
-  "blue_archive_plushies_plus.fabric.reconcileFailed": "Cannot reconcile %s. Check the owner, original in the offhand, duplicates and return status."
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "Cannot reconcile %s. Check the owner, original in the offhand, duplicates and return status.",
+  "blue_archive_plushies_plus.fabric.gifts": "Gifts received %s",
+  "blue_archive_plushies_plus.fabric.wither": "Wither defeated",
+  "blue_archive_plushies_plus.fabric.end_city": "End city",
+  "blue_archive_plushies_plus.fabric.space": "Make room for the batch first",
+  "blue_archive_plushies_plus.fabric.offhand": "Place a partner in the offhand slot",
+  "blue_archive_plushies_plus.fabric.carried": "Carried",
+  "blue_archive_plushies_plus.fabric.sent": "Sent",
+  "blue_archive_plushies_plus.fabric.all": "All",
+  "blue_archive_plushies_plus.fabric.preview": "Learn the pattern or reopen the station after a reload",
+  "blue_archive_plushies_plus.fabric.eligible": "%s eligible for reconciliation. No change made."
 }

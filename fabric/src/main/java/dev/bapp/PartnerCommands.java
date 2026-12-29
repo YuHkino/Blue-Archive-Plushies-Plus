@@ -44,9 +44,28 @@ final class PartnerCommands {
                 return 1;
             }));
             root.then(buffs);
+            root.then(literal("inspect").requires(s->s.hasPermission(3))
+                    .then(argument("id",net.minecraft.commands.arguments.UuidArgument.uuid()).executes(ctx->{
+                        var id=net.minecraft.commands.arguments.UuidArgument.getUuid(ctx,"id");
+                        var ledger=FabricLedger.get(ctx.getSource().getLevel());
+                        ctx.getSource().sendSuccess(()->Component.literal(ledger.inspect(id)),false);
+                        return 1;
+                    })));
+            root.then(literal("storage").requires(s->s.hasPermission(3)).then(literal("status").executes(ctx->{
+                var ledger=FabricLedger.get(ctx.getSource().getLevel());
+                ctx.getSource().sendSuccess(()->Component.literal(ledger.summary()),false);
+                return 1;
+            })));
             root.then(literal("reconcile").requires(s->s.hasPermission(2))
                     .then(argument("player",net.minecraft.commands.arguments.EntityArgument.player())
                     .then(argument("id",net.minecraft.commands.arguments.UuidArgument.uuid())
+                    .executes(ctx->{
+                        var player=net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player");
+                        var id=net.minecraft.commands.arguments.UuidArgument.getUuid(ctx,"id");
+                        boolean ok=PartnerMail.canReconcile(player,id);
+                        ctx.getSource().sendSuccess(()->text(ok?"fabric.eligible":"fabric.reconcileFailed",id),false);
+                        return ok?1:0;
+                    })
                     .then(literal("confirm").executes(ctx->{
                         var player=net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player");
                         var id=net.minecraft.commands.arguments.UuidArgument.getUuid(ctx,"id");

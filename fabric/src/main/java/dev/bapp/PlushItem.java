@@ -35,7 +35,11 @@ public final class PlushItem extends BlockItem implements Equipable {
         // BlockItem normally retains a creative stack. A numbered doll must move, never clone.
         boolean consume=player!=null && player.getAbilities().instabuild && FabricPartners.numbered(stack);
         var result=super.place(context);
-        if(consume && result.consumesAction() && !context.getLevel().isClientSide && !stack.isEmpty()) stack.shrink(1);
+        if(consume && result.consumesAction() && !context.getLevel().isClientSide) {
+            // Creative game mode restores the count on its old stack object after useOn.
+            if(player.getItemInHand(context.getHand())==stack) player.setItemInHand(context.getHand(),ItemStack.EMPTY);
+            stack.setCount(0);
+        }
         return result;
     }
     @Override public void appendHoverText(ItemStack stack,TooltipContext context,
@@ -52,6 +56,7 @@ public final class PlushItem extends BlockItem implements Equipable {
     }
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         var stack=player.getItemInHand(hand);
+        if(!PartnerSettings.allowed(player,stack)) return InteractionResultHolder.fail(stack);
         var other=player.getItemInHand(hand==InteractionHand.MAIN_HAND?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND);
         if(player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
             if(!level.isClientSide) {

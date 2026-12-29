@@ -27,15 +27,14 @@ loom {
         gametest {
             server()
             vmArg '-Dfabric-api.gametest'
-            if (project.hasProperty('bappJeiFixture')) {
-                vmArg '-Dbapp.jeiFixture=true'
-                runDir 'build/jei-gametest'
-            } else if (project.hasProperty('bappMusicFixtures')) {
-                vmArg '-Dbapp.musicFixtures=true'
-                runDir 'build/music-gametest'
-            } else {
-                runDir 'run'
-            }
+            def jei = project.hasProperty('bappJeiFixture')
+            def music = project.hasProperty('bappMusicFixtures')
+            if (jei) vmArg '-Dbapp.jeiFixture=true'
+            if (music) vmArg '-Dbapp.musicFixtures=true'
+            if (jei && music) runDir 'build/integration-gametest'
+            else if (jei) runDir 'build/jei-gametest'
+            else if (music) runDir 'build/music-gametest'
+            else runDir 'run'
         }
     }
 }
