@@ -9,5 +9,7 @@
   "blue_archive_plushies_plus.fabric.filter": "お気に入りのみ",
   "blue_archive_plushies_plus.fabric.display": "プロフィール番号の表示",
   "blue_archive_plushies_plus.fabric.save_error": "設定を保存できません",
-  "blue_archive_plushies_plus.fabric.captions": "ボイス字幕"
+  "blue_archive_plushies_plus.fabric.captions": "ボイス字幕",
+  "blue_archive_plushies_plus.fabric.reconciled": "%s の返却待ち記録を削除しました。オフハンドの原品は保持されます。",
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "%s を照合できません。登録者、オフハンドの原品、重複、返却状況を確認してください。"
 }

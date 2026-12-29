@@ -11,7 +11,7 @@ final class FabricParticles {
 
     static void observe(PlushEntity doll,long tick) {
         boolean press=doll.press.holding();
-        if(!press && (doll.clock.beat()<=0 || doll.clock.stop()>=0)) return;
+        if(!press && (doll.pinned() || doll.clock.beat()<=0 || doll.clock.stop()>=0)) return;
         if(doll.lastParticle==tick) return;
         doll.lastParticle=tick;
         var mc=Minecraft.getInstance();

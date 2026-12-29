@@ -24,7 +24,7 @@ public final class Bapp implements ModInitializer {
     static final Map<String,PlushItem> PLUSHIES=new LinkedHashMap<>();
     static final int MAX_DESIGNS=1000,MAX_ID_LENGTH=128;
     // Unsupported rule types are rejected at catalogue load.
-    static boolean pinned(PlushEntity doll) { return false; }
+    static boolean pinned(PlushEntity doll) { return doll.pinned(); }
     static boolean bondAtLeast(net.minecraft.world.entity.player.Player p,ItemStack stack,int level) { return PartnerLife.level(p,stack)>=level && PartnerLife.owned(p,stack); }
     static final SewingStation STATION=new SewingStation() {
         @Override protected net.minecraft.world.MenuProvider menu(net.minecraft.world.inventory.ContainerLevelAccess access) {
@@ -33,6 +33,7 @@ public final class Bapp implements ModInitializer {
     };
     static final Item TABLET=new TabletItem();
     public static final Map<String,Integer> COLORS=new LinkedHashMap<>();
+    static final Item PIN=new PosePin();
     static final Item ACTION_CONTROLLER=new ActionController();
     static final Item GIFT=new Item(new Item.Properties());
     static final Item PATTERN=new Item(new Item.Properties());
@@ -90,9 +91,11 @@ public final class Bapp implements ModInitializer {
         TabletNetwork.init();
         PressIntent.init();
         VoiceCue.register();
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(Marker.TYPE,Marker.CODEC);
         ExternalMusic.register(net.fabricmc.loader.api.FabricLoader.getInstance()::isModLoaded);
         Registry.register(BuiltInRegistries.ITEM,id("action_controller"),ACTION_CONTROLLER);
         Motions.catalogue();
+        Registry.register(BuiltInRegistries.ITEM,id("pose_pin"),PIN);
         ActionWheel.register();
         PartnerCommands.init();
         try { Patterns.init(read("buffs")); } catch(IOException ex) { throw new UncheckedIOException(ex); }
@@ -105,6 +108,7 @@ public final class Bapp implements ModInitializer {
                     out.accept(GIFT);
                     out.accept(TABLET);
                     out.accept(ACTION_CONTROLLER);
+                    out.accept(PIN);
                     RoleLifecycle.designs().forEach(role->out.accept(PLUSHIES.get(role)));
                 }).build());
     }

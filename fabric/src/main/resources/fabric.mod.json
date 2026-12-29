@@ -8,6 +8,7 @@
   "entrypoints": {
     "main": ["dev.bapp.Bapp"],
     "fabric-gametest": ["dev.bapp.FabricTests"],
+    "jei_mod_plugin": ["dev.bapp.FabricJei"],
     "client": ["dev.bapp.FabricClient"]
   },
   "depends": {

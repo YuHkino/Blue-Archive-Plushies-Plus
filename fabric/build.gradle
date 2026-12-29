@@ -5,7 +5,18 @@ group = "dev.bapp"
 base.archivesName = "blue-archive-plushies-plus-fabric-1.21.1"
 version = new Properties().with { file("../gradle.properties").withInputStream { load(it) }; getProperty("mod_version") } + "+fabric.experimental"
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+repositories {
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei' }
+    }
+}
 dependencies {
+    if (project.hasProperty('jeiApiJar')) {
+        compileOnly files(project.property('jeiApiJar'))
+    } else {
+        compileOnly 'mezz.jei:jei-1.21.1-common-api:19.76.1.484'
+    }
     minecraft 'com.mojang:minecraft:1.21.1'
     mappings loom.officialMojangMappings()
     modImplementation 'net.fabricmc:fabric-loader:0.18.4'
@@ -16,7 +27,10 @@ loom {
         gametest {
             server()
             vmArg '-Dfabric-api.gametest'
-            if (project.hasProperty('bappMusicFixtures')) {
+            if (project.hasProperty('bappJeiFixture')) {
+                vmArg '-Dbapp.jeiFixture=true'
+                runDir 'build/jei-gametest'
+            } else if (project.hasProperty('bappMusicFixtures')) {
                 vmArg '-Dbapp.musicFixtures=true'
                 runDir 'build/music-gametest'
             } else {
@@ -35,14 +49,12 @@ processResources {
     inputs.property 'modVersion', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }
     from('../src/main/resources') {
+        include 'data/*/recipe/pose_pin.json', 'data/*/advancement/recipes/misc/pose_pin.json'
         include 'data/*/recipe/action_controller.json', 'data/*/advancement/recipes/misc/action_controller.json'
         include 'bapp/speakers.json', 'bapp/colors.json', 'bapp/materials.json', 'bapp/motions.json', 'bapp/motions/*.json'
         include 'bapp/effects.json', 'bapp/unlock_events.json', 'bapp/buffs.json', 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/variant_unlocks.json'
         include 'assets/*/profiles/**', 'assets/*/lang/**', 'assets/*/textures/**', 'assets/*/models/**', 'assets/*/blockstates/**'
         include 'data/*/advancement/companions/*.json'
-        ['pin','nap','dragon','trade','wolf','snow'].each { id ->
-            exclude "data/*/advancement/companions/${id}.json"
-        }
         include 'data/*/recipe/plush_handbook.json', 'data/*/advancement/recipes/misc/plush_handbook.json'
         include 'data/*/recipe/gift_box.json', 'data/*/recipe/blank_pattern.json', 'data/*/recipe/sewing_station.json'
         include 'data/*/loot_table/blocks/sewing_station.json', 'data/*/sewing.json'

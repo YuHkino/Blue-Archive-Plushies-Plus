@@ -36,6 +36,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     metadata = jar.read('META-INF/neoforge.mods.toml').decode('utf-8')
     optional = next(part for part in metadata.split(f'[[dependencies.{ns}]]') if 'modId="jei"' in part)
     assert 'type="optional"' in optional and 'side="CLIENT"' in optional
+    assert 'versionRange="*"' in optional, 'Do not block startup on the optional JEI version'
     assert not any(p.startswith(('mezz/jei/', 'com/github/tartaricacid/netmusic/', 'dev/felnull/imp/'))
                    for p in jar.namelist())
     for cls in ('PlushJeiPlugin', 'SewingCategory', 'SewingTransfer', 'BondTesterCategory', 'BondTesterGuide'):

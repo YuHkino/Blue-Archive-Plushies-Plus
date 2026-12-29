@@ -9,5 +9,7 @@
   "blue_archive_plushies_plus.fabric.filter": "仅显示收藏",
   "blue_archive_plushies_plus.fabric.display": "档案编号显示",
   "blue_archive_plushies_plus.fabric.save_error": "无法保存客户端设置",
-  "blue_archive_plushies_plus.fabric.captions": "角色字幕"
+  "blue_archive_plushies_plus.fabric.captions": "角色字幕",
+  "blue_archive_plushies_plus.fabric.reconciled": "已核销伙伴 %s 的待返还记录，保留副手原件。",
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "无法核销 %s。请检查登记人、副手原件、重复物品和返还状态。"
 }

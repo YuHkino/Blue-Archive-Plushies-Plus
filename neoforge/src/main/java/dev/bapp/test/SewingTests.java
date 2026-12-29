@@ -56,6 +56,12 @@ public final class SewingTests {
     public static void viewerCatalogue(GameTestHelper h) {
         boolean loaded=net.neoforged.fml.ModList.get().isLoaded("jei");
         h.assertTrue(loaded==Boolean.getBoolean("bapp.testWithJei"),"unexpected JEI environment");
+        var mods=net.neoforged.fml.ModList.get();
+        var range=mods.getModContainerById(Bapp.ID).orElseThrow().getModInfo().getDependencies().stream()
+                .filter(dep->dep.getModId().equals("jei")).findFirst().orElseThrow().getVersionRange();
+        for(String version:java.util.List.of("19.8.4.110","19.22.0.315","19.76.1.484","20.0.0"))
+            h.assertTrue(range.containsVersion(new org.apache.maven.artifact.versioning.DefaultArtifactVersion(version)),
+                    "optional JEI rejected by metadata "+version);
         if (loaded) JeiProbe.check(h);
         var ids=new java.util.HashSet<net.minecraft.resources.ResourceLocation>();
         for (var kind:SewingRecipes.Kind.values()) {

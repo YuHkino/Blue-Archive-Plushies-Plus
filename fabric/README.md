@@ -1,6 +1,6 @@
 # Fabric 1.21.1 实验版
 
-第七批开发版为 `1.2.0-beta.2-dev.5`。第六批检查点为 `1.2.0-beta.2-dev.4`，第五批检查点为 `1.2.0-beta.2-dev.3`，第四批检查点为 `1.2.0-beta.2-dev.2`，前三批检查点为 `1.2.0-beta.2-dev.1`。由 Fabric 移植提交 3375bf7 继续开发，沿用根版本号并附加 +fabric.experimental。功能范围以本页为准。独立 Gradle 工程，根构建继续产出 NeoForge 版。开发环境使用 JDK 21、Gradle 9.2.1、Fabric Loom 1.14.10、Loader 0.18.4 和 Fabric API 0.116.19+1.21.1。
+首个完整测试版为 `1.2.0-beta.2`，基于第八批开发版 `1.2.0-beta.2-dev.6`。第七批检查点为 `1.2.0-beta.2-dev.5`。第六批检查点为 `1.2.0-beta.2-dev.4`，第五批检查点为 `1.2.0-beta.2-dev.3`，第四批检查点为 `1.2.0-beta.2-dev.2`，前三批检查点为 `1.2.0-beta.2-dev.1`。由 Fabric 移植提交 3375bf7 继续开发，沿用根版本号并附加 +fabric.experimental。功能范围以本页为准。独立 Gradle 工程，根构建继续产出 NeoForge 版。开发环境使用 JDK 21、Gradle 9.2.1、Fabric Loom 1.14.10、Loader 0.18.4 和 Fabric API 0.116.19+1.21.1。
 
 **只用新建测试世界。** 两端使用相同 Fabric 实验版及 Fabric API。不要与 NeoForge 版混装，不要用这个 JAR 打开原版模组的世界。启动检查会拒绝带有 NeoForge 伙伴台账或交接日志的世界，但不能识别所有旧档。没有跨加载器迁移或回退功能。
 
@@ -12,6 +12,8 @@
 ```
 
 Windows 使用 gradlew.bat。成品位于 fabric/build/libs/。单独执行 build 不会运行 GameTest。测试世界位于 fabric/run/。原有 scripts/loader-probe/fabric 仍是单款探针。
+
+玩家可以不装 JEI。若旧版缺少配方展示接口，BAPP 跳过 JEI 集成，缝纫台仍可正常操作。构建仅使用 JEI 编译期 common-api 19.76.1.484。离线可添加 `-PjeiApiJar=<该版本 common-api 的绝对路径>`。不要用完整 Mod 代替编译接口。要复测可选集成，将 Fabric 版 JEI 和 Mezz Config 放到 `fabric/build/jei-gametest/mods/`，执行 `./gradlew -p fabric -PbappJeiFixture runGametest`。测试依赖由本地提供，build 目录清理后需要重新放置。
 
 ## 语音、字幕与音乐
 
@@ -72,15 +74,24 @@ python -B scripts/verify_voice_library.py <combined-local-ja.jar>
 - 伙伴提示显示七位身份码。实际登记以完整 UUID、登记人和款式为准，改名、转手或摆放不会自动更改归属。正式签收才变更登记人。遇到身份冲突时停止操作并保留完整世界副本。
 - 请备份整个世界，包括玩家、区块及主世界 data 下的 `blue_archive_plushies_plus_fabric_companions.dat` 和同名 `.id` 标记。两文件必须匹配。无法读取时请还原同一时间点的完整备份，不要单独删除台账或标记。不要用旧实验包降级打开已登记伙伴的世界。
 
+## 伙伴管理与定姿
+
+- 平板伙伴页选中伙伴可清除自己的羁绊、时间和回忆。保留登记、实物与交接历史。携带和音乐不会立即重建个人记录，主动互动后重新记录。副手放普通娃娃时优先显示收录操作，移开即可看到管理按钮。
+- 解除登记须副手持对应伙伴，连续确认两次。已充能、解锁过增益（包括已禁用）、托管中或发现重复编号时不能解除。成功后保留普通娃娃和自定义名称，旧编号及相关档案不可恢复。
+- 定位只查询已加载的附近目标。找到世界中的目标会向登记人显示 10 秒位置方框。移动后需重新查询。
+- 管理员核销前先备份整个世界，核实物品来源。仅当失物被其他机制原样返还、托管尚无签领票据时，由登记人把原件放在副手，权限等级 2 以上执行 `/bapp reconcile <在线玩家> <完整 UUID> confirm`。无法检查离线背包及所有第三方容器。有疑问时保留现场。
+- 对摆放的娃娃使用定姿针锁定朝向，再次使用解除。伙伴由登记人操作。锁定时仍能按压，收回保留定姿。
+- 可选 JEI 展示缝纫材料和解锁提示。材料由服务器在加入和数据重载时同步。制作、扣料与登记仍在缝纫台操作。
+
 ## 可用解锁条件
 
 - v1 纸样、音乐、细雪、副手、矿车、爆炸和群系探索。v2 支持 press 的 all / any 条件组合。
-- v3 使用与 NeoForge 相同的[事件参数规范](../docs/STUDIO_UNLOCKS.md)。本阶段支持 press、ride、swim、dive、glide、sprint、crouch、climb、burning、freezing、levitating、explosion、hold、place、retrieve、wear、squeeze、mine、travel、kill、bond、rescue。手持和头戴状态每 10 游戏刻检查一次。
-- 暂不支持 pinned 条件及其余事件。活动角色使用未接入的事件会在初始化时报告角色 ID 与规则。该检查尚未接入 Studio。通用音乐条件可由外部声源满足，指定唱片仍需原版唱片机。
+- v3 使用与 NeoForge 相同的[事件参数规范](../docs/STUDIO_UNLOCKS.md)。本阶段支持 press、ride、swim、dive、glide、sprint、crouch、climb、burning、freezing、levitating、explosion、hold、place、retrieve、wear、squeeze、mine、travel、kill、bond、rescue、pin、trade、fish、craft、smelt、eat、drink、tame、breed。手持和头戴状态每 10 游戏刻检查一次。
+- press 可使用 pinned 条件。活动角色使用未接入的事件会在初始化时报告角色 ID 与规则。该检查尚未接入 Studio。通用音乐条件可由外部声源满足，指定唱片仍需原版唱片机。
 
 ## 验证边界
 
 - 复用 common 中的纯逻辑、1.21.1 共享实现、四语文本和模型资源。Fabric 无需读取 NeoForge 工程。Fabric 使用独立的方块实体、玩家附件、菜单同步及游戏事件接入。
 - Fabric GameTest 覆盖目录、放置与收回、组件序列化、半砖与掉落、配方、缝制扣料、按压和解锁条件、节拍以及旧档标记拒绝。部分条件直接调用规则方法，未模拟整个游戏过程。另有伙伴身份跨进程验证，详见[前三批记录](../docs/handoffs/fabric-development.md)、[第四批记录](../docs/handoffs/fabric-batch4.md)和[平板记录](../docs/handoffs/fabric-batch5.md)。
-- 尚未移植完整定位高亮、伙伴档案清除与解除登记、管理员核销工具、定姿针、JEI 集成。没有第三方容器兼容保证。
+- 第八批范围和测试限制见[验收记录](../docs/handoffs/fabric-batch8.md)。没有第三方容器兼容保证。
 - 尚需在真实客户端检查模型、手持、头戴、透明材质、菜单及四语排版，并在双人专服验证同步、断线重连和重启。未宣称与 NeoForge 功能对等或可公开发行。

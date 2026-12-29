@@ -44,6 +44,19 @@ final class PartnerCommands {
                 return 1;
             }));
             root.then(buffs);
+            root.then(literal("reconcile").requires(s->s.hasPermission(2))
+                    .then(argument("player",net.minecraft.commands.arguments.EntityArgument.player())
+                    .then(argument("id",net.minecraft.commands.arguments.UuidArgument.uuid())
+                    .then(literal("confirm").executes(ctx->{
+                        var player=net.minecraft.commands.arguments.EntityArgument.getPlayer(ctx,"player");
+                        var id=net.minecraft.commands.arguments.UuidArgument.getUuid(ctx,"id");
+                        boolean ok=PartnerMail.reconcile(player,id);
+                        com.mojang.logging.LogUtils.getLogger().info("BAPP reconcile by {} for {} serial {} success={}",
+                                ctx.getSource().getTextName(),player.getUUID(),id,ok);
+                        if(ok) ctx.getSource().sendSuccess(()->text("fabric.reconciled",id),true);
+                        else ctx.getSource().sendFailure(text("fabric.reconcileFailed",id));
+                        return ok?1:0;
+                    })))));
             MailCommands.register(root);
             dispatcher.register(root);
         });

@@ -254,7 +254,7 @@ public final class FabricTests implements FabricGameTest {
         p.stopRiding();
         boolean refused=false;
         try { parse("""
-                {"trigger":"event","action":"hold","conditions":{"pinned":true}}
+                {"trigger":"event","action":"hold","match":"all","conditions":{"pinned":true}}
                 """,3); }
         catch(IllegalArgumentException expected) { refused=expected.getMessage().contains("yuuka-motors"); }
         h.assertTrue(refused,"unsupported event must identify the design");
@@ -810,9 +810,9 @@ public final class FabricTests implements FabricGameTest {
             }
         }
         var goals=h.getLevel().getServer().getAdvancements();
-        for(String name:java.util.List.of("book","met","charge","reunion","returned","gift","void","set34"))
+        for(String name:java.util.List.of("book","met","charge","reunion","returned","gift","void","set34","nap","dragon","wolf","snow","trade"))
             h.assertTrue(goals.get(Bapp.id("companions/"+name))!=null,"missing goal "+name);
-        h.assertTrue(goals.get(Bapp.id("companions/pin"))==null,"unsupported pin");
+        h.assertTrue(goals.get(Bapp.id("companions/pin"))!=null,"pin goal");
         h.succeed();
     }
 
@@ -1090,5 +1090,100 @@ public final class FabricTests implements FabricGameTest {
                 });
             });
         });
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void partnerManagement(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
+        var id=FabricPartners.id(stack);
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        h.assertTrue(FabricPartners.manage(p,id,false),"erase");
+        PartnerLife.second(p,stack,dev.bapp.core.Bond.Mode.HELD,1);
+        PartnerLife.event(p,stack,"music");
+        h.assertTrue(PartnerLife.profile(p,stack)==null,"no passive recreation");
+        PartnerLife.event(p,stack,"hug");
+        h.assertTrue(PartnerLife.profile(p,stack)!=null,"active restart");
+        h.assertTrue(PartnerMail.reserve(h.getLevel(),stack,new CompoundTag(),p.getUUID(),"lost"),"reserve");
+        h.assertTrue(!FabricPartners.manage(p,id,true),"no unlink in custody");
+        p.setItemInHand(InteractionHand.OFF_HAND,stack.copy());
+        p.getOffhandItem().set(DataComponents.CUSTOM_NAME,Component.literal("different"));
+        h.assertTrue(!PartnerMail.reconcile(p,id),"reject modified return");
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        h.assertTrue(PartnerMail.reconcile(p,id) && !PartnerMail.reconcile(p,id),"single reconciliation");
+        p.getEnderChestInventory().setItem(0,stack.copy());
+        h.assertTrue(!FabricPartners.manage(p,id,true),"refuse duplicate");
+        p.getEnderChestInventory().removeItemNoUpdate(0);
+        h.assertTrue(FabricPartners.manage(p,id,true) && FabricPartners.standard(p.getOffhandItem())
+                && !FabricLedger.get(h.getLevel()).contains(id),"unlink");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void locationSnapshot(GameTestHelper h) {
+        var b=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            var point=new Marker(h.getLevel().dimension().location(),new BlockPos(-33,64,128));
+            Marker.CODEC.encode(b,point);
+            h.assertTrue(point.equals(Marker.CODEC.decode(b)) && !b.isReadable(),"position only");
+        } finally { b.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void pinAndPress(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var pos=new BlockPos(1,2,1);
+        h.setBlock(pos,Bapp.PLUSHIES.get("hina").getBlock());
+        var doll=(PlushEntity)h.getBlockEntity(pos);
+        var rule=parse("""
+                {"trigger":"event","action":"press","match":"all","conditions":{"pinned":true}}
+                """,3).event();
+        h.assertTrue(!rule.matches(p,false,doll) && doll.togglePin(31) && rule.matches(p,false,doll),"pin filter");
+        var copy=new PlushEntity(doll.getBlockPos(),doll.getBlockState());
+        copy.loadWithComponents(doll.getUpdateTag(h.getLevel().registryAccess()),h.getLevel().registryAccess());
+        h.assertTrue(copy.pinned() && PosePin.pinned(doll.copy()) && doll.standard(),"sync and pickup");
+        h.assertTrue(!doll.togglePin(33) && !PosePin.pinned(doll.copy()),"unpin");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void viewerPrices(GameTestHelper h) throws Exception {
+        var loader=net.fabricmc.loader.api.FabricLoader.getInstance();
+        if(Boolean.getBoolean("bapp.jeiFixture")) {
+            h.assertTrue(loader.isModLoaded("jei"),"missing JEI");
+            h.assertTrue(dev.bapp.client.jei.JeiFeatures.SUPPORTED,"expected full JEI support");
+            var plugin=loader.getEntrypointContainers("jei_mod_plugin",Class.forName("mezz.jei.api.IModPlugin")).stream()
+                    .filter(c->c.getProvider().getMetadata().getId().equals(Bapp.ID)).findFirst().orElseThrow().getEntrypoint();
+            h.assertTrue(Bapp.id("sewing_station").equals(plugin.getClass().getMethod("getPluginUid").invoke(plugin)),"plugin uid");
+        }
+        var b=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try(var reader=h.getLevel().getServer().getResourceManager().openAsReader(Bapp.id("sewing.json"))) {
+            var prices=new Prices(SewingCosts.read(reader));
+            Prices.CODEC.encode(b,prices);
+            var copy=Prices.CODEC.decode(b);
+            for(String role:RoleLifecycle.designs())
+                h.assertTrue(copy.book().forId(role).equals(prices.book().forId(role)),"price "+role);
+            Prices.CODEC.encode(b,new Prices(null));
+            h.assertTrue(Prices.CODEC.decode(b).book()==null,"disable on invalid reload");
+        } finally { b.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void equippedMilestones(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        var wolf=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("shiroko")),true);
+        var trade=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("yuuka")),true);
+        p.setItemInHand(InteractionHand.MAIN_HAND,wolf);
+        p.setItemInHand(InteractionHand.OFF_HAND,trade);
+        Patterns.signalHands(p,"trade","");
+        Patterns.signalHands(p,"tame","minecraft:wolf");
+        var a=PartnerLife.profile(p,wolf).getCompound("memories");
+        var b=PartnerLife.profile(p,trade).getCompound("memories");
+        h.assertTrue(a.contains("wolf") && !a.contains("trade") && b.contains("trade") && !b.contains("wolf"),"role gates");
+        PartnerLife.milestone(p,"dragon");
+        h.assertTrue(a.contains("dragon") && b.contains("dragon"),"dragon");
+        h.succeed();
     }
 }

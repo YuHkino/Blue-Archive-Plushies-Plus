@@ -22,6 +22,8 @@ final class TabletScreen extends Screen {
     private final List<Hit> buttons=new ArrayList<>();
     private View view;
     private int app=-1,mx,my;
+    private int management;
+    private UUID managing;
     private boolean adopting,confirm,starred;
     private boolean listening,missing;
     private int voiceIndex,group,revision=-1;
@@ -254,6 +256,22 @@ final class TabletScreen extends Screen {
         if(selected>=rows.size()) return;
         var row=rows.getCompound(selected);
         var id=row.getUUID("id");
+        if(management!=0 && id.equals(managing)) {
+            String key=management==1?"erase":management==2?"retire":"retireFinal";
+            text(g,tr(key+"Title"),149,46,206,BLUE);
+            g.drawWordWrap(font,tr(key+"Warning").copy().append(" ").append(tr(key+"Details")),149,68,201,INK);
+            button(g,149,198,87,tr("cancel"),()->management=0);
+            button(g,239,198,117,tr(management==1?"eraseConfirm":"retire"),()->{
+                if(management==2) { management++; return; }
+                send(management==1?Op.ERASE:Op.RETIRE,id,data.getInt("page"),"","",0);
+                resetList();
+            });
+            return;
+        }
+        if(!data.contains("adopt")) {
+            button(g,162,233,94,tr("eraseRecord"),()->{ managing=id; management=1; });
+            button(g,259,233,97,tr("retire"),()->{ managing=id; management=2; });
+        }
         int units=row.getInt("bond");
         var lines=new ArrayList<net.minecraft.util.FormattedCharSequence>();
         lines.addAll(font.split(role(row.getString("role")),202));
@@ -291,13 +309,13 @@ final class TabletScreen extends Screen {
         box.setHint(hint);
         return box;
     }
-    private void resetList() { clearVoice(); offset=selected=scroll=lastOffset=lastScroll=0; }
+    private void resetList() { management=0; clearVoice(); offset=selected=scroll=lastOffset=lastScroll=0; }
     private void list(GuiGraphics g,List<Component> labels,int y,int rows) {
         lastOffset=Math.max(0,labels.size()-rows);
         offset=Math.min(lastOffset,offset);
         for(int i=offset;i<Math.min(offset+rows,labels.size());i++) {
             int at=y+18*(i-offset),index=i;
-            var h=new Hit(10,at,124,17,()->{ clearVoice(); selected=index; scroll=0; });
+            var h=new Hit(10,at,124,17,()->{ management=0; clearVoice(); selected=index; scroll=0; });
             buttons.add(h);
             g.fill(10,at,134,at+17,i==selected?BLUE:h.has(mx,my)?0xffa3efff:WHITE);
             text(g,labels.get(i),14,at+4,116,i==selected?WHITE:INK);
@@ -517,7 +535,8 @@ final class TabletScreen extends Screen {
     }
     @Override public boolean keyPressed(int key,int scan,int modifiers) {
         if(key==256 && app>=0 && waiting==0) {
-            if(confirm || adopting) { confirm=adopting=false; buttons.clear(); }
+            if(management!=0) { management=0; buttons.clear(); }
+            else if(confirm || adopting) { confirm=adopting=false; buttons.clear(); }
             else launch(-1);
             return true;
         }

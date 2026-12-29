@@ -24,7 +24,7 @@ side="BOTH"
 [[dependencies.blue_archive_plushies_plus]]
 modId="jei"
 type="optional"
-versionRange="[19.76.1.484,20)"
+versionRange="*"
 ordering="NONE"
 side="CLIENT"
 

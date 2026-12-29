@@ -2,7 +2,8 @@
   "required": true,
   "package": "dev.bapp.mixin",
   "compatibilityLevel": "JAVA_21",
-  "mixins": ["ServerLevelMixin", "PlayerListAccess", "DropMixin", "PlayerDeathMixin"],
+  "mixins": ["ServerLevelMixin", "PlayerListAccess", "DropMixin", "PlayerDeathMixin",
+    "TradeSignal", "FishingRodHookedSignal", "TameAnimalSignal", "BredAnimalsSignal", "ConsumeItemSignal", "ResultSlotSignal", "FurnaceResultSlotSignal"],
   "client": ["PlushHandMixin", "MealMixin"],
   "injectors": {"defaultRequire": 1}
 }

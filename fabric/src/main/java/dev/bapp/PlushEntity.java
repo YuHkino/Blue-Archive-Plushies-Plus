@@ -12,6 +12,47 @@ import net.minecraft.world.level.block.state.BlockState;
 final class PlushEntity extends BlockEntity {
     private ItemStack stored;
     private CompoundTag unreadable;
+    private Float pinnedYaw;
+    private long pinStart;
+    private float pinHeight=1;
+    public Dance.Pose dancePose(long tick,float partial) {
+        return pinned() ? Dance.pinned(pinHeight,tick-pinStart+partial) : clock.sample(tick,partial);
+    }
+    public boolean pinned() { return pinnedYaw!=null; }
+    public float yaw(float danceDegrees) {
+        return pinned() ? pinnedYaw : danceDegrees-22.5f*getBlockState().getValue(PlushBlock.ROTATION);
+    }
+    boolean togglePin(long tick) {
+        if(!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        pinStart=tick;
+        var pose=clock.sample(tick,0);
+        float degrees=pose.degrees();
+        pinHeight=pinned()?1:pose.height();
+        var selected=Motions.catalogue().wheel().resolve(target(),action);
+        if(!pinned() && selected.clip()!=null && (!selected.oneShot() || actionStart!=Long.MIN_VALUE)) {
+            var time=selected.time(clock,actionStart,tick,0);
+            if(time.isPresent()) {
+                // Custom clips replace the music pose; preserve root yaw, not the hidden dance clock.
+                degrees=(float)selected.clip().root().sample(time.getAsDouble()).rotation().y();
+                pinHeight=1;
+            }
+        }
+        pinnedYaw=pinned()?null:Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
+        actionStart=Long.MIN_VALUE;
+        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,stored,tag -> {
+            if (pinned()) tag.putFloat(PosePin.ANGLE,pinnedYaw);
+            else tag.remove(PosePin.ANGLE);
+        });
+        setChanged();
+        sync();
+        return pinned();
+    }
+    private void readPin() {
+        pinnedYaw=PosePin.pinned(stored) ? Float.valueOf(stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                .copyTag().getFloat(PosePin.ANGLE)) : null;
+        if (pinnedYaw!=null && !Float.isFinite(pinnedYaw)) pinnedYaw=null;
+    }
+
     Press press=Press.IDLE;
     Dance clock=Dance.IDLE;
 
@@ -30,12 +71,13 @@ final class PlushEntity extends BlockEntity {
         if(!next.id().equals(id)) return false;
         Motions.select(stored,id);
         action=id;
-        actionStart=next.oneShot()?tick:Long.MIN_VALUE;
+        actionStart=next.oneShot() && !pinned()?tick:Long.MIN_VALUE;
         setChanged();
         sync();
         return true;
     }
     private void restoreAction() {
+        readPin();
         action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
         actionStart=Long.MIN_VALUE;
     }
@@ -88,6 +130,9 @@ final class PlushEntity extends BlockEntity {
             }
         }
         if(tag.contains("action")) {
+            pinnedYaw=tag.contains("pin")?tag.getFloat("pin"):null;
+            pinHeight=tag.contains("pinHeight")?tag.getFloat("pinHeight"):1;
+            pinStart=tag.getLong("pinStart");
             action=tag.getString("action");
             actionStart=tag.getLong("actionStart");
         }
@@ -141,6 +186,13 @@ final class PlushEntity extends BlockEntity {
     }
     @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
         var tag=new CompoundTag();
+        if (pinned()) {
+            tag.putFloat("pin",pinnedYaw);
+            if (pinHeight!=1 && level!=null && level.getGameTime()-pinStart<5) {
+                tag.putLong("pinStart",pinStart);
+                tag.putFloat("pinHeight",pinHeight);
+            }
+        }
         tag.putString("action",action);
         tag.putLong("actionStart",actionStart);
         tag.putLong("press",press.start());

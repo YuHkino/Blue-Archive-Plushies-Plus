@@ -50,7 +50,7 @@
 
 将一个与加载器匹配的模组 JAR 放入实例的 `mods/`，更新时移出旧版。不要把仓库源码 ZIP 当作模组，也不要同时安装同版本的不同构建。需要自行构建时见[源码构建](#guides)。
 
-**可选：JEI**　可点击缝纫机标题栏查询配方，未安装 JEI 也能使用缝纫机。已测试 JEI `19.76.1.484` 搭配 Mezz Config `0.7.5`。
+**可选：JEI**　可点击缝纫机标题栏查询配方，未安装 JEI 也能使用缝纫机。从 `1.2.0-beta.2` 起，BAPP 不再限制 JEI 的安装版本。若缺少展示接口，BAPP 会跳过配方联动。JEI 自身需要的前置仍须安装。详见[兼容性说明](docs/COMPATIBILITY.md)。
 
 ![电子缝纫机合成与材料 / Sewing station and materials](docs/media/first-stitch.svg)
 

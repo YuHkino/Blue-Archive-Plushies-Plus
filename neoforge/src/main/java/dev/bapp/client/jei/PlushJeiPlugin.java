@@ -30,6 +30,7 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerCategories(IRecipeCategoryRegistration registration) {
+        if(!JeiFeatures.SUPPORTED) return;
         var gui=registration.getJeiHelpers().getGuiHelper();
         types.forEach((kind,type) -> {
             Item icon=switch(kind) {
@@ -44,6 +45,7 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipes(IRecipeRegistration registration) {
+        if(!JeiFeatures.SUPPORTED) return;
         registered=Kind.SEW.entries();
         indexed.clear();
         indexed.addAll(registered);
@@ -52,6 +54,7 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
+        if(!JeiFeatures.SUPPORTED) return;
         var archived=Bapp.PLUSHIES.entrySet().stream().filter(e->!dev.bapp.RoleLifecycle.active(e.getKey()))
                 .map(e->new ItemStack(e.getValue().get())).toList();
         if(!archived.isEmpty()) runtime.getIngredientManager().removeIngredientsAtRuntime(
@@ -79,14 +82,17 @@ public final class PlushJeiPlugin implements IModPlugin {
     }
 
     @Override public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
+        if(!JeiFeatures.SUPPORTED) return;
         registration.addRecipeCatalyst(Bapp.MACHINE.get(),types.values().toArray(RecipeType<?>[]::new));
     }
 
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
+        if(!JeiFeatures.SUPPORTED) return;
         registration.addRecipeClickArea(SewingScreen.class,6,1,262,18,types.values().toArray(RecipeType<?>[]::new));
     }
 
     @Override public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
+        if(!JeiFeatures.SUPPORTED) return;
         for (var type:types.values())
             registration.addRecipeTransferHandler(new SewingTransfer(type,registration.getTransferHelper()),type);
     }

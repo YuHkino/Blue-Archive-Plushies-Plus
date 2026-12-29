@@ -9,5 +9,7 @@
   "blue_archive_plushies_plus.fabric.filter": "즐겨찾기만",
   "blue_archive_plushies_plus.fabric.display": "프로필 번호 표시",
   "blue_archive_plushies_plus.fabric.save_error": "설정을 저장하지 못했습니다",
-  "blue_archive_plushies_plus.fabric.captions": "음성 자막"
+  "blue_archive_plushies_plus.fabric.captions": "음성 자막",
+  "blue_archive_plushies_plus.fabric.reconciled": "%s의 반환 대기 기록을 삭제했습니다. 보조 손의 원본은 유지됩니다.",
+  "blue_archive_plushies_plus.fabric.reconcileFailed": "%s 확인 실패. 등록자, 보조 손의 원본, 중복 아이템 및 반환 상태를 확인하세요."
 }

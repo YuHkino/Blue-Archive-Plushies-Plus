@@ -50,7 +50,7 @@ These are command-line tools, not a bundled Studio interface. Changes require a 
 
 Put one mod JAR in your instance’s `mods/` folder. Remove the old version when updating. Don’t install the source ZIP or load two builds of the same version. To compile a JAR yourself, see [Build from source](#guides).
 
-**Optional: JEI** — Click the sewing station’s title bar to look up its recipes. The station works without JEI. Tested with JEI `19.76.1.484` and Mezz Config `0.7.5`.
+**Optional: JEI** — Click the sewing station’s title bar to look up its recipes. The station works without JEI. Starting with `1.2.0-beta.2`, BAPP accepts any installed JEI version and skips its recipe integration if the necessary APIs are missing. JEI’s own dependencies still apply. See [compatibility notes](docs/COMPATIBILITY.md).
 
 ![Digital Sewing Station crafting grid and materials](docs/media/first-stitch.svg)
 

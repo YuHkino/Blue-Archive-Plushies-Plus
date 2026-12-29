@@ -35,6 +35,11 @@ final class JeiProbe {
                     return null;
                 });
         new PlushJeiPlugin().registerRecipes(registration);
+        if(Boolean.getBoolean("bapp.testLegacyJei")) {
+            h.assertTrue(!dev.bapp.client.jei.JeiFeatures.SUPPORTED && actual.isEmpty(),"legacy JEI must skip all recipes");
+            System.out.println("BAPP JEI legacy fallback verified");
+            return;
+        }
         var expected=ExpectedCatalogue.read().recipes();
         h.assertTrue(actual.equals(expected),"JEI registrations "+actual+" expected "+expected);
         actual.forEach((kind,ids)->System.out.println("BAPP JEI "+kind+" "+ids.size()));

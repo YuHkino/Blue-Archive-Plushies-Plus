@@ -73,6 +73,26 @@ final class PartnerMail {
         return true;
     }
 
+    // Only an exact returned original can cancel an unclaimed recovery. Never synthesize an item.
+    static boolean reconcile(Player p,UUID id) {
+        if(!(p.level() instanceof ServerLevel world) || !p.isAlive() || p.isSpectator()) return false;
+        var ledger=FabricLedger.get(world);
+        var stack=p.getOffhandItem();
+        var m=ledger.parcels.getCompound(id.toString());
+        if(!id.equals(FabricPartners.id(stack)) || !ledger.authentic(stack) || ledger.placed(id)
+                || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))
+                || !java.util.Set.of("auto","lost").contains(m.getString("kind")) || m.contains("ticket")
+                || !ItemStack.matches(stack,ItemStack.parse(world.registryAccess(),m.getCompound("stack")).orElse(ItemStack.EMPTY))
+                || FabricPartners.duplicate(p,id,stack) || FabricPartners.inEnderChest(p,id)) return false;
+        for(var other:world.getServer().getPlayerList().getPlayers())
+            if(other!=p && (FabricPartners.duplicate(other,id,null) || FabricPartners.inEnderChest(other,id))) return false;
+        ledger.parcels.remove(id.toString());
+        var queue=ledger.automatic.get(p.getUUID());
+        if(queue!=null && queue.remove(id) && queue.isEmpty()) ledger.automatic.remove(p.getUUID());
+        ledger.flush(world);
+        return true;
+    }
+
     static boolean redirect(Player p,UUID id,boolean recall) {
         var world=(ServerLevel)p.level();
         var m=FabricLedger.get(world).parcels.getCompound(id.toString());

@@ -38,6 +38,20 @@ final class FabricLedger extends SavedData {
         return ids==null?List.of():ids;
     }
 
+    void unlink(UUID id) {
+        var owner=identity(id).getUUID("owner");
+        var ids=byOwner.get(owner);
+        ids.remove(id);
+        if(ids.isEmpty()) byOwner.remove(owner);
+        identities.remove(id.toString());
+        for(String key:new HashSet<>(history.getAllKeys())) {
+            var list=history.getList(key,10);
+            list.removeIf(t->id.equals(((CompoundTag)t).getUUID("serial")));
+            if(list.isEmpty()) history.remove(key);
+        }
+        setDirty();
+    }
+
     void transfer(UUID id,UUID owner) {
         var row=identity(id);
         var previous=row.getUUID("owner");

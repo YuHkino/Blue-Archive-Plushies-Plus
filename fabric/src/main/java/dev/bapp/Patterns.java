@@ -25,13 +25,14 @@ public final class Patterns {
     private static final Map<String,Rule> rules=new LinkedHashMap<>();
     private static final Set<String> EVENTS=Set.of("hold","press","ride","swim","dive","glide",
             "sprint","crouch","climb","burning","freezing","levitating","explosion",
-            "place","retrieve","wear","squeeze","mine","travel","kill","bond","rescue");
+            "place","retrieve","wear","squeeze","mine","travel","kill","bond","rescue",
+            "trade","fish","craft","smelt","eat","drink","tame","breed","pin");
 
     static Rule parse(String role,String base,JsonObject row,int version) {
         try {
             var rule=VariantRules.parse(role,base,row,version);
             var event=rule.event();
-            if(event!=null && (!EVENTS.contains(event.action()) || event.conditions().containsKey("pinned")))
+            if(event!=null && !EVENTS.contains(event.action()))
                 throw new IllegalArgumentException("Unsupported Fabric event "+event.action()+" "+event.conditions().keySet());
             return rule;
         } catch(RuntimeException invalid) {
@@ -85,7 +86,11 @@ public final class Patterns {
     private static boolean listens(String action) {
         return rules.values().stream().anyMatch(rule->rule.event()!=null && rule.event().action().equals(action));
     }
-    private static void signalHands(Player p,String action,String value) {
+    public static void signalHands(Player p,String action,String value) {
+        if(p==null || p.level().isClientSide) return;
+        if(action.equals("trade")) PartnerLife.milestone(p,"trade");
+        if(action.equals("tame") && value.equals("minecraft:wolf")) PartnerLife.milestone(p,"wolf");
+        if(!listens(action)) return;
         signal(p,p.getMainHandItem().getItem(),action,value);
         signal(p,p.getOffhandItem().getItem(),action,value);
     }

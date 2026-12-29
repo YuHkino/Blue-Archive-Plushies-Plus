@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 /** Clients send bounded intentions only. Each reply replaces the one-use session token. */
 final class TabletNetwork {
     static final UUID NONE=new UUID(0,0);
-    enum Op { HOME, ROSTER, PARTNERS, ADOPT, LOCATE, MAIL, SEND, CLAIM, RETURN, RECALL, HISTORY }
+    enum Op { HOME, ROSTER, PARTNERS, ADOPT, LOCATE, MAIL, SEND, CLAIM, RETURN, RECALL, HISTORY, ERASE, RETIRE }
     record Request(UUID token,Op op,UUID id,int page,String name,String note,int color) implements CustomPacketPayload {
         static final Type<Request> TYPE=new Type<>(Bapp.id("tablet_request"));
         static final StreamCodec<RegistryFriendlyByteBuf,Request> CODEC=StreamCodec.of((b,r)->{
@@ -76,7 +76,12 @@ final class TabletNetwork {
         var data=new CompoundTag();
         switch(r.op) {
             case HOME, ROSTER -> {}
-            case PARTNERS, ADOPT, LOCATE -> {
+            case PARTNERS, ADOPT, LOCATE, ERASE, RETIRE -> {
+                if(r.op==Op.ERASE || r.op==Op.RETIRE) {
+                    boolean retire=r.op==Op.RETIRE;
+                    boolean ok=FabricPartners.manage(p,r.id,retire);
+                    data.putString("result",ok?(retire?"retireDone":"eraseDone"):"deleteFailed");
+                }
                 if(r.op==Op.ADOPT) {
                     boolean ok=r.name.equals(FabricPartners.role(p.getOffhandItem())) && FabricPartners.adopt(p);
                     data.putString("result",ok?"adoptDone":"adoptFailed");

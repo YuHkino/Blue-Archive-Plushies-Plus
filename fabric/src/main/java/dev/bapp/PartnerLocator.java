@@ -22,6 +22,12 @@ final class PartnerLocator {
             if(same(ledger,id,items.getItem(i))) return i;
         return -1;
     }
+    private static Component mark(ServerPlayer player,String key,BlockPos pos) {
+        if(player.connection!=null && net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.canSend(player,Marker.TYPE))
+            net.fabricmc.fabric.api.networking.v1.ServerPlayNetworking.send(player,
+                    new Marker(player.level().dimension().location(),pos));
+        return status(key," · "+pos.toShortString());
+    }
     static Component find(ServerPlayer p,UUID id) {
         var world=p.serverLevel();
         var ledger=FabricLedger.get(world);
@@ -40,17 +46,17 @@ final class PartnerLocator {
             var pos=BlockPos.of(anchor.getLong("pos"));
             if(world.dimension().location().toString().equals(anchor.getString("dimension"))
                     && pos.closerToCenterThan(p.position(),64) && world.hasChunkAt(pos)
-                    && world.getBlockEntity(pos) instanceof PlushEntity doll && doll.validPlacement())
-                return status("placed"," · "+pos.toShortString());
+                    && world.getBlockEntity(pos) instanceof PlushEntity doll && doll.validPlacement() && id.equals(FabricPartners.id(doll.copy())))
+                return mark(p,"placed",pos);
         }
         for(var e:world.getEntities(p,p.getBoundingBox().inflate(64),e->e.distanceToSqr(p)<=4096
                 && (e instanceof ItemEntity || e instanceof ItemFrame || e instanceof ServerPlayer))) {
             if(e instanceof ItemEntity item && same(ledger,id,item.getItem()))
-                return status("drop"," · "+e.blockPosition().toShortString());
+                return mark(p,"drop",e.blockPosition());
             if(e instanceof ItemFrame frame && same(ledger,id,frame.getItem()))
-                return status("frame"," · "+e.blockPosition().toShortString());
+                return mark(p,"frame",e.blockPosition());
             if(e instanceof ServerPlayer player && slot(ledger,id,player.getInventory())>=0)
-                return status("held"," · "+player.blockPosition().toShortString());
+                return mark(p,"held",e.blockPosition());
         }
         return status("missing","");
     }

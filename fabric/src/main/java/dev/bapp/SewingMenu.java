@@ -40,9 +40,15 @@ final class SewingMenu extends AbstractContainerMenu {
 
 
     static void init() {
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(Prices.TYPE,Prices.CODEC);
+        net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents.JOIN.register(
+                (handler,sender,server)->Prices.send(handler.player,costs));
         ServerLifecycleEvents.SERVER_STARTED.register(SewingMenu::reload);
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server,manager,success)->{
-            if(success) reload(server);
+            if(success) {
+                reload(server);
+                server.getPlayerList().getPlayers().forEach(p->Prices.send(p,costs));
+            }
         });
         ServerLifecycleEvents.SERVER_STOPPED.register(server->costs=null);
     }

@@ -22,13 +22,40 @@ final class PartnerLife {
         final List<ItemStack> dancers=new ArrayList<>();
     }
 
+    static void milestone(Player p,String key) {
+        if(p==null || p.level().isClientSide || !p.isAlive() || p.isSpectator()) return;
+        for(var stack:List.of(p.getMainHandItem(),p.getOffhandItem(),p.getItemBySlot(EquipmentSlot.HEAD))) {
+            if(!FabricPartners.numbered(stack)) continue;
+            String role=FabricPartners.role(stack);
+            if(switch(key) {
+                case "trade" -> role.startsWith("yuuka");
+                case "wolf" -> role.equals("shiroko");
+                case "nap" -> role.startsWith("hoshino");
+                case "dragon" -> true;
+                default -> false;
+            }) event(p,stack,key);
+        }
+    }
+
     static void init() {
+        net.fabricmc.fabric.api.event.player.UseBlockCallback.EVENT.register((p,level,hand,hit)->{
+            if(!level.isClientSide && level.isDay() && level.dimensionType().bedWorks()
+                    && level.getBlockState(hit.getBlockPos()).is(net.minecraft.tags.BlockTags.BEDS))
+                milestone(p,"nap");
+            return net.minecraft.world.InteractionResult.PASS;
+        });
+        net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.AFTER_DEATH.register((victim,source)->{
+            if(victim instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon)
+                for(Player p:victim.level().players()) if(p.distanceToSqr(victim)<128*128) milestone(p,"dragon");
+        });
         ServerTickEvents.END_WORLD_TICK.register(world->{
             if(world.getGameTime()%20==0) for(var p:world.players()) sample(p);
         });
     }
 
     static void check(CompoundTag row) {
+        if(row.contains("erasedFor") && !row.hasUUID("erasedFor"))
+            throw new IllegalStateException("Invalid erased profile owner");
         if(!row.contains("profiles")) return;
         if(!row.contains("profiles",Tag.TAG_COMPOUND)) throw new IllegalStateException("Invalid profiles");
         var profiles=row.getCompound("profiles");
@@ -56,7 +83,9 @@ final class PartnerLife {
     static CompoundTag profile(Player p,ItemStack stack) {
         if(!owned(p,stack)) return null;
         var ledger=FabricLedger.get((ServerLevel)p.level());
-        var profiles=child(ledger.identity(FabricPartners.id(stack)),"profiles");
+        var row=ledger.identity(FabricPartners.id(stack));
+        if(row.hasUUID("erasedFor") && p.getUUID().equals(row.getUUID("erasedFor"))) return null;
+        var profiles=child(row,"profiles");
         var r=child(profiles,p.getUUID().toString());
         if(!r.contains("bond")) {
             r.putInt("bond",0);
@@ -66,7 +95,14 @@ final class PartnerLife {
         return r;
     }
 
+    private static void resume(Player p,ItemStack stack) {
+        if(!owned(p,stack)) return;
+        var row=FabricLedger.get((ServerLevel)p.level()).identity(FabricPartners.id(stack));
+        if(row.hasUUID("erasedFor") && row.getUUID("erasedFor").equals(p.getUUID())) row.remove("erasedFor");
+    }
+
     static void met(Player p,ItemStack stack) {
+        resume(p,stack);
         var r=profile(p,stack);
         if(r!=null && Patterns.special(FabricPartners.role(stack))) remember(p,r,"variant",5);
     }
@@ -94,6 +130,7 @@ final class PartnerLife {
         if(points>0) gain(p,r,points*Bond.UNIT);
     }
     static void event(Player p,ItemStack stack,String key) {
+        if(!key.equals("music") && !key.equals("party")) resume(p,stack);
         var r=profile(p,stack);
         if(r==null) return;
         var ledger=FabricLedger.get((ServerLevel)p.level());

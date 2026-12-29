@@ -21,6 +21,14 @@ public final class FabricClient implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         TabletScreen.register();
+        if(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("jei")
+                && dev.bapp.client.jei.JeiFeatures.SUPPORTED) {
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
+                    Prices.TYPE,(packet,ctx)->Prices.update(packet.book()));
+            net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
+                    (handler,mc)->Prices.update(null));
+        }
+        LocationHint.init();
         MotionClient.init();
         dev.bapp.client.Feedback.init();
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(FabricInput::tick);
@@ -46,14 +54,14 @@ public final class FabricClient implements ClientModInitializer {
                                int light,int overlay) {
         long tick=doll.getLevel().getGameTime();
         FabricParticles.observe(doll,tick);
-        var action=MusicWheel.DEFAULT.equals(doll.action)?null:Motions.catalogue().wheel().resolve(doll.target(),doll.action);
+        var action=doll.pinned() || MusicWheel.DEFAULT.equals(doll.action)?null:Motions.catalogue().wheel().resolve(doll.target(),doll.action);
         var time=action!=null && action.clip()!=null && (!action.oneShot() || doll.actionStart!=Long.MIN_VALUE)
                 ? action.time(doll.clock,doll.actionStart,tick,partial):java.util.OptionalDouble.empty();
         if(time.isPresent() && !MotionClient.compatible(doll.target(),action)) time=java.util.OptionalDouble.empty();
-        var dance=time.isPresent()?Dance.REST:SAMPLES.get(doll.clock,tick,partial);
+        var dance=time.isPresent()?Dance.REST:doll.pinned()?doll.dancePose(tick,partial):SAMPLES.get(doll.clock,tick,partial);
         var press=doll.press.squash(tick,partial);
         var state=doll.getBlockState();
-        draw(state,pose,buffers,light,overlay,dance.degrees()-22.5f*state.getValue(PlushBlock.ROTATION),
+        draw(state,pose,buffers,light,overlay,doll.yaw(dance.degrees()),
                 dance.width()*press.width(),dance.height()*press.height(),0,doll,time.isPresent()?action:null,time.orElse(0));
     }
 
