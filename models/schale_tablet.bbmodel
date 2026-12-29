@@ -869,7 +869,7 @@
   "textures": [
     {
       "id": "0",
-      "name": "plush_handbook.png",
+      "name": "schale_tablet.png",
       "namespace": "blue_archive_plushies_plus",
       "folder": "item",
       "uuid": "1e9d7989-344f-5a7c-bb05-23cb5a3c8406",

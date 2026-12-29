@@ -14,12 +14,12 @@ import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
-public final class HandbookItem extends Item {
-    public HandbookItem() { super(new Properties().stacksTo(1)); }
+public final class TabletItem extends Item {
+    public TabletItem() { super(new Properties().stacksTo(1)); }
 
     @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
         if (player instanceof ServerPlayer server && server.connection!=null) {
-            Companions.award(server,"book");
+            Companions.award(server,"schale_tablet");
             PacketDistributor.sendToPlayer(server,Progress.home(server));
         }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
@@ -49,7 +49,7 @@ public final class HandbookItem extends Item {
         public enum Reply { OPEN, REFRESH, DONE, FAILED, PARTNERS, MAIL, BUSY }
         public Reply reply() { return cursor.reply(); }
         public Progress(List<String> collected,List<String> learned) { this(collected,learned,List.of(),List.of(),"",new Cursor(Reply.OPEN,0,0,0,0,0)); }
-        private static final Type<Progress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"handbook"));
+        private static final Type<Progress> TYPE=new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"tablet_progress"));
         public static final StreamCodec<RegistryFriendlyByteBuf,Progress> CODEC=StreamCodec.composite(
             ByteBufCodecs.stringUtf8(Bapp.MAX_ID_LENGTH).apply(ByteBufCodecs.list(Bapp.MAX_DESIGNS)),Progress::collected,
             ByteBufCodecs.stringUtf8(Bapp.MAX_ID_LENGTH).apply(ByteBufCodecs.list(Bapp.MAX_DESIGNS)),Progress::learned,

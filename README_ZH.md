@@ -76,7 +76,7 @@
 |---|---|---|
 | [电子缝纫机](src/main/resources/data/blue_archive_plushies_plus/recipe/sewing_station.json) `sewing_station` | 铁锭 ×2、红石粉 ×1、任意木板 ×3 | 学习纸样、缝制、升级和充能 |
 | 空白纸样 `blank_pattern` | 纸 ×1、线 ×1 | 学习一款纸样，或作为平板材料 |
-| 夏莱平板 `plush_handbook` | 书 ×1、空白纸样 ×1 | 查看学生、管理伙伴、赠送和找回 |
+| 夏莱平板 `schale_tablet` | 书 ×1、空白纸样 ×1 | 查看学生、管理伙伴、赠送和找回 |
 | 娃娃礼盒 `gift_box` | 纸 ×2、线 ×1 | 正式寄出时消耗一个 |
 | 定姿胸针 `pose_pin` | 铁粒 ×1、青金石 ×1 | 固定或解除摆件姿势，可反复使用 |
 | 舞步场记板 `action_controller` | 青金石 ×1、紫水晶碎片 ×2、铜锭 ×1、线 ×1 | 选择动作或重播 |
@@ -193,7 +193,9 @@
 
 ## 夏莱平板
 
-手持右击进入主页。旧版收藏册仍使用原物品 ID。子页面按 Esc 返回上一级，在主页按 Esc 关闭。
+本开发版将夏莱平板改为 `blue_archive_plushies_plus:schale_tablet`，不迁移旧平板。更新前请完整备份测试世界。旧平板可能消失，请用一本书和一张空白纸样重新合成。客户端和服务端需同步更新。
+
+手持右击进入主页。子页面按 Esc 返回上一级，在主页按 Esc 关闭。
 
 | 图标 | 入口 | 功能 |
 |:---:|---|---|
@@ -349,7 +351,7 @@
 ```mcfunction
 /give @s blue_archive_plushies_plus:sewing_station
 /give @s blue_archive_plushies_plus:blank_pattern
-/give @s blue_archive_plushies_plus:plush_handbook
+/give @s blue_archive_plushies_plus:schale_tablet
 /give @s blue_archive_plushies_plus:gift_box
 /give @s blue_archive_plushies_plus:pose_pin
 /give @s blue_archive_plushies_plus:bond_test_plus

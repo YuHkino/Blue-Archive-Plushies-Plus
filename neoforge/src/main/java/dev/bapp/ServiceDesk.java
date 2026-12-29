@@ -276,7 +276,7 @@ public final class ServiceDesk {
         }
     }
 
-    HandbookItem.Page page(Player p,int requested) {
+    TabletItem.Page page(Player p,int requested) {
         var list=new ArrayList<Message>();
         String user=p.getStringUUID();
         for(String id:rows.getAllKeys()) {
@@ -287,11 +287,11 @@ public final class ServiceDesk {
         }
         ledger.returns.describeDeath(p,list);
         list.sort(Message.ORDER);
-        int index=HandbookItem.index(requested,list.size());
+        int index=TabletItem.index(requested,list.size());
         int start=index/128*128;
         var views=list.subList(start,Math.min(start+128,list.size())).stream()
             .map(message->message.view(user,ledger.safety)).toList();
-        return new HandbookItem.Page(views,index,list.size());
+        return new TabletItem.Page(views,index,list.size());
     }
     ItemStack stored(Player owner,String id) {
         var row=rows.getCompound(id);

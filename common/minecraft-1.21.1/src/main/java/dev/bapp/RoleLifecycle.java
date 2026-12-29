@@ -11,10 +11,11 @@ public final class RoleLifecycle {
     private enum State { ACTIVE, HIDDEN, RETIRED, LEGACY }
     private static final Map<String,State> states=new LinkedHashMap<>();
     private static final Map<String,Integer> revisions=new HashMap<>();
+    private static final String PROTOCOL_PREFIX="10-";
     private static String protocol;
     static String protocol() { return Objects.requireNonNull(protocol); }
     static void bindUnlocks(String rules) {
-        protocol="9-"+UUID.nameUUIDFromBytes((protocol()+";"+rules).getBytes(StandardCharsets.UTF_8));
+        protocol=PROTOCOL_PREFIX+UUID.nameUUIDFromBytes((protocol()+";"+rules).getBytes(StandardCharsets.UTF_8));
     }
 
     private static List<String> available=List.of();
@@ -43,7 +44,7 @@ public final class RoleLifecycle {
         var manifest=new StringBuilder();
         for(String id:all) manifest.append(id).append(':').append(states.get(id)).append(':')
                 .append(revisions.get(id)).append(';');
-        protocol="9-"+UUID.nameUUIDFromBytes(manifest.toString().getBytes(StandardCharsets.UTF_8));
+        protocol=PROTOCOL_PREFIX+UUID.nameUUIDFromBytes(manifest.toString().getBytes(StandardCharsets.UTF_8));
         return all;
     }
 

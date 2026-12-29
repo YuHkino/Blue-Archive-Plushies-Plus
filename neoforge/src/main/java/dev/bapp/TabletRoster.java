@@ -5,11 +5,11 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
 /** Read-only navigation and display data shared by the screen and headless tests. */
-public final class HandbookRoster {
+public final class TabletRoster {
     public enum Filter { ALL, OWNED, MISSING, VARIANT, FAVORITES }
     public static final int PAGE=12;
     private final List<String> all=RoleLifecycle.designs();
-    public final HandbookItem.Progress progress;
+    public final TabletItem.Progress progress;
     private Filter filter=Filter.ALL;
     private List<String> visible=all;
     private int index;
@@ -29,7 +29,7 @@ public final class HandbookRoster {
                 ? full.substring(0,full.length()-suffix.length()).strip() : full);
     }
     private static java.util.Map<String,School> loadSchools() {
-        try(var input=HandbookRoster.class.getResourceAsStream("/bapp/schools.json")) {
+        try(var input=TabletRoster.class.getResourceAsStream("/bapp/schools.json")) {
             if(input==null) return null;
             var data=com.google.gson.JsonParser.parseReader(new java.io.InputStreamReader(input,
                     java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
@@ -60,7 +60,7 @@ public final class HandbookRoster {
         filter(filter);
     }
 
-    public HandbookRoster(HandbookItem.Progress progress) { this.progress=progress; }
+    public TabletRoster(TabletItem.Progress progress) { this.progress=progress; }
     public int position() { return index; }
     public int filteredSize() { return visible.size(); }
     public void step(int delta) { if(!visible.isEmpty()) index=Math.floorMod(index+delta,visible.size()); }

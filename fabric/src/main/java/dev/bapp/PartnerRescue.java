@@ -42,6 +42,7 @@ final class PartnerRescue {
             p.getInventory().setChanged();
             p.setHealth(1);
             VoiceCue.send(p,stack,"rescue");
+            RescueBurst.send(p,Bapp.COLORS.getOrDefault(FabricPartners.role(stack),0xffcd50));
             PartnerLife.event(p,stack,"rescue");
             Patterns.signal(p,stack.getItem(),"rescue","");
             p.removeAllEffects();

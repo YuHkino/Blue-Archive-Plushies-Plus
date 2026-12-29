@@ -12,7 +12,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = ROOT/'neoforge/src/main/java/dev/bapp/client/HandbookScreen.java'
+SCREEN = ROOT/'neoforge/src/main/java/dev/bapp/client/TabletScreen.java'
 
 
 def handler(source, name):
@@ -234,14 +234,14 @@ class DetailsCheck {
             if(y>=56) visible.add(text.text());
         }
     }
-    static class HandbookScreen {
+    static class TabletScreen {
         int my;
         void label(Object... args) {}
         void beginClip(GuiGraphics g,int x,int y,int r,int b) { g.clipped=true; }
         boolean hit(int x,int y,int w,int h) { return my>=y && my<y+h; }
     }
     // DOCUMENT
-    static HandbookScreen ui=new HandbookScreen();
+    static TabletScreen ui=new TabletScreen();
     static StudentDetails doc=new StudentDetails();
     static GuiGraphics render() {
         var g=new GuiGraphics();

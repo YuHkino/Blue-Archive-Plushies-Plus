@@ -1,21 +1,21 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress.Reply;
+import dev.bapp.TabletItem.Progress.Reply;
 import dev.bapp.core.Bond;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 /** Compact list-and-profile view. Filtering and ordering are evaluated before server pagination. */
 final class PartnerPage {
     private static final int ROW_Y=56, ROW_H=24, ROWS=7;
     private record Button(int x,int y,int width) {
-        boolean hit(HandbookScreen ui) { return ui.hit(x,y,width,17); }
-        void draw(HandbookScreen ui,GuiGraphics g,Component text,boolean active) {
+        boolean hit(TabletScreen ui) { return ui.hit(x,y,width,17); }
+        void draw(TabletScreen ui,GuiGraphics g,Component text,boolean active) {
             ui.cardButton(g,x,y,width,text,active);
         }
     }
@@ -26,8 +26,8 @@ final class PartnerPage {
             ERASE=new Button(170,201,91), RETIRE=new Button(266,201,91),
             PREV=new Button(9,235,28), NEXT=new Button(130,235,28),
             BACK=new Button(164,235,78), ADOPT=new Button(247,235,116);
-    private final HandbookScreen ui;
-    PartnerPage(HandbookScreen ui) { this.ui=ui; }
+    private final TabletScreen ui;
+    PartnerPage(TabletScreen ui) { this.ui=ui; }
 
     private static int sequence;
     private static int operation;
@@ -394,7 +394,7 @@ final class PartnerPage {
             case "starred","unstarred" -> true;
             default -> false;
         };
-        if(!(mc.screen instanceof HandbookScreen ui) || !ui.partners) return;
+        if(!(mc.screen instanceof TabletScreen ui) || !ui.partners) return;
         var page=ui.partnerPage;
         if(!profileAction) {
             page.checkTimeout();

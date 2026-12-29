@@ -1,7 +1,7 @@
 package dev.bapp.test;
 
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress;
+import dev.bapp.TabletItem.Progress;
 import dev.bapp.SewingCosts.*;
 import io.netty.buffer.Unpooled;
 import java.io.*;

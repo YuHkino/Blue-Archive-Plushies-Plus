@@ -13,6 +13,8 @@ final class TabletPreferences {
     final Set<String> favorites=new TreeSet<>();
     String display="short";
     boolean dance=true,spin=true,side=true,bond=true,anniversary=true,carried,sent;
+    boolean musicParticles=true,pressParticles=true,rescueParticles=true;
+    int particleLimit=12,particleDistance=24,rescueCount=16,particleSize=100;
     int range=64,full=128,duration=100,order=1;
 
     static int number(Properties props,String key,int min,int max,int fallback) {
@@ -32,6 +34,13 @@ final class TabletPreferences {
             anniversary=Boolean.parseBoolean(props.getProperty("anniversaryNotices","true"));
             carried=Boolean.parseBoolean(props.getProperty("partnerCarriedOnly","false"));
             sent=Boolean.parseBoolean(props.getProperty("partnerSentOnly","false"));
+            musicParticles=Boolean.parseBoolean(props.getProperty("musicParticles","true"));
+            pressParticles=Boolean.parseBoolean(props.getProperty("pressParticles","true"));
+            rescueParticles=Boolean.parseBoolean(props.getProperty("rescueParticles","true"));
+            particleLimit=number(props,"musicParticleLimit",1,48,12);
+            particleDistance=number(props,"musicParticleDistance",4,64,24);
+            rescueCount=number(props,"rescueParticleCount",2,48,16);
+            particleSize=number(props,"particleSizePercent",50,200,100);
             range=number(props,"plushRenderDistance",16,128,64);
             full=number(props,"fullDanceDistance",8,128,128);
             duration=number(props,"noticeDurationPercent",50,300,100);
@@ -54,6 +63,13 @@ final class TabletPreferences {
     boolean save() {
         var props=new Properties();
         props.setProperty("display",display);
+        props.setProperty("musicParticles",Boolean.toString(musicParticles));
+        props.setProperty("pressParticles",Boolean.toString(pressParticles));
+        props.setProperty("rescueParticles",Boolean.toString(rescueParticles));
+        props.setProperty("musicParticleLimit",Integer.toString(particleLimit));
+        props.setProperty("musicParticleDistance",Integer.toString(particleDistance));
+        props.setProperty("rescueParticleCount",Integer.toString(rescueCount));
+        props.setProperty("particleSizePercent",Integer.toString(particleSize));
         props.setProperty("musicDance",Boolean.toString(dance));
         props.setProperty("musicRotation",Boolean.toString(spin));
         props.setProperty("sideSqueeze",Boolean.toString(side));

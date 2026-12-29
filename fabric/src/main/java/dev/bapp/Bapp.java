@@ -8,6 +8,8 @@ import java.nio.file.*;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.world.level.storage.LevelResource;
 import net.fabricmc.api.ModInitializer;
+import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.minecraft.core.Registry;
@@ -31,6 +33,8 @@ public final class Bapp implements ModInitializer {
             return SewingMenu.provider(getName(),access);
         }
     };
+    static final SimpleParticleType NOTE=FabricParticleTypes.simple();
+    static final SimpleParticleType STAR=FabricParticleTypes.simple();
     static final Item TABLET=new TabletItem();
     public static final Map<String,Integer> COLORS=new LinkedHashMap<>();
     static final Item BOND_PLUS=new BondTester(true);
@@ -60,6 +64,9 @@ public final class Bapp implements ModInitializer {
 
     @Override public void onInitialize() {
         PartnerSettings.load();
+        Registry.register(BuiltInRegistries.PARTICLE_TYPE,id("note"),NOTE);
+        Registry.register(BuiltInRegistries.PARTICLE_TYPE,id("star"),STAR);
+        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C().register(RescueBurst.TYPE,RescueBurst.CODEC);
         ServerLifecycleEvents.SERVER_STARTED.register(server->FabricLedger.get(server.overworld()));
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register((level,p,pos,state,entity)->{
             if(!(state.getBlock() instanceof PlushBlock)) return true;
@@ -94,7 +101,7 @@ public final class Bapp implements ModInitializer {
         PartnerRescue.init();
         PartnerRecovery.init();
         Registry.register(BuiltInRegistries.ITEM,id("gift_box"),GIFT);
-        Registry.register(BuiltInRegistries.ITEM,id("plush_handbook"),TABLET);
+        Registry.register(BuiltInRegistries.ITEM,id("schale_tablet"),TABLET);
         TabletNetwork.init();
         PressIntent.init();
         VoiceCue.register();

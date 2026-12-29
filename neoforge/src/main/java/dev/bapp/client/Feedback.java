@@ -85,7 +85,9 @@ final class Feedback {
     static void init(ModContainer container) {
         container.registerConfig(ModConfig.Type.CLIENT,CONFIG.build());
         Cue.receive = Feedback::cue;
-        RescueBurst.receive=AccentParticle::burst;
+        RescueBurst.receive=packet->{
+            if(RESCUE.get()) AccentParticle.burst(Bapp.STAR.get(),packet.entity(),packet.rgb(),RESCUE_COUNT.get());
+        };
     }
 
     private static SoundInstance preview;

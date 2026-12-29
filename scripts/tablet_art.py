@@ -1,4 +1,4 @@
-"""Generate original UI artwork for the handbook. Requires Pillow. No model source files are rewritten."""
+"""Generate original UI artwork for the tablet. Requires Pillow. No model source files are rewritten."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -30,7 +30,7 @@ p.rectangle((22,22,25,25),ink)
 p.rectangle((22,22,24,24),'#ffdc55')
 paper.save(root/'item/blank_pattern.png',optimize=True)
 
-# Screen coordinates are shared with HandbookScreen. All labels and game items are drawn at runtime.
+# Screen coordinates are shared with TabletScreen. All labels and game items are drawn at runtime.
 w,h=372,230
 panel=Image.new('RGBA',(w,h),'#d8ecf7')
 d=ImageDraw.Draw(panel)
@@ -78,4 +78,4 @@ d.rounded_rectangle((8,202,182,221),4,'#ffffff')
 for x in (19,171):
     u=1 if x<90 else -1
     d.line([(x+2*u,208),(x-2*u,212),(x+2*u,216)],'#146da6',2)
-panel.save(root/'gui/handbook.png',optimize=True)
+panel.save(root/'gui/schale_tablet.png',optimize=True)

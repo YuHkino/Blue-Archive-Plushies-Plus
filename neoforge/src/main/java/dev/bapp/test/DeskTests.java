@@ -46,11 +46,11 @@ public final class DeskTests {
         var sent=new Companions.Query("",Set.of(),Companions.Order.RECENT,false,true);
         h.assertTrue(Companions.query(a,0,sent).total()==0,"pending gift counted");
         h.assertTrue(!desk.handle(c,ticket,"claim") && desk.snapshot(c).isEmpty(),"other player");
-        var progress=HandbookItem.Progress.snapshot(b,HandbookItem.Progress.Reply.FAILED);
+        var progress=TabletItem.Progress.snapshot(b,TabletItem.Progress.Reply.FAILED);
         var buf=new RegistryFriendlyByteBuf(Unpooled.buffer(),h.getLevel().registryAccess());
         try {
-            HandbookItem.Progress.CODEC.encode(buf,progress);
-            h.assertTrue(progress.equals(HandbookItem.Progress.CODEC.decode(buf)) && !progress.desk().getFirst().contains("parcel"),"desk codec");
+            TabletItem.Progress.CODEC.encode(buf,progress);
+            h.assertTrue(progress.equals(TabletItem.Progress.CODEC.decode(buf)) && !progress.desk().getFirst().contains("parcel"),"desk codec");
         } finally { buf.release(); }
         var saved=CompanionLedger.get(h.getLevel()).save(new CompoundTag(),h.getLevel().registryAccess());
         h.assertTrue(new CompanionLedger(saved).desk.snapshot(b).equals(desk.snapshot(b)),"mail lost on restart");

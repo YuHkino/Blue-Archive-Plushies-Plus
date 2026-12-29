@@ -114,14 +114,14 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     for cls in ('Motions','ActionWheel','client/ActionWheelScreen','client/MotionModels'):
         assert jar.read('dev/bapp/'+cls+'.class')
     assert jar.read('dev/bapp/BondTester.class') and jar.read('dev/bapp/ActionController.class')
-    for cls in ('HandbookItem','HandbookItem$Progress','HandbookRoster','client/HandbookScreen'):
+    for cls in ('TabletItem','TabletItem$Progress','TabletRoster','client/TabletScreen'):
         assert jar.read('dev/bapp/'+cls+'.class')
-    book=read('models/item/plush_handbook')
+    tablet=read('models/item/schale_tablet')
     source=json.loads((models/'schale_tablet.bbmodel').read_text('utf8'))
-    assert book['display']==source['display'] and len(book['elements'])==len(source['elements'])
-    assert book['textures']['0']==ns+':item/plush_handbook'
-    assert jar.read(root+'textures/item/plush_handbook.png')==base64.b64decode(source['textures'][0]['source'].split(',')[1])
-    for cube,original in zip(book['elements'],source['elements']):
+    assert tablet['display']==source['display'] and len(tablet['elements'])==len(source['elements'])
+    assert tablet['textures']['0']==ns+':item/schale_tablet'
+    assert jar.read(root+'textures/item/schale_tablet.png')==base64.b64decode(source['textures'][0]['source'].split(',')[1])
+    for cube,original in zip(tablet['elements'],source['elements']):
         assert all(cube[k]==original[k] for k in ('from','to'))
         active={k:v for k,v in original['faces'].items() if v.get('texture') is not None}
         assert set(cube['faces'])==set(active)
@@ -130,9 +130,9 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
             assert actual['texture']=='#'+str(face['texture'])
             assert actual['uv']==[value*16/source['resolution'][axis] for value,axis in zip(face['uv'],('width','height')*2)]
             assert actual.get('rotation',0)==face.get('rotation',0)
-    for model,bb in [('plush_handbook','schale_tablet'),('gift_box','gift_box')]:
+    for model in ('schale_tablet','gift_box'):
         from itertools import combinations
-        src=json.loads((models/(bb+'.bbmodel')).read_text('utf8'))
+        src=json.loads((models/(model+'.bbmodel')).read_text('utf8'))
         baked=read('models/item/'+model)
         assert baked['display']==src['display']
         assert len(baked['elements'])==len(src['elements'])==len(set(src['outliner']))
@@ -146,16 +146,16 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
     assert set(json.loads(jar.read(f'data/{ns}/tags/item/plushies.json'))['values'])=={ns+':'+k for k in life['roles']}
     assert json.loads(jar.read(f'data/{ns}/recipe/gift_box.json'))['result']['id']==ns+':gift_box'
     assert read('models/item/blank_pattern')['textures']['layer0']==ns+':item/blank_pattern'
-    for texture,size in [('item/blank_pattern',(32,32)),('gui/handbook',(372,230))]:
+    for texture,size in [('item/blank_pattern',(32,32)),('gui/schale_tablet',(372,230))]:
         image=jar.read(root+'textures/'+texture+'.png')
         assert image[1:4]==b'PNG' and tuple(int.from_bytes(image[i:i+4],'big') for i in (16,20))==size
     for app in ('roster','partners','compose','office','goals','preferences'):
         icon=jar.read(root+'textures/gui/apps/'+app+'.png')
         assert icon[1:4]==b'PNG' and icon[16:24]==(120).to_bytes(4,'big')*2 and icon[25]==6, app
-    item='plush_handbook'
+    item='schale_tablet'
     assert json.loads(jar.read(f'data/{ns}/recipe/{item}.json'))['result']['id']==ns+':'+item
     assert json.loads(jar.read(f'data/{ns}/advancement/recipes/misc/{item}.json'))['rewards']['recipes']==[ns+':'+item]
-    print('Handbook verified',len(book['elements']),sum(len(e['faces']) for e in book['elements']))
+    print('Tablet verified',len(tablet['elements']),sum(len(e['faces']) for e in tablet['elements']))
     export=json.loads((models/'sewing_station.json').read_text('utf8'))
     original=json.loads((models/'sewing_station.bbmodel').read_text('utf8'))
     assert machine['elements']==export['elements'] and machine['display']==export['display']
@@ -217,7 +217,7 @@ with zipfile.ZipFile(sys.argv[1]) as jar:
         assert labels['item.'+ns+'.gift_box'].strip()
         for setting in ['bindOwner','autoReturnExpired']:
             assert labels[ns+'.configuration.'+setting].strip()
-        assert labels['item.'+ns+'.plush_handbook'] and labels['item.'+ns+'.pose_pin']
+        assert labels['item.'+ns+'.schale_tablet'] and labels['item.'+ns+'.pose_pin']
         assert ns+'.sew.first' not in labels and ns+'.album.first' not in labels
         for suffix in 'pin.lock pin.unlock pin.hint album.favorites album.star album.unstar album.search album.any album.abydos album.gehenna album.millennium album.arius album.other'.split():
             assert labels[ns+'.'+suffix].strip(), (locale,suffix)

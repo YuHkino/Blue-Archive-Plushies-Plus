@@ -3,11 +3,11 @@ package dev.bapp.client;
 import java.util.Locale;
 import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 /** A subpage, not a new Screen: preserve the user's search, filter and position on return. */
 final class StudentPage {
-    private final HandbookScreen ui;
+    private final TabletScreen ui;
     private final VoicePage voices;
     final StudentDetails details=new StudentDetails();
     private String id;
@@ -15,7 +15,7 @@ final class StudentPage {
     private int revision;
     boolean open;
 
-    StudentPage(HandbookScreen ui) {
+    StudentPage(TabletScreen ui) {
         this.ui=ui;
         voices=new VoicePage(ui);
     }

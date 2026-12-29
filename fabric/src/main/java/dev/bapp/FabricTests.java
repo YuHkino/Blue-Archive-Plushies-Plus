@@ -726,8 +726,14 @@ public final class FabricTests implements FabricGameTest {
     public void tabletSession(GameTestHelper h) {
         var p=h.makeMockPlayer(GameType.SURVIVAL);
         var world=h.getLevel();
-        h.assertTrue(world.getRecipeManager().byKey(Bapp.id("plush_handbook")).isPresent(),"tablet recipe");
-        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var id=Bapp.id("schale_tablet");
+        var grid=net.minecraft.world.item.crafting.CraftingInput.of(2,1,
+                java.util.List.of(new ItemStack(Bapp.PATTERN),new ItemStack(Items.BOOK)));
+        var recipe=world.getRecipeManager().getRecipeFor(net.minecraft.world.item.crafting.RecipeType.CRAFTING,grid,world).orElseThrow();
+        var tablet=recipe.value().assemble(grid,world.registryAccess());
+        h.assertTrue(id.equals(recipe.id()) && id.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(Bapp.TABLET))
+                && tablet.is(Bapp.TABLET) && tablet.getCount()==1 && tablet.getMaxStackSize()==1,"tablet registry and crafting");
+        p.setItemInHand(InteractionHand.MAIN_HAND,tablet);
         var home=TabletNetwork.start(p);
         var request=new TabletNetwork.Request(home.token(),TabletNetwork.Op.HOME,TabletNetwork.NONE,0,"","",0);
         var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),world.registryAccess());
@@ -817,16 +823,43 @@ public final class FabricTests implements FabricGameTest {
     }
 
     @GameTest(template=EMPTY_STRUCTURE)
+    public void particleResources(GameTestHelper h) throws Exception {
+        for(var name:java.util.List.of("note","star")) {
+            var type=name.equals("star")?Bapp.STAR:Bapp.NOTE;
+            h.assertTrue(Bapp.id(name).equals(net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE.getKey(type)),name);
+            try(var json=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/particles/"+name+".json");
+                var png=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/textures/particle/"+name+".png")) {
+                h.assertTrue(json!=null && com.google.gson.JsonParser.parseString(new String(json.readAllBytes(),
+                        java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject().getAsJsonArray("textures")
+                        .get(0).getAsString().equals(Bapp.id(name).toString()) && png!=null && png.read()==137,"sprite "+name);
+            }
+        }
+        var buf=new net.minecraft.network.RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(),h.getLevel().registryAccess());
+        try {
+            var event=new RescueBurst(413,0x58ccfa);
+            RescueBurst.CODEC.encode(buf,event);
+            h.assertTrue(event.equals(RescueBurst.CODEC.decode(buf)) && !buf.isReadable(),"rescue particle event");
+        } finally { buf.release(); }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
     public void tabletResources(GameTestHelper h) throws Exception {
         for(String key:java.util.List.of("roster","partners","office","compose","preferences","goals")) {
             try(var icon=Bapp.class.getResourceAsStream("/assets/"+Bapp.ID+"/textures/gui/apps/"+key+".png")) {
                 h.assertTrue(icon!=null && icon.read()==137,"app "+key);
             }
         }
+        var plushTag=net.minecraft.tags.TagKey.create(net.minecraft.core.registries.Registries.ITEM,Bapp.id("plushies"));
+        for(var entry:Bapp.PLUSHIES.entrySet())
+            h.assertTrue(new ItemStack(entry.getValue()).is(plushTag),"missing plush tag "+entry.getKey());
+        h.assertTrue(!new ItemStack(Bapp.TABLET).is(plushTag),"tablet is not a plush");
         var goals=h.getLevel().getServer().getAdvancements();
-        for(String name:java.util.List.of("book","met","charge","reunion","returned","gift","void","set34","nap","dragon","wolf","snow","trade"))
+        for(String name:java.util.List.of("schale_tablet","met","charge","reunion","returned","gift","void","set34","nap","dragon","wolf","snow","trade"))
             h.assertTrue(goals.get(Bapp.id("companions/"+name))!=null,"missing goal "+name);
         h.assertTrue(goals.get(Bapp.id("companions/pin"))!=null,"pin goal");
+        for(String name:java.util.List.of("sewing_station","blank_pattern","gift_box","schale_tablet","pose_pin","action_controller"))
+            h.assertTrue(goals.get(Bapp.id("recipes/misc/"+name))!=null,"missing recipe advancement "+name);
         h.succeed();
     }
 

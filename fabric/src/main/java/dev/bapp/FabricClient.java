@@ -21,6 +21,7 @@ public final class FabricClient implements ClientModInitializer {
 
     @Override public void onInitializeClient() {
         TabletScreen.register();
+        FabricParticles.init();
         if(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("jei")
                 && dev.bapp.client.jei.JeiFeatures.SUPPORTED) {
             net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
@@ -79,7 +80,7 @@ public final class FabricClient implements ClientModInitializer {
     private static void placed(PlushEntity doll,float partial,PoseStack pose,MultiBufferSource buffers,
                                int light,int overlay) {
         long tick=doll.getLevel().getGameTime();
-        if(PREFERENCES.dance || doll.press.holding()) FabricParticles.observe(doll,tick);
+        FabricParticles.observe(doll);
         var action=!PREFERENCES.dance || doll.pinned() || MusicWheel.DEFAULT.equals(doll.action)?null:Motions.catalogue().wheel().resolve(doll.target(),doll.action);
         var time=action!=null && action.clip()!=null && (!action.oneShot() || doll.actionStart!=Long.MIN_VALUE)
                 ? action.time(doll.clock,doll.actionStart,tick,partial):java.util.OptionalDouble.empty();

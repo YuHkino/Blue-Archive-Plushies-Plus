@@ -43,8 +43,8 @@
 | [平台入口](../neoforge/src/main/java/dev/bapp) | `Bapp` 注册物品、方块、菜单、事件、网络及配置。`PlushItem/Block/Entity` 处理手持、放置与收回；`Music` 把原版事件转成共享时钟。 |
 | 制作、强化 | `Patterns` 管纸样和收集；`SewingStation/Menu` 管交互、工作槽和扣料；`SewingCosts` 解析双材料并统一分配；`CostSync` 管服务端成本快照、重载和同步；`SewingRecipes` 描述展示配方；`HeldBuffs` 和 `Rescue` 分别管理增益与救援。JEI 是可选查看器。 |
 | 变体纸样 | VariantUnlocks 按本体索引，VariantEvent 解析 v3 与判定过滤，UnlockSignals 按需注册原版事件，Patterns 沿用玩家持久数据。参见[事件契约](STUDIO_UNLOCKS.md)。 |
-| 陪伴与平板 | `CompanionEvents/Companions` 统计与进度；`CompanionLedger/ServiceDesk` 存档、寄存、返还；`HandbookItem/HandbookRoster` 快照与筛选；`TabletAction` 处理玩家意图。 |
-| [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`HandbookScreen` 协调 `DirectoryPage/PartnerPage/MailPage`，保留同一屏幕与状态；`SewingScreen` 与 `client/jei` 管制作界面。专服路径别强行加载客户端类。 |
+| 陪伴与平板 | `CompanionEvents/Companions` 统计与进度；`CompanionLedger/ServiceDesk` 存档、寄存、返还；`TabletItem/TabletRoster` 快照与筛选；`TabletAction` 处理玩家意图。 |
+| [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`TabletScreen` 协调 `DirectoryPage/PartnerPage/MailPage`，保留同一屏幕与状态；`SewingScreen` 与 `client/jei` 管制作界面。专服路径别强行加载客户端类。 |
 | [Mixin](../neoforge/src/main/java/dev/bapp/mixin) | 手部装备动画、透明层提交。移植时逐个核对注入位置、执行侧与回归测试。 |
 | [资源](../src/main/resources) 与 [脚本](../scripts) | 源配置、成品资源、导入和验证分开；常规构建使用已提交成品，无需用户原包或 Studio。 |
 
@@ -53,7 +53,7 @@
 - 放置按压：`PressInput → PressPacket → PlushEntity → Press → PlushRenderer`。服务端验证持有者及超时，客户端采样。按压与音乐为独立临时时钟，不能把各自放置时刻当节拍零点。锁姿角度是持久状态。
 - 身份与存储：款式用注册 ID，伙伴单只用物品 `CUSTOM_DATA` 中的 `:serial` UUID，持有人用 `:holder`（均加 Mod ID 前缀）。玩家纸样/收集、个人羁绊和娃娃累计经历分开。主世界 SavedData `blue_archive_plushies_plus_companions` 持久化台账和服务台；备份须连同玩家与世界数据。别用显示名或款式替代实例编号。
 - 邮件：平板取得个人快照，客户端只发意图，服务端核查玩家、物品、收件人和票据。寄存原件与掉落位置线索不同；签收/退回/撤回防重放。不能仅凭实体消失自动复制物品，也不能向无关玩家暴露留言或位置。
-- 分页与价格更新采用服务端快照。伙伴/邮件分别每批最多 64/128 条，游标带总数，越界请求夹取。首次打开只发收藏、纸样、统计数、首页角色与副手操作凭证，模型预览按需创建；进入子页再请求数据，邮件写入正常处理后返回首批快照，限流只回 BUSY，客户端按请求号、操作和当前票据或草稿过滤迟到响应；平板协议 9 在伙伴回复中独立传递首页总数、展示角色、副手凭证；请求第零项时同步收藏。筛选结果总数不覆盖首页。邮件仅展开本页最多 128 条；死亡归还展示复用排队时的只读信息，发放仍重新解析。PartnerPage 管筛选和请求序号；TabletAction 每五刻分别处理最新一次伙伴查询和邮件翻页，写入另行限流，角色提示用同版注册顺序下的整数索引。成本重载生成新快照，菜单绑定打开时的快照，旧菜单拒绝操作；客户端与 JEI 接收同步后的价格。两者均不改变存档结构。
+- 分页与价格更新采用服务端快照。伙伴/邮件分别每批最多 64/128 条，游标带总数，越界请求夹取。首次打开只发收藏、纸样、统计数、首页角色与副手操作凭证，模型预览按需创建；进入子页再请求数据，邮件写入正常处理后返回首批快照，限流只回 BUSY，客户端按请求号、操作和当前票据或草稿过滤迟到响应；平板协议 10 在伙伴回复中独立传递首页总数、展示角色、副手凭证；请求第零项时同步收藏。筛选结果总数不覆盖首页。邮件仅展开本页最多 128 条；死亡归还展示复用排队时的只读信息，发放仍重新解析。PartnerPage 管筛选和请求序号；TabletAction 每五刻分别处理最新一次伙伴查询和邮件翻页，写入另行限流，角色提示用同版注册顺序下的整数索引。成本重载生成新快照，菜单绑定打开时的快照，旧菜单拒绝操作；客户端与 JEI 接收同步后的价格。两者均不改变存档结构。
 - 伙伴定位：CompanionLocate 校验当前登记人与个人档案，每 10 刻重新授权，定位协议 v4 使用 UUID，不再传代次。LocateScan 按需查找同维度附近实体和方块，已有方块命中每次复核，未命中时每 20 刻最多扫描一次已加载区块。LocateClient 管坐标卡片、槽位标记及维度隔离。LocateOutline 在 AFTER_ENTITIES 向原版轮廓缓冲提交目标，容器、无原版轮廓通道或 Iris 光影开启时使用方框。
 - 声音：服务器向互动者发 `Cue`，客户端按资源包与冷却选择音频。无录音时动画和救援仍工作。不要把音频当游戏判定条件。
 - 静止摆件主层仍由方块实体逐帧绘制。IdleQuads 对原版 SimpleBakedModel 和 BufferBuilder 按面列表复用本次亮度与光照参数，保留原六向及无方向顺序、白色乘数和顶点颜色。按压和舞蹈收尾结束前、定姿、自定义动作、手持与展示框、透明附加层、包装缓冲或检测到 Sodium / Embeddium / Iris 时沿用原提交。无跨帧网格缓存或区块重建切换。
@@ -78,7 +78,7 @@
 
 ## dev.32 名册子页
 
-`StudentPage` 复用 HandbookScreen 的缩放与筛选，`StudentDetails` 按实际换行高度连续排列字段与正文，复用预览的屏幕坐标裁剪；`VoicePage` 管理分类、选中与翻页。按款式收藏标记解锁，不查询伙伴 UUID。客户端 `StudentResources` 按需读取并在资源重载时清空；`StudentCatalog` 只处理清单、继承与旧池限量。试听由 Feedback 单独跟踪实例，不触发 Cue 或羁绊，不需要网络包及持久化字段。资料关联只读 `HeldBuffs.student`，不要将独立纸样的外观归属反推为跳舞解锁。见[资源接口](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)。
+`StudentPage` 复用 TabletScreen 的缩放与筛选，`StudentDetails` 按实际换行高度连续排列字段与正文，复用预览的屏幕坐标裁剪；`VoicePage` 管理分类、选中与翻页。按款式收藏标记解锁，不查询伙伴 UUID。客户端 `StudentResources` 按需读取并在资源重载时清空；`StudentCatalog` 只处理清单、继承与旧池限量。试听由 Feedback 单独跟踪实例，不触发 Cue 或羁绊，不需要网络包及持久化字段。资料关联只读 `HeldBuffs.student`，不要将独立纸样的外观归属反推为跳舞解锁。见[资源接口](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)。
 
 ## dev.31 普通与伙伴
 

@@ -7,7 +7,7 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.util.FormattedCharSequence;
 import org.lwjgl.glfw.GLFW;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 /** One continuous document in tablet coordinates. Wrap once per selection/resource reload. */
 final class StudentDetails {
@@ -40,7 +40,7 @@ final class StudentDetails {
     private int thumb() { return Math.max(18,HEIGHT*HEIGHT/(HEIGHT+limit)); }
     private int thumbTop() { return TOP+(int)Math.round(offset*(HEIGHT-thumb())/limit); }
 
-    void draw(HandbookScreen ui,GuiGraphics g) {
+    void draw(TabletScreen ui,GuiGraphics g) {
         g.fill(140,34,144,55,0xff5ee5ea);
         ui.label(g,tr("file.basic"),151,40,198,INK,0);
         if(blocks.isEmpty()) { ui.label(g,tr("file.empty"),148,119,208,BLUE); return; }
@@ -86,7 +86,7 @@ final class StudentDetails {
         return true;
     }
 
-    void click(HandbookScreen ui) {
+    void click(TabletScreen ui) {
         if(limit==0 || !ui.hit(350,TOP,12,HEIGHT)) return;
         int within=ui.my-thumbTop();
         grab=within>=0 && within<thumb()?within:thumb()/2;

@@ -1,7 +1,7 @@
 {
   "gui_light": "front",
   "textures": {
-    "0": "blue_archive_plushies_plus:item/plush_handbook",
+    "0": "blue_archive_plushies_plus:item/schale_tablet",
     "particle": "#0"
   },
   "elements": [

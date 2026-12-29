@@ -6,11 +6,11 @@ import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 final class VoicePage {
     private static final int ROWS=5;
-    private final HandbookScreen ui;
+    private final TabletScreen ui;
     private List<Line> all=List.of(),visible=List.of();
     private List<String> categories=List.of();
     private final Map<String,Integer> numbers=new HashMap<>();
@@ -18,7 +18,7 @@ final class VoicePage {
     private boolean owned,loaded,missing;
     private String id;
 
-    VoicePage(HandbookScreen ui) { this.ui=ui; }
+    VoicePage(TabletScreen ui) { this.ui=ui; }
 
     void reset(String id,boolean collected) {
         Feedback.stopPreview();

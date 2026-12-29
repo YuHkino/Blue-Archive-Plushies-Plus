@@ -102,7 +102,7 @@ public record CompanionLocate(boolean reply,String serial,String state,String wo
         event.registrar("4").playToClient(RESPONSE,CODEC,(packet,ctx)->receive.accept(packet));
     }
     private static boolean allowed(ServerPlayer p) {
-        return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.HANDBOOK.get());
+        return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.TABLET.get());
     }
     static Session start(ServerPlayer player,String text) {
         if(!allowed(player)) return null;

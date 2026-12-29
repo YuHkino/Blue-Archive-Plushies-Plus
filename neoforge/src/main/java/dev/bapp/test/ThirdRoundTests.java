@@ -103,7 +103,7 @@ public final class ThirdRoundTests {
             CompanionEvents.REGISTER.set(false);
             h.assertTrue(!Registration.confirm(p,token) && !Companions.adopt(p,plain)
                     && DollKind.standard(plain) && Registration.preview(p).isEmpty(),"disabled registration");
-            var home=HandbookItem.Progress.home(p);
+            var home=TabletItem.Progress.home(p);
             h.assertTrue(home.cursor().partners()==1 && home.cursor().featured().equals("hina")
                     && home.companions().isEmpty() && home.desk().isEmpty()
                     && Companions.registered(p,Companions.id(partner)),"homepage or existing partner");

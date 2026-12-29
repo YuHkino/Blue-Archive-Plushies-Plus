@@ -116,10 +116,10 @@ public final class StudentCatalogTests {
 
     @GameTest(template="empty")
     public static void studentNavigation(GameTestHelper h) {
-        var roster=new HandbookRoster(new HandbookItem.Progress(List.of("hina","hoshino"),List.of()));
+        var roster=new TabletRoster(new TabletItem.Progress(List.of("hina","hoshino"),List.of()));
         h.assertTrue(roster.base("beena").equals("hina") && !HeldBuffs.variants().containsKey("beena")
                 && roster.academy("beena")==roster.academy("hina"),"Beena identity or paper recipe changed");
-        roster.filter(HandbookRoster.Filter.OWNED);
+        roster.filter(TabletRoster.Filter.OWNED);
         String first=roster.selected();
         roster.step(-1);
         h.assertTrue(roster.position()==1 && roster.filteredSize()==2 && !first.equals(roster.selected()),"filtered wrap");

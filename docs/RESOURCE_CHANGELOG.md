@@ -1,5 +1,15 @@
 # 资源接口变更记录
 
+1.2.0-beta.2.3-dev.2 · Fabric 注册 `note` 与 `star` 并打包两个粒子定义。两端共用 PNG、主题色与粒子渲染类。详见[双端差异](BETA_2_3_PARITY.md)。
+
+<a id="tablet-audit"></a>
+
+1.2.0-beta.2.3-dev.1 · [夏莱平板 ID 与资源改名](COMPATIBILITY.md#tablet-id)。角色内容协议不变。Fabric 现与 NeoForge 共用 6 项合成配方及其配方书进度、`#blue_archive_plushies_plus:plushies` 标签。
+
+本轮核对 42 个物品模型、35 个方块状态、四语名称、配方结果、进度图标与父节点。两端成品的模组数据目录逐文件一致，含 6 份配方、6 份配方书解锁、37 份伙伴进度和 34 款娃娃的物品标签。保留角色资源清单到原始文件名的映射。不同的来源文件名不改变角色注册 ID。平板现用模型与上一版仅贴图引用名不同，物品贴图与界面底图字节未变。
+
+隔离构建通过。NeoForge 无 JEI 和有 JEI 各 141/141，Fabric 各 60/60，脚本 83/83。未启动客户端或验证真人联机。实机请在新测试世界中用书和空白纸样合成平板，检查首次打开进度、应用入口及四语名称。Fabric 另检查空白纸样、礼盒和缝纫机的配方书解锁。
+
 Beta.6：Content 1.0 的 [variant_unlocks v3](STUDIO_UNLOCKS.md) 新增 event 和能力清单 eventRules。旧写法保留，按需升级。默认资源仍为 v1，存档格式不变。
 
 Beta.5-dev.4：Content 1.0 与运行时四态不变。inspect 增加包含封存 ID 的 lifecycle 字段，新增[角色编辑与差异工具 v1](STUDIO_LIFECYCLE.md)。

@@ -2,9 +2,9 @@ package dev.bapp.client;
 
 import com.mojang.math.Axis;
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress.Reply;
+import dev.bapp.TabletItem.Progress.Reply;
 import dev.bapp.core.Bond;
-import dev.bapp.HandbookRoster.Filter;
+import dev.bapp.TabletRoster.Filter;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -13,11 +13,11 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import org.lwjgl.glfw.GLFW;
 
-final class HandbookScreen extends Screen {
+final class TabletScreen extends Screen {
     static final int W=372,H=256, INK=0xff173958, BLUE=0xff156292, WHITE=0xffffffff;
-    private static final ResourceLocation PANEL=ResourceLocation.fromNamespaceAndPath(Bapp.ID,"textures/gui/handbook.png");
-    final HandbookRoster roster;
-    final HandbookItem.Progress progress;
+    private static final ResourceLocation PANEL=ResourceLocation.fromNamespaceAndPath(Bapp.ID,"textures/gui/schale_tablet.png");
+    final TabletRoster roster;
+    final TabletItem.Progress progress;
     final Map<String,ItemStack> dolls=new HashMap<>();
     final ItemStack station=new ItemStack(Bapp.MACHINE.get()), pattern=new ItemStack(Bapp.PATTERN.get());
     final ItemStack wool=new ItemStack(Items.WHITE_WOOL), thread=new ItemStack(Items.STRING);
@@ -137,18 +137,18 @@ final class HandbookScreen extends Screen {
     net.minecraft.client.gui.components.EditBox target, note;
     static final int[] RIBBON={0xff22b7ef,0xffff83ad,0xff52daba,0xffb495ff};
 
-    static void open(HandbookItem.Progress data) {
+    static void open(TabletItem.Progress data) {
         var mc=net.minecraft.client.Minecraft.getInstance();
         if(data.reply()==Reply.OPEN) {
-            mc.setScreen(new HandbookScreen(data));
+            mc.setScreen(new TabletScreen(data));
             return;
         }
         // A delayed reply must not reopen the tablet or replace another mod's screen.
-        if(!(mc.screen instanceof HandbookScreen old)) return;
+        if(!(mc.screen instanceof TabletScreen old)) return;
         data=data.mergePage(old.progress);
         if(data.reply()==Reply.PARTNERS) {
             if(!old.partners || old.deleteMode>0 || old.adoptionMode>0 || !old.partnerPage.accepts(data.cursor().request())) return;
-            var next=new HandbookScreen(data);
+            var next=new TabletScreen(data);
             next.home=false;
             next.partners=true;
             next.history=old.history;
@@ -161,7 +161,7 @@ final class HandbookScreen extends Screen {
             return;
         }
         if(!old.desk || !old.mailPage.accepts(data)) return;
-        var screen=new HandbookScreen(data);
+        var screen=new TabletScreen(data);
         if(data.reply()==Reply.MAIL) {
             screen.partnerPage.restore(old.partnerPage);
             screen.partnerQuery=old.partnerSearch.getValue();
@@ -204,7 +204,7 @@ final class HandbookScreen extends Screen {
         label(g,text,x+3,y+4,w-6,active ? INK : WHITE);
     }
 
-    private void refine(HandbookRoster.School school) {
+    private void refine(TabletRoster.School school) {
         String q=search.getValue().strip().toLowerCase(Locale.ROOT);
         roster.refine(school,id -> q.isEmpty() || id.contains(q)
                 || name(id).getString().toLowerCase(Locale.ROOT).contains(q),favorites);
@@ -223,8 +223,8 @@ final class HandbookScreen extends Screen {
         }
     }
 
-    HandbookScreen(HandbookItem.Progress data) {
-        super(Bapp.HANDBOOK.get().getDescription());
+    TabletScreen(TabletItem.Progress data) {
+        super(Bapp.TABLET.get().getDescription());
         progress=data;
         totalPartners=data.cursor().homeTotal();
         String role=data.cursor().featured();
@@ -233,7 +233,7 @@ final class HandbookScreen extends Screen {
                 .orElse(data.companions().getFirst()).getString("role");
         }
         featuredRole=Bapp.PLUSHIES.containsKey(role)?role:"hoshino";
-        roster=new HandbookRoster(data);
+        roster=new TabletRoster(data);
     }
 
     ItemStack preview(String id) {
@@ -275,7 +275,7 @@ final class HandbookScreen extends Screen {
     }
     static Component literal(String value) { return Component.literal(value); }
     Component name(String id) {
-        return HandbookRoster.name(id,preview(id));
+        return TabletRoster.name(id,preview(id));
     }
     void partnerAction(String action,String serial) {
         partnerSearch.setFocused(false);
@@ -451,7 +451,7 @@ final class HandbookScreen extends Screen {
             return true;
         }
         if (hit(168,235,98,16)) {
-            var options=HandbookRoster.School.values();
+            var options=TabletRoster.School.values();
             refine(options[Math.floorMod(roster.school().ordinal()+(button==1?-1:1),options.length)]);
             return true;
         }

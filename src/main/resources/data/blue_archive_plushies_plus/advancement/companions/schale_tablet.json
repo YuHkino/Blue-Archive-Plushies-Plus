@@ -1,13 +1,13 @@
 {
   "display": {
     "icon": {
-      "id": "blue_archive_plushies_plus:plush_handbook"
+      "id": "blue_archive_plushies_plus:schale_tablet"
     },
     "title": {
-      "translate": "blue_archive_plushies_plus.memory.book"
+      "translate": "blue_archive_plushies_plus.memory.schale_tablet"
     },
     "description": {
-      "translate": "blue_archive_plushies_plus.memory.book.desc"
+      "translate": "blue_archive_plushies_plus.memory.schale_tablet.desc"
     },
     "frame": "task",
     "hidden": false,

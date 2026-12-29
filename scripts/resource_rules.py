@@ -7,7 +7,7 @@ from pathlib import Path
 NS = 'blue_archive_plushies_plus'
 BASELINE = Path(__file__).parent / 'compat/dev21.json'
 SCHOOLS = {'abydos','gehenna','millennium','arius','other'}
-RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','plush_handbook',
+RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','schale_tablet',
             'bond_test_plus','bond_test_minus','action_controller','legacy_parcel'}
 
 def require(condition, field):

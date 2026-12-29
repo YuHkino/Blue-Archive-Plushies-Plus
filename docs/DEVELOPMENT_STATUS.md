@@ -5,6 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
+- `1.2.0-beta.2.3-dev.2` 双端共用自绘音符、星星与救援星环。见[双语差异审计与配置](BETA_2_3_PARITY.md)。
+- `1.2.0-beta.2.3-dev.1` 平板改名版本，双端[夏莱平板 ID 变更](COMPATIBILITY.md#tablet-id)，补齐 Fabric 配方书进度与娃娃物品标签。[检查结果](RESOURCE_CHANGELOG.md#tablet-audit)。
 - `1.2.0-beta.2.2` 双端体验对齐检查点，见 [Fabric 九项体验对齐与验收边界](handoffs/beta2-2.md)。各加载器独立验证自己的存档。
 - `1.2.0-beta.2.1` 双端功能对齐检查点，Forge 移植暂缓。见[差异清单、测试矩阵及实机待验项](handoffs/beta2-1.md)。
 - `1.2.0-beta.2` 进入 Fabric 完整测试阶段，NeoForge 取消 JEI 安装版本限制。详见[测试记录](handoffs/beta2-acceptance.md)。

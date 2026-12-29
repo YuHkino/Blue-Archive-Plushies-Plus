@@ -1,7 +1,7 @@
 package dev.bapp;
 
 import java.util.*;
-import dev.bapp.HandbookItem.Progress.Reply;
+import dev.bapp.TabletItem.Progress.Reply;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -47,11 +47,11 @@ public record TabletAction(String action,String ticket,String target,String mess
             var orders=Companions.Order.values();
             var query=new Companions.Query(net.minecraft.util.StringUtil.filterText(text),safeRoles,
                     orders[Math.floorMod(order,orders.length)],carried,sent);
-            PacketDistributor.sendToPlayer(player,HandbookItem.Progress.partners(player,page,query,request));
+            PacketDistributor.sendToPlayer(player,TabletItem.Progress.partners(player,page,query,request));
         }
     }
     private static boolean canRead(ServerPlayer p) {
-        return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.HANDBOOK.get());
+        return p.isAlive() && !p.isSpectator() && p.isHolding(Bapp.TABLET.get());
     }
     static void poll(ServerPlayer p) {
         if(p.tickCount%5!=0 || pending.isEmpty() && mailPages.isEmpty()) return;
@@ -79,7 +79,7 @@ public record TabletAction(String action,String ticket,String target,String mess
         });
     }
     private void reply(ServerPlayer p,Reply type,int page) {
-        PacketDistributor.sendToPlayer(p,HandbookItem.Progress.snapshot(p,type,page).correlated(request));
+        PacketDistributor.sendToPlayer(p,TabletItem.Progress.snapshot(p,type,page).correlated(request));
     }
 
     public boolean expects(Reply type,int sequence) {
@@ -101,8 +101,8 @@ public record TabletAction(String action,String ticket,String target,String mess
         if(!Set.of("refresh","send","claim","decline").contains(action)) return;
         mailPages.remove(p);
         if(!allowed(p)) {
-            PacketDistributor.sendToPlayer(p,new HandbookItem.Progress(List.of(),List.of(),List.of(),List.of(),"",
-                new HandbookItem.Cursor(Reply.BUSY,0,0,0,0,request)));
+            PacketDistributor.sendToPlayer(p,new TabletItem.Progress(List.of(),List.of(),List.of(),List.of(),"",
+                new TabletItem.Cursor(Reply.BUSY,0,0,0,0,request)));
             return;
         }
         var desk=ServiceDesk.of(p);

@@ -1,15 +1,15 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress.Reply;
-import dev.bapp.HandbookRoster.Filter;
+import dev.bapp.TabletItem.Progress.Reply;
+import dev.bapp.TabletRoster.Filter;
 import dev.bapp.core.Bond;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 final class DirectoryPage {
     private int familyOffset;
@@ -32,8 +32,8 @@ final class DirectoryPage {
         return Math.min(count>3?2:3,count-familyOffset);
     }
     private int iconX(int index,int count) { return (count>3?317:340)-index*23; }
-    private final HandbookScreen ui;
-    DirectoryPage(HandbookScreen ui) { this.ui=ui; }
+    private final TabletScreen ui;
+    DirectoryPage(TabletScreen ui) { this.ui=ui; }
 
     void directory(GuiGraphics g) {
         for (var filter:Filter.values()) {

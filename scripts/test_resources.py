@@ -21,6 +21,37 @@ class Rules(unittest.TestCase):
     def check(self):
         return validate(lambda p: json.dumps(self.table[p]) if p in self.table else None)
 
+    def test_item_and_advancement_ids(self):
+        from resource_rules import RESERVED
+        assets=self.base/'assets'/NS
+        data=self.base/'data'/NS
+        items={p.stem for p in (assets/'models/item').glob('*.json')}
+        blocks={p.stem for p in (assets/'blockstates').glob('*.json')}
+        self.assertEqual(items,set(self.table['bapp/lifecycle.json']['roles']) | (RESERVED-{'legacy_parcel'}))
+        recipes={p.stem for p in (data/'recipe').glob('*.json')}
+        rewards=data/'advancement/recipes/misc'
+        self.assertEqual(recipes,{p.stem for p in rewards.glob('*.json')})
+        for key in recipes:
+            self.assertIn(key,items)
+            result=decode((data/'recipe'/(key+'.json')).read_bytes())['result']
+            self.assertEqual(result['id'],NS+':'+key)
+            self.assertEqual(decode((rewards/(key+'.json')).read_bytes())['rewards']['recipes'],[result['id']])
+        labels={('block.' if k in blocks else 'item.')+NS+'.'+k for k in items}
+        for path in (data/'advancement/companions').glob('*.json'):
+            goal=decode(path.read_bytes())
+            parent=goal.get('parent','')
+            if parent.startswith(NS+':'):
+                self.assertTrue((data/'advancement'/(parent.split(':')[1]+'.json')).is_file(),parent)
+            display=goal['display']
+            icon=display['icon']['id']
+            if icon.startswith(NS+':'):
+                self.assertIn(icon.split(':')[1],items)
+            for field in ('title','description'):
+                labels.add(display[field]['translate'])
+        for locale in ('zh_cn','en_us','ja_jp','ko_kr'):
+            lang=decode((assets/'lang'/(locale+'.json')).read_bytes())
+            self.assertFalse(labels-lang.keys(),(locale,labels-lang.keys()))
+
     def test_current_and_legacy(self):
         self.check()
         for name in ('schools','effects','format','speakers'):

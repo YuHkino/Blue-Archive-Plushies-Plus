@@ -56,7 +56,7 @@ public record PartnerDelete(String action,String serial,String ticket,int reques
         reply(player,"adopt".equals(action)?"adopt_failed":"failed","");
     }
     private static boolean allowed(ServerPlayer player) {
-        return player.isAlive() && !player.isSpectator() && player.isHolding(Bapp.HANDBOOK.get());
+        return player.isAlive() && !player.isSpectator() && player.isHolding(Bapp.TABLET.get());
     }
     private static void handle(ServerPlayer player,PartnerDelete packet) {
         if(!allowed(player)) { packet.refuse(player); return; }

@@ -67,7 +67,7 @@ final class TabletNetwork {
         if(!allowed(p) || !ServerPlayNetworking.canSend(p,View.TYPE)) return;
         if(p.getCooldowns().isOnCooldown(Bapp.TABLET)) return;
         p.getCooldowns().addCooldown(Bapp.TABLET,5);
-        PartnerLife.award(p,"book");
+        PartnerLife.award(p,"schale_tablet");
         ServerPlayNetworking.send(p,start(p));
     }
 

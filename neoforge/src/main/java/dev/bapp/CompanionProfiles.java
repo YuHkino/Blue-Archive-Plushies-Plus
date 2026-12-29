@@ -55,7 +55,7 @@ final class CompanionProfiles {
         for(int i=0;i<gifts.size();i++) if(owner.equals(gifts.getCompound(i).getString("owner"))) return true;
         return false;
     }
-    static HandbookItem.Cursor header(Player player,int messages) {
+    static TabletItem.Cursor header(Player player,int messages) {
         var all=records(player);
         var ledger=ledger(player);
         var last=orders.get(player);
@@ -76,10 +76,10 @@ final class CompanionProfiles {
             }
         }
         if(!Bapp.PLUSHIES.containsKey(featured)) featured="";
-        return new HandbookItem.Cursor(HandbookItem.Progress.Reply.OPEN,0,count,0,messages,0,featured,count);
+        return new TabletItem.Cursor(TabletItem.Progress.Reply.OPEN,0,count,0,messages,0,featured,count);
     }
 
-    static HandbookItem.Page query(Player p,int requested,Query query) {
+    static TabletItem.Page query(Player p,int requested,Query query) {
         var all=records(p);
         var ledger=ledger(p);
         var held=new HashSet<String>();
@@ -95,7 +95,7 @@ final class CompanionProfiles {
             }
         }
         var matches=order(p,requested,query,held,all,ledger);
-        int index=HandbookItem.index(requested,matches.size());
+        int index=TabletItem.index(requested,matches.size());
         long today=day(p);
         int start=index/64*64;
         var rows=matches.subList(start,Math.min(matches.size(),start+64)).stream().map(k->{
@@ -132,6 +132,6 @@ final class CompanionProfiles {
                 r.put("total",total);
                 return r;
             }).toList();
-        return new HandbookItem.Page(rows,index,matches.size());
+        return new TabletItem.Page(rows,index,matches.size());
     }
 }

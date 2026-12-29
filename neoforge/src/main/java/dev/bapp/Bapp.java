@@ -39,7 +39,7 @@ public final class Bapp {
     public static final Supplier<Item> PATTERN = ITEMS.register("blank_pattern", () -> new Item(new Item.Properties()));
     public static final Supplier<Item> GIFT = ITEMS.register("gift_box", () -> new Item(new Item.Properties()));
     public static final Supplier<Item> PIN = ITEMS.register("pose_pin", PosePin::new);
-    public static final Supplier<Item> HANDBOOK = ITEMS.register("plush_handbook", HandbookItem::new);
+    public static final Supplier<Item> TABLET = ITEMS.register("schale_tablet", TabletItem::new);
     public static final Supplier<Item> BOND_PLUS = ITEMS.register("bond_test_plus", () -> new BondTester(true));
     public static final Supplier<Item> BOND_MINUS = ITEMS.register("bond_test_minus", () -> new BondTester(false));
     public static final Supplier<Item> ACTION_CONTROLLER = ITEMS.register("action_controller", ActionController::new);
@@ -96,7 +96,7 @@ public final class Bapp {
         bus.addListener(CompanionNotice::register);
         bus.addListener(RescueBurst::register);
         PARTICLES.register(bus);
-        bus.addListener(HandbookItem.Progress::register);
+        bus.addListener(TabletItem.Progress::register);
         bus.addListener(PressPacket::register);
         bus.addListener(ActionWheel::register);
         try (var stream = Objects.requireNonNull(Bapp.class.getResourceAsStream("/bapp/colors.json"));
@@ -128,7 +128,7 @@ public final class Bapp {
             .displayItems((params, out) -> {
                 out.accept(MACHINE.get());
                 out.accept(PATTERN.get());
-                out.accept(HANDBOOK.get());
+                out.accept(TABLET.get());
                 out.accept(PIN.get());
                 out.accept(GIFT.get());
                 if (CompanionEvents.DEBUG_SPEC.isLoaded() && CompanionEvents.DEBUG_BOND.get()) {

@@ -240,7 +240,7 @@ public final class Companions {
     public static List<CompoundTag> snapshot(Player p) {
         return page(p,0).rows();
     }
-    static HandbookItem.Page page(Player p,int requested) {
+    static TabletItem.Page page(Player p,int requested) {
         return query(p,requested,Query.DEFAULT);
     }
     public enum Order implements net.neoforged.neoforge.common.TranslatableEnum {
@@ -274,7 +274,7 @@ public final class Companions {
             };
         }
     }
-    public static HandbookItem.Page query(Player p,int requested,Query query) {
+    public static TabletItem.Page query(Player p,int requested,Query query) {
         return CompanionProfiles.query(p,requested,query);
     }
 }

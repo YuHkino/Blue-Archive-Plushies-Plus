@@ -1,8 +1,8 @@
 package dev.bapp.test;
 
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress;
-import dev.bapp.HandbookRoster.Filter;
+import dev.bapp.TabletItem.Progress;
+import dev.bapp.TabletRoster.Filter;
 import io.netty.buffer.Unpooled;
 import java.util.*;
 import net.minecraft.gametest.framework.*;
@@ -15,18 +15,23 @@ import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
-public final class HandbookTests {
+public final class TabletTests {
     @GameTest(template="empty")
-    public static void handbookRecipe(GameTestHelper h) {
+    public static void tabletRecipe(GameTestHelper h) {
         var level=h.getLevel();
         var grid=CraftingInput.of(2,1,List.of(new ItemStack(Bapp.PATTERN.get()),new ItemStack(Items.BOOK)));
         var recipe=level.getRecipeManager().getRecipeFor(RecipeType.CRAFTING,grid,level).orElseThrow();
-        var book=recipe.value().assemble(grid,level.registryAccess());
+        var id=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Bapp.ID,"schale_tablet");
+        h.assertTrue(id.equals(recipe.id()) && id.equals(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(Bapp.TABLET.get())),
+                "tablet registry and recipe IDs");
+        var goal=net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(Bapp.ID,"recipes/misc/schale_tablet");
+        h.assertTrue(level.getServer().getAdvancements().get(goal)!=null,"tablet recipe advancement");
+        var tablet=recipe.value().assemble(grid,level.registryAccess());
         var player=h.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(InteractionHand.OFF_HAND,book);
-        var result=book.use(level,player,InteractionHand.OFF_HAND);
-        h.assertTrue(book.is(Bapp.HANDBOOK.get()) && result.getResult().consumesAction()
-                && book.getCount()==1 && book.getMaxStackSize()==1,"handbook use");
+        player.setItemInHand(InteractionHand.OFF_HAND,tablet);
+        var result=tablet.use(level,player,InteractionHand.OFF_HAND);
+        h.assertTrue(tablet.is(Bapp.TABLET.get()) && result.getResult().consumesAction()
+                && tablet.getCount()==1 && tablet.getMaxStackSize()==1,"tablet use");
         h.succeed();
     }
 
@@ -48,7 +53,7 @@ public final class HandbookTests {
     }
 
     @GameTest(template="empty")
-    public static void handbookHistory(GameTestHelper h) {
+    public static void tabletHistory(GameTestHelper h) {
         var player=h.makeMockPlayer(GameType.SURVIVAL);
         var old=h.makeMockPlayer(GameType.SURVIVAL);
         var gift=new ItemStack(Bapp.PLUSHIES.get("koyuki-ice").get());
@@ -91,7 +96,7 @@ public final class HandbookTests {
     }
 
     @GameTest(template="empty")
-    public static void handbookUnknownPartners(GameTestHelper h) {
+    public static void tabletUnknownPartners(GameTestHelper h) {
         var player=h.makeMockPlayer(GameType.SURVIVAL);
         var partners=new net.minecraft.nbt.CompoundTag();
         for(String role:List.of("retired-partner",""," ")) {
@@ -102,12 +107,12 @@ public final class HandbookTests {
             var item=new ItemStack(Bapp.PLUSHIES.get("hina").get());
             Companions.adopt(player,item);
             partners.put(Companions.id(item).toString(),row);
-            var name=HandbookRoster.name(role,null);
+            var name=TabletRoster.name(role,null);
             h.assertTrue(role.isBlank() ? name.equals(net.minecraft.network.chat.Component.translatable(
                     Bapp.ID+".album.unknownPartner")) : name.getString().equals(role),"unknown partner label");
-            h.assertTrue(name.equals(HandbookRoster.name(role,ItemStack.EMPTY)),"empty preview fallback");
+            h.assertTrue(name.equals(TabletRoster.name(role,ItemStack.EMPTY)),"empty preview fallback");
         }
-        h.assertTrue(HandbookRoster.name(null,null).equals(HandbookRoster.name("",null)),"null role label");
+        h.assertTrue(TabletRoster.name(null,null).equals(TabletRoster.name("",null)),"null role label");
         var data=new net.minecraft.nbt.CompoundTag();
         data.put("partners",partners);
         var kept=new net.minecraft.nbt.CompoundTag();
@@ -122,7 +127,7 @@ public final class HandbookTests {
             var decoded=Progress.CODEC.decode(buffer);
             h.assertTrue(decoded.equals(progress) && buffer.readableBytes()==0,"unknown partner snapshot codec");
             for(var row:decoded.companions()) {
-                h.assertTrue(!HandbookRoster.name(row.getString("role"),null).getString().isBlank()
+                h.assertTrue(!TabletRoster.name(row.getString("role"),null).getString().isBlank()
                         && row.getInt("bond")==123 && row.getLong("time")==456,"historical partner display data");
             }
         } finally { buffer.release(); }
@@ -133,17 +138,17 @@ public final class HandbookTests {
             String suffix=net.minecraft.network.chat.Component.translatable(Bapp.ID+".album.suffix").getString();
             String expected=!suffix.isBlank() && full.endsWith(suffix)
                     ? full.substring(0,full.length()-suffix.length()).strip() : full;
-            h.assertTrue(HandbookRoster.name(item.getKey(),stack).getString().equals(expected),"known partner name");
+            h.assertTrue(TabletRoster.name(item.getKey(),stack).getString().equals(expected),"known partner name");
         }
         h.succeed();
     }
 
     @GameTest(template="empty")
-    public static void handbookNavigation(GameTestHelper h) {
-        var roster=new HandbookRoster(new Progress(List.of("hoshino"),List.of("shiroko")));
+    public static void tabletNavigation(GameTestHelper h) {
+        var roster=new TabletRoster(new Progress(List.of("hoshino"),List.of("shiroko")));
         var seen=new LinkedHashSet<String>();
         for (int i=0;i<roster.pages();i++) {
-            h.assertTrue(roster.cards().size()<=HandbookRoster.PAGE && roster.page()==i,"bad page");
+            h.assertTrue(roster.cards().size()<=TabletRoster.PAGE && roster.page()==i,"bad page");
             seen.addAll(roster.cards());
             roster.turn(1);
         }
@@ -173,7 +178,7 @@ public final class HandbookTests {
             roster.jump(pair.getValue());
             h.assertTrue(roster.related().contains(pair.getKey()) && roster.cards().contains(roster.selected()),"back link");
         }
-        var empty=new HandbookRoster(new Progress(List.of(),List.of()));
+        var empty=new TabletRoster(new Progress(List.of(),List.of()));
         empty.filter(Filter.OWNED);
         empty.turn(1);
         empty.select(0);
@@ -181,7 +186,7 @@ public final class HandbookTests {
         empty.filter(Filter.ALL);
         h.assertTrue(empty.selected()!=null,"empty recovery");
         var stars=Set.of("koyuki-ice","hoshino");
-        roster.refine(HandbookRoster.School.MILLENNIUM,id -> id.contains("koyuki"),stars);
+        roster.refine(TabletRoster.School.MILLENNIUM,id -> id.contains("koyuki"),stars);
         roster.filter(Filter.FAVORITES);
         h.assertTrue(roster.cards().equals(List.of("koyuki-ice")),"school and stars");
         roster.jump("hoshino");

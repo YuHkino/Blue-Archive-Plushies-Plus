@@ -5,7 +5,7 @@ import dev.bapp.Bapp;
 import dev.bapp.CompanionLocate;
 import dev.bapp.CompanionNotice;
 import dev.bapp.PartnerDelete;
-import dev.bapp.HandbookItem;
+import dev.bapp.TabletItem;
 import dev.bapp.PlushItem;
 import dev.bapp.core.Squeeze;
 import java.util.*;
@@ -42,10 +42,15 @@ public final class ClientSetup {
                 LocateClient.clear();
                 ACTIVE.clear();
             });
-        bus.addListener(AccentParticle::register);
+        bus.addListener((net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e)->{
+            e.registerSpriteSet(Bapp.NOTE.get(),sprites -> (type,level,x,y,z,vx,vy,vz) ->
+                    new AccentParticle(level,x,y,z,vx,vy,vz,sprites,false,Feedback.SIZE.get().floatValue()));
+            e.registerSpriteSet(Bapp.STAR.get(),sprites -> (type,level,x,y,z,vx,vy,vz) ->
+                    new AccentParticle(level,x,y,z,vx,vy,vz,sprites,true,Feedback.SIZE.get().floatValue()));
+        });
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
-        HandbookItem.Progress.receive = HandbookScreen::open;
+        TabletItem.Progress.receive = TabletScreen::open;
         CompanionNotice.receive = HudNotice::receive;
         CompanionLocate.receive = LocateClient::receive;
         PartnerDelete.receive = PartnerPage::deleteReply;

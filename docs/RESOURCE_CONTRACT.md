@@ -28,7 +28,7 @@
 
 - [import_plush.py](../scripts/import_plush.py) 支持本地散装模型和旧双 ZIP 混用，保留 display，修复特例并输出 A 下 `blockstates/<id>.json`、`models/block/<id>.json`、可选 `models/block/layers/<id>/<层>.json`、`models/item/<id>.json` 和 `textures/block/plush/<文件名>.png`。物品走 `minecraft:builtin/entity` 和正面 GUI 光照。复查 [修复规则](../scripts/plush_model_repairs.py)。不要把生成的几何当唯一源文件。
 - A 下 `lang/{zh_cn,en_us,ja_jp,ko_kr}.json` 都要有 `<NS>.doll.<id>` 短名，导入器仅补缺失的 `block.<NS>.<id>`，保留已有翻译。四语键、占位符数量及含义一致。学院分组读取 schools 表。
-- [models](../models) 中 `sewing_station.json` 与同名 bbmodel 供 `import_station.py` 使用；`tablet_models.py` 写 `schale_tablet.bbmodel`、`gift_box.bbmodel` 及对应成品。平板仍用 `plush_handbook`，旧 `plush_handbook.bbmodel` 不是现行源。脚本会写文件，先比对作者保存的最新版，避免覆盖手工编辑。
+- [models](../models) 中 `sewing_station.json` 与同名 bbmodel 供 `import_station.py` 使用；`tablet_models.py` 写 `schale_tablet.bbmodel`、`gift_box.bbmodel` 及对应成品。平板注册、模型、物品贴图与界面底图统一用 `schale_tablet`，底图生成脚本为 `tablet_art.py`。旧实体书工程保存在 `models/archive/`，不参与构建。脚本会写文件，先比对作者保存的最新版，避免覆盖手工编辑。
 - 平板主页六个入口使用 `A/textures/gui/apps/<key>.png`，按显示顺序为 `roster`、`partners`、`compose`、`office`、`goals`、`preferences`。内置图标是 120×120 RGBA 透明贴图，绘制为 40×40；不烘焙按钮底色、四语标题或未读数。可按文件单独覆盖，与手持平板模型无关。
 - D 下 `recipe/`、`advancement/recipes/`、`loot_table/`、`advancement/companions/` 和 `tags/item/plushies.json` 分别涉及工作台配方、解锁、掉落、进度及物品标签。新增款式要核对标签、收集进度和四语。缝制成本读 D 下 `sewing.json`，学习、强化、充能规则仍由 Java 处理。
 - 改动后按 [构建说明](development.md) 检查成品、语言、材质与原包几何，检查 Git 差异和旧 ID；录音与原包不入库。普通构建不要求重新生成。

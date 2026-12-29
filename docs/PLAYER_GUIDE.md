@@ -70,7 +70,7 @@ Blue Archive Plushies Plus 是一个非官方的《蔚蓝档案》Minecraft 同�
 
 ### 赠送与失物招领
 
-旧收藏册沿用原物品 ID，打开后进入夏莱平板主页。按 Esc 返回主页，再按一次关闭。**进度** 和 **设置** 分别打开原版进度和本模组配置。
+本开发版将夏莱平板改为 `blue_archive_plushies_plus:schale_tablet`，不迁移旧平板。更新前请完整备份测试世界。旧平板可能消失，请用一本书和一张空白纸样重新合成。客户端和服务端需同步更新。手持平板右击进入主页。按 Esc 返回主页，再按一次关闭。**进度** 和 **设置** 分别打开原版进度和本模组配置。
 
 1. **礼盒** 用 2 张纸和 1 根线无序合成。主手持平板，副手持一只可赠送的伙伴，背包放一个礼盒。
 2. **赠送娃娃** 输入在线玩家的游戏名，填写最多 80 个字符的留言，选择包装色并确认两次。寄出即消耗礼盒，撤回或退回不退包装。娃娃原件由世界存档保管。
@@ -175,7 +175,7 @@ Squeezing earns 2 extra points once per minute. Music earns 3 extra points once 
 
 ### Gifts and lost items
 
-Existing handbooks keep their item ID and open the SCHALE tablet. Press Esc to return home and again to close. **Progress** and **Settings** open vanilla advancements and the mod configuration.
+This development build uses `blue_archive_plushies_plus:schale_tablet` without migrating older tablets. Back up the entire test world first. Old tablets may disappear. Craft a replacement with one book and one blank pattern. Update clients and servers together. Use the SCHALE Tablet to open its home screen. Press Esc to return home and again to close. **Progress** and **Settings** open vanilla advancements and the mod configuration.
 
 1. Craft a **Plush Gift Box** shapelessly with two paper and one string. Hold the tablet in your main hand and one eligible companion in your off hand. Keep the box in your inventory.
 2. Choose **Send a gift**, enter an online player's username, add up to 80 characters and choose a ribbon color. Confirm twice. Sending consumes the box even if the parcel is returned. The server stores the original plush.
@@ -228,7 +228,7 @@ Buffs apply while the plush is **held or worn on your head**. Placing it, keepin
 ```mcfunction
 /give @s blue_archive_plushies_plus:sewing_station
 /give @s blue_archive_plushies_plus:blank_pattern
-/give @s blue_archive_plushies_plus:plush_handbook
+/give @s blue_archive_plushies_plus:schale_tablet
 /give @s blue_archive_plushies_plus:gift_box
 /give @s blue_archive_plushies_plus:pose_pin
 /give @s blue_archive_plushies_plus:bond_test_plus

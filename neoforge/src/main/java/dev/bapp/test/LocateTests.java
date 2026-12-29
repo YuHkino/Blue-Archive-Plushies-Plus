@@ -29,13 +29,13 @@ public final class LocateTests {
             }
             var mail=new TabletAction("claim",UUID.randomUUID().toString(),"","",0,17);
             TabletAction.CODEC.encode(buf,mail);
-            var reply=HandbookItem.Progress.Reply.DONE;
+            var reply=TabletItem.Progress.Reply.DONE;
             h.assertTrue(mail.equals(TabletAction.CODEC.decode(buf)) && mail.expects(reply,17)
-                && !mail.expects(reply,16) && !mail.expects(HandbookItem.Progress.Reply.MAIL,17),"stale mail reply");
-            var page=HandbookItem.Progress.snapshot(h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL),reply)
+                && !mail.expects(reply,16) && !mail.expects(TabletItem.Progress.Reply.MAIL,17),"stale mail reply");
+            var page=TabletItem.Progress.snapshot(h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL),reply)
                 .correlated(17);
-            HandbookItem.Progress.CODEC.encode(buf,page);
-            h.assertTrue(HandbookItem.Progress.CODEC.decode(buf).cursor().request()==17 && !buf.isReadable(),"mail echo");
+            TabletItem.Progress.CODEC.encode(buf,page);
+            h.assertTrue(TabletItem.Progress.CODEC.decode(buf).cursor().request()==17 && !buf.isReadable(),"mail echo");
         } finally { buf.release(); }
         h.succeed();
     }
@@ -50,7 +50,7 @@ public final class LocateTests {
             Companions.sewn(p,toy);
             String id=Companions.id(toy).toString();
             h.assertTrue(CompanionLocate.start(p,id)==null,"started without tablet");
-            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.HANDBOOK.get()));
+            p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET.get()));
             h.assertTrue(CompanionLocate.start(p,UUID.randomUUID().toString())==null,"accepted foreign UUID");
             p.setItemInHand(InteractionHand.OFF_HAND,toy);
             var session=CompanionLocate.start(p,id);

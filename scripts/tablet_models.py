@@ -33,8 +33,7 @@ def save(name,title,display):
             name=title,resolution=dict(width=256,height=256),elements=cubes,
             outliner=[c['uuid'] for c in cubes],display=display,textures=[dict(id='0',name=name+'.png',
             namespace=ns,folder='item',uuid=uid(name),width=256,height=256,uv_width=256,uv_height=256,source=data)])
-    local='schale_tablet' if name=='plush_handbook' else name
-    (root/'models'/(local+'.bbmodel')).write_text(json.dumps(bb,indent=2),encoding='utf8')
+    (root/'models'/(name+'.bbmodel')).write_text(json.dumps(bb,indent=2),encoding='utf8')
     elements=[]
     for c in cubes:
         faces={k:dict(uv=[v/16 for v in f['uv']],texture='#0') for k,f in c['faces'].items()}
@@ -93,7 +92,7 @@ display=dict(gui=pose([12,-22,0],1),ground=pose([90,0,0],.48,(0,2,0)),fixed=pose
 for hand in ['lefthand','righthand']:
     display['firstperson_'+hand]=pose([8,-20,0],.56,(0,1,0))
     display['thirdperson_'+hand]=pose([65,180,0],.48,(0,1,0))
-save('plush_handbook','SCHALE Tablet',display)
+save('schale_tablet','SCHALE Tablet',display)
 init()
 box('Parcel',[3,2,3],[13,10,13],3,up=None)
 box('Lid',[2.75,10,2.75],[13.25,12,13.25],6,up=5)

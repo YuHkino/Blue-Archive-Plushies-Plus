@@ -283,7 +283,7 @@ public final class CompanionTests {
         h.assertTrue(r.getLong("music")==1 && r.getInt("bond")==8*Bond.UNIT,"music spam");
         for(int i=0;i<68;i++) Companions.adopt(p,doll());
         p.getInventory().setItem(3,stack);
-        var snapshot=HandbookItem.Progress.snapshot(p).companions();
+        var snapshot=TabletItem.Progress.snapshot(p).companions();
         h.assertTrue(snapshot.size()==64 && snapshot.getFirst().contains("music"),"held record not prioritized");
         h.succeed();
     }
@@ -331,7 +331,7 @@ public final class CompanionTests {
     @GameTest(template="empty")
     public static void advancementTree(GameTestHelper h) {
         var manager=h.getLevel().getServer().getAdvancements();
-        for(String key:"gift reunion met station sewn buff charge book variant hug wear music party pin close nether end flight dragon rescue five same_day returned void snow nap trade wolf set5 set15 set34 hour1 km1 hour10 km10 hour100 km100".split(" ")) {
+        for(String key:"gift reunion met station sewn buff charge schale_tablet variant hug wear music party pin close nether end flight dragon rescue five same_day returned void snow nap trade wolf set5 set15 set34 hour1 km1 hour10 km10 hour100 km100".split(" ")) {
             var a=manager.get(ResourceLocation.fromNamespaceAndPath(Bapp.ID,"companions/"+key));
             h.assertTrue(a!=null && a.value().criteria().containsKey("event"),"missing advancement "+key);
         }

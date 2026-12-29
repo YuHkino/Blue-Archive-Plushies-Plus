@@ -1,19 +1,19 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.HandbookItem.Progress.Reply;
-import dev.bapp.HandbookRoster.Filter;
+import dev.bapp.TabletItem.Progress.Reply;
+import dev.bapp.TabletRoster.Filter;
 import dev.bapp.core.Bond;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
-import static dev.bapp.client.HandbookScreen.*;
+import static dev.bapp.client.TabletScreen.*;
 
 final class MailPage {
-    private final HandbookScreen ui;
-    MailPage(HandbookScreen ui) { this.ui=ui; }
+    private final TabletScreen ui;
+    MailPage(TabletScreen ui) { this.ui=ui; }
 
     void deskPage(GuiGraphics g,float partial) {
         var rows=ui.progress.desk();
@@ -102,7 +102,7 @@ final class MailPage {
         pending.submit();
     }
 
-    boolean accepts(HandbookItem.Progress data) {
+    boolean accepts(TabletItem.Progress data) {
         if(pending==null || pending.request()!=data.cursor().request()) return false;
         var sent=pending;
         pending=null;

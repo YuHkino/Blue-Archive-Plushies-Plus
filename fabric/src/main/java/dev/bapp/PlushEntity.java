@@ -61,7 +61,6 @@ final class PlushEntity extends BlockEntity {
         // A fresh command-placed block has no item payload. Never override an existing anchor.
         stored=new ItemStack(state.getBlock());
     }
-    long lastParticle=Long.MIN_VALUE;
     String action=MusicWheel.DEFAULT;
     long actionStart=Long.MIN_VALUE;
     String action() { return action; }

@@ -76,7 +76,7 @@ The station and slate have shaped recipes. Other craftable items in this table a
 |---|---|---|
 | [Digital Sewing Station](src/main/resources/data/blue_archive_plushies_plus/recipe/sewing_station.json) `sewing_station` | 2 iron ingots, 1 redstone dust, 3 planks | Learn patterns, sew, upgrade and charge |
 | Blank Pattern `blank_pattern` | 1 paper, 1 string | Learn one pattern or craft a tablet |
-| SCHALE Tablet `plush_handbook` | 1 book, 1 blank pattern | Browse profiles, manage companions, send gifts and recover lost items |
+| SCHALE Tablet `schale_tablet` | 1 book, 1 blank pattern | Browse profiles, manage companions, send gifts and recover lost items |
 | Plush Gift Box `gift_box` | 2 paper, 1 string | Consumed when you send a gift |
 | Pose Pin `pose_pin` | 1 iron nugget, 1 lapis lazuli | Lock or release a pose. Reusable. |
 | Dance Cue Slate `action_controller` | 1 lapis lazuli, 2 amethyst shards, 1 copper ingot, 1 string | Select or replay an action |
@@ -192,7 +192,9 @@ The station and slate have shaped recipes. Other craftable items in this table a
 
 ## SCHALE Tablet
 
-Right-click with the tablet to open the home screen. Older handbooks keep their item ID. Press Esc to go back one screen or to close the tablet from home.
+This development build uses `blue_archive_plushies_plus:schale_tablet` without migrating older tablets. Back up the entire test world first. Old tablets may disappear. Craft a replacement with one book and one blank pattern. Update clients and servers together.
+
+Right-click with the tablet to open the home screen. Press Esc to go back one screen or to close the tablet from home.
 
 | Icon | App | What you can do |
 |:---:|---|---|
@@ -348,7 +350,7 @@ The positive and negative bond stamps are reusable bond testing tools with no re
 ```mcfunction
 /give @s blue_archive_plushies_plus:sewing_station
 /give @s blue_archive_plushies_plus:blank_pattern
-/give @s blue_archive_plushies_plus:plush_handbook
+/give @s blue_archive_plushies_plus:schale_tablet
 /give @s blue_archive_plushies_plus:gift_box
 /give @s blue_archive_plushies_plus:pose_pin
 /give @s blue_archive_plushies_plus:bond_test_plus
