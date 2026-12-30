@@ -841,6 +841,11 @@ public final class FabricTests implements FabricGameTest {
         TabletPages.partners(p,1,next);
         h.assertTrue(first.getBoolean("more") && first.getList("rows",10).size()==32
                 && next.getList("rows",10).size()==1 && !next.getBoolean("more"),"bounded pages");
+        h.assertTrue(FabricPartners.manage(p,id,false),"erase from paginated roster");
+        var reduced=new CompoundTag();
+        TabletPages.partners(p,1,reduced);
+        h.assertTrue(reduced.getInt("page")==0 && reduced.getInt("partners")==32 && !reduced.getBoolean("more")
+                && reduced.getList("rows",10).size()==32,"erase before pagination");
         h.succeed();
     }
 
@@ -1193,12 +1198,25 @@ public final class FabricTests implements FabricGameTest {
         var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),true);
         var id=FabricPartners.id(stack);
         p.setItemInHand(InteractionHand.OFF_HAND,stack);
-        h.assertTrue(FabricPartners.manage(p,id,false),"erase");
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var start=TabletNetwork.start(p);
+        var erased=TabletNetwork.handle(p,new TabletNetwork.Request(start.token(),TabletNetwork.Op.ERASE,id,0,"","",0));
+        h.assertTrue("erased".equals(erased.data().getString("action")) && erased.data().getList("rows",10).isEmpty(),
+                "erased profile still in tablet response");
         PartnerLife.second(p,stack,dev.bapp.core.Bond.Mode.HELD,1);
         PartnerLife.event(p,stack,"music");
         h.assertTrue(PartnerLife.profile(p,stack)==null,"no passive recreation");
+        var hidden=TabletNetwork.handle(p,new TabletNetwork.Request(erased.token(),TabletNetwork.Op.PARTNERS,id,0,"",id.toString(),8)).data();
+        h.assertTrue(hidden.getInt("homeTotal")==0 && !hidden.contains("featured") && hidden.getInt("partners")==0
+                && hidden.getList("rows",10).isEmpty() && id.equals(FabricPartners.id(p.getOffhandItem())),
+                "hidden from home and carried search without unlinking");
         PartnerLife.event(p,stack,"hug");
-        h.assertTrue(PartnerLife.profile(p,stack)!=null,"active restart");
+        var restored=new CompoundTag();
+        TabletPages.partners(p,0,restored);
+        TabletPages.header(p,restored);
+        h.assertTrue(PartnerLife.profile(p,stack)!=null && restored.getInt("homeTotal")==1
+                && restored.getList("rows",10).size()==1 && id.equals(restored.getList("rows",10).getCompound(0).getUUID("id")),
+                "active restart");
         h.assertTrue(PartnerMail.reserve(h.getLevel(),stack,new CompoundTag(),p.getUUID(),"lost"),"reserve");
         h.assertTrue(!FabricPartners.manage(p,id,true),"no unlink in custody");
         p.setItemInHand(InteractionHand.OFF_HAND,stack.copy());
@@ -1319,6 +1337,40 @@ public final class FabricTests implements FabricGameTest {
         var row=data.getList("rows",10).getCompound(0);
         h.assertTrue(row.getLong("hug")==1 && row.getLong("totalTime")==1 && row.getDouble("totalMeters")==3
                 && !row.contains("profiles") && !row.getString("maker").isEmpty(),"shared history");
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void stationOffhandUpgrade(GameTestHelper h) {
+        var pos=new BlockPos(1,1,1);
+        h.setBlock(pos.below(),Blocks.STONE);
+        h.setBlock(pos,Bapp.STATION);
+        for(var mode:java.util.List.of(GameType.SURVIVAL,GameType.CREATIVE)) {
+            var p=h.makeMockPlayer(mode);
+            p.setPos(h.absolutePos(pos).getCenter());
+            var inv=p.getInventory();
+            var menu=new SewingMenu(6,inv,ContainerLevelAccess.create(h.getLevel(),h.absolutePos(pos)));
+            p.containerMenu=menu;
+            p.setItemInHand(InteractionHand.OFF_HAND,new ItemStack(Bapp.PLUSHIES.get("hoshino")));
+            h.assertTrue(!menu.canLoadOffhand() && menu.clickMenuButton(p,SewingMenu.ADOPT)
+                    && menu.canLoadOffhand(),"register before loading");
+            var id=FabricPartners.id(p.getOffhandItem());
+            menu.clicked(SewingMenu.OFFHAND,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,p);
+            h.assertTrue(p.getOffhandItem().isEmpty() && menu.eligible(menu.doll())
+                    && id.equals(FabricPartners.id(menu.doll())),"load registered partner");
+            int buff=SewingMenu.BUFF+java.util.List.copyOf(PartnerBuffs.choices.keySet()).indexOf("speed");
+            if(mode==GameType.SURVIVAL) {
+                h.assertTrue(!menu.clickMenuButton(p,buff) && PartnerBuffs.choice(menu.doll()).equals("locked"),"missing cost");
+                inv.setItem(0,new ItemStack(Items.AMETHYST_SHARD));
+                inv.setItem(1,new ItemStack(Items.STRING,2));
+            }
+            h.assertTrue(menu.clickMenuButton(p,buff) && PartnerBuffs.choice(menu.doll()).equals("speed")
+                    && inv.getItem(0).isEmpty() && inv.getItem(1).isEmpty(),"install speed "+mode);
+            h.assertTrue(menu.clickMenuButton(p,SewingMenu.DISABLE) && menu.clickMenuButton(p,buff),"free reinstall");
+            menu.removed(p);
+            h.assertTrue(inv.items.stream().anyMatch(s->id.equals(FabricPartners.id(s))
+                    && PartnerBuffs.choice(s).equals("speed")),"return upgraded partner");
+        }
         h.succeed();
     }
 

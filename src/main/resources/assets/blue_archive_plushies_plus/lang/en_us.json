@@ -677,6 +677,8 @@
   "blue_archive_plushies_plus.album.boxCost": "Uses one box. Packaging is nonrefundable.",
   "blue_archive_plushies_plus.album.confirm": "Confirm gift to %s",
   "blue_archive_plushies_plus.album.send": "Wrap and send",
+  "blue_archive_plushies_plus.sew.loadPartner": "Upgrade",
+  "blue_archive_plushies_plus.sew.loadHint": "Register an ordinary plushie in your offhand, then load it to choose a buff. Shift-click a partner in your inventory to load it.",
   "blue_archive_plushies_plus.sew.adopt": "Register",
   "blue_archive_plushies_plus.album.sentMail": "Sent",
   "blue_archive_plushies_plus.album.emptyOffice": "No mail yet",

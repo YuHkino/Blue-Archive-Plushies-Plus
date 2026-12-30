@@ -9,6 +9,11 @@ import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.ItemStack;
 
 final class SewingMenu extends AbstractContainerMenu {
+    static final int OFFHAND=37;
+    boolean canLoadOffhand() {
+        return getCarried().isEmpty() && doll().isEmpty() && eligible(getSlot(OFFHAND).getItem());
+    }
+
     static final int PARTNER=2*Bapp.MAX_DESIGNS, ADOPT=3*Bapp.MAX_DESIGNS;
     static final int CHARGE=ADOPT+1,DISABLE=ADOPT+2,BUFF=ADOPT+3,BATCH=4*Bapp.MAX_DESIGNS;
     static int batch(int index,int copies) { return copies==1?index*2+1:BATCH+(copies-2)*Bapp.MAX_DESIGNS+index; }
@@ -133,7 +138,7 @@ final class SewingMenu extends AbstractContainerMenu {
         if (!slot.hasItem()) return ItemStack.EMPTY;
         ItemStack stack = slot.getItem(), original = stack.copy();
         if(index!=0 && (!doll().isEmpty() || !getSlot(0).mayPlace(stack))) return ItemStack.EMPTY;
-        if (index==0 ? !moveItemStackTo(stack,1,37,true) : !moveItemStackTo(stack,0,1,false))
+        if (index==0 ? !moveItemStackTo(stack,1,OFFHAND,true) : !moveItemStackTo(stack,0,1,false))
             return ItemStack.EMPTY;
         if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY); else slot.setChanged();
         slot.onTake(player,stack);

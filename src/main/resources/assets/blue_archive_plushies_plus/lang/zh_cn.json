@@ -677,6 +677,8 @@
   "blue_archive_plushies_plus.album.boxCost": "消耗 1 个礼盒，撤回不退包装",
   "blue_archive_plushies_plus.album.confirm": "确认赠送给 %s",
   "blue_archive_plushies_plus.album.send": "包装并寄送",
+  "blue_archive_plushies_plus.sew.loadPartner": "放入升级",
+  "blue_archive_plushies_plus.sew.loadHint": "副手普通娃娃先收录，再放入空工作槽选择增益。背包中的伙伴可用 Shift + 点击放入。",
   "blue_archive_plushies_plus.sew.adopt": "收录",
   "blue_archive_plushies_plus.album.sentMail": "已寄出",
   "blue_archive_plushies_plus.album.emptyOffice": "这里还没有邮件",

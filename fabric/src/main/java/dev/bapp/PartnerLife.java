@@ -97,11 +97,15 @@ final class PartnerLife {
         return row.getCompound(key);
     }
 
+    static boolean erasedFor(CompoundTag row,UUID player) {
+        return row.hasUUID("erasedFor") && player.equals(row.getUUID("erasedFor"));
+    }
+
     static CompoundTag profile(Player p,ItemStack stack) {
         if(!owned(p,stack)) return null;
         var ledger=FabricLedger.get((ServerLevel)p.level());
         var row=ledger.identity(FabricPartners.id(stack));
-        if(row.hasUUID("erasedFor") && p.getUUID().equals(row.getUUID("erasedFor"))) return null;
+        if(erasedFor(row,p.getUUID())) return null;
         var profiles=child(row,"profiles");
         var r=child(profiles,p.getUUID().toString());
         if(!r.contains("bond")) {
@@ -115,7 +119,7 @@ final class PartnerLife {
     private static void resume(Player p,ItemStack stack) {
         if(!owned(p,stack)) return;
         var row=FabricLedger.get((ServerLevel)p.level()).identity(FabricPartners.id(stack));
-        if(row.hasUUID("erasedFor") && row.getUUID("erasedFor").equals(p.getUUID())) row.remove("erasedFor");
+        if(erasedFor(row,p.getUUID())) row.remove("erasedFor");
     }
 
     private static void updateName(CompoundTag profile,ItemStack stack) {

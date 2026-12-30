@@ -39,7 +39,7 @@ final class SewingScreen extends SewingPanel<SewingMenu> {
         };
     }
     @Override protected boolean canPay(Action intent) {
-        if(intent==Action.ADOPT) return registration() && FabricPartners.standard(menu.getSlot(37).getItem());
+        if(intent==Action.ADOPT) return registration() && FabricPartners.standard(menu.getSlot(SewingMenu.OFFHAND).getItem());
         if(minecraft.player.isCreative()) return true;
         var slots=minecraft.player.getInventory().items;
         return switch(intent) {
@@ -69,11 +69,19 @@ final class SewingScreen extends SewingPanel<SewingMenu> {
     @Override protected void extras(GuiGraphics g,int mx,int my) {
         g.fill(6,137,52,214,0xfff6fbff);
         text(g,PartnerCommands.text("locate.offhand"),7,139,44,0xff203e60);
+        button(g,8,195,42,PartnerCommands.text("sew.loadPartner"),menu.canLoadOffhand(),mx,my);
+        if(hit(8,195,42,17,mx,my) || (doll().isEmpty() && hit(25,42,24,24,mx,my)))
+            tooltip=PartnerCommands.text("sew.loadHint");
         button(g,8,175,42,PartnerCommands.text("sew.adopt"),canPay(Action.ADOPT),mx,my);
-        if(hit(8,175,42,17,mx,my) || hit(21,151,16,16,mx,my) && !menu.getSlot(37).hasItem())
+        if(hit(8,175,42,17,mx,my) || hit(21,151,16,16,mx,my) && !menu.getSlot(SewingMenu.OFFHAND).hasItem())
             tooltip=PartnerCommands.text(registration()?"album.adoptDetails":"sew.noRegister");
     }
     @Override protected boolean extraClick(int x,int y) {
+        if(hit(8,195,42,17,x,y)) {
+            if(menu.canLoadOffhand()) minecraft.gameMode.handleInventoryMouseClick(menu.containerId,
+                    SewingMenu.OFFHAND,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,minecraft.player);
+            return true;
+        }
         if(!hit(8,175,42,17,x,y)) return false;
         send(Action.ADOPT);
         return true;

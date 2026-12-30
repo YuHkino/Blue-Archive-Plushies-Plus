@@ -677,6 +677,8 @@
   "blue_archive_plushies_plus.album.boxCost": "箱を1つ消費。取り消しても箱は戻りません",
   "blue_archive_plushies_plus.album.confirm": "%s に贈る",
   "blue_archive_plushies_plus.album.send": "包んで送る",
+  "blue_archive_plushies_plus.sew.loadPartner": "強化へ",
+  "blue_archive_plushies_plus.sew.loadHint": "オフハンドのぬいぐるみを登録し、空の作業枠に入れて効果を選択。所持品のパートナーは Shift + クリックで移動できます。",
   "blue_archive_plushies_plus.sew.adopt": "登録",
   "blue_archive_plushies_plus.album.sentMail": "送信済み",
   "blue_archive_plushies_plus.album.emptyOffice": "メールはありません",

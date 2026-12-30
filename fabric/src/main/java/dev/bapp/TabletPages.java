@@ -31,7 +31,7 @@ final class TabletPages {
         int count=0,messages=0;
         for(var id:ledger.ownedBy(player)) {
             var identity=ledger.identity(id);
-            if(identity.isEmpty()) continue;
+            if(identity.isEmpty() || PartnerLife.erasedFor(identity,player)) continue;
             count++;
             var profile=identity.getCompound("profiles").getCompound(player.toString());
             boolean favorite=profile.getBoolean("starred");
@@ -121,7 +121,8 @@ final class TabletPages {
         var sorted=new ArrayList<Match>();
         for(UUID id:ids) {
             var record=ledger.identity(id);
-            if(record.isEmpty() || (data.getBoolean("carried") && !held.contains(id))) continue;
+            if(record.isEmpty() || PartnerLife.erasedFor(record,p.getUUID())
+                    || (data.getBoolean("carried") && !held.contains(id))) continue;
             var r=record.getCompound("profiles").getCompound(owner);
             String role=record.getString("role");
             if(!query.isEmpty() && !roles.contains(role) && !role.contains(query) && !id.toString().contains(query)
