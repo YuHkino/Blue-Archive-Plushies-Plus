@@ -5,7 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
-- `1.2.0-beta.2.6` 双端共用缝纫面板，优化邮箱空页与记录导航。见[实施记录和实机检查](handoffs/beta2-6.md)。
+- `1.2.0-beta.2.7` 本地[多加载器构建](BUILD_TARGETS.md)和[Studio 接口](STUDIO_BUILD.md)。[验收记录](handoffs/beta2-7.md)。Forge 1.20.1 仍在规划。
+- `1.2.0-beta.2.6` 热修已封存于 develop 的 6888036。双端共用缝纫面板，优化邮箱空页与记录导航。见[实施记录和实机检查](handoffs/beta2-6.md)。
 - `1.2.0-beta.2.5` 双端共用游戏内角色字幕，默认开启。见[字幕与客户端差异复查](handoffs/beta2-5.md)。
 - `1.2.0-beta.2.4` 双端共用夏莱平板 UI，保留各加载器网络与存档。见[五批记录、验证及实机清单](handoffs/beta2-4.md)。
 - `1.2.0-beta.2.3-dev.2` 双端共用自绘音符、星星与救援星环。见[双语差异审计与配置](BETA_2_3_PARITY.md)。

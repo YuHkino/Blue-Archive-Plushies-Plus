@@ -5,6 +5,7 @@ from release artifacts in dist/. No downloads, no modification of the seed.
 """
 from pathlib import Path
 from collections import Counter
+from build_targets import REGISTRY, NEO, FABRIC
 from voice_library import manifests, pool_bytes, valid_sound, unique, family_parents
 import argparse, hashlib, json, zipfile, re, shutil, tempfile
 
@@ -12,9 +13,9 @@ root = Path(__file__).resolve().parents[1]
 ns = 'blue_archive_plushies_plus'
 assets = 'assets/'+ns+'/'
 variant = {'beena':'hina'}
-jar_prefix = 'BlueArchivePlushiesPlus-neoforge-1.21.1-'
-fabric_prefix = 'blue-archive-plushies-plus-fabric-1.21.1-'
-fabric_suffix = '+fabric.experimental'
+jar_prefix = REGISTRY[NEO]['archive']+'-'
+fabric_prefix = REGISTRY[FABRIC]['archive']+'-'
+fabric_suffix = REGISTRY[FABRIC]['suffix']
 
 
 def resolve(name, pools, speakers, parents):

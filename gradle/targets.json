@@ -1,0 +1,14 @@
+{
+  "neoforge-1.21.1": {
+    "scope": "full", "status": "supported", "java": 21, "storageSchema": 3,
+    "loaderVersion": "21.1.268", "archive": "BlueArchivePlushiesPlus-neoforge-1.21.1", "suffix": ""
+  },
+  "fabric-1.21.1": {
+    "scope": "full", "status": "experimental", "java": 21, "storageSchema": 2,
+    "loaderVersion": "0.18.4", "apiVersion": "0.116.19+1.21.1",
+    "archive": "blue-archive-plushies-plus-fabric-1.21.1", "suffix": "+fabric.experimental"
+  },
+  "forge-1.20.1": {"scope": "planned", "status": "planned", "java": 17},
+  "fabric-1.21.1-hina-probe": {"scope": "hina-probe-only", "status": "sample", "java": 21},
+  "forge-1.21.1": {"scope": "blocked", "status": "blocked"}
+}

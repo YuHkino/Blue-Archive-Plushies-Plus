@@ -6,7 +6,7 @@ from unittest.mock import patch
 
 from content import A, LOCALES, NS, RES, candidate, convert, decode, digest, encode, export, load, write_new
 from content import D, inspect_content
-from content_build import NEO, stage
+from content_build import NEO, FABRIC, stage
 
 
 class ContentTests(unittest.TestCase):
@@ -54,6 +54,18 @@ class ContentTests(unittest.TestCase):
                 self.assertTrue((job/'neoforge/src/main/resources'/path).is_file(), path)
                 self.assertFalse((job/'src/main/resources'/path).exists(), path)
             self.assertFalse((job/'fabric').exists())
+
+    def test_full_fabric_stage(self):
+        with TemporaryDirectory() as root:
+            job = Path(root)
+            resources = convert(self.files,release=True)
+            self.assertEqual(stage(job,FABRIC,resources),resources)
+            self.assertTrue((job/'fabric/src/main/resources/fabric.mod.json').is_file())
+            self.assertTrue((job/'gradle/targets.json').is_file())
+            self.assertFalse((job/'neoforge').exists())
+            self.assertFalse((job/'scripts/loader-probe').exists())
+            for name,value in resources.items():
+                self.assertEqual((job/'src/main/resources'/name).read_bytes(),value,name)
 
     def test_modules(self):
         self.edit('content.json',lambda m:m.update(minor=2,notes={'future':True}))

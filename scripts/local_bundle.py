@@ -1,4 +1,4 @@
-"""Offline, local-only NeoForge bundle. No publication or access to player instances."""
+"""Legacy NeoForge CLI and shared local assembly. No publication or access to player instances."""
 import argparse
 import hashlib
 import json
@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from content import ROOT, decode, digest, encode, export, load, require, write_new
 from content_build import NEO, TARGETS, build
+from build_targets import FULL, REGISTRY
 import voice_pack
 import verify_voice_library
 
@@ -20,9 +21,12 @@ def sha(path):
 
 
 def assemble(folder, seed, selection, report, protocol):
-    require(sha(seed)==report['sha256'] and report['target']==NEO and report['scope']=='full',
-            'Expected verified full NeoForge artifact')
+    target = report['target']
+    require(target in FULL and sha(seed)==report['sha256'] and report['scope']=='full',
+            'Expected verified full artifact')
+    spec = REGISTRY[target]
     version = voice_pack.test_build_dir(seed).name
+    require(seed.name==spec['archive']+'-'+version+spec['suffix']+'.jar', 'Wrong loader or version')
     if selection is None:
         folder.mkdir()
         shutil.copyfile(seed,folder/seed.name)
@@ -40,9 +44,10 @@ def assemble(folder, seed, selection, report, protocol):
                 verify_voice_library.verify(local)
     hashes = {p.name:sha(p) for p in sorted(folder.iterdir())}
     require(hashes[seed.name]==report['sha256'],'Seed changed')
-    manifest = dict(version=1,modVersion=version,target=NEO,java=21,storageSchema=3,
+    manifest = dict(version=1,modVersion=version,target=target,java=spec['java'],storageSchema=spec['storageSchema'],
+                    loaderVersion=spec['loaderVersion'],status=spec['status'],
                     content=protocol,contentSha256=report['contentSha256'],checks=report['checks'],
-                    localOnly=True,voices='ja' if selection else None,artifacts=hashes)
+                    gameTests=report.get('gameTests',{}),localOnly=True,voices='ja' if selection else None,artifacts=hashes)
     path = folder/'manifest.json'
     path.write_bytes(encode(manifest))
     hashes[path.name] = sha(path)

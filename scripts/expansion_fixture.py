@@ -21,7 +21,12 @@ def fixture(kind):
     mods=repo/'build/schema3/gametest-jei/mods'
     if not mods.exists():
         mods=repo/'.local/validation/current/public/build/schema3/gametest-jei/mods'
-    shutil.copytree(mods,dest/'build/schema3/gametest-jei/mods')
+    if mods.is_dir():
+        shutil.copytree(mods,dest/'build/schema3/gametest-jei/mods')
+    if (repo/'fabric').is_dir():
+        shutil.copytree(repo/'fabric/src',dest/'fabric/src')
+        for name in ('build.gradle','settings.gradle'):
+            shutil.copyfile(repo/'fabric'/name,dest/'fabric'/name)
     root=dest/'src/main/resources'
     def read(p):
         return (root/p).read_bytes() if (root/p).exists() else None

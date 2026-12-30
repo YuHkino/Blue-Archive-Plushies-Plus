@@ -1,6 +1,9 @@
 # Keep local art, auditions, game instances and caches outside the repository.
 /*
 !/.gitignore
+!/.github/
+/.github/*
+!/.github/workflows/
 !/.gitattributes
 !/README.md
 !/README_ZH.md

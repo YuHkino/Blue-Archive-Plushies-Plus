@@ -1,6 +1,10 @@
 # Development
 
-## Local integration build
+## Multi-loader builds
+
+Use [build.py and supported targets](BUILD_TARGETS.md) for complete NeoForge and Fabric jobs. See the [Studio integration contract](STUDIO_BUILD.md). A regular job needs no voice library. A local voice job adds a combined JAR and an optional resource pack per target.
+
+## Local integration build (legacy NeoForge command)
 
 Run from the repository root with Python, JDK 21 and the populated offline Gradle cache described below. No client, Studio checkout, download of recordings or upload is involved.
 
@@ -15,7 +19,7 @@ Use a new lowercase label (letters, digits, hyphens and underscores). Input defa
 
 Look in test-builds/&lt;version&gt;/&lt;label&gt;/. The default output is the ordinary JAR with manifest.json (target, Java, storage schema, content requirements and digest, checks and artifact hashes) and SHA256SUMS.txt (including the manifest). With --voices the same directory also contains a local voiced JAR and a client resource ZIP. Use only **one** mod JAR: regular alone, regular plus enabled resource ZIP, or local voiced alone. Do not publish the folder. See [voice terms](VOICE_PACK.md).
 
-Only NeoForge 1.21.1 is a full target. The Fabric sample and blocked Forge tooling are not packaged. The isolated build verifies the JAR and converted resources, **not** GameTests, multiplayer or release readiness. Compare hashes with the manifest from the same build; language key ordering can differ from a direct Gradle build.
+This legacy command packages only NeoForge 1.21.1. Use build.py for both full targets. The isolated build verifies the JAR and converted resources, **not** GameTests, multiplayer or release readiness. Compare hashes with the manifest from the same build; language key ordering can differ from a direct Gradle build.
 
 ## Optional voice ZIP
 

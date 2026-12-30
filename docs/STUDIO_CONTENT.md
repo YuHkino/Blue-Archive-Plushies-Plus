@@ -6,7 +6,7 @@ Beta.6 支持 [variant_unlocks v3 事件与条件](STUDIO_UNLOCKS.md)。模块�
 
 [机器清单](../scripts/compat/content-v1.json) · [运行时字段语义](RESOURCE_CONTRACT.md) · [构建边界与远程计划](STUDIO_BUILD_PLAN.md) · [实测](handoffs/beta5-content.md)
 
-## Studio 现在能编辑什么
+## Studio 历史版本能力记录
 
 以 Studio 提交 `0d0bace` 中的工具说明与开发状态（0.1.0-beta.2+dev26.3.1）为准，只读核对，未操作其工作树。**对当前本体仅建议浏览，不授权保存、删除、恢复或导出。** 这是兼容性限制，不代表旧程序自动禁写。下表的工具能力仅适用于它已支持且获授权的隔离工程。
 
@@ -34,7 +34,7 @@ Beta.6 支持 [variant_unlocks v3 事件与条件](STUDIO_UNLOCKS.md)。模块�
 
 本体维护者负责可信转换、校验、历史锁及目标包。Studio 端的字段表单、工作区、保存事务与发布节奏由其维护者独立负责。本文是本体提供的接入说明，不代表 Studio 端已实现。离线编辑不需要调用本体；下列命令用于本体接收变更及双方隔离联调。
 
-在可信本体根目录，使用 Python 3.11+。以下输出目录均取新名称。只有 content_build.py 启动 Gradle。独立内容编辑器无需安装 Minecraft；本体校验端仍需要可信核心的历史、界面与效果表。
+在可信本体根目录，使用 Python 3.11+。以下输出目录均取新名称。统一入口 build.py 通过 content_build.py 启动 Gradle。独立内容编辑器无需安装 Minecraft；本体校验端仍需要可信核心的历史、界面与效果表。
 
 ```text
 python -B scripts/content.py export .local/content-v1
@@ -44,12 +44,12 @@ python -B scripts/content.py render .local/content-v1 --out .local/resources-pre
 python -B scripts/content.py review .local/content-v1 --out .local/history-review
 python -B scripts/content.py check .local/content-v1 --locked
 python -B scripts/content_build.py .local/content-v1 neoforge-1.21.1 .local/out-neo --offline
-python -B scripts/content_build.py .local/content-v1 fabric-1.21.1-hina-probe .local/out-fabric --gradle <绝对路径到Gradle9.2.1> --offline
+python -B scripts/content_build.py .local/content-v1 fabric-1.21.1 .local/out-fabric --offline
 ```
 
 1. Studio 先检查协议及工作区基线摘要；编辑草稿，在新目录写出完整目录并检查差异。内容只作为数据，切勿运行其中脚本。程序退出码非零即失败，保留上次成功快照，输出错误字段，不用默认值覆盖。无损保存不了则只读。
 2. 普通 check 允许待审新增。render 只生成资源覆盖层，不是完整 Mod；不要直接覆盖源码。新增或调整 revision 后由维护者核对生命周期、来源、模型/动作，按[历史锁](../scripts/role_history.py)审查候选并同步核心兼容锁，不能由内容包替换 trusted lock。锁未同步前 --locked 和两个构建均拒绝。
-3. JDK 21，分目标设置独立绝对 GRADLE_USER_HOME；离线需提前准备依赖。一次导出，两个任务分别读取同一不可变目录。成功得到 JAR 与 report.json，要求 contentSha256 一致，用 sha256 核对包体。NeoForge 执行完整构建、成品检查和资源逐字节比对，另跑质量门禁；Fabric 仅固定日奈模型与贴图、测试注册项及 GameTest，**不是其他角色或整包验证**。Forge、其他 MC 版本未开放。不得把样例当作正式包。
+3. JDK 21，离线需提前准备依赖。NeoForge 和 Fabric 1.21.1 均支持完整工程。推荐使用[统一构建接口](STUDIO_BUILD.md)一次读取快照，核对同一 contentSha256 与各自产物校验值。旧 hina-probe 仅用于样例回归，Forge 尚未开放。
 4. Studio 首次联调应在隔离副本做无修改往返、改名改色、增加普通款/变体、验证继承和未知字段、缺能力只读、冲突拒写和回退。再设计远端触发：内容提交固定 SHA，可信核心固定提交和转换器，每目标独立执行上述命令并汇总结果；仅产出待审核附件，禁止自动发布。当前没有建立远端内容仓库、触发器或全平台流水线。
 
 ## 维护者接收清单

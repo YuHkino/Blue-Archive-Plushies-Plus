@@ -12,7 +12,7 @@
 | 1.0.0 | 首个稳定版 | 阻塞项关闭、验证公开素材范围、封存可复现的存档和内容基线，另行确认正式发布 |
 | 1.0.x | 修复缺陷、性能和兼容问题 | 保持 ID、纸样、伙伴身份及已有存档，按需发布补丁 |
 | 1.1.0 | 音乐联动。beta.1 统一音源状态，beta.2 接入 [IamMusicPlayer_FIX](https://github.com/Mod-Sauce/IamMusicPlayer_FIX)，beta.3 接入 [NetMusic](https://github.com/TartaricAcid/NetMusic) | rc.1 覆盖可选依赖缺席、启停、音源冲突、多人同步与性能。复用 music 条件，保留 disc 语义，不获取音频或分析 BPM |
-| 1.2.0 | 多加载器。beta.1 分离通用逻辑，beta.2 验证 Fabric 1.21.1，[beta.2.1 对齐双端功能](handoffs/beta2-1.md)，[beta.2.2 对齐 Fabric 操作体验](handoffs/beta2-2.md)，暂缓 Forge 1.20.1，待双端实机验收后再排期 | rc.1 对照 NeoForge 1.21.1 验收。Forge 涉及跨 MC 版本，须单独验证 Java、物品数据及存档。按目标实际可用性提供第三方联动 |
+| 1.2.0 | 多加载器。beta.1 分离通用逻辑，beta.2 验证 Fabric 1.21.1，[beta.2.1 对齐双端功能](handoffs/beta2-1.md)，[beta.2.2 对齐 Fabric 操作体验](handoffs/beta2-2.md)，[beta.2.7 统一构建](BUILD_TARGETS.md)，beta.2.8 双端实机验收，随后评估 beta.3 Forge 1.20.1 移植和 beta.4 三端对齐 | rc.1 对照 NeoForge 1.21.1 验收。Forge 涉及跨 MC 版本，须单独验证 Java、物品数据及存档。按目标实际可用性提供第三方联动 |
 | 1.2.x | 各平台兼容修复 | 平台独有缺陷可单独递增修订号，下一次共同更新再对齐 |
 | 1.3.0 | 新学生、变体和玩法扩展 | 逐项核对内容来源、家族、纸样、四语、角色历史和玩家指南，独立评估新玩法 |
 

@@ -1,0 +1,79 @@
+name: BAPP verified builds
+'on':
+  push:
+    branches: [develop]
+    paths:
+      - 'src/**'
+      - 'common/**'
+      - 'neoforge/**'
+      - 'fabric/**'
+      - 'scripts/**'
+      - 'gradle/**'
+      - '*.gradle'
+      - 'gradle.properties'
+      - 'CREDITS.md'
+      - '.github/workflows/build.yml'
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Loader target
+        type: choice
+        default: all
+        options: [all, neoforge-1.21.1, fabric-1.21.1]
+permissions:
+  contents: read
+jobs:
+  content:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+      digest: ${{ steps.plan.outputs.digest }}
+      version: ${{ steps.plan.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Check scripts and snapshot
+        run: |
+          python -B -m unittest discover -s scripts
+          python -B scripts/content.py export .local/snapshot --locked
+      - id: plan
+        env:
+          SELECTED: ${{ inputs.target || 'all' }}
+        run: |
+          python -B scripts/ci_plan.py .local/snapshot
+  build:
+    needs: content
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.content.outputs.matrix) }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+      - name: Build regular JAR and run GameTests without JEI
+        env:
+          TARGET: ${{ matrix.target }}
+          EXPECTED: ${{ needs.content.outputs.digest }}
+        run: |
+          python -B scripts/content.py export .local/snapshot --locked
+          python -B scripts/build.py --source .local/snapshot --target "$TARGET" --label ci --online --gate plain
+          python -B scripts/ci_plan.py --verify
+      - uses: actions/upload-artifact@v4
+        with:
+          name: bapp-${{ matrix.target }}-${{ github.sha }}
+          path: test-builds/${{ needs.content.outputs.version }}/ci/
+          if-no-files-found: error
+          retention-days: 7
