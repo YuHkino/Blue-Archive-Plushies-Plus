@@ -36,6 +36,28 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Prepare pinned Java fixtures for motion tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          export GRADLE_USER_HOME="$RUNNER_TEMP/motion-tests"
+          echo "GRADLE_USER_HOME=$GRADLE_USER_HOME" >> "$GITHUB_ENV"
+          cd "$GITHUB_WORKSPACE"
+          cache="$GRADLE_USER_HOME/caches/modules-2/files-2.1"
+          fixture() {
+            local group=$1 name=$2 version=$3 expected=$4
+            local jar="$name-$version.jar"
+            local dest="$cache/$group/$name/$version/$jar"
+            mkdir -p "$(dirname "$dest")"
+            curl -fsSL --retry 3 "https://repo.maven.apache.org/maven2/$(echo "$group" | tr . /)/$name/$version/$jar" -o "$dest"
+            echo "$expected  $dest" | sha256sum --check
+          }
+          fixture org.joml joml 1.10.5 cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a
+          fixture com.google.code.gson gson 2.10.1 4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593
       - name: Check scripts and snapshot
         run: |
           python -B -m unittest discover -s scripts
