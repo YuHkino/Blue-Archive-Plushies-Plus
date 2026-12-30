@@ -1,7 +1,7 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.TabletItem.Progress.Reply;
+import dev.bapp.TabletView.Reply;
 import dev.bapp.TabletRoster.Filter;
 import dev.bapp.core.Bond;
 import java.util.*;
@@ -80,26 +80,26 @@ final class DirectoryPage {
         g.fill(272,57,357,72,owned ? 0xff128d89 : 0xff53718c);
         ui.label(g,tr(owned ? "owned" : "missing"),274,61,81,WHITE);
         ui.label(g,tr(learned ? "learned" : "locked"),272,79,85,INK);
-        var buff=HeldBuffs.forDoll(id);
-        g.blit(273,96,0,17,17,Minecraft.getInstance().getMobEffectTextures().get(buff.effect()));
-        ui.label(g,buff.label(),293,101,63,BLUE);
-        if (ui.hit(272,93,85,25)) ui.tip=Component.translatable(Bapp.ID+".sew.recommend",buff.label());
+        var buff=TabletPlatform.effect(id);
+        g.blit(273,96,0,17,17,Minecraft.getInstance().getMobEffectTextures().get(buff));
+        ui.label(g,buff.value().getDisplayName(),293,101,63,BLUE);
+        if (ui.hit(272,93,85,25)) ui.tip=Component.translatable(Bapp.ID+".sew.recommend",buff.value().getDisplayName());
         ui.label(g,Component.translatable(Bapp.ID+".guide"),201,131,92,WHITE);
         ui.label(g,tr(variant ? "variant" : "normal"),295,131,64,variant ? 0xffffde66 : 0xff84ebff);
-        var hint=VariantUnlocks.special(id) ? VariantUnlocks.hint(id) :
+        var hint=TabletPlatform.special(id) ? TabletPlatform.hint(id) :
                 tr(learned ? "repeat" : "learn");
         ui.paragraph(g,hint,197,148,161,46);
         if(ui.hit(197,148,161,46)) ui.tip=hint;
         g.renderItem(ui.station,195,201);
-        var cost=CostSync.clientBook().forId(id);
+        var cost=TabletPlatform.cost(id);
         long tick=Minecraft.getInstance().player.tickCount;
-        for(int i=0;i<2;i++) {
+        for(int i=0;cost!=null && i<2;i++) {
             var need=cost.needs().get(i);
             g.renderItem(need.sample(tick),219+i*35,201);
             ui.label(g,literal("x"+need.count()),235+i*35,206,16,INK);
         }
         if (ui.hit(194,198,21,22)) ui.tip=tr("help");
-        if (ui.hit(217,198,71,22)) ui.tip=SewingScreen.costLabel(cost,tick);
+        if (ui.hit(217,198,71,22)) ui.tip=costLabel(cost,tick);
         var family=ui.roster.related();
         if(family.size()>3) ui.cardButton(g,338,199,20,literal(">"),false);
         for (int i=0;i<visibleCount(family.size());i++) {
@@ -121,7 +121,20 @@ final class DirectoryPage {
             int y=54+i*41;
             g.fill(195,y,358,y+39,i%2==0 ? 0xffe6f6ff : 0xfff3f8fc);
             g.renderItem(icons[i],198,y+11);
-            ui.paragraph(g,i==2 && ui.roster.selected()!=null ? SewingScreen.costLabel(CostSync.clientBook().forId(ui.roster.selected()),Minecraft.getInstance().player.tickCount) : tr(notes[i]),218,y+3,137,34);
+            ui.paragraph(g,i==2 && ui.roster.selected()!=null ? costLabel(TabletPlatform.cost(ui.roster.selected()),Minecraft.getInstance().player.tickCount) : tr(notes[i]),218,y+3,137,34);
         }
+    }
+    private static Component costLabel(SewingCosts.Cost cost,long ticks) {
+        return cost==null?Component.literal("—"):costLabel(cost,ticks,1);
+    }
+    static Component costLabel(SewingCosts.Cost cost,long ticks,int copies) {
+        var text=Component.empty();
+        for(var need:cost.needs()) {
+            if(!text.getSiblings().isEmpty()) text.append(" + ");
+            text.append(need.sample(ticks).getHoverName()).append(" ×"+need.count()*copies);
+            int n=need.options().size();
+            if(n>1) text.append(" ("+(Math.floorMod(ticks/24,n)+1)+"/"+n+")");
+        }
+        return text;
     }
 }

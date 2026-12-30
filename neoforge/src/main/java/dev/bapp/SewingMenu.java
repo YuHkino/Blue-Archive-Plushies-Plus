@@ -19,7 +19,8 @@ public final class SewingMenu extends AbstractContainerMenu {
         if(design<0 || design>=Bapp.MAX_DESIGNS || copies<1 || copies>16 || partner && copies!=1) return -1;
         return (partner?PARTNER:copies==1?MAKE:BATCH+(copies-2)*Bapp.MAX_DESIGNS)+design;
     }
-    public static final int WORK_X=29, WORK_Y=46, INV_X=56, INV_Y=139;
+    public static final int WORK_X=SewingGrid.WORK_X, WORK_Y=SewingGrid.WORK_Y,
+            INV_X=SewingGrid.INV_X, INV_Y=SewingGrid.INV_Y;
     public final List<String> designs = RoleLifecycle.designs();
     public final List<HeldBuffs.Buff> effects = HeldBuffs.choices();
     private final SimpleContainer work = new SimpleContainer(1);

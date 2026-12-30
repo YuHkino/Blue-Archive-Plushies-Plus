@@ -1,6 +1,6 @@
 package dev.bapp.client;
 
-import dev.bapp.StudentCatalog;
+import dev.bapp.*;
 import dev.bapp.StudentCatalog.Line;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -57,7 +57,7 @@ final class VoicePage {
     private void play(int next) {
         if(visible.isEmpty()) return;
         index=Math.floorMod(next,visible.size());
-        missing=!Feedback.audition(visible.get(index).sound()) && Feedback.audible();
+        missing=!TabletPlatform.audition(visible.get(index)) && Feedback.audible();
     }
 
     void toggle() {

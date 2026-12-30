@@ -83,13 +83,8 @@ public record TabletAction(String action,String ticket,String target,String mess
     }
 
     public boolean expects(Reply type,int sequence) {
-        if(request==0 || sequence!=request) return false;
-        return switch(action) {
-            case "mail" -> type==Reply.MAIL;
-            case "refresh" -> type==Reply.REFRESH;
-            case "send","claim","decline" -> type==Reply.DONE || type==Reply.FAILED;
-            default -> false;
-        };
+        return new TabletRequests.Mail(action,ticket,target,message,color,request)
+                .expects(TabletView.Reply.valueOf(type.name()),sequence);
     }
 
     private void apply(ServerPlayer p) {

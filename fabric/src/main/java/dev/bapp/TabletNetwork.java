@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 /** Clients send bounded intentions only. Each reply replaces the one-use session token. */
 final class TabletNetwork {
     static final UUID NONE=new UUID(0,0);
-    enum Op { HOME, ROSTER, PARTNERS, ADOPT, LOCATE, MAIL, SEND, CLAIM, RETURN, RECALL, HISTORY, ERASE, RETIRE }
+    enum Op { HOME, ROSTER, PARTNERS, ADOPT, LOCATE, MAIL, SEND, CLAIM, RETURN, RECALL, HISTORY, ERASE, RETIRE, STAR, PREPARE }
     record Request(UUID token,Op op,UUID id,int page,String name,String note,int color,BitSet roles) implements CustomPacketPayload {
         Request(UUID token,Op op,UUID id,int page,String name,String note,int color) {
             this(token,op,id,page,name,note,color,new BitSet());
@@ -49,7 +49,8 @@ final class TabletNetwork {
         public Type<View> type() { return TYPE; }
     }
 
-    private record Session(UUID token,long expires) {}
+    private record Confirmation(UUID id,String ticket,long expires,net.minecraft.world.item.ItemStack original) {}
+    private record Session(UUID token,long expires,Confirmation confirmation) {}
     private static final Map<Player,Session> sessions=new WeakHashMap<>();
 
     static void init() {
@@ -76,7 +77,7 @@ final class TabletNetwork {
     }
 
     static View start(Player p) {
-        return reply(p,true,new CompoundTag());
+        return reply(p,true,new CompoundTag(),null);
     }
 
     static View handle(Player p,Request r) {
@@ -85,16 +86,34 @@ final class TabletNetwork {
                 || p.level().getGameTime()>session.expires || r.page<0 || r.page>1000000) return null;
         sessions.remove(p);
         var data=new CompoundTag();
+        Confirmation challenge=null;
         switch(r.op) {
+            case STAR -> {
+                if(!TabletPages.star(p,r.id,data)) data.putString("action","failed");
+            }
+            case PREPARE -> {
+                var stack=p.getOffhandItem();
+                if(r.id.equals(FabricPartners.id(stack)) && PartnerLife.owned(p,stack)) {
+                    challenge=new Confirmation(r.id,UUID.randomUUID().toString(),p.level().getGameTime()+200,stack.copy());
+                    data.putString("action","ticket");
+                    data.putString("challenge",challenge.ticket);
+                } else data.putString("action","failed");
+            }
             case HOME, ROSTER -> {}
             case PARTNERS, ADOPT, LOCATE, ERASE, RETIRE -> {
                 if(r.op==Op.ERASE || r.op==Op.RETIRE) {
                     boolean retire=r.op==Op.RETIRE;
-                    boolean ok=FabricPartners.manage(p,r.id,retire);
+                    var c=session.confirmation;
+                    boolean verified=!retire || c!=null && c.id.equals(r.id) && c.ticket.equals(r.name)
+                            && p.level().getGameTime()<=c.expires
+                            && net.minecraft.world.item.ItemStack.matches(c.original,p.getOffhandItem());
+                    boolean ok=verified && FabricPartners.manage(p,r.id,retire);
+                    data.putString("action",ok?(retire?"released":"erased"):"failed");
                     data.putString("result",ok?(retire?"retireDone":"eraseDone"):"deleteFailed");
                 }
                 if(r.op==Op.ADOPT) {
                     boolean ok=r.name.equals(FabricPartners.role(p.getOffhandItem())) && FabricPartners.adopt(p);
+                    data.putString("action",ok?"adopted":"adopt_failed");
                     data.putString("result",ok?"adoptDone":"adoptFailed");
                 }
                 if(r.op==Op.LOCATE && p instanceof ServerPlayer server)
@@ -114,6 +133,7 @@ final class TabletNetwork {
                 boolean ok=r.color>=0 && r.color<16 && r.id.equals(FabricPartners.id(p.getOffhandItem()))
                         && PartnerMail.send(p,target,net.minecraft.world.item.DyeColor.byId(r.color),r.note);
                 data.putString("result",ok?"done":"failed");
+                TabletPages.mail(p,0,false,data);
             }
             case MAIL, HISTORY, CLAIM, RETURN, RECALL -> {
                 boolean ok=switch(r.op) {
@@ -126,10 +146,12 @@ final class TabletNetwork {
                 TabletPages.mail(p,r.page,r.op==Op.HISTORY,data);
             }
         }
-        return reply(p,false,data);
+        return reply(p,false,data,challenge);
     }
 
-    private static View reply(Player p,boolean open,CompoundTag data) {
+    private static View reply(Player p,boolean open,CompoundTag data,Confirmation challenge) {
+        if(open || data.contains("rows") && !data.contains("location") && !data.contains("action"))
+            TabletPages.header(p,data);
         Patterns.inventory(p);
         var owned=new CompoundTag();
         var learned=new CompoundTag();
@@ -146,7 +168,7 @@ final class TabletNetwork {
         data.put("owned",owned);
         data.put("learned",learned);
         var token=UUID.randomUUID();
-        sessions.put(p,new Session(token,p.level().getGameTime()+12000));
+        sessions.put(p,new Session(token,p.level().getGameTime()+12000,challenge));
         return new View(token,open,data);
     }
 }

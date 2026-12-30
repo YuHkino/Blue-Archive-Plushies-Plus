@@ -101,12 +101,12 @@ final class SewingMenu extends AbstractContainerMenu {
         this.access=access;
         owner=inventory.player;
         addDataSlots(known);
-        addSlot(new Slot(work,0,151,119) {
+        addSlot(new Slot(work,0,SewingGrid.WORK_X,SewingGrid.WORK_Y) {
             @Override public boolean mayPlace(ItemStack stack) { return eligible(stack); }
             @Override public int getMaxStackSize() { return 1; }
         });
-        for(int i=0;i<36;i++) addSlot(new Slot(inventory,(i+9)%36,8+i%9*18,140+i/9*18+(i>=27?4:0)));
-        addSlot(new Slot(inventory,40,130,119));
+        for(int i=0;i<36;i++) addSlot(new Slot(inventory,(i+9)%36,SewingGrid.INV_X+i%9*18,SewingGrid.INV_Y+i/9*18+(i>=27?4:0)));
+        addSlot(new Slot(inventory,40,21,151));
         refresh();
     }
     private void refresh() {

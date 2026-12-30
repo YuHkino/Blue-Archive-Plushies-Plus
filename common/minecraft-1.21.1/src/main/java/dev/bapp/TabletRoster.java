@@ -9,7 +9,8 @@ public final class TabletRoster {
     public enum Filter { ALL, OWNED, MISSING, VARIANT, FAVORITES }
     public static final int PAGE=12;
     private final List<String> all=RoleLifecycle.designs();
-    public final TabletItem.Progress progress;
+    public interface CollectionData { List<String> collected(); }
+    private final CollectionData progress;
     private Filter filter=Filter.ALL;
     private List<String> visible=all;
     private int index;
@@ -36,7 +37,7 @@ public final class TabletRoster {
             var map=new java.util.HashMap<String,School>();
             data.entrySet().forEach(e->{
                 var school=School.valueOf(e.getValue().getAsString().toUpperCase(java.util.Locale.ROOT));
-                if(school==School.ANY || !Bapp.PLUSHIES.containsKey(e.getKey()) || HeldBuffs.variants().containsKey(e.getKey()))
+                if(school==School.ANY || !Bapp.PLUSHIES.containsKey(e.getKey()) || !TabletAccess.base(e.getKey()).equals(e.getKey()))
                     throw new IllegalArgumentException("Invalid school assignment: "+e);
                 map.put(e.getKey(),school);
             });
@@ -60,7 +61,7 @@ public final class TabletRoster {
         filter(filter);
     }
 
-    public TabletRoster(TabletItem.Progress progress) { this.progress=progress; }
+    public TabletRoster(CollectionData progress) { this.progress=progress; }
     public int position() { return index; }
     public int filteredSize() { return visible.size(); }
     public void step(int delta) { if(!visible.isEmpty()) index=Math.floorMod(index+delta,visible.size()); }
@@ -88,7 +89,7 @@ public final class TabletRoster {
     public void select(int cell) {
         if (cell>=0 && cell<cards().size()) index=page()*PAGE+cell;
     }
-    public String base(String id) { return HeldBuffs.student(id); }
+    public String base(String id) { return TabletAccess.base(id); }
     public List<String> related() {
         String current=selected();
         if (current==null) return List.of();

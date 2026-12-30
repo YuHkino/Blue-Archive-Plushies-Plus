@@ -85,7 +85,7 @@ public final class FabricJei implements IModPlugin {
     }
     @Override public void registerGuiHandlers(IGuiHandlerRegistration registration) {
         if(!JeiFeatures.SUPPORTED) return;
-        registration.addRecipeClickArea(SewingScreen.class,6,1,160,16,SEW,UPGRADE,CHARGE);
+        registration.addRecipeClickArea(SewingScreen.class,6,1,262,18,SEW,UPGRADE,CHARGE);
     }
     @Override public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
         if(!JeiFeatures.SUPPORTED) return;

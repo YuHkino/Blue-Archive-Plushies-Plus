@@ -50,10 +50,10 @@ public final class ClientSetup {
         });
         container.registerExtensionPoint(net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
                 (mc,parent) -> new net.neoforged.neoforge.client.gui.ConfigurationScreen(container,parent));
-        TabletItem.Progress.receive = TabletScreen::open;
+        TabletItem.Progress.receive = TabletPlatform::open;
         CompanionNotice.receive = HudNotice::receive;
         CompanionLocate.receive = LocateClient::receive;
-        PartnerDelete.receive = PartnerPage::deleteReply;
+        PartnerDelete.receive = TabletPlatform::reply;
         dev.bapp.ActionWheel.receive = packet -> {
             var mc=Minecraft.getInstance();
             if(mc.screen==null && mc.player!=null && mc.player.isAlive()
@@ -72,6 +72,8 @@ public final class ClientSetup {
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
         NeoForge.EVENT_BUS.addListener(net.neoforged.bus.api.EventPriority.LOWEST,PlushRenderer::inFrame);
         NeoForge.EVENT_BUS.addListener(HudNotice::render);
+        NeoForge.EVENT_BUS.addListener((net.neoforged.neoforge.client.event.RenderGuiEvent.Post event)->
+                VoiceCaptions.render(event.getGuiGraphics()));
         NeoForge.EVENT_BUS.addListener(LocateClient::renderHud);
         NeoForge.EVENT_BUS.addListener(LocateClient::renderSlots);
         NeoForge.EVENT_BUS.addListener(LocateOutline::render);

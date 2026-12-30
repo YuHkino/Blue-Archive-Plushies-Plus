@@ -9,6 +9,47 @@ import net.minecraft.world.entity.player.Player;
 final class TabletPages {
     static final int SIZE=32;
 
+    static boolean star(Player p,UUID id,CompoundTag result) {
+        var ledger=FabricLedger.get((ServerLevel)p.level());
+        if(!ledger.contains(id)) return false;
+        var row=ledger.identity(id);
+        if(!p.getUUID().equals(row.getUUID("owner")) || ledger.parcels.contains(id.toString())) return false;
+        var profile=row.getCompound("profiles").getCompound(p.getUUID().toString());
+        if(!profile.contains("bond")) return false;
+        boolean star=!profile.getBoolean("starred");
+        profile.putBoolean("starred",star);
+        result.putString("action",star?"starred":"unstarred");
+        ledger.setDirty();
+        return true;
+    }
+
+    static void header(Player p,CompoundTag data) {
+        var ledger=FabricLedger.get((ServerLevel)p.level());
+        var player=p.getUUID();
+        long latest=Long.MIN_VALUE;
+        boolean starred=false;
+        int count=0,messages=0;
+        for(var id:ledger.ownedBy(player)) {
+            var identity=ledger.identity(id);
+            if(identity.isEmpty()) continue;
+            count++;
+            var profile=identity.getCompound("profiles").getCompound(player.toString());
+            boolean favorite=profile.getBoolean("starred");
+            long time=profile.getLong("second");
+            if((favorite && !starred) || (favorite==starred && time>latest)) {
+                data.putString("featured",identity.getString("role"));
+                latest=time;
+                starred=favorite;
+            }
+        }
+        for(String key:ledger.parcels.getAllKeys()) {
+            var m=ledger.parcels.getCompound(key);
+            if(player.equals(m.getUUID("to")) || player.equals(m.getUUID("from"))) messages++;
+        }
+        data.putInt("homeTotal",count);
+        data.putInt("messages",messages);
+    }
+
     static void mail(Player p,int page,boolean history,CompoundTag data) {
         var ledger=FabricLedger.get((ServerLevel)p.level());
         var rows=new ListTag();
@@ -18,7 +59,10 @@ final class TabletPages {
             data.putBoolean("history",true);
             for(var entry:ledger.history.getList(p.getUUID().toString(),10)) {
                 var m=(CompoundTag)entry;
-                if(!data.getBoolean("sentOnly") || m.getBoolean("sent")) rows.add(letter(m,m.getUUID("serial")));
+                if(data.getBoolean("sentOnly") && !m.getBoolean("sent")) continue;
+                var letter=letter(m,m.getUUID("serial"));
+                letter.putString("state","letters");
+                rows.add(letter);
             }
             return;
         }
@@ -35,6 +79,13 @@ final class TabletPages {
             row.putBoolean("incoming",incoming);
             row.putBoolean("gift","gift".equals(m.getString("kind")));
             row.putBoolean("pending",m.hasUUID("ticket"));
+            var state=m.hasUUID("ticket")?"transit":switch(m.getString("kind")) {
+                case "gift" -> incoming?"inbox":"gift";
+                case "declined" -> "declined";
+                default -> "safe";
+            };
+            row.putString("state",state);
+            if(incoming || state.equals("gift")) row.putString("operation",(state.equals("gift")?"recall:":"")+id);
             rows.add(row);
         }
     }
@@ -42,26 +93,28 @@ final class TabletPages {
     private static CompoundTag letter(CompoundTag m,UUID id) {
         var row=new CompoundTag();
         row.putUUID("id",id);
-        for(String key:List.of("sender","recipient","note","color"))
+        for(String key:List.of("sender","recipient","note"))
             row.putString(key,m.getString(key));
+        row.putString("fromName",m.getString("sender"));
+        row.putString("toName",m.getString("recipient"));
+        row.putInt("color",net.minecraft.world.item.DyeColor.byName(m.getString("color"),net.minecraft.world.item.DyeColor.WHITE).getId());
+        if(m.contains("day")) row.putLong("day",m.getLong("day"));
         return row;
     }
     static void partners(Player p,int page,CompoundTag data) {
         partners(p,page,data,"",Set.of());
     }
 
-    private record Match(UUID id,long value) {}
+    private record Match(UUID id,long value,boolean starred) {}
     static void partners(Player p,int page,CompoundTag data,String query,Set<String> roles) {
         var ledger=FabricLedger.get((ServerLevel)p.level());
         var rows=new ListTag();
         int count=0,mode=data.getInt("order");
         String owner=p.getUUID().toString();
         var held=new LinkedHashSet<UUID>();
-        if(data.getBoolean("carried")) {
-            for(int i=0;i<p.getInventory().getContainerSize();i++) {
-                var stack=p.getInventory().getItem(i);
-                if(PartnerLife.owned(p,stack)) held.add(FabricPartners.id(stack));
-            }
+        for(int i=0;i<p.getInventory().getContainerSize();i++) {
+            var stack=p.getInventory().getItem(i);
+            if(PartnerLife.owned(p,stack)) held.add(FabricPartners.id(stack));
         }
         boolean gifted=data.getBoolean("gifted");
         Iterable<UUID> ids=gifted?ledger.sentBy(p.getUUID()):data.getBoolean("carried")?held:ledger.ownedBy(p.getUUID());
@@ -81,9 +134,10 @@ final class TabletPages {
                 case 4->r.getCompound("memories").getLong("met");
                 default->0;
             };
-            sorted.add(new Match(id,value));
+            sorted.add(new Match(id,value,r.getBoolean("starred")));
         }
-        if(mode>0) sorted.sort(Comparator.comparingLong(Match::value).reversed());
+        sorted.sort(Comparator.comparing(Match::starred).thenComparingLong(Match::value).reversed());
+        data.putInt("partners",sorted.size());
         page=Math.min(page,Math.max(0,(sorted.size()-1)/SIZE));
         for(var match:sorted) {
             var id=match.id();
@@ -93,8 +147,16 @@ final class TabletPages {
             var profile=identity.getCompound("profiles").getCompound(p.getUUID().toString());
             var row=new CompoundTag();
             row.putUUID("id",id);
+            row.putString("fullSerial",id.toString());
+            row.putString("shortId",CompanionIdentity.shortId(id));
+            row.putBoolean("starred",match.starred());
+            row.putBoolean("carried",held.contains(id));
+            boolean managed=p.getUUID().equals(identity.getUUID("owner")) && !ledger.parcels.contains(id.toString());
+            row.putBoolean("managed",managed);
+            row.putBoolean("canRetire",managed && id.equals(FabricPartners.id(p.getOffhandItem())));
+            if(profile.getInt("anniversary")>0) row.putIntArray("anniversaries",new int[]{profile.getInt("anniversary")});
             row.putString("role",identity.getString("role"));
-            if(profile.getString("name").length()<=64) row.putString("name",profile.getString("name"));
+            if(!profile.getString("name").isBlank() && profile.getString("name").length()<=64) row.putString("name",profile.getString("name"));
             row.putInt("bond",profile.getInt("bond"));
             row.putLong("time",profile.getLong("time"));
             row.putDouble("meters",profile.getDouble("meters"));
@@ -117,6 +179,16 @@ final class TabletPages {
             for(String key:memories.getAllKeys())
                 if(events.size()<64 && key.matches("[a-z0-9_]{1,32}")) events.putLong(key,memories.getLong(key));
             row.put("memories",events);
+            var total=new CompoundTag();
+            if(row.contains("maker")) total.putString("maker",row.getString("maker"));
+            if(row.contains("made")) total.putString("date",row.getString("made"));
+            var letters=new ListTag();
+            for(var entry:ledger.history.getList(owner,10)) {
+                var m=(CompoundTag)entry;
+                if(id.equals(m.getUUID("serial"))) letters.add(letter(m,id));
+            }
+            total.put("gifts",letters);
+            row.put("total",total);
             rows.add(row);
         }
         data.putInt("page",page);

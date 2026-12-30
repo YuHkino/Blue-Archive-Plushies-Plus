@@ -23,18 +23,13 @@ public record PartnerDelete(String action,String serial,String ticket,int reques
     private static final Map<ServerPlayer,Challenge> PENDING=new WeakHashMap<>();
     public static Consumer<PartnerDelete> receive=ignored->{};
     private record Challenge(UUID serial,String ticket,long expires,ItemStack original) {}
+    public TabletRequests.Management intent() {
+        return new TabletRequests.Management(action,serial,ticket,request);
+    }
     public record Waiting(PartnerDelete sent,long started) {
-        public boolean expired(long now) { return now-started>=10_000; }
-        public boolean accepts(PartnerDelete response) {
-            if(sent.request==0 || response.request!=sent.request || !sent.serial.equals(response.serial)) return false;
-            return switch(sent.action) {
-                case "prepare" -> response.action.equals("ticket") || response.action.equals("failed");
-                case "erase" -> response.action.equals("erased") || response.action.equals("failed");
-                case "confirm" -> response.action.equals("released") || response.action.equals("failed");
-                case "adopt" -> response.action.equals("adopted") || response.action.equals("adopt_failed");
-                default -> false;
-            };
-        }
+        private TabletRequests.Waiting state() { return new TabletRequests.Waiting(sent.intent(),started); }
+        public boolean expired(long now) { return state().expired(now); }
+        public boolean accepts(PartnerDelete response) { return state().accepts(response.intent()); }
     }
     @Override public Type<PartnerDelete> type() {
         return switch(action) {

@@ -35,7 +35,7 @@
 
 ## 可选语音接口
 
-`Feedback.reload` 从资源管理器读 `A/voices/<id>.json`，每款一份。互动键 `chat/hold/release/rescue` 和可选自动键 `idle/encounter/eat/eat_moving` 的值为声音事件路径字符串数组（不含命名空间或 .ogg），关联 `A/sounds.json` 与 `A/sounds/<路径>.ogg`。缺少池子可静默，不影响游戏逻辑。池本身仍无字幕；鉴赏清单独立。 旧四池包继续使用原互动，不以 `chat` 补闲聊。
+`Feedback.reload` 从资源管理器读 `A/voices/<id>.json`，每款一份。互动键 `chat/hold/release/rescue` 和可选自动键 `idle/encounter/eat/eat_moving` 的值为声音事件路径字符串数组（不含命名空间或 .ogg），关联 `A/sounds.json` 与 `A/sounds/<路径>.ogg`。缺少池子可静默，不影响游戏逻辑。游戏内字幕由公共 `VoiceCaptions` 按实际播放的声音路径匹配继承后的鉴赏清单，读取当前语言的 `captions`。不依赖标题或数组位置。未提供对应译文时不显示字幕。 旧四池包继续使用原互动，不以 `chat` 补闲聊。
 
 区分运行时与本地打包输入。[voice_pack.py](../scripts/voice_pack.py) 读说话人 → 非空事件池 → 相对文件路径，限制在选择文件目录内、上级文件夹同说话人，单声道 24 kHz Vorbis，时长严格介于 0.3 与 12 秒，事件键唯一。有 speakers 表时，每个事件依次选择本款、显式说话人、基础款、基础款说话人，均无内容则静默。无 speakers 表时保留旧前缀映射与 beena 特例，并要求四池齐全。dev.32 支持独立鉴赏清单与本地打包输入，见下。
 

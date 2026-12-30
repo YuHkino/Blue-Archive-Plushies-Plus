@@ -48,7 +48,7 @@ processResources {
     inputs.property 'modVersion', project.version
     filesMatching('fabric.mod.json') { expand(version: project.version) }
     from('../src/main/resources') {
-        include 'bapp/speakers.json', 'bapp/colors.json', 'bapp/materials.json', 'bapp/motions.json', 'bapp/motions/*.json'
+        include 'bapp/schools.json', 'bapp/speakers.json', 'bapp/colors.json', 'bapp/materials.json', 'bapp/motions.json', 'bapp/motions/*.json'
         include 'bapp/effects.json', 'bapp/unlock_events.json', 'bapp/buffs.json', 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/variant_unlocks.json'
         include 'assets/*/particles/*.json'
         include 'assets/*/profiles/**', 'assets/*/lang/**', 'assets/*/textures/**', 'assets/*/models/**', 'assets/*/blockstates/**'

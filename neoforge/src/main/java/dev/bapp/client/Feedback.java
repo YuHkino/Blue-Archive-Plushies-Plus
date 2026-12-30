@@ -54,12 +54,12 @@ final class Feedback {
         }
     }
     private static final ModConfigSpec.EnumValue<Density> DENSITY=CONFIG.defineEnum("musicParticleDensity",Density.STANDARD);
-    private static final ModConfigSpec.IntValue LIMIT=CONFIG.defineInRange("musicParticleLimit",12,1,48);
-    private static final ModConfigSpec.IntValue DISTANCE=CONFIG.defineInRange("musicParticleDistance",24,4,64);
+    static final ModConfigSpec.IntValue LIMIT=CONFIG.defineInRange("musicParticleLimit",12,1,48);
+    static final ModConfigSpec.IntValue DISTANCE=CONFIG.defineInRange("musicParticleDistance",24,4,64);
     static final ModConfigSpec.DoubleValue SIZE=CONFIG.defineInRange("particleSize",1.,.5,2.);
     static final ModConfigSpec.ConfigValue<List<? extends String>> FAVORITES=CONFIG.defineListAllowEmpty(
             "favorites",List.<String>of(),() -> "hoshino",v -> v instanceof String s && s.matches("[a-z0-9_-]+"));
-    private static final ModConfigSpec.BooleanValue VOICES=CONFIG.define("voices",true);
+    static final ModConfigSpec.BooleanValue VOICES=CONFIG.define("voices",true);
     enum Frequency implements net.neoforged.neoforge.common.TranslatableEnum {
         OFF, RARE, NORMAL, FREQUENT;
         final VoiceSchedule.Rate policy=VoiceSchedule.Rate.valueOf(name());
@@ -68,9 +68,10 @@ final class Feedback {
         }
     }
     static final ModConfigSpec.EnumValue<Frequency> RATE=CONFIG.defineEnum("voiceRate",Frequency.NORMAL);
+    static final ModConfigSpec.BooleanValue CAPTIONS=CONFIG.define("voiceCaptions",true);
     static final ModConfigSpec.BooleanValue EVENTS=CONFIG.define("voiceEvents",true);
-    private static final ModConfigSpec.BooleanValue MUSIC = CONFIG.define("musicParticles",true);
-    private static final ModConfigSpec.DoubleValue VOLUME = CONFIG.defineInRange("voiceVolume",.85,0.,1.);
+    static final ModConfigSpec.BooleanValue MUSIC = CONFIG.define("musicParticles",true);
+    static final ModConfigSpec.DoubleValue VOLUME = CONFIG.defineInRange("voiceVolume",.85,0.,1.);
     private static final Map<String,List<String>> pools = new HashMap<>();
     private static FeedbackPolicy policy = new FeedbackPolicy();
     private static final Map<BlockPos,PlushEntity> visible = new LinkedHashMap<>();
@@ -93,6 +94,12 @@ final class Feedback {
     private static SoundInstance preview;
 
     static List<String> clips(String id,String action) { return pools.getOrDefault(id+"/"+action,List.of()); }
+    static boolean captionsEnabled() { return CAPTIONS.get(); }
+    private static void stopVoice() {
+        if(playing!=null) Minecraft.getInstance().getSoundManager().stop(playing);
+        playing=null;
+        VoiceCaptions.clear();
+    }
     static boolean audible() { return VOICES.get() && VOLUME.get()>0; }
     static boolean canStartVoice() {
         return policy.allow(ticks,playing!=null && Minecraft.getInstance().getSoundManager().isActive(playing),false);
@@ -116,7 +123,7 @@ final class Feedback {
         var id=ResourceLocation.tryBuild(Bapp.ID,path);
         var sounds=Minecraft.getInstance().getSoundManager();
         if(id==null || sounds.getSoundEvent(id)==null) return false;
-        if(playing!=null && sounds.isActive(playing)) sounds.stop(playing);
+        stopVoice();
         preview=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id),1f,VOLUME.get().floatValue());
         sounds.play(preview);
         return true;
@@ -124,6 +131,7 @@ final class Feedback {
 
     static void reload(ResourceManager manager) {
         stopPreview();
+        stopVoice();
         StudentResources.reload(manager);
         pools.clear();
         AmbientVoices.reset();
@@ -155,7 +163,7 @@ final class Feedback {
         if (!policy.allow(ticks,playing != null && sounds.isActive(playing),rescue)) return;
         if (rescue) {
             mc.gameRenderer.displayItemActivation(new ItemStack(Bapp.PLUSHIES.get(cue.doll()).get()));
-            if (playing != null) sounds.stop(playing);
+            stopVoice();
         }
         String key = cue.doll()+"/"+cue.action();
         var bank = pools.get(key);
@@ -167,6 +175,7 @@ final class Feedback {
             var id = ResourceLocation.fromNamespaceAndPath(Bapp.ID,choice.clip());
             playing = SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id),1f,VOLUME.get().floatValue());
             sounds.play(playing);
+            VoiceCaptions.start(cue.doll(),choice.clip(),playing);
             policy.started(ticks,choice);
             AmbientVoices.played(ticks);
         });
@@ -182,10 +191,9 @@ final class Feedback {
     static void tick(Minecraft mc) {
         if(preview!=null && (world!=mc.level || !audible())) stopPreview();
         if (world != mc.level) {
-            if (playing != null) mc.getSoundManager().stop(playing);
+            stopVoice();
             AmbientVoices.reset();
             world = mc.level;
-            playing = null;
             policy = new FeedbackPolicy();
             visible.clear();
             cursor=0;
@@ -193,10 +201,8 @@ final class Feedback {
             live.clear();
         }
         if (world == null || mc.isPaused()) return;
-        if (playing!=null && (!VOICES.get() || VOLUME.get()==0)) {
-            mc.getSoundManager().stop(playing);
-            playing=null;
-        }
+        if(playing!=null && !audible()) stopVoice();
+        VoiceCaptions.tick(mc);
         ticks++;
         AmbientVoices.tick(mc,ticks);
         live.removeIf(p -> !p.isAlive());

@@ -1,7 +1,8 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.TabletItem.Progress.Reply;
+import dev.bapp.TabletRequests.*;
+import dev.bapp.TabletView.Reply;
 import dev.bapp.core.Bond;
 import java.util.*;
 import net.minecraft.client.Minecraft;
@@ -11,7 +12,7 @@ import net.minecraft.world.item.*;
 import static dev.bapp.client.TabletScreen.*;
 
 /** Compact list-and-profile view. Filtering and ordering are evaluated before server pagination. */
-final class PartnerPage {
+public final class PartnerPage {
     private static final int ROW_Y=56, ROW_H=24, ROWS=7;
     private record Button(int x,int y,int width) {
         boolean hit(TabletScreen ui) { return ui.hit(x,y,width,17); }
@@ -31,12 +32,12 @@ final class PartnerPage {
 
     private static int sequence;
     private static int operation;
-    private PartnerDelete.Waiting waiting;
+    private Waiting waiting;
     private void submit(String action,String serial,String ticket) {
         if(++operation==0) ++operation;
-        var packet=new PartnerDelete(action,serial,ticket,operation);
-        waiting=new PartnerDelete.Waiting(packet,net.minecraft.Util.getMillis());
-        packet.submit();
+        var packet=new Management(action,serial,ticket,operation);
+        waiting=new Waiting(packet,net.minecraft.Util.getMillis());
+        TabletPlatform.manage(packet);
     }
     void checkTimeout() {
         if(waiting!=null && waiting.expired(net.minecraft.Util.getMillis())) {
@@ -61,8 +62,8 @@ final class PartnerPage {
         return true;
     }
     private int pending;
-    private Companions.Order order=Feedback.SORT.get();
-    private boolean carried=Feedback.CARRIED.get(),sent=Feedback.SENT.get();
+    private Order order=TabletPlatform.order();
+    private boolean carried=TabletPlatform.carried(),sent=TabletPlatform.sent();
     private String submitted="";
     void enter() {
         request(0);
@@ -73,9 +74,9 @@ final class PartnerPage {
         if(q.isEmpty()) return List.of();
         var matches=new ArrayList<Integer>();
         int index=0;
-        for(String id:Bapp.PLUSHIES.keySet()) {
+        for(String id:TabletAccess.searchRoles()) {
             if(id.contains(q) || ui.name(id).getString().toLowerCase(Locale.ROOT).contains(q)) matches.add(index);
-            if(matches.size()==Bapp.MAX_DESIGNS) break;
+            if(matches.size()==TabletAccess.limit()) break;
             index++;
         }
         return matches;
@@ -83,8 +84,8 @@ final class PartnerPage {
     void request(int page) {
         if(page==0) submitted=ui.partnerSearch.getValue();
         pending=++sequence;
-        new TabletAction.PartnerQuery(submitted,roleHints(submitted),order.ordinal(),
-                carried,sent,page,pending).submit();
+        TabletPlatform.query(new Query(submitted,roleHints(submitted),order.ordinal(),
+                carried,sent,page,pending));
     }
     boolean accepts(int request) { return pending!=0 && pending==request; }
     void restore(PartnerPage previous) {
@@ -95,7 +96,7 @@ final class PartnerPage {
     }
     private void milestone(net.minecraft.nbt.CompoundTag r) {
         int[] days=r.getIntArray("anniversaries");
-        if(days.length>0) HudNotice.anniversary(r.getString("role"),r.getString("fullSerial"),days[days.length-1]);
+        if(days.length>0) TabletPlatform.anniversary(r.getString("role"),r.getString("fullSerial"),days[days.length-1]);
     }
     private int visibleStart(int size) {
         int start=ui.partnerListStart;
@@ -155,8 +156,8 @@ final class PartnerPage {
         }
         ui.label(g,name,235,64,98,INK,0);
         boolean starred=r.getBoolean("starred");
-        g.fill(337,60,357,77,starred?0xffffedbe:STAR.hit(ui)?0xffcbf4ff:0xffeaf6fc);
-        ui.label(g,literal(starred?"★":"☆"),337,64,20,starred?0xffb87400:BLUE);
+        if(!r.getBoolean("away")) g.fill(337,60,357,77,starred?0xffffedbe:STAR.hit(ui)?0xffcbf4ff:0xffeaf6fc);
+        if(!r.getBoolean("away")) ui.label(g,literal(starred?"★":"☆"),337,64,20,starred?0xffb87400:BLUE);
 
         int bond=r.getInt("bond"),level=Bond.level(bond),next=Bond.next(bond);
         ui.label(g,tr("bond").copy().append(" Lv."+level),235,80,59,BLUE,0);
@@ -167,10 +168,10 @@ final class PartnerPage {
         else ui.label(g,tr("historyOnly"),LOCATE.x,LOCATE.y+4,LOCATE.width,BLUE);
         COPY.draw(ui,g,tr("copySerial"),false);
 
-        var display=Feedback.SERIAL_DISPLAY.get();
-        if(display!=Feedback.SerialDisplay.HIDDEN) {
+        var display=TabletPlatform.display();
+        if(display!=Display.HIDDEN) {
             g.fill(170,123,357,138,0xffedf6ff);
-            ui.label(g,literal(display==Feedback.SerialDisplay.FULL?r.getString("fullSerial"):"#"+r.getString("shortId")),
+            ui.label(g,literal(display==Display.FULL?r.getString("fullSerial"):"#"+r.getString("shortId")),
                     172,126,183,BLUE);
         }
         field(g,142,"maker",total.contains("maker")?total.getString("maker"):"—");
@@ -179,10 +180,11 @@ final class PartnerPage {
         int[] anniversaries=r.getIntArray("anniversaries");
         if(anniversaries.length>0)
             ui.label(g,tr("anniversary",anniversaries[anniversaries.length-1]),172,184,183,BLUE);
-        else field(g,184,"worlds",Integer.toString(total.getInt("dimensions")));
+        else if(total.contains("dimensions")) field(g,184,"worlds",Integer.toString(total.getInt("dimensions")));
+        else field(g,184,"total",metric(r,"meters"));
 
         g.fill(170,197,357,198,0xffdceaf4);
-        management(g,ERASE,"eraseRecord",0xffedf3f9,BLUE);
+        if(!r.getBoolean("away")) management(g,ERASE,"eraseRecord",0xffedf3f9,BLUE);
         if(r.getBoolean("canRetire")) management(g,RETIRE,"retire",0xffffedf2,0xffae3155);
     }
 
@@ -195,8 +197,13 @@ final class PartnerPage {
         var mem=r.getCompound("memories");
         var keys=mem.getAllKeys().stream().sorted(Comparator.comparingLong(mem::getLong)
                 .reversed().thenComparing(Comparator.naturalOrder())).toList();
-        int pages=Math.max(1,(keys.size()+7)/8);
+        int normalPages=Math.max(1,(keys.size()+7)/8);
+        int pages=normalPages+(r.getBoolean("history")?1:0);
         ui.memoryPage=Math.floorMod(ui.memoryPage,pages);
+        if(ui.memoryPage==normalPages) {
+            var entries=TabletPlatform.statistics(r);
+            for(int i=0;i<entries.size();i++) ui.label(g,entries.get(i),168,61+15*i,191,INK);
+        }
         for(int i=0;i<8 && ui.memoryPage*8+i<keys.size();i++) {
             String key=keys.get(ui.memoryPage*8+i);
             int y=57+i*18;
@@ -215,9 +222,9 @@ final class PartnerPage {
         if(letters.isEmpty()) { ui.label(g,tr("noMail"),168,118,190,BLUE); return; }
         ui.memoryPage=Math.floorMod(ui.memoryPage,letters.size());
         var letter=letters.getCompound(ui.memoryPage);
-        g.fill(172,62,354,67,RIBBON[letter.getInt("color")&3]);
+        g.fill(172,62,354,67,MailPage.ribbon(letter.getInt("color")));
         ui.label(g,literal(letter.getString("fromName")+" > "+letter.getString("toName")),173,77,180,INK);
-        ui.label(g,tr("day",letter.getLong("day")),173,98,180,BLUE);
+        if(letter.contains("day")) ui.label(g,tr("day",letter.getLong("day")),173,98,180,BLUE);
         ui.paragraph(g,literal(letter.getString("note")),178,119,166,65);
         ui.cardButton(g,168,204,26,literal("‹"),false);
         ui.label(g,literal((ui.memoryPage+1)+" / "+letters.size()),201,208,120,INK);
@@ -246,7 +253,7 @@ final class PartnerPage {
             if(ui.stamps) gifts(g,row);
             else if(ui.history) history(g,row);
             else profile(g,row);
-            int absolute=ui.progress.cursor().partner()/64*64+ui.partnerIndex+1;
+            int absolute=ui.progress.cursor().partner()/TabletPlatform.PARTNERS*TabletPlatform.PARTNERS+ui.partnerIndex+1;
             PREV.draw(ui,g,literal("‹"),false);
             ui.label(g,literal(absolute+" / "+ui.progress.cursor().partners()),40,239,87,WHITE);
             NEXT.draw(ui,g,literal("›"),false);
@@ -259,18 +266,18 @@ final class PartnerPage {
         if(ui.adoptionMode>0) return adoptionClick();
         if(ui.deleteMode>0) return deleteClick();
         var rows=ui.progress.companions();
-        if(!ui.history && !ui.stamps && !rows.isEmpty() && STAR.hit(ui)) {
+        if(!ui.history && !ui.stamps && !rows.isEmpty() && !rows.get(ui.partnerIndex).getBoolean("away") && STAR.hit(ui)) {
             ui.partnerAction("star",rows.get(ui.partnerIndex).getString("fullSerial"));
             return true;
         }
         if(!ui.history && !ui.stamps && !rows.isEmpty() && rows.get(ui.partnerIndex).getBoolean("managed") && LOCATE.hit(ui)) {
             try {
-                new CompanionLocate(UUID.fromString(rows.get(ui.partnerIndex).getString("fullSerial"))).submit();
+                TabletPlatform.locate(UUID.fromString(rows.get(ui.partnerIndex).getString("fullSerial")));
                 Minecraft.getInstance().setScreen(null);
             } catch(IllegalArgumentException ignored) {}
             return true;
         }
-        if(!ui.history && !ui.stamps && !rows.isEmpty() && ERASE.hit(ui)) {
+        if(!ui.history && !ui.stamps && !rows.isEmpty() && !rows.get(ui.partnerIndex).getBoolean("away") && ERASE.hit(ui)) {
             ui.partnerSearch.setFocused(false);
             ui.deleteSerial=rows.get(ui.partnerIndex).getString("fullSerial");
             ui.deleteMode=1;
@@ -284,9 +291,9 @@ final class PartnerPage {
         }
         if(ADOPT.hit(ui)) {
             var stack=Minecraft.getInstance().player==null?ItemStack.EMPTY:Minecraft.getInstance().player.getOffhandItem();
-            boolean plain=dev.bapp.DollKind.standard(stack) && ui.progress.offhand().startsWith("+");
-            if(plain || stack.getCount()==1 && stack.getItem() instanceof PlushItem && Companions.id(stack)!=null) {
-                ui.adoptionSerial=plain?ui.progress.offhand():Companions.id(stack).toString();
+            boolean plain=dev.bapp.TabletAccess.standard(stack) && ui.progress.offhand().startsWith("+");
+            if(plain || TabletPlatform.ADOPT_NUMBERED && stack.getCount()==1 && TabletAccess.id(stack)!=null) {
+                ui.adoptionSerial=plain?ui.progress.offhand():TabletAccess.id(stack).toString();
                 ui.adoptionRole=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
                 ui.adoptionMode=1;
             } else if(Minecraft.getInstance().player!=null)
@@ -301,7 +308,7 @@ final class PartnerPage {
         else if(HISTORY.hit(ui)) { ui.stamps=false; ui.history=true; ui.memoryPage=0; }
         else if(SEARCH.hit(ui)) request(0);
         else if(ORDER.hit(ui)) {
-            order=Companions.Order.values()[(order.ordinal()+1)%Companions.Order.values().length];
+            order=Order.values()[(order.ordinal()+1)%Order.values().length];
             request(0);
         } else if(CARRIED.hit(ui)) { carried=!carried; request(0); }
         else if(SENT.hit(ui)) { sent=!sent; request(0); }
@@ -388,7 +395,7 @@ final class PartnerPage {
         ui.cardButton(g,200,169,96,tr(ui.deleteMode==4?"confirmRetire":ui.deleteMode==2?"continue":"eraseConfirm"),ui.deleteMode>=2);
     }
 
-    static void deleteReply(PartnerDelete packet) {
+    public static void deleteReply(Management packet) {
         var mc=Minecraft.getInstance();
         boolean profileAction=switch(packet.action()) {
             case "starred","unstarred" -> true;

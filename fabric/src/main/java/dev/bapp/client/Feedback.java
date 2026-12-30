@@ -39,6 +39,7 @@ public final class Feedback {
         if(preview!=null) Minecraft.getInstance().getSoundManager().stop(preview);
         preview=null;
     }
+    static boolean audible() { return volume>0; }
     public static boolean audition(StudentCatalog.Line line) {
         stopPreview();
         if(volume<=0 || !available(line.sound())) return false;
@@ -51,24 +52,7 @@ public final class Feedback {
     private static LocalPlayer listener;
     public static float volume=.85f;
     public static boolean events=true,captions=true;
-    private static StudentCatalog.Line subtitle;
-    private static long until;
-
-    private static void render(net.minecraft.client.gui.GuiGraphics g) {
-        var mc=Minecraft.getInstance();
-        if(!captions || subtitle==null || mc.options.hideGui || mc.screen!=null || ticks>=until) return;
-        var text=subtitle.captions().get(mc.getLanguageManager().getSelected());
-        if(text==null) return;
-        int width=Math.min(340,g.guiWidth()-24);
-        var lines=mc.font.split(net.minecraft.network.chat.Component.literal(text),Math.max(1,width));
-        int y=Math.max(6,g.guiHeight()-68-lines.size()*11);
-        for(var line:lines) {
-            int x=(g.guiWidth()-mc.font.width(line))/2;
-            g.fill(x-4,y-1,x+mc.font.width(line)+4,y+10,0xb0112338);
-            g.drawString(mc.font,line,x,y,0xffffffff,false);
-            y+=11;
-        }
-    }
+    static boolean captionsEnabled() { return captions; }
     public static VoiceSchedule.Rate rate=VoiceSchedule.Rate.NORMAL;
 
     public static void init() {
@@ -78,7 +62,7 @@ public final class Feedback {
         });
         ClientPlayNetworking.registerGlobalReceiver(VoiceCue.TYPE,(cue,ctx)->play(cue.role(),cue.scene()));
         ClientTickEvents.END_CLIENT_TICK.register(Feedback::tick);
-        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g,t)->render(g));
+        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register((g,t)->VoiceCaptions.render(g));
     }
 
     private static ResourceLocation id(String path) { return ResourceLocation.fromNamespaceAndPath(Bapp.ID,path); }
@@ -110,7 +94,7 @@ public final class Feedback {
         stopPreview();
         if(playing!=null) Minecraft.getInstance().getSoundManager().stop(playing);
         playing=null;
-        subtitle=null;
+        VoiceCaptions.clear();
     }
     private static boolean available(String clip) {
         return Minecraft.getInstance().getSoundManager().getSoundEvent(id(clip))!=null;
@@ -130,9 +114,7 @@ public final class Feedback {
         policy.choose(ticks,playing!=null && sounds.isActive(playing),List.of(candidate)).ifPresent(choice->{
             playing=SimpleSoundInstance.forUI(SoundEvent.createVariableRangeEvent(id(choice.clip())),1,volume);
             sounds.play(playing);
-            subtitle=StudentResources.lines(role,Patterns.student(role),true).stream()
-                    .filter(line->line.sound().equals(choice.clip())).findFirst().orElse(null);
-            until=ticks+100;
+            VoiceCaptions.start(role,choice.clip(),playing);
             policy.started(ticks,choice);
             schedule.played(ticks);
         });
@@ -157,6 +139,7 @@ public final class Feedback {
     }
     private static void tick(Minecraft mc) {
         if(listener!=mc.player) { reset(); listener=mc.player; }
+        VoiceCaptions.tick(mc);
         if(mc.isPaused() || ++ticks%10!=0 || !ready(mc)) return;
         var p=mc.player;
         var enemy=events?equipped(p,"encounter"):null;

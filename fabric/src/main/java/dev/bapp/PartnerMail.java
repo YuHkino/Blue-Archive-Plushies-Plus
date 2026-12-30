@@ -46,6 +46,7 @@ final class PartnerMail {
                 .filter(m->m.getString("kind").equals("gift") && to.getUUID().equals(m.getUUID("to")))
                 .limit(24).count()>=24) return false;
         var m=new CompoundTag();
+        m.putLong("day",1+p.getServer().overworld().getDayTime()/24000);
         m.putString("sender",p.getGameProfile().getName());
         m.putString("recipient",to.getGameProfile().getName());
         m.putString("color",color.getName());
@@ -120,6 +121,7 @@ final class PartnerMail {
         entry.putUUID("serial",id);
         entry.putBoolean("sent",player.equals(m.getUUID("from")));
         for(String field:List.of("sender","recipient","note","color")) entry.putString(field,m.getString(field));
+        if(m.contains("day")) entry.putLong("day",m.getLong("day"));
         entries.add(0,entry);
         while(entries.size()>8) entries.remove(8);
         ledger.history.put(player.toString(),entries);

@@ -16,7 +16,7 @@
 | Fabric 1.21.1 | [Java](../fabric/src/main/java) · [资源](../fabric/src/main/resources) · [构建](../fabric/build.gradle) | Fabric 入口、事件、独立台账、命令、Mixin、`fabric.mod.json` 和专属提示。公共资源的选取规则见 `processResources`。 |
 | Forge 1.20.1 规划 | 未来使用 `forge/src/main/java` 和 `forge/src/main/resources` | 暂无可用工程。先复用纯逻辑，涉及物品组件或网络编码时单独评估版本差异。 |
 
-**示例**　修改羁绊等级阈值只改共享的 `Bond`。修改物品上的 UUID 读写约定要核对 1.21.1 的 `CompanionIdentity`，并验证两端的存档。死亡事件、交接落盘和页面渲染分别在各加载器下接入。不同加载器之间不直接引用对方的源码目录。
+**示例**　修改羁绊等级阈值只改共享的 `Bond`。修改物品上的 UUID 读写约定要核对 1.21.1 的 `CompanionIdentity`，并验证两端的存档。死亡事件、交接落盘和界面注册分别在各加载器下接入。不同加载器之间不直接引用对方的源码目录。
 
 **新增资源**　角色资料由[内容协议](STUDIO_CONTENT.md)管理。保持原有运行时路径，避免复制一份角色数据到每个加载器。共享源目录中的文件不一定进入所有 JAR，例如 `bapp/test/` 是测试夹具，Fabric 只打包已接入的配方。新增平台专属文件时放在该端的资源目录，避免与公共路径重名。变更源码目录时同步检查 [独立构建脚本](../scripts/content_build.py) 和 [隔离测试](../scripts/test_content.py)。旧的单角色探针与完整 Fabric 开发工程分开维护。
 
@@ -27,9 +27,18 @@
 
 [共享目录](../common/minecraft-1.21.1/src/main/java/dev/bapp)包含 Motions、MotionDraft、客户端 MotionModels、ActionWheelScreen、IdleQuads 和仅客户端加载的 PlushHandMixin。两端分别提供 ActionWheel 的网络注册与物品权限、PlushMaterials 的额外模型注册。公共代码使用相同 Java 包名，每个平台独立编译，专服不加载客户端绘制类。Fabric 的 [MotionClient](../fabric/src/main/java/dev/bapp/client/MotionClient.java) 负责模型重载和提交，[FabricInput](../fabric/src/main/java/dev/bapp/FabricInput.java) 跟踪手持与地面按压。见[测试与适配边界](handoffs/fabric-batch6.md)。
 
-## Fabric 平板
+## 双端电子缝纫机
 
-[TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 在服务端校验持有、会话和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 按登记人或收发双方生成最小必要数据，每批至多 32 条；会话只接受一次有界请求，回复时换发凭据。归属索引由台账加载时重建，登记及签收时更新。收藏记录沿用玩家附件，与已学纸样分开。客户端 [TabletScreen](../fabric/src/main/java/dev/bapp/TabletScreen.java) 处理六个入口和缩放命中，[TabletRoster](../fabric/src/main/java/dev/bapp/TabletRoster.java) 用共享 StudentCatalog 读取资料。见[试用说明](../fabric/README.md#夏莱平板)。
+[SewingPanel](../common/minecraft-1.21.1/src/main/java/dev/bapp/client/SewingPanel.java) 负责选款、材料与增益预览、文字缩放、翻页和确认。工作槽与背包位置、头像点击换算统一使用 [SewingGrid](../common/minecraft-1.21.1/src/main/java/dev/bapp/SewingGrid.java)。[NeoForge](../neoforge/src/main/java/dev/bapp/client/SewingScreen.java) 与 [Fabric](../fabric/src/main/java/dev/bapp/SewingScreen.java) 各自处理菜单状态、JEI 预选和动作编号。Fabric 保留副手槽 37。改动界面时要同时检查 JEI 标题点击区和背包快移。实际支付、解锁、物品和登记由原服务端菜单校验。
+
+## 双端夏莱平板
+
+[TabletScreen](../common/minecraft-1.21.1/src/main/java/dev/bapp/client/TabletScreen.java) 管理页面、控件焦点和坐标换算。[TabletRoster](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletRoster.java) 处理筛选。[TabletView](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletView.java) 合并只读快照，[TabletRequests](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletRequests.java) 描述查询、管理与邮件意图，检查回复序号。学校、图标、学生资料和四语文本来自公共资源。
+
+- 每个加载器提供一个不依赖客户端的 `TabletAccess`，对接注册表、款式及身份读取。搜索提示的索引顺序须与该端服务端一致。
+- [NeoForge](../neoforge/src/main/java/dev/bapp/client/TabletPlatform.java) 和 [Fabric](../fabric/src/main/java/dev/bapp/TabletPlatform.java) 分别接入设置、试听、配方、定位及网络。NeoForge 用原生数据包，伙伴和邮件分别每页 64、128 条。Fabric 均为 32 条，客户端将绝对位置换算为服务端页号。
+- Fabric [TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 校验持有、会话、权限和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 只投影玩家可见的记录。每次回复换发一次性凭据，客户端最多保留一个在途请求和一次待执行查询。注销另核对挑战、UUID、副手原物品与 200 tick 有效期。详见[试用说明](../fabric/README.md#夏莱平板)。
+- 后续 Forge 1.21.1 可编译同一份页面，实现这两个接入类和本端 `Feedback`，绑定客户端入口、资源重载和服务端鉴权。先验收专服类加载、不同分页边界、无语音与无 JEI，再测界面。跨 MC 版本先检查 GUI、输入与物品渲染 API。此处未引入 Forge 构建目标。
 
 ## NeoForge 主工程
 
@@ -44,7 +53,7 @@
 | 制作、强化 | `Patterns` 管纸样和收集；`SewingStation/Menu` 管交互、工作槽和扣料；`SewingCosts` 解析双材料并统一分配；`CostSync` 管服务端成本快照、重载和同步；`SewingRecipes` 描述展示配方；`HeldBuffs` 和 `Rescue` 分别管理增益与救援。JEI 是可选查看器。 |
 | 变体纸样 | VariantUnlocks 按本体索引，VariantEvent 解析 v3 与判定过滤，UnlockSignals 按需注册原版事件，Patterns 沿用玩家持久数据。参见[事件契约](STUDIO_UNLOCKS.md)。 |
 | 陪伴与平板 | `CompanionEvents/Companions` 统计与进度；`CompanionLedger/ServiceDesk` 存档、寄存、返还；`TabletItem/TabletRoster` 快照与筛选；`TabletAction` 处理玩家意图。 |
-| [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`TabletScreen` 协调 `DirectoryPage/PartnerPage/MailPage`，保留同一屏幕与状态；`SewingScreen` 与 `client/jei` 管制作界面。专服路径别强行加载客户端类。 |
+| [客户端](../neoforge/src/main/java/dev/bapp/client) | `ClientSetup`、`PlushRenderer`、`PlushMaterials` 与 `WorldTranslucency` 管模型和渲染阶段；`Feedback`、`AccentParticle` 管语音和粒子；`TabletPlatform` 对接公共页面；`SewingScreen` 与 `client/jei` 管制作界面。专服路径别强行加载客户端类。 |
 | [Mixin](../neoforge/src/main/java/dev/bapp/mixin) | 手部装备动画、透明层提交。移植时逐个核对注入位置、执行侧与回归测试。 |
 | [资源](../src/main/resources) 与 [脚本](../scripts) | 源配置、成品资源、导入和验证分开；常规构建使用已提交成品，无需用户原包或 Studio。 |
 
@@ -78,7 +87,7 @@
 
 ## dev.32 名册子页
 
-`StudentPage` 复用 TabletScreen 的缩放与筛选，`StudentDetails` 按实际换行高度连续排列字段与正文，复用预览的屏幕坐标裁剪；`VoicePage` 管理分类、选中与翻页。按款式收藏标记解锁，不查询伙伴 UUID。客户端 `StudentResources` 按需读取并在资源重载时清空；`StudentCatalog` 只处理清单、继承与旧池限量。试听由 Feedback 单独跟踪实例，不触发 Cue 或羁绊，不需要网络包及持久化字段。资料关联只读 `HeldBuffs.student`，不要将独立纸样的外观归属反推为跳舞解锁。见[资源接口](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)。
+`StudentPage` 复用 TabletScreen 的缩放与筛选，`StudentDetails` 按实际换行高度连续排列字段与正文，复用预览的屏幕坐标裁剪；`VoicePage` 管理分类、选中与翻页。按款式收藏标记解锁，不查询伙伴 UUID。客户端 `StudentResources` 按需读取并在资源重载时清空；`StudentCatalog` 只处理清单、继承与旧池限量。试听由 Feedback 单独跟踪实例，不触发 Cue 或羁绊，不需要网络包及持久化字段。资料关联通过 `TabletAccess.base` 读取，不要将独立纸样的外观归属反推为跳舞解锁。见[资源接口](RESOURCE_CONTRACT.md#dev32-学生资料与语音鉴赏)。
 
 ## dev.31 普通与伙伴
 

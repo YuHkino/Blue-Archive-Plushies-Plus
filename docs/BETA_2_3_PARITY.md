@@ -2,7 +2,9 @@
 
 **BAPP 1.2.0-beta.2.3-dev.2 · Minecraft 1.21.1 · Java 21**
 
-审计范围为当前源码、普通成品和自动化测试。优先级表示影响范围。实机显示、音频、断线与真人联机尚待验收。两端独立建档，不支持跨加载器迁移。旧平板没有映射，请先阅读[升级说明](COMPATIBILITY.md#tablet-id)。
+> 本文记录历史版本。平板现状见[公共 UI](handoffs/beta2-4.md)。For the current tablet, see the [shared UI notes](handoffs/beta2-4.md).
+
+审计范围为当时源码、普通成品和自动化测试。优先级表示影响范围。实机显示、音频、断线与真人联机尚待验收。两端独立建档，不支持跨加载器迁移。旧平板没有映射，请先阅读[升级说明](COMPATIBILITY.md#tablet-id)。
 
 Scope covers the current code, regular JARs and automated checks. Priority reflects impact. Client visuals, audio, disconnects and multiplayer need hands-on testing. Keep worlds separate. Old tablets have no alias. Back up first and craft a replacement using a book and a blank pattern.
 
@@ -14,21 +16,21 @@ Check school and collection filters and per-companion favorites first. Both buil
 
 ### A01 · 名册筛选 / Roster filters · 高 / High
 
-| [NeoForge](../neoforge/src/main/java/dev/bapp/TabletRoster.java) | [Fabric](../fabric/src/main/java/dev/bapp/TabletScreen.java) |
+| [NeoForge](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/neoforge/src/main/java/dev/bapp/TabletRoster.java) | [Fabric](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/fabric/src/main/java/dev/bapp/TabletScreen.java) |
 |---|---|
 | 按学校、已收集、未收集、变体、收藏筛选。 | 支持名称、ID 和收藏筛选，用菱形标示持有状态。缺少学校、未收集、变体等独立筛选。 |
 | Filters by school, owned, missing, variant and favorite. | Search by name or ID and filter favorites. Diamonds indicate ownership. No dedicated school, missing or variant filters. |
 
 ### A02 · 伙伴星标 / Partner favorites · 高 / High
 
-| [NeoForge](../neoforge/src/main/java/dev/bapp/client/PartnerPage.java) | [Fabric](../fabric/src/main/java/dev/bapp/TabletScreen.java) |
+| [NeoForge](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/neoforge/src/main/java/dev/bapp/client/PartnerPage.java) | [Fabric](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/fabric/src/main/java/dev/bapp/TabletScreen.java) |
 |---|---|
 | 可按单只伙伴标星，影响排序和主页展示。 | 图鉴星标按款式保存，没有按 UUID 选择展示伙伴的控件。 |
 | Star a specific companion to affect order and home selection. | Roster favorites apply to designs. No per-UUID control to select the featured partner. |
 
 ### A03 · 平板与档案 / Tablet and profiles · 中 / Medium
 
-| [NeoForge](../neoforge/src/main/java/dev/bapp/client/TabletScreen.java) | [Fabric](../fabric/src/main/java/dev/bapp/TabletScreen.java) |
+| [NeoForge](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/neoforge/src/main/java/dev/bapp/client/TabletScreen.java) | [Fabric](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/blob/fb79bf582b9438c597f0ed5e3b0891dfa9c082be/fabric/src/main/java/dev/bapp/TabletScreen.java) |
 |---|---|
 | 使用面板贴图、独立子页和原版进度及模组配置入口。 | 主要面板由代码绘制，使用滚动列表与平板内偏好页。六个应用图标共用。 |
 | Uses the panel texture, separate pages and native advancement and mod settings entry points. | Draws the panel in code, with scrollable lists and in-tablet preferences. Shares the six app icons. |

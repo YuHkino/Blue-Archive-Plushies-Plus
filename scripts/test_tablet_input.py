@@ -12,7 +12,7 @@ import unittest
 
 
 ROOT = Path(__file__).resolve().parents[1]
-SCREEN = ROOT/'neoforge/src/main/java/dev/bapp/client/TabletScreen.java'
+SCREEN = ROOT/'common/minecraft-1.21.1/src/main/java/dev/bapp/client/TabletScreen.java'
 
 
 def handler(source, name):
@@ -35,7 +35,7 @@ class BaseScreen {
 }
 public class TabletInputCheck extends BaseScreen {
     static class GLFW {
-        static final int GLFW_KEY_ESCAPE=256, GLFW_KEY_ENTER=257,
+        static final int GLFW_KEY_ESCAPE=256, GLFW_KEY_ENTER=257, GLFW_KEY_TAB=258,
                 GLFW_KEY_LEFT=263, GLFW_KEY_RIGHT=262;
     }
     static class Student {
@@ -80,7 +80,7 @@ public class TabletInputCheck extends BaseScreen {
         // LEAVE_PENDING
     }
     static class MailPage { int turns; void deskTurn(int step) { turns+=step; } }
-    boolean home,desk,composing,partners,help,closed,history,stamps;
+    boolean home,desk,composing,confirm,partners,help,closed,history,stamps;
     int mx,memoryPage;
     int turns,partnerTurns,deleteMode,adoptionMode;
     String deleteTicket="";
@@ -182,6 +182,11 @@ public class TabletInputCheck extends BaseScreen {
                     var screen=new TabletInputCheck();
                     screen.desk=screen.composing=true;
                     typing(screen,recipient?screen.target:screen.note);
+                    screen.keyPressed(GLFW.GLFW_KEY_TAB,0,0);
+                    check(screen.note.isFocused()==recipient && screen.target.isFocused()!=recipient,"Tab moves between fields");
+                    screen.confirm=true;
+                    screen.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);
+                    check(!screen.confirm && !screen.home,"Escape cancels gift confirmation first");
                     screen.keyPressed(GLFW.GLFW_KEY_ESCAPE,0,0);
                     check(screen.home,"mail Escape must keep its existing return behavior");
                 }
@@ -276,6 +281,85 @@ class DetailsCheck {
 '''
 
 
+MAIL = r"""
+import java.util.List;
+class MailCheck {
+    static class TabletPlatform { static boolean ARCHIVE=Boolean.getBoolean("archive"); }
+    static class Field { void setFocused(boolean value) {} }
+    static class TabletScreen {
+        int mx,my;
+        boolean desk=true,composing,confirm;
+        Field target=new Field(),note=new Field();
+        TabletScreen progress=this;
+        List<String> desk() { return List.of(); }
+        boolean hit(int x,int y,int w,int h) { return mx>=x && mx<x+w && my>=y && my<y+h; }
+    }
+    static class MailPage {
+        String pending;
+        boolean loading() { return pending!=null; }
+        void submit(String action,String a,String b,String c,int n) { pending=action; }
+        // TABS
+        // INPUT
+            return true;
+        }
+    }
+    public static void main(String[] args) {
+        var ui=new TabletScreen();
+        var page=new MailPage(ui);
+        int right=0;
+        for(var tab:MailPage.TABS) {
+            assert tab.x()>=right && tab.x()+tab.width()<=319;
+            right=tab.x()+tab.width();
+            ui.mx=right-1; ui.my=21;
+            page.deskClick(0);
+            if(tab.action().equals("compose")) assert ui.composing;
+            else assert tab.action().equals(page.pending);
+            page.cancel();
+            ui.composing=false;
+        }
+        ui.mx=22; ui.my=170;
+        page.deskClick(0);
+        assert page.pending==null && !ui.composing;
+        ui.mx=186;
+        page.deskClick(1);
+        assert !ui.composing;
+        page.enter();
+        page.deskClick(0);
+        assert !ui.composing;
+        page.cancel();
+        page.deskClick(0);
+        assert ui.composing && page.pending==null;
+        if(TabletPlatform.ARCHIVE) {
+            ui.composing=false;
+            page.folder="sentLetters";
+            ui.mx=340; ui.my=9;
+            page.deskClick(0);
+            assert "sentLetters".equals(page.pending);
+            page.pending=null;
+            ui.mx=186; ui.my=172;
+            page.deskClick(0);
+            assert "mail".equals(page.pending);
+        }
+    }
+}
+"""
+
+
+class SharedTabletTests(unittest.TestCase):
+    def test_loader_independent_pages(self):
+        package = SCREEN.parent.parent
+        pages = ('TabletRoster', 'TabletRequests', 'TabletView', 'client/TabletScreen',
+                 'client/SewingPanel', 'client/TabletSettingsScreen', 'client/DirectoryPage', 'client/StudentPage',
+                 'client/StudentDetails', 'client/VoicePage', 'client/PartnerPage', 'client/MailPage')
+        for page in pages:
+            source = (package / (page + '.java')).read_text(encoding='utf8')
+            for api in ('net.neoforged.', 'net.fabricmc.', 'net.minecraftforge.', 'mezz.jei.'):
+                self.assertNotIn(api, source, page)
+            for loader in ('fabric', 'neoforge'):
+                root = ROOT / loader / 'src/main/java/dev/bapp'
+                self.assertFalse(list(root.rglob(Path(page).name + '.java')), (page, loader))
+
+
 class TabletInputTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -301,7 +385,18 @@ class TabletInputTests(unittest.TestCase):
         document = cls.folder/'DetailsCheck.java'
         document.write_text(DETAILS.replace('// DOCUMENT', 'static '+details[details.index('final class StudentDetails'):]),
                             encoding='utf8')
-        subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test), str(document)], check=True)
+        mail = SCREEN.with_name('MailPage.java').read_text(encoding='utf8')
+        tabs = mail[mail.index('    private record Tab'):mail.index('    void deskPage')]
+        inputs = mail[mail.index('    void cancel()'):mail.index('    void deskTurn')]
+        click = mail[mail.index('    boolean deskClick'):]
+        inputs += click[:click.index('        if(ui.composing) {')]
+        mailbox = cls.folder/'MailCheck.java'
+        mailbox.write_text(MAIL.replace('// TABS', tabs).replace('// INPUT', inputs), encoding='utf8')
+        subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test), str(document), str(mailbox)], check=True)
+
+    def test_mail_tabs_and_empty_actions(self):
+        for archive in ('true', 'false'):
+            subprocess.run([self.java, '-ea', '-Darchive='+archive, '-cp', str(self.folder), 'MailCheck'], check=True)
 
     def test_profile_scroll(self):
         subprocess.run([self.java, '-ea', '-cp', str(self.folder), 'DetailsCheck'], check=True)

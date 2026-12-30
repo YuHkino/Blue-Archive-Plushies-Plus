@@ -31,6 +31,17 @@ public final class FabricTests implements FabricGameTest {
         p.setPos(h.absolutePos(pos).getCenter());
         var inv=p.getInventory();
         var menu=new SewingMenu(1,inv,ContainerLevelAccess.create(world,h.absolutePos(pos)));
+        h.assertTrue(menu.slots.size()==38 && menu.getSlot(0).x==SewingGrid.WORK_X
+                && menu.getSlot(0).y==SewingGrid.WORK_Y && menu.getSlot(37).getContainerSlot()==40,
+                "shared sewing layout keeps work and offhand indices");
+        for(int i=0;i<menu.slots.size();i++) {
+            var slot=menu.getSlot(i);
+            h.assertTrue(slot.x>=0 && slot.x+16<=274 && slot.y>=0 && slot.y+16<=222,"slot bounds");
+            for(int j=0;j<i;j++) {
+                var other=menu.getSlot(j);
+                h.assertTrue(Math.abs(slot.x-other.x)>=18 || Math.abs(slot.y-other.y)>=18,"overlapping slots");
+            }
+        }
         int learn=2*RoleLifecycle.designs().indexOf("hina");
         inv.setItem(0,new ItemStack(Bapp.PATTERN,2));
         h.assertTrue(!menu.clickMenuButton(p,-1) && !menu.clickMenuButton(p,2*RoleLifecycle.designs().size()),"invalid index");
@@ -195,16 +206,17 @@ public final class FabricTests implements FabricGameTest {
     }
     @GameTest(template=EMPTY_STRUCTURE)
     public void scrolling(GameTestHelper h) {
-        for(int size:new int[]{1,34,36,37,54,1000}) {
-            int max=SewingGrid.maxRow(size);
+        for(int size:new int[]{1,17,18,19,34,36,37,54,1000}) {
+            int max=SewingGrid.lastPage(size);
             var seen=new java.util.BitSet();
-            for(int row=0;row<=max;row++) for(int i=0;i<36;i++) {
-                int expected=row*9+i;
-                int actual=SewingGrid.cell(i%9*18,i/9*18,row,size);
+            for(int page=0;page<=max;page++) for(int i=0;i<SewingGrid.PAGE;i++) {
+                int expected=page*SewingGrid.PAGE+i;
+                int actual=SewingGrid.cell(i%9*20,i/9*22,page,size);
                 h.assertTrue(actual==(expected<size?expected:-1),"viewport index "+expected);
                 if(actual>=0) seen.set(actual);
             }
-            h.assertTrue(seen.cardinality()==size && SewingGrid.cell(0,72,max,size)==-1,"directory size "+size);
+            h.assertTrue(seen.cardinality()==size && SewingGrid.cell(0,44,max,size)==-1
+                    && SewingGrid.cell(180,0,max,size)==-1 && SewingGrid.cell(0,0,max+1,size)==-1,"directory size "+size);
         }
         h.succeed();
     }
@@ -768,6 +780,42 @@ public final class FabricTests implements FabricGameTest {
                         .fields().isEmpty(),"base profile "+base);
             }
         }
+        h.succeed();
+    }
+
+    @GameTest(template=EMPTY_STRUCTURE)
+    public void tabletSharedUi(GameTestHelper h) {
+        var p=h.makeMockPlayer(GameType.SURVIVAL);
+        p.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Bapp.TABLET));
+        var stack=FabricPartners.enroll(p,new ItemStack(Bapp.PLUSHIES.get("hina")),false);
+        p.setItemInHand(InteractionHand.OFF_HAND,stack);
+        var id=FabricPartners.id(stack);
+        var home=TabletNetwork.start(p);
+        h.assertTrue(home.data().getInt("homeTotal")==1 && home.data().getString("featured").equals("hina"),"home");
+        var roster=new TabletRoster(()->java.util.List.of("hina"));
+        roster.refine(TabletRoster.School.GEHENNA,key->true,java.util.Set.of("hina"));
+        roster.filter(TabletRoster.Filter.FAVORITES);
+        h.assertTrue(roster.filteredSize()==1 && "hina".equals(roster.selected()),"school favorites");
+        var star=new TabletNetwork.Request(home.token(),TabletNetwork.Op.STAR,id,0,"","",0);
+        var starred=TabletNetwork.handle(p,star);
+        h.assertTrue(starred.data().getString("action").equals("starred")
+                && TabletNetwork.handle(p,star)==null,"star once");
+        var rows=new CompoundTag();
+        TabletPages.partners(p,0,rows);
+        var row=rows.getList("rows",10).getCompound(0);
+        h.assertTrue(row.getBoolean("starred") && row.getBoolean("managed") && row.getBoolean("carried")
+                && row.getString("fullSerial").equals(id.toString()) && rows.getInt("partners")==1,"shared partner row");
+        var denied=TabletNetwork.handle(p,new TabletNetwork.Request(starred.token(),TabletNetwork.Op.RETIRE,id,0,"","",0));
+        h.assertTrue(denied.data().getString("action").equals("failed") && FabricPartners.numbered(stack),"challenge required");
+        var prepare=TabletNetwork.handle(p,new TabletNetwork.Request(denied.token(),TabletNetwork.Op.PREPARE,id,0,"","",0));
+        var ticket=prepare.data().getString("challenge");
+        stack.set(DataComponents.CUSTOM_NAME,Component.literal("Changed"));
+        var changed=TabletNetwork.handle(p,new TabletNetwork.Request(prepare.token(),TabletNetwork.Op.RETIRE,id,0,ticket,"",0));
+        h.assertTrue(!ticket.isBlank() && changed.data().getString("action").equals("failed"),"changed offhand");
+        var retry=TabletNetwork.handle(p,new TabletNetwork.Request(changed.token(),TabletNetwork.Op.PREPARE,id,0,"","",0));
+        var confirm=new TabletNetwork.Request(retry.token(),TabletNetwork.Op.RETIRE,id,0,retry.data().getString("challenge"),"",0);
+        h.assertTrue(TabletNetwork.handle(p,confirm).data().getString("action").equals("released")
+                && TabletNetwork.handle(p,confirm)==null && FabricPartners.standard(p.getOffhandItem()),"confirmed once");
         h.succeed();
     }
 

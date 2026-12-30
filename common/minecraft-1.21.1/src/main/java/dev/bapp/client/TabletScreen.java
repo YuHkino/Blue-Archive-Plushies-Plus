@@ -2,7 +2,8 @@ package dev.bapp.client;
 
 import com.mojang.math.Axis;
 import dev.bapp.*;
-import dev.bapp.TabletItem.Progress.Reply;
+import dev.bapp.TabletRequests.*;
+import dev.bapp.TabletView.Reply;
 import dev.bapp.core.Bond;
 import dev.bapp.TabletRoster.Filter;
 import java.util.*;
@@ -13,13 +14,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.item.*;
 import org.lwjgl.glfw.GLFW;
 
-final class TabletScreen extends Screen {
+public final class TabletScreen extends Screen {
     static final int W=372,H=256, INK=0xff173958, BLUE=0xff156292, WHITE=0xffffffff;
     private static final ResourceLocation PANEL=ResourceLocation.fromNamespaceAndPath(Bapp.ID,"textures/gui/schale_tablet.png");
     final TabletRoster roster;
-    final TabletItem.Progress progress;
+    final TabletView progress;
     final Map<String,ItemStack> dolls=new HashMap<>();
-    final ItemStack station=new ItemStack(Bapp.MACHINE.get()), pattern=new ItemStack(Bapp.PATTERN.get());
+    final ItemStack station=new ItemStack(TabletAccess.station()), pattern=new ItemStack(TabletAccess.pattern());
     final ItemStack wool=new ItemStack(Items.WHITE_WOOL), thread=new ItemStack(Items.STRING);
     float scale, yaw;
     int left,top,mx,my;
@@ -35,13 +36,14 @@ final class TabletScreen extends Screen {
     int adoptionMode;
     String adoptionSerial="",adoptionRole="";
     int partnerListStart;
-    final Set<String> favorites=new LinkedHashSet<>(Feedback.FAVORITES.get());
+    final Set<String> favorites=new LinkedHashSet<>(TabletPlatform.favorites());
 
     private final MailPage mailPage=new MailPage(this);
     final PartnerPage partnerPage=new PartnerPage(this);
     @Override public void tick() {
         super.tick();
         partnerPage.checkTimeout();
+        mailPage.checkTimeout();
     }
     private final DirectoryPage directoryPage=new DirectoryPage(this);
     private final StudentPage student=new StudentPage(this);
@@ -90,13 +92,16 @@ final class TabletScreen extends Screen {
             g.fill(x+5,y+8,x+56,y+53,hot?0xffc6f3fa:0xffeaf6fc);
             g.blit(APP_ICONS[i],x+10,y+10,40,40,0f,0f,120,120,120,120);
             label(g,tr(NAV[i]),x+2,y+59,57,INK);
-            if(i==3 && progress.cursor().messages()>0) {
+            if(i==3 && progress.cursor().homeMessages()>0) {
                 g.fill(x+42,y+5,x+60,y+19,0xfff56484);
-                label(g,literal(""+progress.cursor().messages()),x+43,y+8,16,WHITE);
+                label(g,literal(""+progress.cursor().homeMessages()),x+43,y+8,16,WHITE);
             }
         }
         label(g,tr("patterns",progress.learned().size(),roster.total()),8,238,165,WHITE);
         label(g,tr("partners").copy().append("  "+totalPartners),182,238,180,0xff94edff);
+    }
+    void officeIcon(GuiGraphics g,int x,int y,int size) {
+        g.blit(APP_ICONS[3],x,y,size,size,0f,0f,120,120,120,120);
     }
     private void goHome() {
         mailPage.cancel();
@@ -118,8 +123,7 @@ final class TabletScreen extends Screen {
                     minecraft.setScreen(new net.minecraft.client.gui.screens.advancements.AdvancementsScreen(
                         minecraft.getConnection().getAdvancements(),this));
             } else if(i==5) {
-                var mod=net.neoforged.fml.ModList.get().getModContainerById(Bapp.ID).orElseThrow();
-                minecraft.setScreen(new net.neoforged.neoforge.client.gui.ConfigurationScreen(mod,this));
+                minecraft.setScreen(new TabletSettingsScreen(this));
             } else {
                 home=false;
                 partners=i==1;
@@ -137,7 +141,7 @@ final class TabletScreen extends Screen {
     net.minecraft.client.gui.components.EditBox target, note;
     static final int[] RIBBON={0xff22b7ef,0xffff83ad,0xff52daba,0xffb495ff};
 
-    static void open(TabletItem.Progress data) {
+    public static void open(TabletView data) {
         var mc=net.minecraft.client.Minecraft.getInstance();
         if(data.reply()==Reply.OPEN) {
             mc.setScreen(new TabletScreen(data));
@@ -153,7 +157,7 @@ final class TabletScreen extends Screen {
             next.partners=true;
             next.history=old.history;
             next.stamps=old.stamps;
-            next.partnerIndex=data.cursor().partner()%64;
+            next.partnerIndex=data.cursor().partner()%TabletPlatform.PARTNERS;
             next.partnerListStart=Math.max(0,next.partnerIndex-3);
             next.partnerPage.restore(old.partnerPage);
             next.partnerQuery=old.partnerSearch.getValue();
@@ -163,12 +167,13 @@ final class TabletScreen extends Screen {
         if(!old.desk || !old.mailPage.accepts(data)) return;
         var screen=new TabletScreen(data);
         if(data.reply()==Reply.MAIL) {
+            screen.mailPage.restore(old.mailPage);
             screen.partnerPage.restore(old.partnerPage);
             screen.partnerQuery=old.partnerSearch.getValue();
         }
         screen.home=false;
         screen.desk=true;
-        screen.rowIndex=data.reply()==Reply.MAIL ? data.cursor().mail()%128 : Math.min(old.rowIndex,Math.max(0,data.desk().size()-1));
+        screen.rowIndex=data.reply()==Reply.MAIL ? data.cursor().mail()%TabletPlatform.MAIL : Math.min(old.rowIndex,Math.max(0,data.desk().size()-1));
         mc.setScreen(screen);
         if(data.reply()!=Reply.DONE) {
             screen.composing=old.composing;
@@ -190,9 +195,9 @@ final class TabletScreen extends Screen {
     void changePartner(int step) {
         var cursor=progress.cursor();
         if(progress.companions().isEmpty() || cursor.partners()==0) return;
-        int next=Math.clamp(cursor.partner()/64*64+partnerIndex+step,0,cursor.partners()-1);
-        if(next==cursor.partner()/64*64+partnerIndex) return;
-        if(next/64==cursor.partner()/64) partnerIndex=next%64;
+        int next=Math.clamp(cursor.partner()/TabletPlatform.PARTNERS*TabletPlatform.PARTNERS+partnerIndex+step,0,cursor.partners()-1);
+        if(next==cursor.partner()/TabletPlatform.PARTNERS*TabletPlatform.PARTNERS+partnerIndex) return;
+        if(next/TabletPlatform.PARTNERS==cursor.partner()/TabletPlatform.PARTNERS) partnerIndex=next%TabletPlatform.PARTNERS;
         else partnerPage.request(next);
         memoryPage=0;
         yaw=0;
@@ -223,8 +228,8 @@ final class TabletScreen extends Screen {
         }
     }
 
-    TabletScreen(TabletItem.Progress data) {
-        super(Bapp.TABLET.get().getDescription());
+    TabletScreen(TabletView data) {
+        super(TabletAccess.tablet().asItem().getDescription());
         progress=data;
         totalPartners=data.cursor().homeTotal();
         String role=data.cursor().featured();
@@ -232,13 +237,13 @@ final class TabletScreen extends Screen {
             role=data.companions().stream().filter(r->r.getBoolean("starred")).findFirst()
                 .orElse(data.companions().getFirst()).getString("role");
         }
-        featuredRole=Bapp.PLUSHIES.containsKey(role)?role:"hoshino";
+        featuredRole=TabletAccess.roles().contains(role)?role:"hoshino";
         roster=new TabletRoster(data);
     }
 
     ItemStack preview(String id) {
-        return dolls.computeIfAbsent(id,k->Bapp.PLUSHIES.containsKey(k)
-                ? new ItemStack(Bapp.PLUSHIES.get(k).get()) : ItemStack.EMPTY);
+        return dolls.computeIfAbsent(id,k->TabletAccess.roles().contains(k)
+                ? TabletAccess.preview(k) : ItemStack.EMPTY);
     }
 
     @Override protected void init() {
@@ -279,7 +284,7 @@ final class TabletScreen extends Screen {
     }
     void partnerAction(String action,String serial) {
         partnerSearch.setFocused(false);
-        new PartnerDelete(action,serial,"",0).submit();
+        TabletPlatform.manage(new Management(action,serial,"",0));
     }
     private void mouse(double x,double y) {
         mx=(int)Math.floor((x-left)/scale);
@@ -385,7 +390,7 @@ final class TabletScreen extends Screen {
         if (hit(106,5,16,16)) tip=tr("help");
         int count=progress.collected().size(),total=roster.total();
         cardButton(g,126,5,69,tr("partners"),true);
-        cardButton(g,198,5,81,tr("office").copy().append(" "+progress.cursor().messages()),false);
+        cardButton(g,198,5,81,tr("office").copy().append(" "+progress.cursor().homeMessages()),false);
         label(g,literal(count+" / "+total),282,5,55,WHITE);
 
         g.fill(282,18,338,21,0xff405775);
@@ -458,8 +463,8 @@ final class TabletScreen extends Screen {
         if (button==0 && hit(271,235,93,16) && roster.selected()!=null) {
             String id=roster.selected();
             if (!favorites.add(id)) favorites.remove(id);
-            Feedback.FAVORITES.set(List.copyOf(favorites));
-            Feedback.FAVORITES.save();
+            TabletPlatform.favorites(favorites);
+
             refine(roster.school());
             return true;
         }
@@ -540,7 +545,18 @@ final class TabletScreen extends Screen {
             }
             return true;
         }
-        if(desk && key==GLFW.GLFW_KEY_ESCAPE) { goHome(); return true; }
+        if(desk && composing && key==GLFW.GLFW_KEY_TAB) {
+            boolean next=target.isFocused();
+            target.setFocused(!next);
+            note.setFocused(next);
+            confirm=false;
+            return true;
+        }
+        if(desk && key==GLFW.GLFW_KEY_ESCAPE) {
+            if(confirm) confirm=false;
+            else goHome();
+            return true;
+        }
         if(desk && composing && (target.isFocused() || note.isFocused())) {
             (target.isFocused()?target:note).keyPressed(key,scan,mods);
             return true;

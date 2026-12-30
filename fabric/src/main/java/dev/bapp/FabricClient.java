@@ -20,7 +20,7 @@ public final class FabricClient implements ClientModInitializer {
     static final TabletPreferences PREFERENCES=new TabletPreferences();
 
     @Override public void onInitializeClient() {
-        TabletScreen.register();
+        TabletPlatform.register();
         FabricParticles.init();
         if(net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("jei")
                 && dev.bapp.client.jei.JeiFeatures.SUPPORTED) {

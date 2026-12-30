@@ -1,9 +1,8 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
-import dev.bapp.TabletItem.Progress.Reply;
-import dev.bapp.TabletRoster.Filter;
-import dev.bapp.core.Bond;
+import dev.bapp.TabletRequests.*;
+import dev.bapp.TabletView.Reply;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -12,6 +11,20 @@ import net.minecraft.world.item.*;
 import static dev.bapp.client.TabletScreen.*;
 
 final class MailPage {
+    private static final int STEP=200/TabletPlatform.COLORS;
+    static int ribbon(int index) {
+        return TabletPlatform.COLORS==4 ? RIBBON[index&3]
+                : 0xff000000 | DyeColor.byId(index&15).getTextureDiffuseColor();
+    }
+    private record Tab(int x,int width,String label,String action) {
+        boolean hit(TabletScreen ui) { return ui.hit(x,5,width,17); }
+    }
+    private static final List<Tab> TABS=TabletPlatform.ARCHIVE?List.of(
+            new Tab(8,82,"office","mail"),new Tab(94,68,"letters","letters"),
+            new Tab(166,65,"sentMail","sentLetters"),new Tab(235,80,"compose","compose")):
+            List.of(new Tab(111,100,"office","mail"),new Tab(216,98,"compose","compose"));
+    private static final int CTA_X=130, CTA_Y=168, CTA_W=112;
+    private String folder="mail";
     private final TabletScreen ui;
     MailPage(TabletScreen ui) { this.ui=ui; }
 
@@ -19,61 +32,83 @@ final class MailPage {
         var rows=ui.progress.desk();
         g.fill(0,0,W,H,INK);
         g.fill(0,26,W,230,0xffe2f3fc);
-        ui.label(g,literal("S C H A L E   /   03"),8,9,98,WHITE);
-        ui.cardButton(g,111,5,100,tr("office"),!ui.composing);
-        ui.cardButton(g,216,5,98,tr("compose"),ui.composing);
+        if(!TabletPlatform.ARCHIVE) ui.label(g,literal("S C H A L E   /   03"),8,9,98,WHITE);
+        for(var tab:TABS) ui.cardButton(g,tab.x,5,tab.width,tr(tab.label),
+                tab.action.equals(ui.composing?"compose":folder));
         ui.cardButton(g,319,5,45,tr("refresh"),false);
         ui.cardButton(g,9,235,98,tr("back"),false);
         boolean recent=net.minecraft.Util.getMillis()-ui.opened<5000;
         if(recent && (ui.progress.reply()==Reply.FAILED || ui.progress.reply()==Reply.DONE)) {
             boolean failed=ui.progress.reply()==Reply.FAILED;
             ui.label(g,tr(failed?"failed":"done"),113,239,251,failed?0xffffb497:0xff75f4db);
-        } else ui.label(g,tr(ui.composing?"wrapHint":"deskHint"),113,239,251,WHITE);
+        } else {
+            boolean warning=!ui.composing && !rows.isEmpty() &&
+                    switch(rows.get(ui.rowIndex).getString("state")) {
+                        case "unknown","transit","conflict" -> true;
+                        default -> false;
+                    };
+            ui.label(g,tr(ui.composing?"wrapHint":warning?"deskHint":"mailHint"),113,239,251,WHITE);
+        }
+        if(!ui.composing && (rows.isEmpty() || loading())) {
+            g.fill(8,34,364,222,0xfff7fcff);
+            g.fill(8,34,364,37,0xff55d9e9);
+            ui.officeIcon(g,158,49,56);
+            if(loading()) {
+                ui.label(g,tr("loadingMail"),18,120,336,BLUE);
+                return;
+            }
+            boolean inbox=folder.equals("mail");
+            ui.label(g,tr(inbox?"emptyOffice":"emptyHistory"),18,114,336,INK);
+            ui.paragraph(g,tr(inbox?"emptyOfficeHint":"emptyHistoryHint"),32,131,308,30,true);
+            ui.cardButton(g,CTA_X,CTA_Y,CTA_W,tr(inbox?"compose":"office"),true);
+            return;
+        }
         g.fill(8,34,137,222,WHITE);
         g.fill(143,34,364,222,WHITE);
         if(ui.composing) {
             var plush=Minecraft.getInstance().player.getOffhandItem();
-            if(plush.getItem() instanceof PlushItem) {
+            if(TabletAccess.plush(plush)) {
                 String id=net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(plush.getItem()).getPath();
                 ui.doll(g,id,72,105,88,0);
                 ui.label(g,plush.getHoverName(),12,161,121,INK);
             } else {
                 ui.paragraph(g,tr("prepare"),18,79,109,80);
             }
-            g.fill(16,190,129,196,RIBBON[ui.color]);
+            g.fill(16,190,129,196,ribbon(ui.color));
             ui.label(g,tr("recipient"),152,45,202,BLUE);
             ui.target.render(g,ui.mx,ui.my,partial);
             ui.label(g,tr("message"),152,85,202,BLUE);
             ui.note.render(g,ui.mx,ui.my,partial);
-            for(int i=0;i<4;i++) {
-                int x=156+50*i;
-                g.fill(x,131,x+44,148,i==ui.color ? INK : 0xffe3f2fb);
-                g.fill(x+2,133,x+42,146,RIBBON[i]);
+            for(int i=0;i<TabletPlatform.COLORS;i++) {
+                int x=156+STEP*i;
+                g.fill(x,131,x+STEP-2,148,i==ui.color ? INK : 0xffe3f2fb);
+                g.fill(x+2,133,x+STEP-4,146,ribbon(i));
             }
             ui.label(g,tr("boxCost"),151,158,205,INK);
-            if(DollKind.standard(plush))
+            if(TabletAccess.standard(plush))
                 ui.label(g,Component.translatable(Bapp.ID+".sew.registerFirst"),151,192,205,BLUE);
             else ui.cardButton(g,161,188,184,ui.confirm ? tr("confirm",ui.target.getValue()) : tr("send"),true);
-            return;
-        }
-        if(rows.isEmpty()) {
-            g.fill(8,34,364,222,WHITE);
-            ui.label(g,tr("noMail"),22,118,328,BLUE);
             return;
         }
         var r=rows.get(ui.rowIndex);
         var state=r.getString("state");
         String role=r.getString("role");
-        if(Bapp.PLUSHIES.containsKey(role)) {
+        if(TabletAccess.roles().contains(role)) {
             ui.doll(g,role,72,99,83,0);
             ui.label(g,ui.name(role),13,150,119,INK);
+        } else {
+            ui.officeIcon(g,40,66,64);
+            ui.label(g,tr(state.equals("letters")?"letters":"office"),13,150,119,INK);
         }
         ui.cardButton(g,14,192,25,literal("<"),false);
         ui.cardButton(g,105,192,25,literal(">"),false);
-        ui.label(g,literal((ui.progress.cursor().mail()/128*128+ui.rowIndex+1)+" / "+ui.progress.cursor().messages()),40,196,64,INK);
-        g.fill(151,41,356,62,r.contains("color")?RIBBON[r.getInt("color")&3]:0xff9eeefe);
-        ui.label(g,tr("status."+state),154,47,199,INK);
+        ui.label(g,literal((ui.progress.cursor().mail()/TabletPlatform.MAIL*TabletPlatform.MAIL+ui.rowIndex+1)+" / "+ui.progress.cursor().messages()),40,196,64,INK);
+        g.fill(151,41,356,62,0xffe0f2fc);
+        g.fill(151,41,156,62,r.contains("color")?ribbon(r.getInt("color")):0xff55d9e9);
+        ui.label(g,tr(state.equals("letters")?"letters":"status."+state),154,47,199,INK);
         if(r.contains("day")) ui.label(g,tr("day",r.getLong("day")),151,72,205,BLUE);
+        if(r.contains("serialLabel") && TabletPlatform.display()!=Display.HIDDEN)
+            ui.label(g,literal(r.getString(TabletPlatform.display()==Display.FULL?"serialLabel":"shortId")),151,177,205,BLUE);
         if(r.contains("fromName")) {
             ui.label(g,literal(r.getString("fromName")+"  >  "+r.getString("toName")),152,92,203,INK);
             ui.paragraph(g,literal(r.getString("note")),155,111,196,65);
@@ -94,15 +129,26 @@ final class MailPage {
         }
     }
     private static int sequence;
-    private TabletAction pending;
+    private Mail pending;
+    private long started;
 
-    private void submit(String action,String ticket,String target,String note,int color) {
-        if(++sequence==0) ++sequence;
-        pending=new TabletAction(action,ticket,target,note,color,sequence);
-        pending.submit();
+    void checkTimeout() {
+        if(pending==null || net.minecraft.Util.getMillis()-started<10_000) return;
+        pending=null;
+        var player=Minecraft.getInstance().player;
+        ui.onClose();
+        if(player!=null) player.displayClientMessage(tr("checkResult"),false);
     }
 
-    boolean accepts(TabletItem.Progress data) {
+    private void submit(String action,String ticket,String target,String note,int color) {
+        if(pending!=null && !loading()) return;
+        started=net.minecraft.Util.getMillis();
+        if(++sequence==0) ++sequence;
+        pending=new Mail(action,ticket,target,note,color,sequence);
+        TabletPlatform.mail(pending);
+    }
+
+    boolean accepts(TabletView data) {
         if(pending==null || pending.request()!=data.cursor().request()) return false;
         var sent=pending;
         pending=null;
@@ -116,18 +162,26 @@ final class MailPage {
             && sent.message().equals(ui.note.getValue()) && sent.color()==ui.color;
         if(sent.action().equals("refresh")) return true;
         if(ui.composing) return false;
-        if(sent.action().equals("mail")) return true;
+        if(data.reply()==Reply.MAIL) { folder=sent.action(); return true; }
         var rows=ui.progress.desk();
         return ui.rowIndex<rows.size() && sent.ticket().equals(rows.get(ui.rowIndex).getString("ticket"));
     }
 
-    void cancel() { pending=null; }
+    void restore(MailPage old) { folder=old.folder; }
+    private boolean loading() {
+        return pending!=null && switch(pending.action()) {
+            case "mail","letters","sentLetters","refresh" -> true;
+            default -> false;
+        };
+    }
+    void cancel() { pending=null; folder="mail"; }
+    private void compose() { cancel(); ui.composing=true; }
     void enter() { submit("mail","","","",0); }
     void deskTurn(int step) {
         var cursor=ui.progress.cursor();
-        if(ui.composing || ui.progress.desk().isEmpty() || cursor.messages()==0) return;
-        int next=Math.floorMod(cursor.mail()/128*128+ui.rowIndex+step,cursor.messages());
-        if(next/128==cursor.mail()/128) { pending=null; ui.rowIndex=next%128; }
+        if(pending!=null || ui.composing || ui.progress.desk().isEmpty() || cursor.messages()==0) return;
+        int next=Math.floorMod(cursor.mail()/TabletPlatform.MAIL*TabletPlatform.MAIL+ui.rowIndex+step,cursor.messages());
+        if(next/TabletPlatform.MAIL==cursor.mail()/TabletPlatform.MAIL) { pending=null; ui.rowIndex=next%TabletPlatform.MAIL; }
         else submit("mail","","","",next);
     }
     boolean deskClick(int button) {
@@ -135,20 +189,36 @@ final class MailPage {
         ui.note.setFocused(false);
         boolean ready=ui.confirm;
         ui.confirm=false;
-        if(ui.hit(9,235,98,17)) { cancel(); ui.desk=false; ui.composing=false; }
-        else if(ui.hit(111,5,100,17)) {
-            ui.composing=false;
-            enter();
+        if(pending!=null && !loading()) return true;
+        if(button==0) {
+            if(ui.hit(9,235,98,17)) { cancel(); ui.desk=false; ui.composing=false; return true; }
+            for(var tab:TABS) if(tab.hit(ui)) {
+                if(tab.action.equals("compose")) compose();
+                else {
+                    ui.composing=false;
+                    submit(tab.action,"","","",0);
+                }
+                return true;
+            }
+            if(ui.hit(319,5,45,17)) {
+                submit(ui.composing || folder.equals("mail")?"refresh":folder,"","","",0);
+                return true;
+            }
         }
-        else if(ui.hit(216,5,98,17)) { pending=null; ui.composing=true; }
-        else if(ui.hit(319,5,45,17)) submit("refresh","","","",0);
-        else if(ui.composing) {
+        if(!ui.composing && (loading() || ui.progress.desk().isEmpty())) {
+            if(button==0 && !loading() && ui.hit(CTA_X,CTA_Y,CTA_W,17)) {
+                if(folder.equals("mail")) compose();
+                else enter();
+            }
+            return true;
+        }
+        if(ui.composing) {
             for(var field:List.of(ui.target,ui.note)) if(field.isMouseOver(ui.mx,ui.my)) {
                 field.setFocused(true);
                 field.mouseClicked(ui.mx,ui.my,button);
                 return true;
             }
-            for(int i=0;i<4;i++) if(ui.hit(156+50*i,131,44,17)) ui.color=i;
+            for(int i=0;i<TabletPlatform.COLORS;i++) if(ui.hit(156+STEP*i,131,STEP-2,17)) ui.color=i;
             if(button==0 && ui.hit(161,188,184,17) && ui.progress.offhand().length()==36 && !ui.target.getValue().isBlank()) {
                 if(!ready) ui.confirm=true;
                 else submit("send",ui.progress.offhand(),ui.target.getValue().strip(),ui.note.getValue(),ui.color);
