@@ -114,6 +114,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
             doll.store(stack);
+            if (placer instanceof Player player) {
+                VariantUnlocks.signalBase(player, doll.target(), "place", "");
+            }
         }
     }
 
@@ -151,9 +154,14 @@ public final class PlushBlock extends Block implements EntityBlock {
                 if (!level.removeBlock(pos, false)) {
                     return InteractionResult.FAIL;
                 }
+                VariantUnlocks.signalBase(player, doll.target(), "retrieve", "");
                 player.getInventory().placeItemBackInInventory(stack);
             } else if (!doll.begin(player.getUUID(), level.getGameTime())) {
                 return InteractionResult.FAIL;
+            } else {
+                var clock = Music.at(level, pos);
+                VariantUnlocks.press(
+                        player, doll.target(), clock.beat() > 0 && clock.stop() < 0, doll);
             }
         }
         return InteractionResult.sidedSuccess(level.isClientSide);

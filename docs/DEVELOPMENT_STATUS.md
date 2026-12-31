@@ -5,7 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
-- `1.2.0-beta.3-dev.2` [Forge 普通娃娃](handoffs/forge-beta3-dev2.md) 本地验证。34 款创意获取、摆放、原件回收、揉捏及按压。未开放完整构建目标。
+- `1.2.0-beta.3-dev.3` [Forge 缝纫与解锁](handoffs/forge-beta3-dev3.md) 在 develop 封存。完整构建目标仍限 NeoForge、Fabric。
+- `1.2.0-beta.3-dev.2` [Forge 普通娃娃](handoffs/forge-beta3-dev2.md) 在 develop 封存（ce39bf7）。34 款创意获取、摆放、原件回收、揉捏及按压。未开放完整构建目标。
 - `1.2.0-beta.3-dev.1` [Forge 1.21.1 骨架](handoffs/beta3-dev1.md)。只做独立验证，现有双端保持 2.10。
 - `1.2.0-beta.2.10` 已封存于 3c4de68，[远端验证通过](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/actions/runs/52908341159)。[公共逻辑收敛与维护](handoffs/beta2-10.md)，共用平板设置定义，补齐 Fabric 角色语音开关。
 - `1.2.0-beta.2.9` 在 develop 封存于 1827fe6，[远端构建通过](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/actions/runs/52905926753)。统一 [Java 可读性规范](JAVA_STYLE.md)，[专项验证](handoffs/beta2-9.md)与 2.8 客户端验收分开记录。

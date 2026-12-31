@@ -5,6 +5,7 @@ import com.mojang.math.Axis;
 import dev.bapp.core.Press;
 import dev.bapp.core.Squeeze;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.MultiBufferSource;
@@ -20,6 +21,7 @@ import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
+import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 final class PlushClient {
     private static final int REFRESH_TICKS = 3;
@@ -30,6 +32,10 @@ final class PlushClient {
 
     static void register(IEventBus bus) {
         bus.addListener(PlushClient::renderers);
+        bus.addListener(
+                (FMLClientSetupEvent event) ->
+                        event.enqueueWork(
+                                () -> MenuScreens.register(Bapp.MENU.get(), SewingScreen::new)));
         MinecraftForge.EVENT_BUS.addListener(PlushClient::tick);
     }
 

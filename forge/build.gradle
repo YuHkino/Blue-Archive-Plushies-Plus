@@ -4,7 +4,7 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.2'
+version = '1.2.0-beta.3-dev.3'
 group = 'dev.bapp'
 base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -22,8 +22,15 @@ repositories { mavenCentral() }
 dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.22' }
 
 sourceSets.main.java {
+    // The complete directory screen is part of the later tablet port.
+    def tabletDirectory = file('../common/minecraft-1.21.1/src/main/java/dev/bapp/client/DirectoryPage.java')
+    exclude { entry -> entry.file == tabletDirectory }
     srcDir '../common/src/main/java'
     srcDir '../common/minecraft-1.21.1/src/main/java'
+    include 'dev/bapp/client/SewingPanel.java', 'dev/bapp/client/DirectoryPage.java',
+            'dev/bapp/TabletAccess.java', 'dev/bapp/TabletPlatform.java'
+    include 'dev/bapp/Sewing*.java', 'dev/bapp/StorageProbe.java', 'dev/bapp/Patterns.java',
+            'dev/bapp/Variant*.java', 'dev/bapp/UnlockSignals.java', 'dev/bapp/Music.java'
     include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/Plush*.java', 'dev/bapp/StudentCatalog.java',
             'dev/bapp/CompanionIdentity.java', 'dev/bapp/RoleLifecycle.java'
 }
@@ -46,12 +53,22 @@ def designs = new groovy.json.JsonSlurper().parse(catalogue).keySet().toList()
 processResources {
     inputs.file(catalogue)
     from('../src/main/resources') {
-        include 'bapp/plushies.json', 'bapp/lifecycle.json'
+        include 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/buffs.json',
+                'bapp/variant_unlocks.json', 'bapp/unlock_events.json'
+        include 'data/blue_archive_plushies_plus/sewing.json',
+                'data/blue_archive_plushies_plus/recipe/sewing_station.json',
+                'data/blue_archive_plushies_plus/recipe/blank_pattern.json',
+                'data/blue_archive_plushies_plus/advancement/recipes/misc/sewing_station.json',
+                'data/blue_archive_plushies_plus/advancement/recipes/misc/blank_pattern.json',
+                'data/blue_archive_plushies_plus/loot_table/blocks/sewing_station.json'
     }
     inputs.property 'modVersion', project.version
     filesMatching('META-INF/mods.toml') { expand version: project.version }
     from('../src/main/resources/assets/blue_archive_plushies_plus') { assetsSpec ->
         into 'assets/blue_archive_plushies_plus'
+        include 'models/item/blank_pattern.json', 'textures/item/blank_pattern.png',
+                'blockstates/sewing_station.json', 'models/block/sewing_station*.json',
+                'textures/block/sewing_station*.png', 'models/item/sewing_station.json'
         include 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
                 'textures/block/plush/**', 'profiles/*.json', 'lang/*.json'
         designs.each { id ->
@@ -89,8 +106,8 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 9 required tests passed')) {
-                throw new GradleException('Forge did not report nine passing smoke tests')
+                    !log.getText('UTF-8').contains('All 15 required tests passed')) {
+                throw new GradleException('Forge did not report fifteen passing smoke tests')
             }
         }
     }
@@ -110,6 +127,9 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
             def assets = 'assets/blue_archive_plushies_plus/'
             def required = [
                 'META-INF/mods.toml', 'pack.mcmeta', 'dev/bapp/Bapp.class',
+                'dev/bapp/SewingScreen.class', 'dev/bapp/client/SewingPanel.class', 'dev/bapp/SewingMenu.class', 'dev/bapp/SewingStation.class', 'dev/bapp/VariantRules.class',
+                'bapp/variant_unlocks.json', 'data/blue_archive_plushies_plus/sewing.json',
+                assets + 'models/item/blank_pattern.json', assets + 'models/item/sewing_station.json',
                 'dev/bapp/StudentCatalog.class', 'dev/bapp/CompanionIdentity.class',
                 'dev/bapp/core/Press.class', 'dev/bapp/core/Bond.class',
                 assets + 'profiles/hina.json', assets + 'blockstates/hina.json',
@@ -123,7 +143,10 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                     required.add(assets + prefix + id + '.json')
                 }
             }
-            ['en_us', 'zh_cn', 'ja_jp', 'ko_kr'].each { required.add(assets + "lang/${it}.json".toString()) }
+            ['en_us', 'zh_cn', 'ja_jp', 'ko_kr'].each {
+                required.add(assets + "lang/${it}.json".toString())
+                required.add("assets/bapp_forge/lang/${it}.json".toString())
+            }
             new java.util.zip.ZipFile(skeleton.get().asFile).withCloseable { archive ->
                 required.each { path ->
                     if (archive.getEntry(path) == null) throw new GradleException("Missing ${path}")

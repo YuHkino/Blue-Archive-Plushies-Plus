@@ -67,6 +67,7 @@ public final class PlushItem extends BlockItem implements Equipable {
             return InteractionResultHolder.fail(stack);
         }
         player.startUsingItem(hand);
+        VariantUnlocks.signalBase(player, Bapp.role(stack), "squeeze", "");
         return InteractionResultHolder.consume(stack);
     }
 

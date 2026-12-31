@@ -21,6 +21,10 @@ final class PlushEntity extends BlockEntity {
     private long expires;
     private Press press = Press.IDLE;
 
+    String target() {
+        return Bapp.role(stored);
+    }
+
     Press press() {
         return press;
     }

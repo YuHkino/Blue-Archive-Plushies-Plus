@@ -4,22 +4,30 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.extensions.IForgeMenuType;
+import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.fml.common.Mod;
+import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.fml.loading.FMLEnvironment;
 import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Ordinary plushies only. No companion ledger or client UI in this build. */
+/** Ordinary plushies only. No companion ledger in this build. */
 @Mod(Bapp.ID)
 public final class Bapp {
     public static final String ID = "blue_archive_plushies_plus";
@@ -29,6 +37,20 @@ public final class Bapp {
     static final DeferredRegister<Block> BLOCKS =
             DeferredRegister.create(ForgeRegistries.BLOCKS, ID);
     static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    static final int MAX_DESIGNS = 1000, MAX_ID_LENGTH = 128;
+    static final DeferredRegister<MenuType<?>> MENUS = DeferredRegister.create(Registries.MENU, ID);
+    static final RegistryObject<MenuType<SewingMenu>> MENU =
+            MENUS.register("sewing_station", () -> IForgeMenuType.create(SewingMenu::client));
+    static final RegistryObject<SewingStation> STATION =
+            BLOCKS.register("sewing_station", SewingWorkbench::new);
+    static final RegistryObject<Item> PATTERN =
+            ITEMS.register("blank_pattern", () -> new Item(new Item.Properties()));
+    static final Map<String, RegistryObject<PlushItem>> PLUSHIES = new LinkedHashMap<>();
+
+    static String role(ItemStack stack) {
+        return BuiltInRegistries.ITEM.getKey(stack.getItem()).getPath();
+    }
+
     private static final Map<String, RegistryObject<PlushBlock>> DESIGNS = new LinkedHashMap<>();
     static final RegistryObject<BlockEntityType<PlushEntity>> PLUSH =
             ENTITIES.register(
@@ -49,11 +71,38 @@ public final class Bapp {
         }
     }
 
+    // Partner progression and pinned poses belong to later Forge batches.
+    static boolean pinned(PlushEntity doll) {
+        return false;
+    }
+
+    static boolean bondAtLeast(Player player, ItemStack stack, int threshold) {
+        return false;
+    }
+
+    private static void commonSetup(FMLCommonSetupEvent event) {
+        event.enqueueWork(
+                () -> {
+                    VariantUnlocks.load();
+                    var bus = MinecraftForge.EVENT_BUS;
+                    UnlockSignals.register(bus);
+                    bus.addListener(VariantUnlocks::explosion);
+                    bus.addListener(Music::event);
+                    bus.addListener(Music::tick);
+                    bus.addListener(
+                            (TickEvent.PlayerTickEvent.Post tick) -> {
+                                if (!tick.player.level().isClientSide) {
+                                    VariantUnlocks.tick(tick.player);
+                                }
+                            });
+                });
+    }
+
     public Bapp(FMLJavaModLoadingContext context) {
         for (String id : catalogue()) {
             var block = BLOCKS.register(id, PlushBlock::new);
             DESIGNS.put(id, block);
-            ITEMS.register(id, () -> new PlushItem(block.get()));
+            PLUSHIES.put(id, ITEMS.register(id, () -> new PlushItem(block.get())));
         }
         var tab = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
         tab.register(
@@ -70,16 +119,22 @@ public final class Bapp {
                                                                 .get()))
                                 .displayItems(
                                         (parameters, output) -> {
+                                            output.accept(STATION.get());
+                                            output.accept(PATTERN.get());
                                             for (String id : RoleLifecycle.designs()) {
                                                 output.accept(DESIGNS.get(id).get());
                                             }
                                         })
                                 .build());
+        ITEMS.register("sewing_station", () -> new BlockItem(STATION.get(), new Item.Properties()));
         ITEMS.register("schale_tablet", () -> new Item(new Item.Properties().stacksTo(1)));
         var bus = context.getModEventBus();
         BLOCKS.register(bus);
         ITEMS.register(bus);
         ENTITIES.register(bus);
+        MENUS.register(bus);
+        SewingMenu.register();
+        bus.addListener(Bapp::commonSetup);
         tab.register(bus);
         PlushPress.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
