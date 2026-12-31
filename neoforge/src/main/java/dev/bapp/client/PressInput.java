@@ -8,7 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 
-/** Empty-hand right click on a placed doll: press on entry, heartbeat while held, release on exit. */
+/**
+ * Empty-hand right click on a placed doll: press on entry, heartbeat while held, release on exit.
+ */
 final class PressInput {
     private static BlockPos held;
     private static Level heldLevel;
@@ -34,9 +36,12 @@ final class PressInput {
     }
 
     private static BlockPos target(Minecraft mc) {
-        if (mc.screen != null || !mc.mouseHandler.isMouseGrabbed() || !mc.options.keyUse.isDown()) return null;
+        if (mc.screen != null || !mc.mouseHandler.isMouseGrabbed() || !mc.options.keyUse.isDown())
+            return null;
         LocalPlayer player = mc.player;
-        if (player.isSpectator() || player.isUsingItem() || player.isSecondaryUseActive()
+        if (player.isSpectator()
+                || player.isUsingItem()
+                || player.isSecondaryUseActive()
                 || !player.getMainHandItem().isEmpty()) return null;
         if (!(mc.hitResult instanceof BlockHitResult hit)) return null;
         BlockPos pos = hit.getBlockPos();

@@ -1,10 +1,9 @@
 package dev.bapp;
 
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.decoration.ItemFrame;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.item.ItemStack;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 
@@ -13,51 +12,63 @@ final class FramePlacement {
     private FramePlacement() {}
 
     static void removed(net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent event) {
-        if(event.getEntity() instanceof ItemFrame frame && event.getLevel() instanceof ServerLevel level
-                && frame.getRemovalReason()!=null && frame.getRemovalReason().shouldDestroy())
+        if (event.getEntity() instanceof ItemFrame frame
+                && event.getLevel() instanceof ServerLevel level
+                && frame.getRemovalReason() != null
+                && frame.getRemovalReason().shouldDestroy())
             CompanionLedger.get(level).presence.removed(frame);
     }
 
     static void attack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
-        if(event.getTarget() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level
-                && frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem())) {
-            if(!ServiceDesk.permitted(event.getEntity(),frame.getItem())) event.setCanceled(true);
+        if (event.getTarget() instanceof ItemFrame frame
+                && frame.level() instanceof ServerLevel level
+                && frame.getItem().getItem() instanceof PlushItem
+                && !DollKind.standard(frame.getItem())) {
+            if (!ServiceDesk.permitted(event.getEntity(), frame.getItem())) event.setCanceled(true);
             else CompanionLedger.get(level).transit.checkAnchor(Companions.id(frame.getItem()));
         }
     }
 
     static void joined(EntityJoinLevelEvent event) {
-        if(event.getEntity() instanceof ItemFrame frame && frame.level() instanceof ServerLevel level)
-            observe(frame,level);
+        if (event.getEntity() instanceof ItemFrame frame
+                && frame.level() instanceof ServerLevel level) observe(frame, level);
     }
 
-    private static void observe(ItemFrame frame,ServerLevel level) {
-        if(frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem()))
-            CompanionLedger.get(level).presence.anchored(level,frame.getItem(),frame.blockPosition(),frame);
+    private static void observe(ItemFrame frame, ServerLevel level) {
+        if (frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem()))
+            CompanionLedger.get(level)
+                    .presence
+                    .anchored(level, frame.getItem(), frame.blockPosition(), frame);
     }
 
     static void interact(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof ItemFrame frame)) return;
-        var level=(ServerLevel)event.getEntity().level();
-        var player=event.getEntity();
-        var held=event.getItemStack();
-        if(!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
-        boolean plain=DollKind.standard(held);
-        if(!plain && !ServiceDesk.permitted(player,held)) {
+        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof ItemFrame frame))
+            return;
+        var level = (ServerLevel) event.getEntity().level();
+        var player = event.getEntity();
+        var held = event.getItemStack();
+        if (!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
+        boolean plain = DollKind.standard(held);
+        if (!plain && !ServiceDesk.permitted(player, held)) {
             event.setCancellationResult(InteractionResult.FAIL);
             event.setCanceled(true);
             return;
         }
-        var result=frame.interact(player,event.getHand());
-        if(result!=InteractionResult.CONSUME || !(frame.getItem().getItem() instanceof PlushItem)) return;
-        if(!plain) {
-            observe(frame,level);
+        var result = frame.interact(player, event.getHand());
+        if (result != InteractionResult.CONSUME
+                || !(frame.getItem().getItem() instanceof PlushItem)) return;
+        if (!plain) {
+            observe(frame, level);
             ServiceDesk.of(player).acquired(frame.getItem());
         }
-        if(!plain && player.isCreative()) Companions.separate(player,held);
-        if(!frame.getDirection().getAxis().isHorizontal())
-            frame.setRotation(rotationFor(frame.getDirection(),player.getX()-frame.getX(),
-                    player.getZ()-frame.getZ(),player.getYRot()));
+        if (!plain && player.isCreative()) Companions.separate(player, held);
+        if (!frame.getDirection().getAxis().isHorizontal())
+            frame.setRotation(
+                    rotationFor(
+                            frame.getDirection(),
+                            player.getX() - frame.getX(),
+                            player.getZ() - frame.getZ(),
+                            player.getYRot()));
         event.setCancellationResult(result);
         event.setCanceled(true);
     }
@@ -70,7 +81,7 @@ final class FramePlacement {
             dz = -Math.cos(yaw);
         }
         double bearing = Math.atan2(dx, -dz);
-        int steps = (int)Math.round(bearing / (Math.PI / 4));
+        int steps = (int) Math.round(bearing / (Math.PI / 4));
         return Math.floorMod(direction == Direction.DOWN ? 4 - steps : 4 + steps, 8);
     }
 }

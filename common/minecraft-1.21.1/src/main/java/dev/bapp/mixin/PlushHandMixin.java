@@ -10,10 +10,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(ItemInHandRenderer.class)
 abstract class PlushHandMixin {
-    // Suppress the equip-height reset only during the active squeeze. Placement and swaps stay vanilla.
-    @Inject(method="itemUsed",at=@At("HEAD"),cancellable=true)
-    private void bapp$steady(InteractionHand hand,CallbackInfo ci) {
-        var player=Minecraft.getInstance().player;
-        if (PlushItem.squeezing(player,hand)) ci.cancel();
+    // Suppress the equip-height reset only during the active squeeze. Placement and swaps stay
+    // vanilla.
+    @Inject(method = "itemUsed", at = @At("HEAD"), cancellable = true)
+    private void bapp$steady(InteractionHand hand, CallbackInfo ci) {
+        var player = Minecraft.getInstance().player;
+        if (PlushItem.squeezing(player, hand)) ci.cancel();
     }
 }

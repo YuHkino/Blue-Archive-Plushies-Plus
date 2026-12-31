@@ -14,195 +14,257 @@ final class PlushEntity extends BlockEntity {
     private CompoundTag unreadable;
     private Float pinnedYaw;
     private long pinStart;
-    private float pinHeight=1;
-    public Dance.Pose dancePose(long tick,float partial) {
-        return pinned() ? Dance.pinned(pinHeight,tick-pinStart+partial) : clock.sample(tick,partial);
+    private float pinHeight = 1;
+
+    public Dance.Pose dancePose(long tick, float partial) {
+        return pinned()
+                ? Dance.pinned(pinHeight, tick - pinStart + partial)
+                : clock.sample(tick, partial);
     }
-    public boolean pinned() { return pinnedYaw!=null; }
+
+    public boolean pinned() {
+        return pinnedYaw != null;
+    }
+
     public float yaw(float danceDegrees) {
-        return pinned() ? pinnedYaw : danceDegrees-22.5f*getBlockState().getValue(PlushBlock.ROTATION);
+        return pinned()
+                ? pinnedYaw
+                : danceDegrees - 22.5f * getBlockState().getValue(PlushBlock.ROTATION);
     }
+
     boolean togglePin(long tick) {
-        if(!validPlacement() || !RoleLifecycle.interactive(target())) return false;
-        pinStart=tick;
-        var pose=clock.sample(tick,0);
-        float degrees=pose.degrees();
-        pinHeight=pinned()?1:pose.height();
-        var selected=Motions.catalogue().wheel().resolve(target(),action);
-        if(!pinned() && selected.clip()!=null && (!selected.oneShot() || actionStart!=Long.MIN_VALUE)) {
-            var time=selected.time(clock,actionStart,tick,0);
-            if(time.isPresent()) {
-                // Custom clips replace the music pose; preserve root yaw, not the hidden dance clock.
-                degrees=(float)selected.clip().root().sample(time.getAsDouble()).rotation().y();
-                pinHeight=1;
+        if (!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        pinStart = tick;
+        var pose = clock.sample(tick, 0);
+        float degrees = pose.degrees();
+        pinHeight = pinned() ? 1 : pose.height();
+        var selected = Motions.catalogue().wheel().resolve(target(), action);
+        if (!pinned()
+                && selected.clip() != null
+                && (!selected.oneShot() || actionStart != Long.MIN_VALUE)) {
+            var time = selected.time(clock, actionStart, tick, 0);
+            if (time.isPresent()) {
+                // Custom clips replace the music pose; preserve root yaw, not the hidden dance
+                // clock.
+                degrees = (float) selected.clip().root().sample(time.getAsDouble()).rotation().y();
+                pinHeight = 1;
             }
         }
-        pinnedYaw=pinned()?null:Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
-        actionStart=Long.MIN_VALUE;
-        net.minecraft.world.item.component.CustomData.update(net.minecraft.core.component.DataComponents.CUSTOM_DATA,stored,tag -> {
-            if (pinned()) tag.putFloat(PosePin.ANGLE,pinnedYaw);
-            else tag.remove(PosePin.ANGLE);
-        });
+        pinnedYaw =
+                pinned() ? null : Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
+        actionStart = Long.MIN_VALUE;
+        net.minecraft.world.item.component.CustomData.update(
+                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                stored,
+                tag -> {
+                    if (pinned()) tag.putFloat(PosePin.ANGLE, pinnedYaw);
+                    else tag.remove(PosePin.ANGLE);
+                });
         setChanged();
         sync();
         return pinned();
     }
+
     private void readPin() {
-        pinnedYaw=PosePin.pinned(stored) ? Float.valueOf(stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
-                .copyTag().getFloat(PosePin.ANGLE)) : null;
-        if (pinnedYaw!=null && !Float.isFinite(pinnedYaw)) pinnedYaw=null;
+        pinnedYaw =
+                PosePin.pinned(stored)
+                        ? Float.valueOf(
+                                stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                                        .copyTag()
+                                        .getFloat(PosePin.ANGLE))
+                        : null;
+        if (pinnedYaw != null && !Float.isFinite(pinnedYaw)) pinnedYaw = null;
     }
 
-    Press press=Press.IDLE;
-    Dance clock=Dance.IDLE;
+    Press press = Press.IDLE;
+    Dance clock = Dance.IDLE;
 
-    PlushEntity(BlockPos pos,BlockState state) {
-        super(Bapp.type,pos,state);
+    PlushEntity(BlockPos pos, BlockState state) {
+        super(Bapp.type, pos, state);
         // A fresh command-placed block has no item payload. Never override an existing anchor.
-        stored=new ItemStack(state.getBlock());
+        stored = new ItemStack(state.getBlock());
     }
-    String action=MusicWheel.DEFAULT;
-    long actionStart=Long.MIN_VALUE;
-    String action() { return action; }
-    boolean selectAction(String id,long tick) {
-        if(!validPlacement() || !RoleLifecycle.interactive(target())) return false;
-        var next=Motions.catalogue().wheel().resolve(target(),id);
-        if(!next.id().equals(id)) return false;
-        Motions.select(stored,id);
-        action=id;
-        actionStart=next.oneShot() && !pinned()?tick:Long.MIN_VALUE;
+
+    String action = MusicWheel.DEFAULT;
+    long actionStart = Long.MIN_VALUE;
+
+    String action() {
+        return action;
+    }
+
+    boolean selectAction(String id, long tick) {
+        if (!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        var next = Motions.catalogue().wheel().resolve(target(), id);
+        if (!next.id().equals(id)) return false;
+        Motions.select(stored, id);
+        action = id;
+        actionStart = next.oneShot() && !pinned() ? tick : Long.MIN_VALUE;
         setChanged();
         sync();
         return true;
     }
+
     private void restoreAction() {
         readPin();
-        action=Motions.catalogue().wheel().resolve(target(),Motions.selected(stored)).id();
-        actionStart=Long.MIN_VALUE;
-    }
-    String target() {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath();
-    }
-    void store(ItemStack stack) {
-        unreadable=null;
-        stored=stack.copyWithCount(1);
-        restoreAction();
-        if(level instanceof net.minecraft.server.level.ServerLevel world && !standard())
-            FabricLedger.get(world).place(stored,world,worldPosition);
-        setChanged();
-    }
-    ItemStack copy() { return stored.copy(); }
-    boolean readable() { return unreadable==null && !stored.isEmpty(); }
-    boolean standard() { return FabricPartners.standard(stored); }
-    boolean validPlacement() {
-        if(!readable()) return false;
-        if(!(level instanceof net.minecraft.server.level.ServerLevel world)) return false;
-        var ledger=FabricLedger.get(world);
-        if(standard()) return ledger.occupant(world,worldPosition)==null;
-        return ledger.matches(stored) && ledger.at(FabricPartners.id(stored),world,worldPosition);
-    }
-    void removed(net.minecraft.server.level.ServerLevel world) {
-        if(standard()) return;
-        var ledger=FabricLedger.get(world);
-        if(validPlacement()) ledger.remove(FabricPartners.id(stored),world,worldPosition);
-        else if(unreadable!=null || !stored.isEmpty())
-            ledger.preserve(unreadable!=null?unreadable:(CompoundTag)stored.save(world.registryAccess()),world,worldPosition);
+        action = Motions.catalogue().wheel().resolve(target(), Motions.selected(stored)).id();
+        actionStart = Long.MIN_VALUE;
     }
 
-    @Override protected void saveAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
-        super.saveAdditional(tag,lookup);
-        if(unreadable!=null) tag.put("stack",unreadable.get("payload").copy());
-        else if(!stored.isEmpty()) tag.put("stack",stored.save(lookup));
+    String target() {
+        return net.minecraft.core.registries.BuiltInRegistries.BLOCK
+                .getKey(getBlockState().getBlock())
+                .getPath();
     }
-    @Override protected void loadAdditional(CompoundTag tag,HolderLookup.Provider lookup) {
-        super.loadAdditional(tag,lookup);
-        if(tag.contains("stack")) {
-            stored=ItemStack.EMPTY;
-            unreadable=new CompoundTag();
-            unreadable.put("payload",tag.get("stack").copy());
-            var stack=ItemStack.parse(lookup,tag.get("stack")).orElse(ItemStack.EMPTY);
-            if(stack.is(getBlockState().getBlock().asItem()) && stack.getCount()==1
+
+    void store(ItemStack stack) {
+        unreadable = null;
+        stored = stack.copyWithCount(1);
+        restoreAction();
+        if (level instanceof net.minecraft.server.level.ServerLevel world && !standard())
+            FabricLedger.get(world).place(stored, world, worldPosition);
+        setChanged();
+    }
+
+    ItemStack copy() {
+        return stored.copy();
+    }
+
+    boolean readable() {
+        return unreadable == null && !stored.isEmpty();
+    }
+
+    boolean standard() {
+        return FabricPartners.standard(stored);
+    }
+
+    boolean validPlacement() {
+        if (!readable()) return false;
+        if (!(level instanceof net.minecraft.server.level.ServerLevel world)) return false;
+        var ledger = FabricLedger.get(world);
+        if (standard()) return ledger.occupant(world, worldPosition) == null;
+        return ledger.matches(stored) && ledger.at(FabricPartners.id(stored), world, worldPosition);
+    }
+
+    void removed(net.minecraft.server.level.ServerLevel world) {
+        if (standard()) return;
+        var ledger = FabricLedger.get(world);
+        if (validPlacement()) ledger.remove(FabricPartners.id(stored), world, worldPosition);
+        else if (unreadable != null || !stored.isEmpty())
+            ledger.preserve(
+                    unreadable != null
+                            ? unreadable
+                            : (CompoundTag) stored.save(world.registryAccess()),
+                    world,
+                    worldPosition);
+    }
+
+    @Override
+    protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
+        super.saveAdditional(tag, lookup);
+        if (unreadable != null) tag.put("stack", unreadable.get("payload").copy());
+        else if (!stored.isEmpty()) tag.put("stack", stored.save(lookup));
+    }
+
+    @Override
+    protected void loadAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
+        super.loadAdditional(tag, lookup);
+        if (tag.contains("stack")) {
+            stored = ItemStack.EMPTY;
+            unreadable = new CompoundTag();
+            unreadable.put("payload", tag.get("stack").copy());
+            var stack = ItemStack.parse(lookup, tag.get("stack")).orElse(ItemStack.EMPTY);
+            if (stack.is(getBlockState().getBlock().asItem())
+                    && stack.getCount() == 1
                     && (FabricPartners.standard(stack) || FabricPartners.numbered(stack))) {
-                stored=stack;
+                stored = stack;
                 restoreAction();
-                unreadable=null;
+                unreadable = null;
             }
         }
-        if(tag.contains("action")) {
-            pinnedYaw=tag.contains("pin")?tag.getFloat("pin"):null;
-            pinHeight=tag.contains("pinHeight")?tag.getFloat("pinHeight"):1;
-            pinStart=tag.getLong("pinStart");
-            action=tag.getString("action");
-            actionStart=tag.getLong("actionStart");
+        if (tag.contains("action")) {
+            pinnedYaw = tag.contains("pin") ? tag.getFloat("pin") : null;
+            pinHeight = tag.contains("pinHeight") ? tag.getFloat("pinHeight") : 1;
+            pinStart = tag.getLong("pinStart");
+            action = tag.getString("action");
+            actionStart = tag.getLong("actionStart");
         }
-        if(tag.contains("press")) press=new Press(tag.getLong("press"),tag.getLong("release"));
-        if(tag.contains("beat")) clock=new Dance(tag.getLong("start"),tag.getInt("beat"),tag.getLong("stop"));
+        if (tag.contains("press")) press = new Press(tag.getLong("press"), tag.getLong("release"));
+        if (tag.contains("beat"))
+            clock = new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop"));
     }
+
     private java.util.UUID holder;
     private long heartbeat;
 
     private void sync() {
-        level.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
     boolean begin(net.minecraft.world.entity.player.Player p) {
-        long now=level.getGameTime();
+        long now = level.getGameTime();
         expire(now);
-        if(holder!=null) return holder.equals(p.getUUID());
-        holder=p.getUUID();
-        PartnerLife.event(p,stored,"hug");
-        VoiceCue.send(p,stored,"chat");
-        heartbeat=now;
-        press=new Press(now,-1);
+        if (holder != null) return holder.equals(p.getUUID());
+        holder = p.getUUID();
+        PartnerLife.event(p, stored, "hug");
+        VoiceCue.send(p, stored, "chat");
+        heartbeat = now;
+        press = new Press(now, -1);
         sync();
         return true;
     }
-    void refresh(java.util.UUID player,boolean hold,long now) {
-        if(!player.equals(holder)) return;
-        if(hold) heartbeat=now;
+
+    void refresh(java.util.UUID player, boolean hold, long now) {
+        if (!player.equals(holder)) return;
+        if (hold) heartbeat = now;
         else {
-            holder=null;
-            press=press.stopping(now);
+            holder = null;
+            press = press.stopping(now);
             sync();
         }
     }
+
     void expire(long now) {
-        if(holder!=null && now-heartbeat>8) refresh(holder,false,now);
+        if (holder != null && now - heartbeat > 8) refresh(holder, false, now);
     }
 
     void music(Level world) {
         expire(world.getGameTime());
-        if(world.getGameTime()%20==0 && world instanceof net.minecraft.server.level.ServerLevel server
-                && FabricPartners.numbered(stored) && validPlacement())
-            PartnerLife.nearby(server,this,stored);
-        var next=Music.at(world,worldPosition);
-        if(next.beat()==0 && clock.beat()>0) {
-            if(clock.stop()>=0) return;
-            next=clock.stopping(world.getGameTime());
+        if (world.getGameTime() % 20 == 0
+                && world instanceof net.minecraft.server.level.ServerLevel server
+                && FabricPartners.numbered(stored)
+                && validPlacement()) PartnerLife.nearby(server, this, stored);
+        var next = Music.at(world, worldPosition);
+        if (next.beat() == 0 && clock.beat() > 0) {
+            if (clock.stop() >= 0) return;
+            next = clock.stopping(world.getGameTime());
         }
-        if(next.equals(clock)) return;
-        clock=next;
-        world.sendBlockUpdated(worldPosition,getBlockState(),getBlockState(),2);
+        if (next.equals(clock)) return;
+        clock = next;
+        world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
-    @Override public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
-        var tag=new CompoundTag();
+
+    @Override
+    public CompoundTag getUpdateTag(HolderLookup.Provider lookup) {
+        var tag = new CompoundTag();
         if (pinned()) {
-            tag.putFloat("pin",pinnedYaw);
-            if (pinHeight!=1 && level!=null && level.getGameTime()-pinStart<5) {
-                tag.putLong("pinStart",pinStart);
-                tag.putFloat("pinHeight",pinHeight);
+            tag.putFloat("pin", pinnedYaw);
+            if (pinHeight != 1 && level != null && level.getGameTime() - pinStart < 5) {
+                tag.putLong("pinStart", pinStart);
+                tag.putFloat("pinHeight", pinHeight);
             }
         }
-        tag.putString("action",action);
-        tag.putLong("actionStart",actionStart);
-        tag.putLong("press",press.start());
-        tag.putLong("release",press.stop());
-        tag.putLong("start",clock.start());
-        tag.putInt("beat",clock.beat());
-        tag.putLong("stop",clock.stop());
+        tag.putString("action", action);
+        tag.putLong("actionStart", actionStart);
+        tag.putLong("press", press.start());
+        tag.putLong("release", press.stop());
+        tag.putLong("start", clock.start());
+        tag.putInt("beat", clock.beat());
+        tag.putLong("stop", clock.stop());
         return tag;
     }
-    @Override public ClientboundBlockEntityDataPacket getUpdatePacket() {
+
+    @Override
+    public ClientboundBlockEntityDataPacket getUpdatePacket() {
         return ClientboundBlockEntityDataPacket.create(this);
     }
 }

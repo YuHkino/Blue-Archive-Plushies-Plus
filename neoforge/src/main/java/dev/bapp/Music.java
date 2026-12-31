@@ -21,15 +21,22 @@ public final class Music {
         long last;
         int pulses = 1;
         Dance clock = Dance.IDLE;
-        Source(BlockPos pos, long now) { this.pos = pos.immutable(); last = now; }
-        boolean near(BlockPos target) { return pos.distSqr(target) <= RANGE * RANGE; }
+
+        Source(BlockPos pos, long now) {
+            this.pos = pos.immutable();
+            last = now;
+        }
+
+        boolean near(BlockPos target) {
+            return pos.distSqr(target) <= RANGE * RANGE;
+        }
 
         void pulse(long now) {
             long gap = now - last;
             if (gap < 2) return; // chords count once
             last = now;
             if (++pulses == 3) {
-                int period = (int)gap;
+                int period = (int) gap;
                 while (period < 8) period *= 2;
                 clock = new Dance(now, period, -1);
             }
@@ -39,18 +46,22 @@ public final class Music {
     public static void event(VanillaGameEvent e) {
         var kind = e.getVanillaEvent();
         Level level = e.getLevel();
-        if (level.isClientSide || !(kind.equals(GameEvent.NOTE_BLOCK_PLAY)
-                || kind.equals(GameEvent.JUKEBOX_PLAY) || kind.equals(GameEvent.JUKEBOX_STOP_PLAY))) return;
+        if (level.isClientSide
+                || !(kind.equals(GameEvent.NOTE_BLOCK_PLAY)
+                        || kind.equals(GameEvent.JUKEBOX_PLAY)
+                        || kind.equals(GameEvent.JUKEBOX_STOP_PLAY))) return;
         var music = LEVELS.computeIfAbsent(level, ignored -> new Music());
         var pos = BlockPos.containing(e.getEventPosition());
         long now = level.getGameTime();
         if (kind.equals(GameEvent.JUKEBOX_STOP_PLAY)) {
             music.records.remove(pos);
         } else if (kind.equals(GameEvent.JUKEBOX_PLAY)) {
-            if (level.hasChunkAt(pos) && level.getBlockEntity(pos) instanceof JukeboxBlockEntity box) {
+            if (level.hasChunkAt(pos)
+                    && level.getBlockEntity(pos) instanceof JukeboxBlockEntity box) {
                 var player = box.getSongPlayer();
                 var song = player.getSong();
-                if (song == null || player.getTicksSinceSongStarted() >= song.lengthInTicks()) return;
+                if (song == null || player.getTicksSinceSongStarted() >= song.lengthInTicks())
+                    return;
                 var source = music.records.computeIfAbsent(pos, key -> new Source(key, now));
                 source.last = now;
                 source.clock = new Dance(now - player.getTicksSinceSongStarted(), 12, -1);
@@ -73,23 +84,37 @@ public final class Music {
         if (music == null) return;
         long now = level.getGameTime();
         music.notes.removeIf(source -> now - source.last > MAX_GAP);
-        music.records.values().removeIf(source -> {
-            if (now - source.last > 22 || !level.hasChunkAt(source.pos)
-                    || !(level.getBlockEntity(source.pos) instanceof JukeboxBlockEntity box)) return true;
-            var player = box.getSongPlayer();
-            var song = player.getSong();
-            return song == null || player.getTicksSinceSongStarted() >= song.lengthInTicks();
-        });
+        music.records
+                .values()
+                .removeIf(
+                        source -> {
+                            if (now - source.last > 22
+                                    || !level.hasChunkAt(source.pos)
+                                    || !(level.getBlockEntity(source.pos)
+                                            instanceof JukeboxBlockEntity box)) return true;
+                            var player = box.getSongPlayer();
+                            var song = player.getSong();
+                            return song == null
+                                    || player.getTicksSinceSongStarted() >= song.lengthInTicks();
+                        });
         if (music.notes.isEmpty() && music.records.isEmpty()) LEVELS.remove(level);
     }
 
-    static boolean disc(Level level,BlockPos pos,String id) {
-        var music=LEVELS.get(level);
-        if(music!=null) for(Source source:music.records.values()) if(source.near(pos)) {
-            return level.hasChunkAt(source.pos) && level.getBlockEntity(source.pos) instanceof JukeboxBlockEntity box
-                    && box.getSongPlayer().getSong()!=null && box.getTheItem().is(
-                        net.minecraft.core.registries.BuiltInRegistries.ITEM.get(net.minecraft.resources.ResourceLocation.parse(id)));
-        }
+    static boolean disc(Level level, BlockPos pos, String id) {
+        var music = LEVELS.get(level);
+        if (music != null)
+            for (Source source : music.records.values())
+                if (source.near(pos)) {
+                    return level.hasChunkAt(source.pos)
+                            && level.getBlockEntity(source.pos) instanceof JukeboxBlockEntity box
+                            && box.getSongPlayer().getSong() != null
+                            && box.getTheItem()
+                                    .is(
+                                            net.minecraft.core.registries.BuiltInRegistries.ITEM
+                                                    .get(
+                                                            net.minecraft.resources.ResourceLocation
+                                                                    .parse(id)));
+                }
         return false;
     }
 
@@ -100,6 +125,7 @@ public final class Music {
             for (Source s : music.notes) if (s.clock.beat() > 0 && s.near(pos)) return s.clock;
         }
         return level instanceof net.minecraft.server.level.ServerLevel server
-                ? ExternalMusic.at(server,pos) : Dance.IDLE;
+                ? ExternalMusic.at(server, pos)
+                : Dance.IDLE;
     }
 }

@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(Player.class)
 abstract class PlayerDeathMixin {
-    @Inject(method="dropEquipment",at=@At("HEAD"))
+    @Inject(method = "dropEquipment", at = @At("HEAD"))
     private void bappDeath(CallbackInfo ci) {
-        PartnerRecovery.death((Player)(Object)this);
+        PartnerRecovery.death((Player) (Object) this);
     }
 }

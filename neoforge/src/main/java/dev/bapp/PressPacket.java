@@ -11,16 +11,28 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.handling.IPayloadContext;
 
-/** Client hold intent. The server owns the clock, rejects other holders, and cues one voice per press. */
-public record PressPacket(BlockPos pos, boolean holding, boolean fresh) implements CustomPacketPayload {
-    private static final Type<PressPacket> TYPE = new Type<>(
-            ResourceLocation.fromNamespaceAndPath(Bapp.ID, "press"));
-    private static final StreamCodec<RegistryFriendlyByteBuf,PressPacket> CODEC = StreamCodec.composite(
-            BlockPos.STREAM_CODEC, PressPacket::pos,
-            ByteBufCodecs.BOOL, PressPacket::holding,
-            ByteBufCodecs.BOOL, PressPacket::fresh, PressPacket::new);
+/**
+ * Client hold intent. The server owns the clock, rejects other holders, and cues one voice per
+ * press.
+ */
+public record PressPacket(BlockPos pos, boolean holding, boolean fresh)
+        implements CustomPacketPayload {
+    private static final Type<PressPacket> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(Bapp.ID, "press"));
+    private static final StreamCodec<RegistryFriendlyByteBuf, PressPacket> CODEC =
+            StreamCodec.composite(
+                    BlockPos.STREAM_CODEC,
+                    PressPacket::pos,
+                    ByteBufCodecs.BOOL,
+                    PressPacket::holding,
+                    ByteBufCodecs.BOOL,
+                    PressPacket::fresh,
+                    PressPacket::new);
 
-    @Override public Type<PressPacket> type() { return TYPE; }
+    @Override
+    public Type<PressPacket> type() {
+        return TYPE;
+    }
 
     public static void register(RegisterPayloadHandlersEvent event) {
         event.registrar("1").playToServer(TYPE, CODEC, PressPacket::receive);
@@ -39,7 +51,9 @@ public record PressPacket(BlockPos pos, boolean holding, boolean fresh) implemen
         if (!packet.holding()) {
             plush.stopPress(player, now);
         } else if (packet.fresh()) {
-            if (player.isSpectator() || player.isShiftKeyDown() || !player.getMainHandItem().isEmpty()) return;
+            if (player.isSpectator()
+                    || player.isShiftKeyDown()
+                    || !player.getMainHandItem().isEmpty()) return;
             if (plush.startPress(player, now))
                 Cue.send(player, plush.getBlockState().getBlock().asItem(), "chat");
         } else {

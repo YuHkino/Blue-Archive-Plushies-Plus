@@ -10,9 +10,9 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 @Mixin(LivingEntity.class)
 abstract class MealMixin {
-    @Inject(method="completeUsingItem",at=@At("HEAD"))
+    @Inject(method = "completeUsingItem", at = @At("HEAD"))
     private void bappMeal(CallbackInfo ci) {
-        if((Object)this instanceof LocalPlayer p && p.getUseItem().getUseAnimation()==UseAnim.EAT)
-            Feedback.meal(p);
+        if ((Object) this instanceof LocalPlayer p
+                && p.getUseItem().getUseAnimation() == UseAnim.EAT) Feedback.meal(p);
     }
 }

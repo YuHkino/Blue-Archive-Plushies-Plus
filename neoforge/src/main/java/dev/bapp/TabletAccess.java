@@ -6,15 +6,48 @@ import net.minecraft.world.level.ItemLike;
 /** Registry and gameplay lookups for the shared tablet. No client classes here. */
 public final class TabletAccess {
     private TabletAccess() {}
-    public static ItemLike station() { return Bapp.MACHINE.get(); }
-    public static ItemLike pattern() { return Bapp.PATTERN.get(); }
-    public static ItemLike tablet() { return Bapp.TABLET.get(); }
-    public static ItemStack preview(String id) { return new ItemStack(Bapp.PLUSHIES.get(id).get()); }
-    public static String base(String id) { return HeldBuffs.student(id); }
-    public static boolean plush(ItemStack stack) { return stack.getItem() instanceof PlushItem; }
-    public static boolean standard(ItemStack stack) { return DollKind.standard(stack); }
-    public static java.util.UUID id(ItemStack stack) { return stack.getItem() instanceof PlushItem ? Companions.id(stack) : null; }
-    public static java.util.Set<String> roles() { return java.util.Collections.unmodifiableSet(Bapp.PLUSHIES.keySet()); }
-    public static Iterable<String> searchRoles() { return roles(); }
-    public static int limit() { return Bapp.MAX_DESIGNS; }
+
+    public static ItemLike station() {
+        return Bapp.MACHINE.get();
+    }
+
+    public static ItemLike pattern() {
+        return Bapp.PATTERN.get();
+    }
+
+    public static ItemLike tablet() {
+        return Bapp.TABLET.get();
+    }
+
+    public static ItemStack preview(String id) {
+        return new ItemStack(Bapp.PLUSHIES.get(id).get());
+    }
+
+    public static String base(String id) {
+        return HeldBuffs.student(id);
+    }
+
+    public static boolean plush(ItemStack stack) {
+        return stack.getItem() instanceof PlushItem;
+    }
+
+    public static boolean standard(ItemStack stack) {
+        return DollKind.standard(stack);
+    }
+
+    public static java.util.UUID id(ItemStack stack) {
+        return stack.getItem() instanceof PlushItem ? Companions.id(stack) : null;
+    }
+
+    public static java.util.Set<String> roles() {
+        return java.util.Collections.unmodifiableSet(Bapp.PLUSHIES.keySet());
+    }
+
+    public static Iterable<String> searchRoles() {
+        return roles();
+    }
+
+    public static int limit() {
+        return Bapp.MAX_DESIGNS;
+    }
 }

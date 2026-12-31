@@ -1,18 +1,21 @@
 package dev.bapp.client;
 
-import java.lang.reflect.Method;
 import com.mojang.logging.LogUtils;
+import java.lang.reflect.Method;
 
 /** Optional public Iris v0 API. Never link Iris classes on the vanilla path. */
 final class IrisCompat {
     private record Api(Object instance, Method active, Method shadow) {}
+
     private static Api api = discover();
 
     private static Api discover() {
         try {
             var type = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
-            return new Api(type.getMethod("getInstance").invoke(null),
-                    type.getMethod("isShaderPackInUse"), type.getMethod("isRenderingShadowPass"));
+            return new Api(
+                    type.getMethod("getInstance").invoke(null),
+                    type.getMethod("isShaderPackInUse"),
+                    type.getMethod("isRenderingShadowPass"));
         } catch (ClassNotFoundException absent) {
             return null;
         } catch (ReflectiveOperationException | LinkageError ex) {
@@ -21,11 +24,15 @@ final class IrisCompat {
     }
 
     private static Api fallback(Throwable ex) {
-        LogUtils.getLogger().warn("Iris API unavailable, using normal plush translucency",ex);
+        LogUtils.getLogger().warn("Iris API unavailable, using normal plush translucency", ex);
         return null;
     }
 
-    enum Stage { VANILLA, WORLD, SHADOW }
+    enum Stage {
+        VANILLA,
+        WORLD,
+        SHADOW
+    }
 
     static Stage stage() {
         if (api != null) {

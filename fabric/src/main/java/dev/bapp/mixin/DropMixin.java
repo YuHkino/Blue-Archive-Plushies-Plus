@@ -11,20 +11,24 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 @Mixin(ItemEntity.class)
 abstract class DropMixin {
     @Shadow private int age;
-    @Inject(method="playerTouch",at=@At("HEAD"),cancellable=true)
-    private void bapp$pickup(net.minecraft.world.entity.player.Player p,CallbackInfo ci) {
-        if(!dev.bapp.PartnerSettings.allowed(p,((ItemEntity)(Object)this).getItem())) ci.cancel();
+
+    @Inject(method = "playerTouch", at = @At("HEAD"), cancellable = true)
+    private void bapp$pickup(net.minecraft.world.entity.player.Player p, CallbackInfo ci) {
+        if (!dev.bapp.PartnerSettings.allowed(p, ((ItemEntity) (Object) this).getItem()))
+            ci.cancel();
     }
 
-    @Inject(method="tick",at=@At("HEAD"),cancellable=true)
+    @Inject(method = "tick", at = @At("HEAD"), cancellable = true)
     private void bappRecover(CallbackInfo ci) {
-        var item=(ItemEntity)(Object)this;
-        boolean falling=item.getY()<item.level().getMinBuildHeight()-64;
-        if((falling || age>=5999) && PartnerRecovery.expiring(item,falling)) ci.cancel();
+        var item = (ItemEntity) (Object) this;
+        boolean falling = item.getY() < item.level().getMinBuildHeight() - 64;
+        if ((falling || age >= 5999) && PartnerRecovery.expiring(item, falling)) ci.cancel();
     }
 
-    @Inject(method="hurt",at=@At("HEAD"),cancellable=true)
-    private void bappProtect(DamageSource damage,float amount,CallbackInfoReturnable<Boolean> ci) {
-        if(PartnerRecovery.protectedDrop((ItemEntity)(Object)this,damage)) ci.setReturnValue(false);
+    @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
+    private void bappProtect(
+            DamageSource damage, float amount, CallbackInfoReturnable<Boolean> ci) {
+        if (PartnerRecovery.protectedDrop((ItemEntity) (Object) this, damage))
+            ci.setReturnValue(false);
     }
 }

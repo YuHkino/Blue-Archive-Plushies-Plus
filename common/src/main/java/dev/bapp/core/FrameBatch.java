@@ -5,7 +5,11 @@ import java.util.function.Supplier;
 
 /** A single render pass owns a lazily allocated batch. Never replay abandoned work. */
 public final class FrameBatch<T extends FrameBatch.Batch> {
-    public interface Batch extends AutoCloseable { @Override void close(); }
+    public interface Batch extends AutoCloseable {
+        @Override
+        void close();
+    }
+
     private Object owner;
     private T pending;
 
@@ -20,7 +24,9 @@ public final class FrameBatch<T extends FrameBatch.Batch> {
         return pending;
     }
 
-    public boolean pending() { return pending != null; }
+    public boolean pending() {
+        return pending != null;
+    }
 
     public void flush(Object world, Consumer<T> draw) {
         try (T batch = pending) {

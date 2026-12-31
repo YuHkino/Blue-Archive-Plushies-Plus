@@ -7,5 +7,6 @@ import org.spongepowered.asm.mixin.gen.Invoker;
 
 @Mixin(PlayerList.class)
 public interface PlayerListAccess {
-    @Invoker("save") void bappSave(ServerPlayer player);
+    @Invoker("save")
+    void bappSave(ServerPlayer player);
 }

@@ -4,45 +4,56 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
-/** Identity is a property of the stack, never of the role. Missing evidence is not consent to downgrade. */
+/**
+ * Identity is a property of the stack, never of the role. Missing evidence is not consent to
+ * downgrade.
+ */
 public enum DollKind {
-    STANDARD, NUMBERED, UNRESOLVED;
-
-    private static final String P=Bapp.ID+":", PLAIN=P+"plain", ID=P+"serial";
-    private static final String[] PEOPLE={P+"holder",P+"erased_for"};
+    STANDARD,
+    NUMBERED,
+    UNRESOLVED;
+    private static final String P = Bapp.ID + ":", PLAIN = P + "plain", ID = P + "serial";
+    private static final String[] PEOPLE = {P + "holder", P + "erased_for"};
 
     static void initialize(ItemStack stack) {
-        var data=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        if(!data.contains(P+"ability") && !data.contains(ID)
-                && !data.contains(P+"charged") && !hasPerson(data))
-            CustomData.update(DataComponents.CUSTOM_DATA,stack,t->t.putBoolean(PLAIN,true));
+        var data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
+        if (!data.contains(P + "ability")
+                && !data.contains(ID)
+                && !data.contains(P + "charged")
+                && !hasPerson(data))
+            CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.putBoolean(PLAIN, true));
         HeldBuffs.initialize(stack);
-        if(!standard(stack)) protect(stack);
+        if (!standard(stack)) protect(stack);
     }
 
     private static boolean hasPerson(net.minecraft.nbt.CompoundTag tag) {
-        for(String key:PEOPLE) if(tag.contains(key)) return true;
+        for (String key : PEOPLE) if (tag.contains(key)) return true;
         return false;
     }
 
     public static DollKind of(ItemStack stack) {
-        var tag=stack.getOrDefault(DataComponents.CUSTOM_DATA,CustomData.EMPTY).getUnsafe();
-        if(tag.contains(ID)) return CompanionIdentity.numbered(tag,stack.getCount()) ? NUMBERED : UNRESOLVED;
-        if(hasPerson(tag)) return UNRESOLVED;
-        if(tag.getBoolean(PLAIN) && !tag.contains(P+"charged") && "locked".equals(tag.getString(P+"ability")))
-            return STANDARD;
+        var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
+        if (tag.contains(ID))
+            return CompanionIdentity.numbered(tag, stack.getCount()) ? NUMBERED : UNRESOLVED;
+        if (hasPerson(tag)) return UNRESOLVED;
+        if (tag.getBoolean(PLAIN)
+                && !tag.contains(P + "charged")
+                && "locked".equals(tag.getString(P + "ability"))) return STANDARD;
         return UNRESOLVED;
     }
 
     public static boolean standard(ItemStack stack) {
-        return stack.getItem() instanceof PlushItem && of(stack)==STANDARD;
+        return stack.getItem() instanceof PlushItem && of(stack) == STANDARD;
     }
 
     public static boolean upgradeable(ItemStack stack) {
-        if(!(stack.getItem() instanceof PlushItem) || RoleLifecycle.legacy(Companions.role(stack))) return false;
-        var kind=of(stack);
-        return kind==NUMBERED;
+        if (!(stack.getItem() instanceof PlushItem) || RoleLifecycle.legacy(Companions.role(stack)))
+            return false;
+        var kind = of(stack);
+        return kind == NUMBERED;
     }
 
-    static void protect(ItemStack stack) { CompanionIdentity.protect(stack); }
+    static void protect(ItemStack stack) {
+        CompanionIdentity.protect(stack);
+    }
 }

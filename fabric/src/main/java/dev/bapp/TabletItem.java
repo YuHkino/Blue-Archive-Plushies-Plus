@@ -7,10 +7,15 @@ import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 
 final class TabletItem extends Item {
-    TabletItem() { super(new Properties().stacksTo(1)); }
+    TabletItem() {
+        super(new Properties().stacksTo(1));
+    }
 
-    @Override public InteractionResultHolder<ItemStack> use(Level level,Player player,InteractionHand hand) {
-        if(player instanceof ServerPlayer server && server.connection!=null) TabletNetwork.open(server);
-        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand),level.isClientSide);
+    @Override
+    public InteractionResultHolder<ItemStack> use(
+            Level level, Player player, InteractionHand hand) {
+        if (player instanceof ServerPlayer server && server.connection != null)
+            TabletNetwork.open(server);
+        return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
 }
