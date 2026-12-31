@@ -4,9 +4,9 @@ license="All Rights Reserved. See CREDITS.md for third-party assets."
 [[mods]]
 modId="blue_archive_plushies_plus"
 version="${version}"
-displayName="Blue Archive Plushies Plus (Forge development skeleton)"
+displayName="Blue Archive Plushies Plus (Forge development preview)"
 authors="YuHkino"
-description="Isolated registration test for Minecraft 1.21.1. Do not load player worlds."
+description="Ordinary plush gameplay test for Minecraft 1.21.1. Do not load player worlds."
 [[dependencies.blue_archive_plushies_plus]]
 modId="minecraft"
 mandatory=true

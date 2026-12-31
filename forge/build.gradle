@@ -4,9 +4,9 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.1'
+version = '1.2.0-beta.3-dev.2'
 group = 'dev.bapp'
-base.archivesName = 'bapp-forge-1.21.1-skeleton'
+base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 minecraft {
     mappings channel: 'official', version: '1.21.1'
@@ -24,8 +24,8 @@ dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.22' }
 sourceSets.main.java {
     srcDir '../common/src/main/java'
     srcDir '../common/minecraft-1.21.1/src/main/java'
-    include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/StudentCatalog.java',
-            'dev/bapp/CompanionIdentity.java'
+    include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/Plush*.java', 'dev/bapp/StudentCatalog.java',
+            'dev/bapp/CompanionIdentity.java', 'dev/bapp/RoleLifecycle.java'
 }
 if (providers.gradleProperty('forgeGameTests').isPresent()) {
     // Forge scans the directory containing mods.toml for @Mod and @GameTestHolder.
@@ -41,14 +41,32 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
     }
 }
 
+def catalogue = file('../src/main/resources/bapp/plushies.json')
+def designs = new groovy.json.JsonSlurper().parse(catalogue).keySet().toList()
 processResources {
+    inputs.file(catalogue)
+    from('../src/main/resources') {
+        include 'bapp/plushies.json', 'bapp/lifecycle.json'
+    }
     inputs.property 'modVersion', project.version
     filesMatching('META-INF/mods.toml') { expand version: project.version }
-    from('../src/main/resources/assets/blue_archive_plushies_plus') {
+    from('../src/main/resources/assets/blue_archive_plushies_plus') { assetsSpec ->
         into 'assets/blue_archive_plushies_plus'
         include 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
-                'blockstates/hina.json', 'models/block/hina.json',
-                'textures/block/plush/sorasaki_hina.png', 'profiles/hina.json', 'lang/*.json'
+                'textures/block/plush/**', 'profiles/*.json', 'lang/*.json'
+        designs.each { id ->
+            // Unqualified include inside each would filter the root task and discard mods.toml.
+            assetsSpec.include "blockstates/${id}.json", "models/block/${id}.json", "models/item/${id}.json"
+        }
+        // Keep the canonical display transforms; this port uses ordinary baked items.
+        eachFile { entry ->
+            if (entry.name.endsWith('.json') && entry.relativePath.pathString.contains('models/item/')) {
+                def id = entry.name - '.json'
+                if (designs.contains(id)) {
+                    entry.filter { line -> line.replace('minecraft:builtin/entity', "blue_archive_plushies_plus:block/${id}") }
+                }
+            }
+        }
     }
 }
 tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
@@ -61,18 +79,28 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         timeout = Duration.ofMinutes(5)
         def started = 0L
         def logFile = layout.buildDirectory.file('gametest/logs/latest.log')
-        doFirst { started = System.currentTimeMillis() }
+        doFirst {
+            def output = layout.buildDirectory.dir('forgeTestMod').get().asFile
+            ['META-INF/mods.toml', 'dev/bapp/ForgeSmokeTests.class', 'pack.mcmeta'].each { path ->
+                if (!new File(output, path).isFile()) throw new GradleException("Missing GameTest input: " + path)
+            }
+            started = System.currentTimeMillis()
+        }
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 4 required tests passed')) {
-                throw new GradleException('Forge did not report four passing smoke tests')
+                    !log.getText('UTF-8').contains('All 9 required tests passed')) {
+                throw new GradleException('Forge did not report nine passing smoke tests')
             }
         }
     }
 } else {
     tasks.matching { it.name == 'runGameTestServer' }.configureEach {
         doFirst { throw new GradleException('Use -PforgeGameTests runGameTestServer') }
+    }
+    // A previous userdev run can leave test output in the main output directories.
+    tasks.named('jar', Jar) {
+        exclude 'dev/bapp/ForgeSmokeTests*.class', 'data/blue_archive_plushies_plus/structure/empty.nbt'
     }
     def skeleton = tasks.named('jar', Jar).flatMap { it.archiveFile }
     tasks.register('verifySkeleton') {
@@ -89,10 +117,30 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 assets + 'textures/block/plush/sorasaki_hina.png',
                 assets + 'models/item/schale_tablet.json', assets + 'textures/item/schale_tablet.png'
             ]
+            required.addAll(['bapp/plushies.json', 'bapp/lifecycle.json', 'dev/bapp/RoleLifecycle.class'])
+            designs.each { id ->
+                ['blockstates/', 'models/block/', 'models/item/'].each { prefix ->
+                    required.add(assets + prefix + id + '.json')
+                }
+            }
             ['en_us', 'zh_cn', 'ja_jp', 'ko_kr'].each { required.add(assets + "lang/${it}.json".toString()) }
             new java.util.zip.ZipFile(skeleton.get().asFile).withCloseable { archive ->
                 required.each { path ->
                     if (archive.getEntry(path) == null) throw new GradleException("Missing ${path}")
+                }
+                def json = { path ->
+                    archive.getInputStream(archive.getEntry(path)).withCloseable { new groovy.json.JsonSlurper().parse(it) }
+                }
+                designs.each { id ->
+                    if (json(assets + 'models/item/' + id + '.json').parent != 'blue_archive_plushies_plus:block/' + id) {
+                        throw new GradleException("Invalid item parent for " + id)
+                    }
+                    json(assets + 'models/block/' + id + '.json').textures.values().each { ref ->
+                        if (ref.startsWith('blue_archive_plushies_plus:') &&
+                                archive.getEntry(assets + 'textures/' + ref.split(':')[1] + '.png') == null) {
+                            throw new GradleException("Missing texture " + ref)
+                        }
+                    }
                 }
                 def forbidden = archive.entries().find { entry ->
                     entry.name in ['fabric.mod.json', 'META-INF/neoforge.mods.toml',
