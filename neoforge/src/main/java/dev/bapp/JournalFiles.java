@@ -39,19 +39,25 @@ final class JournalFiles {
     }
 
     static CompoundTag bucket(Path path, int number) throws IOException {
-        if (Files.notExists(path)) return new CompoundTag();
+        if (Files.notExists(path)) {
+            return new CompoundTag();
+        }
         var data = read(path);
-        if (data.getInt("format") != 1 || !data.contains("entries", Tag.TAG_COMPOUND))
+        if (data.getInt("format") != 1 || !data.contains("entries", Tag.TAG_COMPOUND)) {
             throw new IOException("Unsupported journal format " + path);
+        }
         var rows = data.getCompound("entries");
-        if (rows.isEmpty()) throw new IOException("Empty journal shard " + path);
+        if (rows.isEmpty()) {
+            throw new IOException("Empty journal shard " + path);
+        }
         for (String id : rows.getAllKeys()) {
             var row = rows.getCompound(id);
             if (!canonical(id)
                     || !belongs(id, number)
                     || !id.equals(row.getString("id"))
-                    || !canonical(row.getString("token")))
+                    || !canonical(row.getString("token"))) {
                 throw new IOException("Malformed custody shard " + path);
+            }
         }
         return rows;
     }
@@ -103,8 +109,9 @@ final class JournalFiles {
             file.getChannel().force(true);
         }
         // Check the exact bytes against the reader's budget before replacing any live data.
-        if (!payload.equals(read(tmp)))
+        if (!payload.equals(read(tmp))) {
             throw new IOException("Journal verification failed " + target);
+        }
         return () -> {
             fault.check("before_replace");
             Files.move(

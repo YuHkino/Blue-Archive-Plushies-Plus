@@ -4,6 +4,7 @@ import java.io.*;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import net.minecraft.Util;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
 import net.neoforged.neoforge.gametest.*;
@@ -39,7 +40,7 @@ public final class JournalDiskTests {
                                 throw new UncheckedIOException(e);
                             }
                         },
-                        net.minecraft.Util.ioPool());
+                        Util.ioPool());
         waitFor(h, task);
     }
 
@@ -78,14 +79,16 @@ public final class JournalDiskTests {
                     if (!ids.add(id)
                             || !new UUID(1, UUID.fromString(id).getLeastSignificantBits())
                                     .toString()
-                                    .equals(token))
+                                    .equals(token)) {
                         throw new IllegalStateException("Repeated or changed disk receipt " + id);
+                    }
                 });
         if (ids.size() != count
                 || reboot.damaged() != 0
                 || reboot.packs() != Math.min(count, 1024)
-                || !reboot.read(key(count - 1)).equals(row(count - 1)))
+                || !reboot.read(key(count - 1)).equals(row(count - 1))) {
             throw new IOException("Disk records missing");
+        }
         long checked = System.nanoTime();
         Arrays.sort(elapsed);
         com.mojang.logging.LogUtils.getLogger()
@@ -98,7 +101,9 @@ public final class JournalDiskTests {
                         elapsed[count / 2] / 1000,
                         elapsed[count * 99 / 100] / 1000,
                         elapsed[count - 1] / 1000);
-        for (int i = 0; i < reboot.packs(); i++) Files.delete(dir.resolve("pack-" + i + ".nbt"));
+        for (int i = 0; i < reboot.packs(); i++) {
+            Files.delete(dir.resolve("pack-" + i + ".nbt"));
+        }
         Files.delete(dir);
     }
 
@@ -115,7 +120,9 @@ public final class JournalDiskTests {
                     new JournalStore(
                             dir,
                             phase -> {
-                                if (stage.equals(phase)) throw new IOException(stage);
+                                if (stage.equals(phase)) {
+                                    throw new IOException(stage);
+                                }
                             },
                             2048);
             failing.check((id, t) -> {});

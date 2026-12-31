@@ -4,10 +4,13 @@ import java.util.*;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
+import net.minecraft.world.item.ItemStack;
 
 /** Clients send bounded intentions only. Each reply replaces the one-use session token. */
 final class TabletNetwork {
@@ -53,7 +56,9 @@ final class TabletNetwork {
                                     || r.op == Op.LOCATE
                                     || r.op == Op.ERASE
                                     || r.op == Op.RETIRE
-                                    || r.op == Op.ADOPT) b.writeByteArray(r.roles.toByteArray());
+                                    || r.op == Op.ADOPT) {
+                                b.writeByteArray(r.roles.toByteArray());
+                            }
                         },
                         b -> {
                             var token = b.readUUID();
@@ -71,10 +76,11 @@ final class TabletNetwork {
                                     || op == Op.LOCATE
                                     || op == Op.ERASE
                                     || op == Op.RETIRE
-                                    || op == Op.ADOPT)
+                                    || op == Op.ADOPT) {
                                 request.roles.or(
                                         BitSet.valueOf(
                                                 b.readByteArray((Bapp.MAX_DESIGNS + 7) / 8)));
+                            }
                             return request;
                         });
 
@@ -103,8 +109,7 @@ final class TabletNetwork {
         }
     }
 
-    private record Confirmation(
-            UUID id, String ticket, long expires, net.minecraft.world.item.ItemStack original) {}
+    private record Confirmation(UUID id, String ticket, long expires, ItemStack original) {}
 
     private record Session(UUID token, long expires, Confirmation confirmation) {}
 
@@ -118,15 +123,21 @@ final class TabletNetwork {
                 (request, context) -> {
                     var p = context.player();
                     var reply = handle(p, request);
-                    if (reply != null) ServerPlayNetworking.send(p, reply);
+                    if (reply != null) {
+                        ServerPlayNetworking.send(p, reply);
+                    }
                 });
         ServerPlayConnectionEvents.DISCONNECT.register(
                 (handler, server) -> sessions.remove(handler.player));
     }
 
     static void open(ServerPlayer p) {
-        if (!allowed(p) || !ServerPlayNetworking.canSend(p, View.TYPE)) return;
-        if (p.getCooldowns().isOnCooldown(Bapp.TABLET)) return;
+        if (!allowed(p) || !ServerPlayNetworking.canSend(p, View.TYPE)) {
+            return;
+        }
+        if (p.getCooldowns().isOnCooldown(Bapp.TABLET)) {
+            return;
+        }
         p.getCooldowns().addCooldown(Bapp.TABLET, 5);
         PartnerLife.award(p, "schale_tablet");
         ServerPlayNetworking.send(p, start(p));
@@ -150,13 +161,17 @@ final class TabletNetwork {
                 || !allowed(p)
                 || p.level().getGameTime() > session.expires
                 || r.page < 0
-                || r.page > 1000000) return null;
+                || r.page > 1000000) {
+            return null;
+        }
         sessions.remove(p);
         var data = new CompoundTag();
         Confirmation challenge = null;
         switch (r.op) {
             case STAR -> {
-                if (!TabletPages.star(p, r.id, data)) data.putString("action", "failed");
+                if (!TabletPages.star(p, r.id, data)) {
+                    data.putString("action", "failed");
+                }
             }
             case PREPARE -> {
                 var stack = p.getOffhandItem();
@@ -169,7 +184,9 @@ final class TabletNetwork {
                                     stack.copy());
                     data.putString("action", "ticket");
                     data.putString("challenge", challenge.ticket);
-                } else data.putString("action", "failed");
+                } else {
+                    data.putString("action", "failed");
+                }
             }
             case HOME, ROSTER -> {}
             case PARTNERS, ADOPT, LOCATE, ERASE, RETIRE -> {
@@ -182,8 +199,7 @@ final class TabletNetwork {
                                             && c.id.equals(r.id)
                                             && c.ticket.equals(r.name)
                                             && p.level().getGameTime() <= c.expires
-                                            && net.minecraft.world.item.ItemStack.matches(
-                                                    c.original, p.getOffhandItem());
+                                            && ItemStack.matches(c.original, p.getOffhandItem());
                     boolean ok = verified && FabricPartners.manage(p, r.id, retire);
                     data.putString("action", ok ? (retire ? "released" : "erased") : "failed");
                     data.putString(
@@ -196,11 +212,12 @@ final class TabletNetwork {
                     data.putString("action", ok ? "adopted" : "adopt_failed");
                     data.putString("result", ok ? "adoptDone" : "adoptFailed");
                 }
-                if (r.op == Op.LOCATE && p instanceof ServerPlayer server)
+                if (r.op == Op.LOCATE && p instanceof ServerPlayer server) {
                     data.putString(
                             "location",
-                            net.minecraft.network.chat.Component.Serializer.toJson(
+                            Component.Serializer.toJson(
                                     PartnerLocator.find(server, r.id), server.registryAccess()));
+                }
                 data.putInt("order", Math.clamp(r.color & 7, 0, 4));
                 data.putBoolean("carried", (r.color & 8) != 0);
                 data.putBoolean("gifted", (r.color & 16) != 0);
@@ -208,7 +225,9 @@ final class TabletNetwork {
                 var designs = RoleLifecycle.designs();
                 for (int i = r.roles.nextSetBit(0);
                         i >= 0 && i < designs.size();
-                        i = r.roles.nextSetBit(i + 1)) hints.add(designs.get(i));
+                        i = r.roles.nextSetBit(i + 1)) {
+                    hints.add(designs.get(i));
+                }
                 TabletPages.partners(
                         p, r.page, data, r.note.trim().toLowerCase(Locale.ROOT), hints);
             }
@@ -221,11 +240,7 @@ final class TabletNetwork {
                         r.color >= 0
                                 && r.color < 16
                                 && r.id.equals(FabricPartners.id(p.getOffhandItem()))
-                                && PartnerMail.send(
-                                        p,
-                                        target,
-                                        net.minecraft.world.item.DyeColor.byId(r.color),
-                                        r.note);
+                                && PartnerMail.send(p, target, DyeColor.byId(r.color), r.note);
                 data.putString("result", ok ? "done" : "failed");
                 TabletPages.mail(p, 0, false, data);
             }
@@ -236,8 +251,9 @@ final class TabletNetwork {
                             case RETURN, RECALL -> PartnerMail.redirect(p, r.id, r.op == Op.RECALL);
                             default -> true;
                         };
-                if (r.op != Op.MAIL && r.op != Op.HISTORY)
+                if (r.op != Op.MAIL && r.op != Op.HISTORY) {
                     data.putString("result", ok ? "done" : "failed");
+                }
                 data.putBoolean("sentOnly", r.op == Op.HISTORY && r.color == 1);
                 TabletPages.mail(p, r.page, r.op == Op.HISTORY, data);
             }
@@ -246,18 +262,27 @@ final class TabletNetwork {
     }
 
     private static View reply(Player p, boolean open, CompoundTag data, Confirmation challenge) {
-        if (open || data.contains("rows") && !data.contains("location") && !data.contains("action"))
+        if (open
+                || data.contains("rows")
+                        && !data.contains("location")
+                        && !data.contains("action")) {
             TabletPages.header(p, data);
+        }
         Patterns.inventory(p);
         var owned = new CompoundTag();
         var learned = new CompoundTag();
         for (String role : RoleLifecycle.designs()) {
-            if (Patterns.collected(p, role)) owned.putBoolean(role, true);
-            if (Patterns.known(p, role)) learned.putBoolean(role, true);
+            if (Patterns.collected(p, role)) {
+                owned.putBoolean(role, true);
+            }
+            if (Patterns.known(p, role)) {
+                learned.putBoolean(role, true);
+            }
         }
         var off = p.getOffhandItem();
-        if (PartnerSettings.registration() && FabricPartners.standard(off))
+        if (PartnerSettings.registration() && FabricPartners.standard(off)) {
             data.putString("adopt", FabricPartners.role(off));
+        }
         if (PartnerLife.owned(p, off)) {
             data.putUUID("partner", FabricPartners.id(off));
             data.putString("role", FabricPartners.role(off));

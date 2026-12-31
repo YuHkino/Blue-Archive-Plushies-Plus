@@ -1,8 +1,10 @@
 package dev.bapp;
 
 import dev.bapp.core.Bond;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.GameTestHolder;
@@ -24,9 +26,8 @@ public final class AdoptionTests {
         var serial = Companions.id(stack);
         var restored =
                 ItemStack.parseOptional(
-                        p.registryAccess(),
-                        (net.minecraft.nbt.CompoundTag) stack.save(p.registryAccess()));
-        var data = restored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA).copyTag();
+                        p.registryAccess(), (CompoundTag) stack.save(p.registryAccess()));
+        var data = restored.get(DataComponents.CUSTOM_DATA).copyTag();
         h.assertTrue(
                 data.getString(Bapp.ID + ":maker").equals(p.getGameProfile().getName())
                         && !data.getString(Bapp.ID + ":made").isEmpty(),

@@ -50,7 +50,9 @@ public record TabletView(
     }
 
     public TabletView mergePage(TabletView old) {
-        if (reply() != Reply.MAIL && reply() != Reply.PARTNERS) return this;
+        if (reply() != Reply.MAIL && reply() != Reply.PARTNERS) {
+            return this;
+        }
         boolean partners = reply() == Reply.PARTNERS;
         var a = partners ? this : old;
         var b = partners ? old : this;

@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 
 /** Expose only the requesting player's fields. No serialized stacks, receipts or other profiles. */
 final class TabletPages {
@@ -11,12 +12,17 @@ final class TabletPages {
 
     static boolean star(Player p, UUID id, CompoundTag result) {
         var ledger = FabricLedger.get((ServerLevel) p.level());
-        if (!ledger.contains(id)) return false;
-        var row = ledger.identity(id);
-        if (!p.getUUID().equals(row.getUUID("owner")) || ledger.parcels.contains(id.toString()))
+        if (!ledger.contains(id)) {
             return false;
+        }
+        var row = ledger.identity(id);
+        if (!p.getUUID().equals(row.getUUID("owner")) || ledger.parcels.contains(id.toString())) {
+            return false;
+        }
         var profile = row.getCompound("profiles").getCompound(p.getUUID().toString());
-        if (!profile.contains("bond")) return false;
+        if (!profile.contains("bond")) {
+            return false;
+        }
         boolean star = !profile.getBoolean("starred");
         profile.putBoolean("starred", star);
         result.putString("action", star ? "starred" : "unstarred");
@@ -32,7 +38,9 @@ final class TabletPages {
         int count = 0, messages = 0;
         for (var id : ledger.ownedBy(player)) {
             var identity = ledger.identity(id);
-            if (identity.isEmpty() || PartnerLife.erasedFor(identity, player)) continue;
+            if (identity.isEmpty() || PartnerLife.erasedFor(identity, player)) {
+                continue;
+            }
             count++;
             var profile = identity.getCompound("profiles").getCompound(player.toString());
             boolean favorite = profile.getBoolean("starred");
@@ -45,7 +53,9 @@ final class TabletPages {
         }
         for (String key : ledger.parcels.getAllKeys()) {
             var m = ledger.parcels.getCompound(key);
-            if (player.equals(m.getUUID("to")) || player.equals(m.getUUID("from"))) messages++;
+            if (player.equals(m.getUUID("to")) || player.equals(m.getUUID("from"))) {
+                messages++;
+            }
         }
         data.putInt("homeTotal", count);
         data.putInt("messages", messages);
@@ -60,7 +70,9 @@ final class TabletPages {
             data.putBoolean("history", true);
             for (var entry : ledger.history.getList(p.getUUID().toString(), 10)) {
                 var m = (CompoundTag) entry;
-                if (data.getBoolean("sentOnly") && !m.getBoolean("sent")) continue;
+                if (data.getBoolean("sentOnly") && !m.getBoolean("sent")) {
+                    continue;
+                }
                 var letter = letter(m, m.getUUID("serial"));
                 letter.putString("state", "letters");
                 rows.add(letter);
@@ -71,8 +83,12 @@ final class TabletPages {
         for (String key : ledger.parcels.getAllKeys()) {
             var m = ledger.parcels.getCompound(key);
             boolean incoming = p.getUUID().equals(m.getUUID("to"));
-            if (!incoming && !p.getUUID().equals(m.getUUID("from"))) continue;
-            if (count++ < page * SIZE) continue;
+            if (!incoming && !p.getUUID().equals(m.getUUID("from"))) {
+                continue;
+            }
+            if (count++ < page * SIZE) {
+                continue;
+            }
             if (rows.size() == SIZE) {
                 data.putBoolean("more", true);
                 break;
@@ -92,8 +108,9 @@ final class TabletPages {
                                 default -> "safe";
                             };
             row.putString("state", state);
-            if (incoming || state.equals("gift"))
+            if (incoming || state.equals("gift")) {
                 row.putString("operation", (state.equals("gift") ? "recall:" : "") + id);
+            }
             rows.add(row);
         }
     }
@@ -101,16 +118,15 @@ final class TabletPages {
     private static CompoundTag letter(CompoundTag m, UUID id) {
         var row = new CompoundTag();
         row.putUUID("id", id);
-        for (String key : List.of("sender", "recipient", "note"))
+        for (String key : List.of("sender", "recipient", "note")) {
             row.putString(key, m.getString(key));
+        }
         row.putString("fromName", m.getString("sender"));
         row.putString("toName", m.getString("recipient"));
-        row.putInt(
-                "color",
-                net.minecraft.world.item.DyeColor.byName(
-                                m.getString("color"), net.minecraft.world.item.DyeColor.WHITE)
-                        .getId());
-        if (m.contains("day")) row.putLong("day", m.getLong("day"));
+        row.putInt("color", DyeColor.byName(m.getString("color"), DyeColor.WHITE).getId());
+        if (m.contains("day")) {
+            row.putLong("day", m.getLong("day"));
+        }
         return row;
     }
 
@@ -128,7 +144,9 @@ final class TabletPages {
         var held = new LinkedHashSet<UUID>();
         for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             var stack = p.getInventory().getItem(i);
-            if (PartnerLife.owned(p, stack)) held.add(FabricPartners.id(stack));
+            if (PartnerLife.owned(p, stack)) {
+                held.add(FabricPartners.id(stack));
+            }
         }
         boolean gifted = data.getBoolean("gifted");
         Iterable<UUID> ids =
@@ -140,7 +158,9 @@ final class TabletPages {
             var record = ledger.identity(id);
             if (record.isEmpty()
                     || PartnerLife.erasedFor(record, p.getUUID())
-                    || (data.getBoolean("carried") && !held.contains(id))) continue;
+                    || (data.getBoolean("carried") && !held.contains(id))) {
+                continue;
+            }
             var r = record.getCompound("profiles").getCompound(owner);
             String role = record.getString("role");
             if (!query.isEmpty()
@@ -148,8 +168,9 @@ final class TabletPages {
                     && !role.contains(query)
                     && !id.toString().contains(query)
                     && !r.getString("name").toLowerCase(Locale.ROOT).contains(query)
-                    && !CompanionIdentity.shortId(id).toLowerCase(Locale.ROOT).contains(query))
+                    && !CompanionIdentity.shortId(id).toLowerCase(Locale.ROOT).contains(query)) {
                 continue;
+            }
             long value =
                     switch (mode) {
                         case 1 -> r.getLong("second");
@@ -166,7 +187,9 @@ final class TabletPages {
         page = Math.min(page, Math.max(0, (sorted.size() - 1) / SIZE));
         for (var match : sorted) {
             var id = match.id();
-            if (count++ < page * SIZE) continue;
+            if (count++ < page * SIZE) {
+                continue;
+            }
             if (rows.size() == SIZE) {
                 data.putBoolean("more", true);
                 break;
@@ -185,23 +208,28 @@ final class TabletPages {
             row.putBoolean("managed", managed);
             row.putBoolean(
                     "canRetire", managed && id.equals(FabricPartners.id(p.getOffhandItem())));
-            if (profile.getInt("anniversary") > 0)
+            if (profile.getInt("anniversary") > 0) {
                 row.putIntArray("anniversaries", new int[] {profile.getInt("anniversary")});
+            }
             row.putString("role", identity.getString("role"));
-            if (!profile.getString("name").isBlank() && profile.getString("name").length() <= 64)
+            if (!profile.getString("name").isBlank() && profile.getString("name").length() <= 64) {
                 row.putString("name", profile.getString("name"));
+            }
             row.putInt("bond", profile.getInt("bond"));
             row.putLong("time", profile.getLong("time"));
             row.putDouble("meters", profile.getDouble("meters"));
-            if (!p.getUUID().equals(identity.getUUID("owner"))) row.putBoolean("away", true);
-            else if (PartnerLife.history()) {
+            if (!p.getUUID().equals(identity.getUUID("owner"))) {
+                row.putBoolean("away", true);
+            } else if (PartnerLife.history()) {
                 row.putBoolean("history", true);
-                for (String key : java.util.List.of("hug", "music", "rescue", "gifts"))
+                for (String key : java.util.List.of("hug", "music", "rescue", "gifts")) {
                     row.putLong(key, identity.getLong(key));
+                }
                 for (String key : java.util.List.of("wither", "end_city")) {
                     row.putLong(key, profile.getCompound("adventures").getLong(key));
-                    if (identity.getLong(key) > 0)
+                    if (identity.getLong(key) > 0) {
                         row.putLong("legacy_" + key, identity.getLong(key));
+                    }
                 }
                 row.putLong(
                         "totalTime",
@@ -213,23 +241,33 @@ final class TabletPages {
                         identity.contains("totalMeters")
                                 ? identity.getDouble("totalMeters")
                                 : profile.getDouble("meters"));
-                for (String key : java.util.List.of("maker", "made"))
-                    if (identity.getString(key).length() <= 32)
+                for (String key : java.util.List.of("maker", "made")) {
+                    if (identity.getString(key).length() <= 32) {
                         row.putString(key, identity.getString(key));
+                    }
+                }
             }
             var memories = profile.getCompound("memories");
             var events = new CompoundTag();
-            for (String key : memories.getAllKeys())
-                if (events.size() < 64 && key.matches("[a-z0-9_]{1,32}"))
+            for (String key : memories.getAllKeys()) {
+                if (events.size() < 64 && key.matches("[a-z0-9_]{1,32}")) {
                     events.putLong(key, memories.getLong(key));
+                }
+            }
             row.put("memories", events);
             var total = new CompoundTag();
-            if (row.contains("maker")) total.putString("maker", row.getString("maker"));
-            if (row.contains("made")) total.putString("date", row.getString("made"));
+            if (row.contains("maker")) {
+                total.putString("maker", row.getString("maker"));
+            }
+            if (row.contains("made")) {
+                total.putString("date", row.getString("made"));
+            }
             var letters = new ListTag();
             for (var entry : ledger.history.getList(owner, 10)) {
                 var m = (CompoundTag) entry;
-                if (id.equals(m.getUUID("serial"))) letters.add(letter(m, id));
+                if (id.equals(m.getUUID("serial"))) {
+                    letters.add(letter(m, id));
+                }
             }
             total.put("gifts", letters);
             row.put("total", total);

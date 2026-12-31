@@ -40,6 +40,8 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
+      - name: Check Java formatting
+        run: sh gradlew -PbappFormatOnly --project-cache-dir .local/format/cache spotlessCheck
       - name: Prepare pinned Java fixtures for motion tests
         shell: bash
         run: |

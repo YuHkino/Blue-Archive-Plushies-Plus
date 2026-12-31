@@ -5,6 +5,8 @@ import static dev.bapp.Companions.*;
 import dev.bapp.core.Memories;
 import java.util.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.world.entity.player.Player;
 
 /**
@@ -56,13 +58,17 @@ final class CompanionProfiles {
                 && last.revision == ledger.registry.revision()
                 && last.history == history
                 && now >= last.tick
-                && now - last.tick < 100) return last.ids;
+                && now - last.tick < 100) {
+            return last.ids;
+        }
         var keys = new ArrayList<Key>();
         int total = 0;
         String featured = "";
         boolean favorite = false;
         for (String id : all.getAllKeys()) {
-            if (!ledger.registry.active(id)) continue;
+            if (!ledger.registry.active(id)) {
+                continue;
+            }
             total++;
             var row = all.getCompound(id);
             boolean star = starred(row);
@@ -72,8 +78,9 @@ final class CompanionProfiles {
             }
             if (query.carried() && !held.contains(id)
                     || !query.matches(id, row)
-                    || query.sent() && (!history || !sentBy(ledger.view(id), p.getStringUUID())))
+                    || query.sent() && (!history || !sentBy(ledger.view(id), p.getStringUUID()))) {
                 continue;
+            }
             keys.add(
                     new Key(
                             id,
@@ -103,9 +110,12 @@ final class CompanionProfiles {
     }
 
     private static boolean sentBy(CompoundTag total, String owner) {
-        var gifts = total.getList("gifts", net.minecraft.nbt.Tag.TAG_COMPOUND);
-        for (int i = 0; i < gifts.size(); i++)
-            if (owner.equals(gifts.getCompound(i).getString("owner"))) return true;
+        var gifts = total.getList("gifts", Tag.TAG_COMPOUND);
+        for (int i = 0; i < gifts.size(); i++) {
+            if (owner.equals(gifts.getCompound(i).getString("owner"))) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -123,15 +133,23 @@ final class CompanionProfiles {
         } else {
             boolean favorite = false;
             for (String id : all.getAllKeys()) {
-                if (!ledger.registry.active(id)) continue;
+                if (!ledger.registry.active(id)) {
+                    continue;
+                }
                 count++;
-                if (favorite) continue;
+                if (favorite) {
+                    continue;
+                }
                 var row = all.getCompound(id);
                 favorite = starred(row);
-                if (favorite || featured.isEmpty()) featured = row.getString("role");
+                if (favorite || featured.isEmpty()) {
+                    featured = row.getString("role");
+                }
             }
         }
-        if (!Bapp.PLUSHIES.containsKey(featured)) featured = "";
+        if (!Bapp.PLUSHIES.containsKey(featured)) {
+            featured = "";
+        }
         return new TabletItem.Cursor(
                 TabletItem.Progress.Reply.OPEN, 0, count, 0, messages, 0, featured, count);
     }
@@ -149,7 +167,9 @@ final class CompanionProfiles {
                 String key = String.valueOf(id(stack));
                 if (all.contains(key) && p.getUUID().equals(holder(stack))) {
                     held.add(key);
-                    if (syncName(all.getCompound(key), stack)) changed(p);
+                    if (syncName(all.getCompound(key), stack)) {
+                        changed(p);
+                    }
                 }
             }
         }
@@ -163,9 +183,11 @@ final class CompanionProfiles {
                                 k -> {
                                     var original = all.getCompound(k);
                                     var r = new CompoundTag();
-                                    for (String key : original.getAllKeys())
-                                        if (!key.equals("worlds"))
+                                    for (String key : original.getAllKeys()) {
+                                        if (!key.equals("worlds")) {
                                             r.put(key, original.get(key).copy());
+                                        }
+                                    }
                                     r.putString("serial", k.substring(0, Math.min(8, k.length())));
                                     r.putString("shortId", shortId(UUID.fromString(k)));
                                     r.putString("fullSerial", k);
@@ -181,27 +203,30 @@ final class CompanionProfiles {
                                             Memories.anniversaries(
                                                     r.getCompound("memories").getLong("met"),
                                                     today);
-                                    if (!milestones.isEmpty())
+                                    if (!milestones.isEmpty()) {
                                         r.putIntArray("anniversaries", milestones);
+                                    }
                                     var source = ledger.view(k);
                                     var total = new CompoundTag();
-                                    for (String field : source.getAllKeys())
-                                        if (!field.equals("gifts") && !field.equals("worlds"))
+                                    for (String field : source.getAllKeys()) {
+                                        if (!field.equals("gifts") && !field.equals("worlds")) {
                                             total.put(field, source.get(field).copy());
-                                    var gifts =
-                                            source.getList(
-                                                    "gifts", net.minecraft.nbt.Tag.TAG_COMPOUND);
+                                        }
+                                    }
+                                    var gifts = source.getList("gifts", Tag.TAG_COMPOUND);
                                     total.putInt(
                                             "giftCount",
                                             gifts.size() + source.getInt("unlistedGifts"));
-                                    var recent = new net.minecraft.nbt.ListTag();
+                                    var recent = new ListTag();
                                     for (int i = CompanionEvents.history() ? gifts.size() - 1 : -1;
                                             i >= 0 && recent.size() < 8;
                                             i--) {
                                         var letter = gifts.getCompound(i);
                                         if (!p.getStringUUID().equals(letter.getString("owner"))
                                                 && !p.getStringUUID()
-                                                        .equals(letter.getString("to"))) continue;
+                                                        .equals(letter.getString("to"))) {
+                                            continue;
+                                        }
                                         letter = letter.copy();
                                         letter.remove("owner");
                                         letter.remove("to");

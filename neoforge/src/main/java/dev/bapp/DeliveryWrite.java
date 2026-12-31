@@ -3,6 +3,7 @@ package dev.bapp;
 import java.io.IOException;
 import java.util.UUID;
 import java.util.concurrent.*;
+import net.minecraft.Util;
 import net.minecraft.nbt.CompoundTag;
 
 /** One reserved shard per world. Only detached NBT and the disk store reach the IO pool. */
@@ -25,7 +26,7 @@ record DeliveryWrite(
                                 throw new CompletionException(e);
                             }
                         },
-                        net.minecraft.Util.ioPool());
+                        Util.ioPool());
         return new DeliveryWrite(id, owner, slot, entry.copy(), intent.getString("token"), task);
     }
 

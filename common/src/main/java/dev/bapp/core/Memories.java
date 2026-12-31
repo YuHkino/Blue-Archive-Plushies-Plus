@@ -42,7 +42,9 @@ public final class Memories {
     private static final List<Integer> DAYS = List.of(7, 30, 100);
 
     public static List<Integer> anniversaries(long met, long today) {
-        if (met < 1 || today < met) return List.of();
+        if (met < 1 || today < met) {
+            return List.of();
+        }
         return DAYS.stream().filter(day -> today - met >= day - 1).toList();
     }
 }

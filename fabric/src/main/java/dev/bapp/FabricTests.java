@@ -1,23 +1,69 @@
 package dev.bapp;
 
+import com.google.gson.JsonParser;
+import dev.bapp.client.jei.JeiFeatures;
+import dev.bapp.core.Bond;
 import dev.bapp.core.Dance;
+import dev.bapp.core.FeedbackPolicy;
+import dev.bapp.core.MotionClip;
 import dev.bapp.core.MusicSources;
+import java.io.InputStreamReader;
+import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.BitSet;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents;
 import net.fabricmc.fabric.api.gametest.v1.FabricGameTest;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ClientInformation;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.tags.TagKey;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.Boat;
+import net.minecraft.world.entity.vehicle.Minecart;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
 
 public final class FabricTests implements FabricGameTest {
@@ -142,7 +188,7 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void stationRecipes(GameTestHelper h) {
         var recipes = h.getLevel().getRecipeManager();
-        for (String name : java.util.List.of("blank_pattern", "sewing_station")) {
+        for (String name : List.of("blank_pattern", "sewing_station")) {
             var recipe = recipes.byKey(Bapp.id(name)).orElseThrow().value();
             h.assertTrue(
                     recipe.getResultItem(h.getLevel().registryAccess())
@@ -190,7 +236,7 @@ public final class FabricTests implements FabricGameTest {
         p.isInPowderSnow = true;
         Patterns.press(p, Bapp.PLUSHIES.get("koyuki"), false);
         h.assertTrue(Patterns.known(p, "koyuki-ice"), "powder snow");
-        var cart = new net.minecraft.world.entity.vehicle.Minecart(world, 0, 0, 0);
+        var cart = new Minecart(world, 0, 0, 0);
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.PLUSHIES.get("yuuka")));
         p.startRiding(cart, true);
         Patterns.held(p);
@@ -198,22 +244,12 @@ public final class FabricTests implements FabricGameTest {
         h.assertTrue(Patterns.known(p, "yuuka-motors"), "minecart");
         var origin = h.absolutePos(new BlockPos(1, 1, 1));
         long tick = world.getGameTime();
-        world.gameEvent(
-                null, net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY, origin);
-        h.runAfterDelay(
-                4,
-                () ->
-                        world.gameEvent(
-                                null,
-                                net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,
-                                origin));
+        world.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, origin);
+        h.runAfterDelay(4, () -> world.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, origin));
         h.runAfterDelay(
                 8,
                 () -> {
-                    world.gameEvent(
-                            null,
-                            net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,
-                            origin);
+                    world.gameEvent(null, GameEvent.NOTE_BLOCK_PLAY, origin);
                     var dance = Music.at(world, origin);
                     h.assertTrue(dance.beat() > 0 && dance.start() >= tick, "note block clock");
                     Patterns.press(p, Bapp.PLUSHIES.get("hoshino"), dance.beat() > 0);
@@ -224,10 +260,10 @@ public final class FabricTests implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void worldGuard(GameTestHelper h) throws Exception {
-        var dir = java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("."), "bapp-guard");
+        var dir = Files.createTempDirectory(Path.of("."), "bapp-guard");
         Bapp.checkWorld(dir);
-        for (String suffix : java.util.List.of("_companions.dat", "_journal")) {
-            var marker = java.nio.file.Files.createFile(dir.resolve(Bapp.ID + suffix));
+        for (String suffix : List.of("_companions.dat", "_journal")) {
+            var marker = Files.createFile(dir.resolve(Bapp.ID + suffix));
             boolean blocked = false;
             try {
                 Bapp.checkWorld(dir);
@@ -235,9 +271,9 @@ public final class FabricTests implements FabricGameTest {
                 blocked = true;
             }
             h.assertTrue(blocked, "must reject " + suffix);
-            java.nio.file.Files.delete(marker);
+            Files.delete(marker);
         }
-        java.nio.file.Files.delete(dir);
+        Files.delete(dir);
         h.succeed();
     }
 
@@ -250,8 +286,9 @@ public final class FabricTests implements FabricGameTest {
         Patterns.explosionAt(p, 64);
         h.assertTrue(Patterns.known(p, "aru-shocked"), "inclusive explosion radius");
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.PLUSHIES.get("hoshino")));
-        for (String biome : java.util.List.of("forest", "desert", "forest"))
+        for (String biome : List.of("forest", "desert", "forest")) {
             Patterns.visit(p, net.minecraft.resources.ResourceLocation.withDefaultNamespace(biome));
+        }
         h.assertTrue(!Patterns.known(p, "hoshino-wandering"), "duplicate visit");
         Patterns.visit(p, net.minecraft.resources.ResourceLocation.withDefaultNamespace("plains"));
         h.assertTrue(Patterns.known(p, "hoshino-wandering"), "three biomes");
@@ -262,16 +299,19 @@ public final class FabricTests implements FabricGameTest {
     public void scrolling(GameTestHelper h) {
         for (int size : new int[] {1, 17, 18, 19, 34, 36, 37, 54, 1000}) {
             int max = SewingGrid.lastPage(size);
-            var seen = new java.util.BitSet();
-            for (int page = 0; page <= max; page++)
+            var seen = new BitSet();
+            for (int page = 0; page <= max; page++) {
                 for (int i = 0; i < SewingGrid.PAGE; i++) {
                     int expected = page * SewingGrid.PAGE + i;
                     int actual = SewingGrid.cell(i % 9 * 20, i / 9 * 22, page, size);
                     h.assertTrue(
                             actual == (expected < size ? expected : -1),
                             "viewport index " + expected);
-                    if (actual >= 0) seen.set(actual);
+                    if (actual >= 0) {
+                        seen.set(actual);
+                    }
                 }
+            }
             h.assertTrue(
                     seen.cardinality() == size
                             && SewingGrid.cell(0, 44, max, size) == -1
@@ -286,14 +326,13 @@ public final class FabricTests implements FabricGameTest {
     public void materials(GameTestHelper h) {
         var cost =
                 new SewingCosts.Cost(
-                        new SewingCosts.Need(java.util.List.of(Items.PAPER), 5),
-                        new SewingCosts.Need(java.util.List.of(Items.STRING, Items.FEATHER), 3));
+                        new SewingCosts.Need(List.of(Items.PAPER), 5),
+                        new SewingCosts.Need(List.of(Items.STRING, Items.FEATHER), 3));
         var book =
                 new SewingCosts.Book(
-                        new SewingCosts.Cost(cost.second(), cost.first()),
-                        java.util.Map.of("hina", cost));
+                        new SewingCosts.Cost(cost.second(), cost.first()), Map.of("hina", cost));
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             SewingMenu.CODEC.encode(buf, book);
@@ -318,10 +357,7 @@ public final class FabricTests implements FabricGameTest {
 
     private static VariantRules.Rule parse(String json, int version) {
         return Patterns.parse(
-                "yuuka-motors",
-                "yuuka",
-                com.google.gson.JsonParser.parseString(json).getAsJsonObject(),
-                version);
+                "yuuka-motors", "yuuka", JsonParser.parseString(json).getAsJsonObject(), version);
     }
 
     @GameTest(template = EMPTY_STRUCTURE)
@@ -343,8 +379,8 @@ public final class FabricTests implements FabricGameTest {
                 """,
                                 3)
                         .event();
-        var boat = net.minecraft.world.entity.EntityType.CHEST_BOAT.create(h.getLevel());
-        boat.setVariant(net.minecraft.world.entity.vehicle.Boat.Type.BAMBOO);
+        var boat = EntityType.CHEST_BOAT.create(h.getLevel());
+        boat.setVariant(Boat.Type.BAMBOO);
         h.assertTrue(!ride.sampled(p, ItemStack.EMPTY), "on foot");
         p.startRiding(boat, true);
         h.assertTrue(!ride.sampled(p, ItemStack.EMPTY), "stationary raft");
@@ -402,8 +438,7 @@ public final class FabricTests implements FabricGameTest {
                 "owner");
         h.assertTrue(partner.get(DataComponents.CUSTOM_DATA).contains(Bapp.ID + ":maker"), "maker");
         h.assertTrue(
-                FabricLedger.get(world.getServer().getLevel(net.minecraft.world.level.Level.NETHER))
-                        == ledger,
+                FabricLedger.get(world.getServer().getLevel(Level.NETHER)) == ledger,
                 "one ledger across dimensions");
         h.succeed();
     }
@@ -417,7 +452,9 @@ public final class FabricTests implements FabricGameTest {
         stack.set(DataComponents.CUSTOM_NAME, Component.literal("Fabric"));
         p.setItemInHand(InteractionHand.OFF_HAND, stack);
         var inv = p.getInventory();
-        for (int i = 0; i < 36; i++) inv.setItem(i, new ItemStack(Items.STONE));
+        for (int i = 0; i < 36; i++) {
+            inv.setItem(i, new ItemStack(Items.STONE));
+        }
         h.assertTrue(
                 !FabricPartners.adopt(p) && stack.getCount() == 3 && ledger.size() == before,
                 "full inventory");
@@ -436,13 +473,13 @@ public final class FabricTests implements FabricGameTest {
         h.assertTrue(!FabricPartners.canPlace(h.getLevel(), p, partner), "duplicate in inventory");
         inv.setItem(5, ItemStack.EMPTY);
         var fake = partner.copy();
-        net.minecraft.world.item.component.CustomData.update(
+        CustomData.update(
                 DataComponents.CUSTOM_DATA,
                 fake,
-                tag -> tag.putUUID(CompanionIdentity.HOLDER, java.util.UUID.randomUUID()));
+                tag -> tag.putUUID(CompanionIdentity.HOLDER, UUID.randomUUID()));
         h.assertTrue(!ledger.matches(fake) && !FabricPartners.standard(fake), "owner mismatch");
         var broken = partner.copy();
-        net.minecraft.world.item.component.CustomData.update(
+        CustomData.update(
                 DataComponents.CUSTOM_DATA, broken, tag -> tag.remove(CompanionIdentity.SERIAL));
         h.assertTrue(
                 !FabricPartners.canPlace(h.getLevel(), p, broken)
@@ -460,7 +497,7 @@ public final class FabricTests implements FabricGameTest {
         h.setBlock(pos.below(), Blocks.STONE);
         var base = h.absolutePos(pos.below());
         var hit = new BlockHitResult(base.getCenter().add(0, .5, 0), Direction.UP, base, false);
-        for (var mode : java.util.List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+        for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
             var p = h.makeMockPlayer(mode);
             var partner = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
             var id = FabricPartners.id(partner);
@@ -507,15 +544,10 @@ public final class FabricTests implements FabricGameTest {
     public void partnerRestart(GameTestHelper h) throws Exception {
         var world = h.getLevel();
         var ledger = FabricLedger.get(world);
-        var dir =
-                world.getServer()
-                        .getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
-                        .resolve("data");
+        var dir = world.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
         var probe = dir.resolve("bapp_fabric_gametest_probe.dat");
-        if (java.nio.file.Files.exists(probe)) {
-            var prior =
-                    net.minecraft.nbt.NbtIo.readCompressed(
-                            probe, net.minecraft.nbt.NbtAccounter.create(65536));
+        if (Files.exists(probe)) {
+            var prior = NbtIo.readCompressed(probe, NbtAccounter.create(65536));
             var stack = ItemStack.parse(world.registryAccess(), prior).orElseThrow();
             h.assertTrue(ledger.matches(stack), "previous process UUID, owner and role");
             com.mojang.logging.LogUtils.getLogger()
@@ -523,7 +555,7 @@ public final class FabricTests implements FabricGameTest {
         } else {
             var p = h.makeMockPlayer(GameType.SURVIVAL);
             var partner = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), true);
-            net.minecraft.nbt.NbtIo.writeCompressed(
+            NbtIo.writeCompressed(
                     (net.minecraft.nbt.CompoundTag) partner.save(world.registryAccess()), probe);
         }
         h.succeed();
@@ -570,7 +602,7 @@ public final class FabricTests implements FabricGameTest {
         h.succeed();
     }
 
-    private static void reject(GameTestHelper h, java.nio.file.Path dir, String reason) {
+    private static void reject(GameTestHelper h, Path dir, String reason) {
         boolean blocked = false;
         try {
             Bapp.checkWorld(dir);
@@ -582,22 +614,19 @@ public final class FabricTests implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void ledgerSafety(GameTestHelper h) throws Exception {
-        var dir =
-                java.nio.file.Files.createTempDirectory(java.nio.file.Path.of("."), "ledger-test-");
+        var dir = Files.createTempDirectory(Path.of("."), "ledger-test-");
         var target = dir.resolve(FabricLedger.NAME + ".dat");
         var marker = dir.resolve(FabricLedger.NAME + ".id");
         var registry = h.getLevel().registryAccess();
-        var fixer = net.minecraft.util.datafix.DataFixers.getDataFixer();
-        var storage =
-                new net.minecraft.world.level.storage.DimensionDataStorage(
-                        dir.toFile(), fixer, registry);
+        var fixer = DataFixers.getDataFixer();
+        var storage = new DimensionDataStorage(dir.toFile(), fixer, registry);
         var ledger = FabricLedger.open(storage, dir);
-        var id = java.util.UUID.randomUUID();
-        var owner = java.util.UUID.randomUUID();
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
         ledger.register(id, owner, "hina");
         var stack = new ItemStack(Bapp.PLUSHIES.get("hina"));
         CompanionIdentity.protect(stack);
-        net.minecraft.world.item.component.CustomData.update(
+        CustomData.update(
                 DataComponents.CUSTOM_DATA,
                 stack,
                 tag -> {
@@ -608,16 +637,14 @@ public final class FabricTests implements FabricGameTest {
         ledger.place(stack, h.getLevel(), position);
         storage.save();
         Bapp.checkWorld(dir);
-        var second =
-                new net.minecraft.world.level.storage.DimensionDataStorage(
-                        dir.toFile(), fixer, registry);
+        var second = new DimensionDataStorage(dir.toFile(), fixer, registry);
         var restored = FabricLedger.open(second, dir);
         h.assertTrue(
                 restored.matches(stack) && restored.at(id, h.getLevel(), position),
                 "anchor after disk reload");
         boolean duplicate = false;
         try {
-            restored.register(id, java.util.UUID.randomUUID(), "hina");
+            restored.register(id, UUID.randomUUID(), "hina");
         } catch (IllegalStateException expected) {
             duplicate = true;
         }
@@ -627,29 +654,27 @@ public final class FabricTests implements FabricGameTest {
         restored.remove(id, h.getLevel(), position);
         second.save();
         Bapp.checkWorld(dir);
-        var original = java.nio.file.Files.readAllBytes(target);
-        var root =
-                net.minecraft.nbt.NbtIo.readCompressed(
-                        target, net.minecraft.nbt.NbtAccounter.create(1048576));
+        var original = Files.readAllBytes(target);
+        var root = NbtIo.readCompressed(target, NbtAccounter.create(1048576));
         h.assertTrue(
                 root.getCompound("data").getCompound("anchors").isEmpty(), "persist retrieval");
         var future = root.copy();
         future.getCompound("data").putInt("storage_schema", 99);
-        net.minecraft.nbt.NbtIo.writeCompressed(future, target);
+        NbtIo.writeCompressed(future, target);
         reject(h, dir, "future schema");
         root.getCompound("data")
                 .getCompound("identities")
                 .getCompound(id.toString())
                 .remove("owner");
-        net.minecraft.nbt.NbtIo.writeCompressed(root, target);
+        NbtIo.writeCompressed(root, target);
         reject(h, dir, "missing owner");
-        java.nio.file.Files.write(target, new byte[] {1, 2, 3});
+        Files.write(target, new byte[] {1, 2, 3});
         reject(h, dir, "truncated file");
-        h.assertTrue(java.nio.file.Files.size(target) == 3, "never replace invalid file");
-        java.nio.file.Files.write(target, original);
-        java.nio.file.Files.writeString(marker, java.util.UUID.randomUUID().toString());
+        h.assertTrue(Files.size(target) == 3, "never replace invalid file");
+        Files.write(target, original);
+        Files.writeString(marker, UUID.randomUUID().toString());
         reject(h, dir, "wrong world");
-        java.nio.file.Files.delete(target);
+        Files.delete(target);
         reject(h, dir, "missing ledger");
         boolean refused = false;
         try {
@@ -658,8 +683,8 @@ public final class FabricTests implements FabricGameTest {
             refused = true;
         }
         h.assertTrue(refused, "no empty fallback");
-        java.nio.file.Files.delete(marker);
-        java.nio.file.Files.delete(dir);
+        Files.delete(marker);
+        Files.delete(dir);
         h.succeed();
     }
 
@@ -667,8 +692,8 @@ public final class FabricTests implements FabricGameTest {
     public void profileGrowth(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var partner = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
-        PartnerLife.second(p, partner, dev.bapp.core.Bond.Mode.HELD, 12);
-        PartnerLife.second(p, partner, dev.bapp.core.Bond.Mode.HOTBAR, 12);
+        PartnerLife.second(p, partner, Bond.Mode.HELD, 12);
+        PartnerLife.second(p, partner, Bond.Mode.HOTBAR, 12);
         var r = PartnerLife.profile(p, partner);
         h.assertTrue(
                 r.getLong("time") == 1 && r.getDouble("meters") == 12 && r.getInt("bond") == 4,
@@ -711,24 +736,19 @@ public final class FabricTests implements FabricGameTest {
                         && inv.countItem(Items.AMETHYST_SHARD) == 0
                         && PartnerBuffs.choices.size() == 14,
                 "install");
-        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, doll);
-        PartnerLife.profile(p, doll).putInt("bond", dev.bapp.core.Bond.MAX);
+        p.setItemSlot(EquipmentSlot.HEAD, doll);
+        PartnerLife.profile(p, doll).putInt("bond", Bond.MAX);
         PartnerBuffs.apply(p);
-        h.assertTrue(
-                p.getEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED).getAmplifier()
-                        == 2,
-                "worn speed");
+        h.assertTrue(p.getEffect(MobEffects.MOVEMENT_SPEED).getAmplifier() == 2, "worn speed");
         h.assertTrue(PartnerBuffs.install(p, doll, "resistance"), "free switch");
         PartnerBuffs.apply(p);
         h.assertTrue(
-                !p.hasEffect(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED)
-                        && p.getEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE)
-                                        .getAmplifier()
-                                == 1,
+                !p.hasEffect(MobEffects.MOVEMENT_SPEED)
+                        && p.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 1,
                 "cap");
         PartnerBuffs.install(p, doll, "off");
         PartnerBuffs.apply(p);
-        h.assertTrue(!p.hasEffect(net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE), "off");
+        h.assertTrue(!p.hasEffect(MobEffects.DAMAGE_RESISTANCE), "off");
         h.succeed();
     }
 
@@ -750,7 +770,7 @@ public final class FabricTests implements FabricGameTest {
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         h.assertTrue(!PartnerRescue.rescue(p, p.damageSources().fellOutOfWorld()), "void bypass");
         boolean death =
-                net.fabricmc.fabric.api.entity.event.v1.ServerLivingEntityEvents.ALLOW_DEATH
+                ServerLivingEntityEvents.ALLOW_DEATH
                         .invoker()
                         .allowDeath(p, p.damageSources().generic(), 30);
         h.assertTrue(
@@ -758,7 +778,7 @@ public final class FabricTests implements FabricGameTest {
                         && p.getHealth() == 1
                         && !PartnerRescue.charged(stack)
                         && !PartnerRescue.rescue(p, p.damageSources().generic())
-                        && p.hasEffect(net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE)
+                        && p.hasEffect(MobEffects.FIRE_RESISTANCE)
                         && PartnerLife.profile(p, stack).getLong("rescue") == 1,
                 "rescue once");
         h.succeed();
@@ -769,12 +789,11 @@ public final class FabricTests implements FabricGameTest {
         var a = h.makeMockPlayer(GameType.SURVIVAL);
         var world = h.getLevel();
         var b =
-                new net.minecraft.server.level.ServerPlayer(
+                new ServerPlayer(
                         world.getServer(),
                         world,
-                        new com.mojang.authlib.GameProfile(
-                                java.util.UUID.randomUUID(), "BappReceiver"),
-                        net.minecraft.server.level.ClientInformation.createDefault()) {
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BappReceiver"),
+                        ClientInformation.createDefault()) {
                     @Override
                     public void sendSystemMessage(Component c) {}
                 };
@@ -810,7 +829,9 @@ public final class FabricTests implements FabricGameTest {
                         ledger.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess()));
         h.assertTrue(
                 !copy.matches(stack) && copy.parcels.contains(id.toString()), "persist escrow");
-        for (int i = 0; i < 36; i++) b.getInventory().setItem(i, new ItemStack(Items.STONE));
+        for (int i = 0; i < 36; i++) {
+            b.getInventory().setItem(i, new ItemStack(Items.STONE));
+        }
         h.assertTrue(!PartnerMail.claim(b, id), "full inventory");
         b.getInventory().removeItemNoUpdate(3);
         h.assertTrue(PartnerMail.claim(b, id) && !PartnerMail.claim(b, id), "single delivery");
@@ -856,7 +877,7 @@ public final class FabricTests implements FabricGameTest {
         var ledger = FabricLedger.get(world);
         var stack = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
         var id = FabricPartners.id(stack);
-        var drop = new net.minecraft.world.entity.item.ItemEntity(world, 0, 70, 0, stack);
+        var drop = new ItemEntity(world, 0, 70, 0, stack);
         h.assertTrue(
                 !drop.hurt(p.damageSources().cactus(), 10) && !drop.isRemoved(), "protected drop");
         var tag = drop.saveWithoutId(new net.minecraft.nbt.CompoundTag());
@@ -870,9 +891,7 @@ public final class FabricTests implements FabricGameTest {
                         && PartnerMail.claim(p, id),
                 "expired original");
         var other = p.getInventory().removeItemNoUpdate(0);
-        var falling =
-                new net.minecraft.world.entity.item.ItemEntity(
-                        world, 0, world.getMinBuildHeight() - 70, 0, other);
+        var falling = new ItemEntity(world, 0, world.getMinBuildHeight() - 70, 0, other);
         falling.tick();
         h.assertTrue(
                 falling.isRemoved() && PartnerRecovery.deliver(p) && !PartnerRecovery.deliver(p),
@@ -880,7 +899,7 @@ public final class FabricTests implements FabricGameTest {
         var returned = p.getInventory().getItem(0);
         PartnerRecovery.death(p);
         h.assertTrue(!returned.isEmpty() && ledger.matches(returned), "low bond");
-        PartnerLife.profile(p, returned).putInt("bond", dev.bapp.core.Bond.MAX);
+        PartnerLife.profile(p, returned).putInt("bond", Bond.MAX);
         p.getInventory().setItem(1, returned.copy());
         PartnerRecovery.death(p);
         h.assertTrue(ledger.matches(returned), "duplicate must not enter death queue");
@@ -891,7 +910,7 @@ public final class FabricTests implements FabricGameTest {
                         && PartnerRecovery.deliver(p)
                         && !ledger.matches(returned),
                 "max bond death");
-        var stale = new net.minecraft.world.entity.item.ItemEntity(world, 0, 70, 0, stack);
+        var stale = new ItemEntity(world, 0, 70, 0, stack);
         int before =
                 ledger.save(new net.minecraft.nbt.CompoundTag(), world.registryAccess())
                         .getCompound("quarantine")
@@ -913,12 +932,10 @@ public final class FabricTests implements FabricGameTest {
         var ledger = FabricLedger.get(world);
         var probe =
                 world.getServer()
-                        .getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT)
+                        .getWorldPath(LevelResource.ROOT)
                         .resolve("data/bapp_fabric_mail_probe.dat");
-        if (java.nio.file.Files.exists(probe)) {
-            var data =
-                    net.minecraft.nbt.NbtIo.readCompressed(
-                            probe, net.minecraft.nbt.NbtAccounter.create(65536));
+        if (Files.exists(probe)) {
+            var data = NbtIo.readCompressed(probe, NbtAccounter.create(65536));
             var id = data.getUUID("serial");
             var owner = ledger.identity(id).getUUID("owner");
             var m = ledger.parcels.getCompound(id.toString());
@@ -940,7 +957,7 @@ public final class FabricTests implements FabricGameTest {
                     "queue");
             var data = new net.minecraft.nbt.CompoundTag();
             data.putUUID("serial", FabricPartners.id(stack));
-            net.minecraft.nbt.NbtIo.writeCompressed(data, probe);
+            NbtIo.writeCompressed(data, probe);
         }
         h.succeed();
     }
@@ -954,7 +971,7 @@ public final class FabricTests implements FabricGameTest {
         var id = FabricPartners.id(stack);
         var m = new net.minecraft.nbt.CompoundTag();
         h.assertTrue(PartnerMail.reserve(world, stack, m, p.getUUID(), "lost"), "escrow");
-        var token = java.util.UUID.randomUUID();
+        var token = UUID.randomUUID();
         m.putUUID("ticket", token);
         var copy =
                 new FabricLedger(
@@ -966,7 +983,7 @@ public final class FabricTests implements FabricGameTest {
                 "missing item must not be minted");
         p.getInventory().setItem(0, stack);
         h.assertTrue(!PartnerMail.claim(p, id), "unproven original held");
-        net.minecraft.world.item.component.CustomData.update(
+        CustomData.update(
                 DataComponents.CUSTOM_DATA,
                 stack,
                 t -> t.putUUID(CompanionIdentity.PREFIX + "receipt", token));
@@ -1007,12 +1024,11 @@ public final class FabricTests implements FabricGameTest {
     public void deathHook(GameTestHelper h) {
         var world = h.getLevel();
         var p =
-                new net.minecraft.world.entity.player.Player(
+                new Player(
                         world,
                         h.absolutePos(BlockPos.ZERO),
                         0,
-                        new com.mojang.authlib.GameProfile(
-                                java.util.UUID.randomUUID(), "BappDeath")) {
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BappDeath")) {
                     public boolean isCreative() {
                         return false;
                     }
@@ -1026,7 +1042,7 @@ public final class FabricTests implements FabricGameTest {
                     }
                 };
         var stack = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), true);
-        PartnerLife.profile(p, stack).putInt("bond", dev.bapp.core.Bond.MAX);
+        PartnerLife.profile(p, stack).putInt("bond", Bond.MAX);
         p.setItemInHand(InteractionHand.OFF_HAND, stack);
         p.dropForTest();
         h.assertTrue(
@@ -1044,14 +1060,11 @@ public final class FabricTests implements FabricGameTest {
         var world = h.getLevel();
         var id = Bapp.id("schale_tablet");
         var grid =
-                net.minecraft.world.item.crafting.CraftingInput.of(
-                        2,
-                        1,
-                        java.util.List.of(new ItemStack(Bapp.PATTERN), new ItemStack(Items.BOOK)));
+                CraftingInput.of(
+                        2, 1, List.of(new ItemStack(Bapp.PATTERN), new ItemStack(Items.BOOK)));
         var recipe =
                 world.getRecipeManager()
-                        .getRecipeFor(
-                                net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, world)
+                        .getRecipeFor(RecipeType.CRAFTING, grid, world)
                         .orElseThrow();
         var tablet = recipe.value().assemble(grid, world.registryAccess());
         h.assertTrue(
@@ -1069,7 +1082,7 @@ public final class FabricTests implements FabricGameTest {
                 new TabletNetwork.Request(
                         home.token(), TabletNetwork.Op.HOME, TabletNetwork.NONE, 0, "", "", 0);
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), world.registryAccess());
         try {
             TabletNetwork.Request.CODEC.encode(buf, request);
@@ -1142,8 +1155,8 @@ public final class FabricTests implements FabricGameTest {
                 home.data().getInt("homeTotal") == 1
                         && home.data().getString("featured").equals("hina"),
                 "home");
-        var roster = new TabletRoster(() -> java.util.List.of("hina"));
-        roster.refine(TabletRoster.School.GEHENNA, key -> true, java.util.Set.of("hina"));
+        var roster = new TabletRoster(() -> List.of("hina"));
+        roster.refine(TabletRoster.School.GEHENNA, key -> true, Set.of("hina"));
         roster.filter(TabletRoster.Filter.FAVORITES);
         h.assertTrue(
                 roster.filteredSize() == 1 && "hina".equals(roster.selected()), "school favorites");
@@ -1249,8 +1262,9 @@ public final class FabricTests implements FabricGameTest {
                         && !rows.getCompound(0).contains("profiles")
                         && p.getInventory().getItem(0).getCount() == 1,
                 "register and list");
-        for (int i = 0; i < 32; i++)
+        for (int i = 0; i < 32; i++) {
             FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
+        }
         var first = new net.minecraft.nbt.CompoundTag();
         var next = new net.minecraft.nbt.CompoundTag();
         TabletPages.partners(p, 0, first);
@@ -1283,7 +1297,7 @@ public final class FabricTests implements FabricGameTest {
         var mail = new net.minecraft.nbt.CompoundTag();
         mail.putString("color", "red");
         mail.putString("note", "<click>literal");
-        var to = java.util.UUID.randomUUID();
+        var to = UUID.randomUUID();
         h.assertTrue(PartnerMail.reserve(world, stack, mail, to, "gift"), "reserve");
         var first = TabletNetwork.start(p);
         var out =
@@ -1321,7 +1335,7 @@ public final class FabricTests implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void particleResources(GameTestHelper h) throws Exception {
-        for (var name : java.util.List.of("note", "star")) {
+        for (var name : List.of("note", "star")) {
             var type = name.equals("star") ? Bapp.STAR : Bapp.NOTE;
             h.assertTrue(
                     Bapp.id(name)
@@ -1337,10 +1351,10 @@ public final class FabricTests implements FabricGameTest {
                                     "/assets/" + Bapp.ID + "/textures/particle/" + name + ".png")) {
                 h.assertTrue(
                         json != null
-                                && com.google.gson.JsonParser.parseString(
+                                && JsonParser.parseString(
                                                 new String(
                                                         json.readAllBytes(),
-                                                        java.nio.charset.StandardCharsets.UTF_8))
+                                                        StandardCharsets.UTF_8))
                                         .getAsJsonObject()
                                         .getAsJsonArray("textures")
                                         .get(0)
@@ -1352,7 +1366,7 @@ public final class FabricTests implements FabricGameTest {
             }
         }
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             var event = new RescueBurst(413, 0x58ccfa);
@@ -1369,25 +1383,23 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void tabletResources(GameTestHelper h) throws Exception {
         for (String key :
-                java.util.List.of(
-                        "roster", "partners", "office", "compose", "preferences", "goals")) {
+                List.of("roster", "partners", "office", "compose", "preferences", "goals")) {
             try (var icon =
                     Bapp.class.getResourceAsStream(
                             "/assets/" + Bapp.ID + "/textures/gui/apps/" + key + ".png")) {
                 h.assertTrue(icon != null && icon.read() == 137, "app " + key);
             }
         }
-        var plushTag =
-                net.minecraft.tags.TagKey.create(
-                        net.minecraft.core.registries.Registries.ITEM, Bapp.id("plushies"));
-        for (var entry : Bapp.PLUSHIES.entrySet())
+        var plushTag = TagKey.create(Registries.ITEM, Bapp.id("plushies"));
+        for (var entry : Bapp.PLUSHIES.entrySet()) {
             h.assertTrue(
                     new ItemStack(entry.getValue()).is(plushTag),
                     "missing plush tag " + entry.getKey());
+        }
         h.assertTrue(!new ItemStack(Bapp.TABLET).is(plushTag), "tablet is not a plush");
         var goals = h.getLevel().getServer().getAdvancements();
         for (String name :
-                java.util.List.of(
+                List.of(
                         "schale_tablet",
                         "met",
                         "charge",
@@ -1400,20 +1412,22 @@ public final class FabricTests implements FabricGameTest {
                         "dragon",
                         "wolf",
                         "snow",
-                        "trade"))
+                        "trade")) {
             h.assertTrue(goals.get(Bapp.id("companions/" + name)) != null, "missing goal " + name);
+        }
         h.assertTrue(goals.get(Bapp.id("companions/pin")) != null, "pin goal");
         for (String name :
-                java.util.List.of(
+                List.of(
                         "sewing_station",
                         "blank_pattern",
                         "gift_box",
                         "schale_tablet",
                         "pose_pin",
-                        "action_controller"))
+                        "action_controller")) {
             h.assertTrue(
                     goals.get(Bapp.id("recipes/misc/" + name)) != null,
                     "missing recipe advancement " + name);
+        }
         h.succeed();
     }
 
@@ -1422,12 +1436,11 @@ public final class FabricTests implements FabricGameTest {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var world = h.getLevel();
         var other =
-                new net.minecraft.world.entity.player.Player(
+                new Player(
                         world,
                         BlockPos.ZERO,
                         0,
-                        new com.mojang.authlib.GameProfile(
-                                java.util.UUID.randomUUID(), "BappViewer")) {
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "BappViewer")) {
                     public boolean isCreative() {
                         return false;
                     }
@@ -1478,7 +1491,7 @@ public final class FabricTests implements FabricGameTest {
         var doll = (PlushEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
         h.assertTrue(doll.begin(player), "begin");
         long start = doll.press.start();
-        doll.refresh(java.util.UUID.randomUUID(), false, start + 1);
+        doll.refresh(UUID.randomUUID(), false, start + 1);
         doll.refresh(player.getUUID(), true, start + 6);
         doll.expire(start + 12);
         h.assertTrue(
@@ -1502,11 +1515,11 @@ public final class FabricTests implements FabricGameTest {
     public void actionWheel(GameTestHelper h) {
         var world = h.getLevel();
         var player =
-                new net.minecraft.server.level.ServerPlayer(
+                new ServerPlayer(
                         world.getServer(),
                         world,
-                        new com.mojang.authlib.GameProfile(java.util.UUID.randomUUID(), "Wheel"),
-                        net.minecraft.server.level.ClientInformation.createDefault());
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Wheel"),
+                        ClientInformation.createDefault());
         player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.ACTION_CONTROLLER));
         var stack = new ItemStack(Bapp.PLUSHIES.get("rio"));
         player.setItemInHand(InteractionHand.OFF_HAND, stack);
@@ -1547,17 +1560,12 @@ public final class FabricTests implements FabricGameTest {
         var wearer = h.makeMockPlayer(GameType.SURVIVAL);
         for (String id : RoleLifecycle.designs()) {
             var stack = new ItemStack(Bapp.PLUSHIES.get(id));
-            h.assertTrue(
-                    wearer.getEquipmentSlotForItem(stack)
-                            == net.minecraft.world.entity.EquipmentSlot.HEAD,
-                    "head " + id);
+            h.assertTrue(wearer.getEquipmentSlotForItem(stack) == EquipmentSlot.HEAD, "head " + id);
             try (var in =
                     Bapp.class.getResourceAsStream(
                             "/assets/" + Bapp.ID + "/models/item/" + id + ".json")) {
                 var model =
-                        com.google.gson.JsonParser.parseReader(
-                                        new java.io.InputStreamReader(
-                                                in, java.nio.charset.StandardCharsets.UTF_8))
+                        JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8))
                                 .getAsJsonObject();
                 h.assertTrue(model.getAsJsonObject("display").has("head"), "head transform " + id);
             }
@@ -1569,7 +1577,7 @@ public final class FabricTests implements FabricGameTest {
                                         + "/models/block/layers/koyuki-ice/translucent.json")
                         != null,
                 "ice overlay");
-        var policy = dev.bapp.core.FeedbackPolicy.Density.STANDARD;
+        var policy = FeedbackPolicy.Density.STANDARD;
         h.assertTrue(
                 policy.allowance(6, 0, 0, 4) == 0
                         && policy.allowance(6, 1, 4, 4) == 0
@@ -1581,7 +1589,7 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void poseParity(GameTestHelper h) {
         var samples = new dev.bapp.core.Dance.Samples();
-        for (int frame = 0; frame < 120; frame++)
+        for (int frame = 0; frame < 120; frame++) {
             for (int i = 0; i < 128; i++) {
                 var d = new dev.bapp.core.Dance(i % 8, 10, frame < 64 ? -1 : 64);
                 float partial = (frame % 3) / 3f;
@@ -1589,7 +1597,8 @@ public final class FabricTests implements FabricGameTest {
                         samples.get(d, frame, partial).equals(d.sample(frame, partial)),
                         "shared clock differs");
             }
-        var slides = new dev.bapp.core.MotionClip.Samples();
+        }
+        var slides = new MotionClip.Samples();
         for (var entry : Motions.catalogue().entries().values()) {
             var track = entry.action().clip().root();
             for (int i = 0; i < 100; i++) {
@@ -1606,7 +1615,7 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void voiceCue(GameTestHelper h) {
         var b =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             for (String action : StudentCatalog.ACTIONS) {
@@ -1619,11 +1628,9 @@ public final class FabricTests implements FabricGameTest {
         } finally {
             b.release();
         }
-        var policy = new dev.bapp.core.FeedbackPolicy();
-        var empty =
-                new dev.bapp.core.FeedbackPolicy.Candidate(
-                        "chat", false, 0, 0, java.util.List.of());
-        h.assertTrue(policy.choose(0, false, java.util.List.of(empty)).isEmpty(), "silent pack");
+        var policy = new FeedbackPolicy();
+        var empty = new FeedbackPolicy.Candidate("chat", false, 0, 0, List.of());
+        h.assertTrue(policy.choose(0, false, List.of(empty)).isEmpty(), "silent pack");
         policy.started(1, false);
         h.assertTrue(
                 !policy.allow(2, false, false) && policy.allow(2, true, true), "rescue priority");
@@ -1633,22 +1640,21 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void captions(GameTestHelper h) {
         var data =
-                com.google.gson.JsonParser.parseString(
+                JsonParser.parseString(
                                 """
             {"version":1,"entries":[{"id":"a","category":"chat","sound":"voice/hina/a",
              "captions":{"en_us":"test","zh_cn":"test","ja_jp":"test","ko_kr":"test"}}]}
             """)
                         .getAsJsonObject();
-        var lines = StudentCatalog.library(data, java.util.List.of());
+        var lines = StudentCatalog.library(data, List.of());
         var inherit =
-                com.google.gson.JsonParser.parseString("{\"version\":1,\"mode\":\"extend\"}")
-                        .getAsJsonObject();
+                JsonParser.parseString("{\"version\":1,\"mode\":\"extend\"}").getAsJsonObject();
         h.assertTrue(
                 StudentCatalog.library(inherit, lines).getFirst().captions().size() == 4
                         && Patterns.student("beena").equals("hina"),
                 "four captions and inheritance");
         h.assertTrue(
-                StudentCatalog.legacy(key -> java.util.List.of("voice/hina/a"))
+                StudentCatalog.legacy(key -> List.of("voice/hina/a"))
                         .getFirst()
                         .captions()
                         .isEmpty(),
@@ -1658,12 +1664,10 @@ public final class FabricTests implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void voiceLibrary(GameTestHelper h) {
-        var lines = StudentCatalog.legacy(k -> java.util.List.of("voice/shared", "voice/" + k));
+        var lines = StudentCatalog.legacy(k -> List.of("voice/shared", "voice/" + k));
         h.assertTrue(
                 lines.size() == StudentCatalog.ACTIONS.size() + 1, "legacy event deduplication");
-        var clear =
-                com.google.gson.JsonParser.parseString("{\"version\":1,\"entries\":[]}")
-                        .getAsJsonObject();
+        var clear = JsonParser.parseString("{\"version\":1,\"entries\":[]}").getAsJsonObject();
         h.assertTrue(
                 StudentCatalog.library(clear, lines).isEmpty()
                         && StudentCatalog.library(null, lines).equals(lines),
@@ -1717,10 +1721,11 @@ public final class FabricTests implements FabricGameTest {
         var world = h.getLevel();
         var pos = h.absolutePos(new BlockPos(1, 2, 1));
         var probe = new ExternalMusic();
-        var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        var loader = FabricLoader.getInstance();
         boolean net = loader.isModLoaded("netmusic"), imp = loader.isModLoaded("iammusicplayer");
-        if (Boolean.getBoolean("bapp.musicFixtures"))
+        if (Boolean.getBoolean("bapp.musicFixtures")) {
             h.assertTrue(net && imp, "missing music fixtures");
+        }
         h.assertTrue(probe.sample(world, pos, 0) == Dance.IDLE, "unexpected active music");
         if (net) {
             var player = place(h, "netmusic:music_player", pos.east());
@@ -1829,7 +1834,7 @@ public final class FabricTests implements FabricGameTest {
                 "erased".equals(erased.data().getString("action"))
                         && erased.data().getList("rows", 10).isEmpty(),
                 "erased profile still in tablet response");
-        PartnerLife.second(p, stack, dev.bapp.core.Bond.Mode.HELD, 1);
+        PartnerLife.second(p, stack, Bond.Mode.HELD, 1);
         PartnerLife.event(p, stack, "music");
         h.assertTrue(PartnerLife.profile(p, stack) == null, "no passive recreation");
         var hidden =
@@ -1891,14 +1896,14 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void locationSnapshot(GameTestHelper h) {
         var b =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             var point =
                     new Marker(
                             h.getLevel().dimension().location(),
-                            java.util.UUID.randomUUID(),
-                            java.util.List.of(
+                            UUID.randomUUID(),
+                            List.of(
                                     new Marker.Target(new BlockPos(-33, 64, 128), -1),
                                     new Marker.Target(BlockPos.ZERO, 42)));
             Marker.CODEC.encode(b, point);
@@ -1938,10 +1943,10 @@ public final class FabricTests implements FabricGameTest {
 
     @GameTest(template = EMPTY_STRUCTURE)
     public void viewerPrices(GameTestHelper h) throws Exception {
-        var loader = net.fabricmc.loader.api.FabricLoader.getInstance();
+        var loader = FabricLoader.getInstance();
         if (Boolean.getBoolean("bapp.jeiFixture")) {
             h.assertTrue(loader.isModLoaded("jei"), "missing JEI");
-            h.assertTrue(dev.bapp.client.jei.JeiFeatures.SUPPORTED, "expected full JEI support");
+            h.assertTrue(JeiFeatures.SUPPORTED, "expected full JEI support");
             var plugin =
                     loader
                             .getEntrypointContainers(
@@ -1957,7 +1962,7 @@ public final class FabricTests implements FabricGameTest {
                     "plugin uid");
         }
         var b =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try (var reader =
                 h.getLevel()
@@ -1967,9 +1972,10 @@ public final class FabricTests implements FabricGameTest {
             var prices = new Prices(SewingCosts.read(reader));
             Prices.CODEC.encode(b, prices);
             var copy = Prices.CODEC.decode(b);
-            for (String role : RoleLifecycle.designs())
+            for (String role : RoleLifecycle.designs()) {
                 h.assertTrue(
                         copy.book().forId(role).equals(prices.book().forId(role)), "price " + role);
+            }
             Prices.CODEC.encode(b, new Prices(null));
             h.assertTrue(Prices.CODEC.decode(b).book() == null, "disable on invalid reload");
         } finally {
@@ -2004,9 +2010,7 @@ public final class FabricTests implements FabricGameTest {
     public void creativeFrame(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.CREATIVE);
         var stack = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
-        var frame =
-                new net.minecraft.world.entity.decoration.ItemFrame(
-                        h.getLevel(), h.absolutePos(new BlockPos(1, 2, 1)), Direction.UP);
+        var frame = new ItemFrame(h.getLevel(), h.absolutePos(new BlockPos(1, 2, 1)), Direction.UP);
         p.getAbilities().instabuild = true;
         p.setItemInHand(InteractionHand.MAIN_HAND, stack);
         frame.interact(p, InteractionHand.MAIN_HAND);
@@ -2037,8 +2041,8 @@ public final class FabricTests implements FabricGameTest {
         var doll = (PlushEntity) h.getLevel().getBlockEntity(h.absolutePos(pos));
         doll.store(stack);
         h.assertTrue(doll.begin(p) && doll.begin(p), "press");
-        PartnerLife.second(p, stack, dev.bapp.core.Bond.Mode.HELD, 3);
-        PartnerLife.second(p, stack, dev.bapp.core.Bond.Mode.HELD, 3);
+        PartnerLife.second(p, stack, Bond.Mode.HELD, 3);
+        PartnerLife.second(p, stack, Bond.Mode.HELD, 3);
         var data = new CompoundTag();
         TabletPages.partners(p, 0, data);
         var row = data.getList("rows", 10).getCompound(0);
@@ -2057,7 +2061,7 @@ public final class FabricTests implements FabricGameTest {
         var pos = new BlockPos(1, 1, 1);
         h.setBlock(pos.below(), Blocks.STONE);
         h.setBlock(pos, Bapp.STATION);
-        for (var mode : java.util.List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+        for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
             var p = h.makeMockPlayer(mode);
             p.setPos(h.absolutePos(pos).getCenter());
             var inv = p.getInventory();
@@ -2072,16 +2076,14 @@ public final class FabricTests implements FabricGameTest {
                             && menu.canLoadOffhand(),
                     "register before loading");
             var id = FabricPartners.id(p.getOffhandItem());
-            menu.clicked(
-                    SewingMenu.OFFHAND, 0, net.minecraft.world.inventory.ClickType.QUICK_MOVE, p);
+            menu.clicked(SewingMenu.OFFHAND, 0, ClickType.QUICK_MOVE, p);
             h.assertTrue(
                     p.getOffhandItem().isEmpty()
                             && menu.eligible(menu.doll())
                             && id.equals(FabricPartners.id(menu.doll())),
                     "load registered partner");
             int buff =
-                    SewingMenu.BUFF
-                            + java.util.List.copyOf(PartnerBuffs.choices.keySet()).indexOf("speed");
+                    SewingMenu.BUFF + List.copyOf(PartnerBuffs.choices.keySet()).indexOf("speed");
             if (mode == GameType.SURVIVAL) {
                 h.assertTrue(
                         !menu.clickMenuButton(p, buff)
@@ -2181,7 +2183,7 @@ public final class FabricTests implements FabricGameTest {
                                 .getUUID("id")
                                 .equals(FabricPartners.id(b)),
                 "carried");
-        var box = (net.minecraft.world.Container) h.getLevel().getBlockEntity(h.absolutePos(pos));
+        var box = (Container) h.getLevel().getBlockEntity(h.absolutePos(pos));
         box.setItem(0, a);
         var ledger = FabricLedger.get(h.getLevel());
         h.assertTrue(
@@ -2284,14 +2286,13 @@ public final class FabricTests implements FabricGameTest {
         var variant = new ItemStack(Bapp.PLUSHIES.get("yuuka-motors"));
         h.assertTrue(
                 "haste".equals(PartnerBuffs.recommendation(variant)), "inherit recommendation");
-        var book = SewingCosts.read(new java.io.StringReader(SewingCosts.DEFAULT));
+        var book = SewingCosts.read(new StringReader(SewingCosts.DEFAULT));
         h.assertTrue(
-                SewingMenu.validated(new java.io.StringReader("{}"), book) == book
-                        && SewingMenu.validated(new java.io.StringReader("{}"), null) == null,
+                SewingMenu.validated(new StringReader("{}"), book) == book
+                        && SewingMenu.validated(new StringReader("{}"), null) == null,
                 "retain last good, never another world");
         h.assertTrue(
-                SewingMenu.validated(new java.io.StringReader(SewingCosts.DEFAULT), null)
-                        .equals(book),
+                SewingMenu.validated(new StringReader(SewingCosts.DEFAULT), null).equals(book),
                 "recovery");
         h.succeed();
     }
@@ -2300,8 +2301,9 @@ public final class FabricTests implements FabricGameTest {
     public void partnerQueryAndNotice(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.TABLET));
-        for (int i = 0; i < 34; i++)
+        for (int i = 0; i < 34; i++) {
             FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina")), false);
+        }
         var stack = FabricPartners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("rio")), false);
         var id = FabricPartners.id(stack);
         p.setItemInHand(InteractionHand.OFF_HAND, stack);
@@ -2317,7 +2319,7 @@ public final class FabricTests implements FabricGameTest {
                         8 | 4);
         request.roles().set(RoleLifecycle.designs().indexOf("rio"));
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             TabletNetwork.Request.CODEC.encode(buf, request);
@@ -2336,11 +2338,7 @@ public final class FabricTests implements FabricGameTest {
         }
         var data = new CompoundTag();
         TabletPages.partners(
-                p,
-                4,
-                data,
-                CompanionIdentity.shortId(id).toLowerCase(java.util.Locale.ROOT),
-                java.util.Set.of());
+                p, 4, data, CompanionIdentity.shortId(id).toLowerCase(Locale.ROOT), Set.of());
         h.assertTrue(
                 data.getInt("page") == 0 && data.getList("rows", 10).size() == 1,
                 "search before pagination");
@@ -2403,17 +2401,14 @@ public final class FabricTests implements FabricGameTest {
         var ledger = FabricLedger.get(h.getLevel());
         var id = FabricPartners.id(stack);
         var box = new ItemStack(Items.SHULKER_BOX);
-        box.set(
-                DataComponents.CONTAINER,
-                net.minecraft.world.item.component.ItemContainerContents.fromItems(
-                        java.util.List.of(stack)));
+        box.set(DataComponents.CONTAINER, ItemContainerContents.fromItems(List.of(stack)));
         h.assertTrue(
                 new PartnerLocator.Scan(ledger, id, 8, p).item(box, 0)
                         && !new PartnerLocator.Scan(ledger, id, 1, p).item(box, 0)
                         && !new PartnerLocator.Scan(ledger, id, 8, p).item(box, 3),
                 "bounded nested search");
-        var zombie = net.minecraft.world.entity.EntityType.ZOMBIE.create(h.getLevel());
-        zombie.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND, stack);
+        var zombie = EntityType.ZOMBIE.create(h.getLevel());
+        zombie.setItemSlot(EquipmentSlot.MAINHAND, stack);
         h.assertTrue(
                 "carrier".equals(new PartnerLocator.Scan(ledger, id, 8, p).entity(zombie)),
                 "mob hand");
@@ -2441,14 +2436,16 @@ public final class FabricTests implements FabricGameTest {
     @GameTest(template = EMPTY_STRUCTURE)
     public void boundedJournal(GameTestHelper h) {
         var ledger = new FabricLedger();
-        var id = java.util.UUID.randomUUID();
-        var owner = java.util.UUID.randomUUID();
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
         ledger.register(id, owner, "hina");
-        for (int i = 0; i < 150; i++) ledger.record(id, "test");
+        for (int i = 0; i < 150; i++) {
+            ledger.record(id, "test");
+        }
         var data = ledger.save(new CompoundTag(), h.getLevel().registryAccess());
         h.assertTrue(data.getList("recentActions", 10).size() == 128, "bounded diagnostic tail");
         var restored = new FabricLedger(data);
-        restored.automatic.put(owner, new java.util.LinkedHashSet<>(java.util.Set.of(id)));
+        restored.automatic.put(owner, new LinkedHashSet<>(Set.of(id)));
         h.assertTrue(
                 restored.audit(h.getLevel()).contains("inconsistent=1")
                         && restored.cleanup(false) == 1
@@ -2472,11 +2469,9 @@ public final class FabricTests implements FabricGameTest {
         try (var registration =
                 StorageAdapters.register(
                         new StorageAdapters.Adapter() {
-                            public net.minecraft.world.Container item(
-                                    net.minecraft.world.entity.player.Player viewer,
-                                    ItemStack item) {
+                            public Container item(Player viewer, ItemStack item) {
                                 return viewer == p && item == pouch
-                                        ? new net.minecraft.world.SimpleContainer(stack)
+                                        ? new SimpleContainer(stack)
                                         : null;
                             }
                         })) {
@@ -2503,7 +2498,7 @@ public final class FabricTests implements FabricGameTest {
         var id = FabricPartners.id(stack);
         var record = FabricLedger.get(h.getLevel()).identity(id);
         var settings =
-                java.util.List.of(
+                List.of(
                         "bapp.detailedCompanionHistory",
                         "bapp.enableBondTools",
                         "bapp.bondToolsRequireOp");
@@ -2513,13 +2508,11 @@ public final class FabricTests implements FabricGameTest {
             System.setProperty(settings.get(1), "true");
             System.setProperty(settings.get(2), "false");
             p.setItemInHand(InteractionHand.OFF_HAND, stack);
-            h.assertTrue(
-                    PartnerLife.adjustTestBond(p, stack, 1) == dev.bapp.core.Bond.UNIT,
-                    "enabled stamp");
-            PartnerLife.second(p, stack, dev.bapp.core.Bond.Mode.HELD, 2);
+            h.assertTrue(PartnerLife.adjustTestBond(p, stack, 1) == Bond.UNIT, "enabled stamp");
+            PartnerLife.second(p, stack, Bond.Mode.HELD, 2);
             PartnerLife.event(p, stack, "hug");
             var data = new net.minecraft.nbt.CompoundTag();
-            TabletPages.partners(p, 0, data, "blue moon", java.util.Set.of());
+            TabletPages.partners(p, 0, data, "blue moon", Set.of());
             var row = data.getList("rows", 10).getCompound(0);
             h.assertTrue(
                     "Blue Moon".equals(row.getString("name"))
@@ -2534,8 +2527,11 @@ public final class FabricTests implements FabricGameTest {
                     "ender duplicate blocks placement");
         } finally {
             for (int i = 0; i < settings.size(); i++) {
-                if (previous.get(i) == null) System.clearProperty(settings.get(i));
-                else System.setProperty(settings.get(i), previous.get(i));
+                if (previous.get(i) == null) {
+                    System.clearProperty(settings.get(i));
+                } else {
+                    System.setProperty(settings.get(i), previous.get(i));
+                }
             }
         }
         h.succeed();

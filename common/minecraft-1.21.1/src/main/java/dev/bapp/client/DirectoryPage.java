@@ -51,7 +51,9 @@ final class DirectoryPage {
             int x = 8 + 35 * filter.ordinal();
             boolean active = filter == ui.roster.filter();
             g.fill(x, 34, x + 33, 50, active ? INK : ui.hit(x, 34, 33, 16) ? 0xff96e5ff : WHITE);
-            if (active) g.fill(x, 48, x + 33, 50, 0xff4aeaff);
+            if (active) {
+                g.fill(x, 48, x + 33, 50, 0xff4aeaff);
+            }
             ui.label(
                     g,
                     tr(filter.name().toLowerCase(Locale.ROOT)),
@@ -79,10 +81,14 @@ final class DirectoryPage {
                 g.fill(x + 5, y + 28, x + 7, y + 30, WHITE);
                 g.fill(x + 7, y + 26, x + 9, y + 28, WHITE);
             }
-            if (ui.favorites.contains(id)) g.fill(x + 34, y + 26, x + 39, y + 31, 0xffffad16);
+            if (ui.favorites.contains(id)) {
+                g.fill(x + 34, y + 26, x + 39, y + 31, 0xffffad16);
+            }
             ui.doll(g, id, x + 21, y + 17, 27, 0);
             ui.label(g, ui.name(id), x + 2, y + 34, 38, selected ? WHITE : INK);
-            if (hot) ui.tip = ui.preview(id).getHoverName();
+            if (hot) {
+                ui.tip = ui.preview(id).getHoverName();
+            }
         }
         ui.label(
                 g,
@@ -100,17 +106,20 @@ final class DirectoryPage {
         ui.label(g, ui.name(id), 196, 39, 87, INK);
         ui.cardButton(g, 286, 35, 71, tr("file.open"), true);
         ui.doll(g, id, 232, 89, 60, ui.yaw);
-        if (ui.hit(192, 52, 78, 74) && !ui.dragging) ui.tip = tr("drag");
+        if (ui.hit(192, 52, 78, 74) && !ui.dragging) {
+            ui.tip = tr("drag");
+        }
         g.fill(272, 57, 357, 72, owned ? 0xff128d89 : 0xff53718c);
         ui.label(g, tr(owned ? "owned" : "missing"), 274, 61, 81, WHITE);
         ui.label(g, tr(learned ? "learned" : "locked"), 272, 79, 85, INK);
         var buff = TabletPlatform.effect(id);
         g.blit(273, 96, 0, 17, 17, Minecraft.getInstance().getMobEffectTextures().get(buff));
         ui.label(g, buff.value().getDisplayName(), 293, 101, 63, BLUE);
-        if (ui.hit(272, 93, 85, 25))
+        if (ui.hit(272, 93, 85, 25)) {
             ui.tip =
                     Component.translatable(
                             Bapp.ID + ".sew.recommend", buff.value().getDisplayName());
+        }
         ui.label(g, Component.translatable(Bapp.ID + ".guide"), 201, 131, 92, WHITE);
         ui.label(
                 g,
@@ -124,7 +133,9 @@ final class DirectoryPage {
                         ? TabletPlatform.hint(id)
                         : tr(learned ? "repeat" : "learn");
         ui.paragraph(g, hint, 197, 148, 161, 46);
-        if (ui.hit(197, 148, 161, 46)) ui.tip = hint;
+        if (ui.hit(197, 148, 161, 46)) {
+            ui.tip = hint;
+        }
         g.renderItem(ui.station, 195, 201);
         var cost = TabletPlatform.cost(id);
         long tick = Minecraft.getInstance().player.tickCount;
@@ -133,16 +144,24 @@ final class DirectoryPage {
             g.renderItem(need.sample(tick), 219 + i * 35, 201);
             ui.label(g, literal("x" + need.count()), 235 + i * 35, 206, 16, INK);
         }
-        if (ui.hit(194, 198, 21, 22)) ui.tip = tr("help");
-        if (ui.hit(217, 198, 71, 22)) ui.tip = costLabel(cost, tick);
+        if (ui.hit(194, 198, 21, 22)) {
+            ui.tip = tr("help");
+        }
+        if (ui.hit(217, 198, 71, 22)) {
+            ui.tip = costLabel(cost, tick);
+        }
         var family = ui.roster.related();
-        if (family.size() > 3) ui.cardButton(g, 338, 199, 20, literal(">"), false);
+        if (family.size() > 3) {
+            ui.cardButton(g, 338, 199, 20, literal(">"), false);
+        }
         for (int i = 0; i < visibleCount(family.size()); i++) {
             int x = iconX(i, family.size());
             var relative = family.get(familyOffset + i);
             g.fill(x - 2, 199, x + 18, 219, ui.hit(x - 2, 199, 20, 20) ? 0xff83e3ff : 0xffdef1fc);
             ui.doll(g, relative, x + 8, 209, 16, 0);
-            if (ui.hit(x - 2, 199, 20, 20)) ui.tip = tr("related", ui.name(relative));
+            if (ui.hit(x - 2, 199, 20, 20)) {
+                ui.tip = tr("related", ui.name(relative));
+            }
         }
     }
 
@@ -156,17 +175,16 @@ final class DirectoryPage {
             int y = 54 + i * 41;
             g.fill(195, y, 358, y + 39, i % 2 == 0 ? 0xffe6f6ff : 0xfff3f8fc);
             g.renderItem(icons[i], 198, y + 11);
-            ui.paragraph(
-                    g,
-                    i == 2 && ui.roster.selected() != null
-                            ? costLabel(
-                                    TabletPlatform.cost(ui.roster.selected()),
-                                    Minecraft.getInstance().player.tickCount)
-                            : tr(notes[i]),
-                    218,
-                    y + 3,
-                    137,
-                    34);
+            Component description;
+            if (i == 2 && ui.roster.selected() != null) {
+                description =
+                        costLabel(
+                                TabletPlatform.cost(ui.roster.selected()),
+                                Minecraft.getInstance().player.tickCount);
+            } else {
+                description = tr(notes[i]);
+            }
+            ui.paragraph(g, description, 218, y + 3, 137, 34);
         }
     }
 
@@ -177,10 +195,14 @@ final class DirectoryPage {
     static Component costLabel(SewingCosts.Cost cost, long ticks, int copies) {
         var text = Component.empty();
         for (var need : cost.needs()) {
-            if (!text.getSiblings().isEmpty()) text.append(" + ");
+            if (!text.getSiblings().isEmpty()) {
+                text.append(" + ");
+            }
             text.append(need.sample(ticks).getHoverName()).append(" ×" + need.count() * copies);
             int n = need.options().size();
-            if (n > 1) text.append(" (" + (Math.floorMod(ticks / 24, n) + 1) + "/" + n + ")");
+            if (n > 1) {
+                text.append(" (" + (Math.floorMod(ticks / 24, n) + 1) + "/" + n + ")");
+            }
         }
         return text;
     }

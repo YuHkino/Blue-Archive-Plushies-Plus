@@ -134,12 +134,13 @@ public final class UpgradeTests {
                             && evidence.contains("token")
                             && evidence.getString("token").equals(receipt.getString("token")),
                     "journal");
-            if (!"after".equals(phase))
+            if (!"after".equals(phase)) {
                 h.assertTrue(
                         !evidence.contains("item")
                                 && !evidence.contains("after")
                                 && "accept".equals(evidence.getString("action")),
                         "unexpected payload or transition");
+            }
             if ("after".equals(phase)) {
                 var ticket = ledger.desk.snapshot(receiver).getFirst().getString("ticket");
                 h.assertTrue(
@@ -170,10 +171,11 @@ public final class UpgradeTests {
                         "replay after restart");
             }
             var list = new SewingMenu(0, actor.getInventory()).designs;
-            if ("next".equals(phase))
+            if ("next".equals(phase)) {
                 h.assertTrue(
                         !list.contains("hina") && ledger.registry.matches(actor.getOffhandItem()),
                         "retired existing doll");
+            }
             if (Bapp.PLUSHIES.containsKey("fixture_new")) {
                 h.assertTrue(
                         list.contains("hina") == "restart".equals(phase)
@@ -186,9 +188,10 @@ public final class UpgradeTests {
                         "archived block still interactive");
                 h.assertTrue(
                         !list.contains("ayane-ii") && list.contains("fixture_new"), "catalogue");
-            } else
+            } else {
                 h.assertTrue(
                         list.contains("ayane-ii") && list.contains("hina"), "current catalogue");
+            }
         }
         h.succeed();
     }

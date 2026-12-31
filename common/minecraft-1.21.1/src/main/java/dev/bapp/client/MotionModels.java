@@ -47,19 +47,22 @@ final class MotionModels {
                         var definition = Motions.catalogue().entries().get(action.id());
                         if (definition == null
                                 || !Motions.fingerprint(bytes)
-                                        .equals(definition.models().get(target)))
+                                        .equals(definition.models().get(target))) {
                             throw new IllegalArgumentException(
                                     "Active resource model differs from reviewed binding");
+                        }
                         if (!PlushMaterials.layers(
                                         ResourceLocation.fromNamespaceAndPath(Bapp.ID, target))
-                                .isEmpty())
+                                .isEmpty()) {
                             throw new IllegalArgumentException(
                                     "Part clips require a single model layer");
+                        }
                         var model =
                                 BlockModel.fromString(new String(bytes, StandardCharsets.UTF_8));
                         var groups = new ArrayList<List<BakedQuad>>();
-                        for (int i = 0; i <= action.clip().parts().size(); i++)
+                        for (int i = 0; i <= action.clip().parts().size(); i++) {
                             groups.add(new ArrayList<>());
+                        }
                         var bakery = new FaceBakery();
                         var elements = model.getElements();
                         for (int i = 0; i < elements.size(); i++) {
@@ -130,14 +133,19 @@ final class MotionModels {
             int overlay) {
         var mesh = mesh(target, action).orElseThrow();
         for (int group = 0; group < mesh.groups.size(); group++) {
-            if (mesh.groups.get(group).isEmpty()) continue;
+            if (mesh.groups.get(group).isEmpty()) {
+                continue;
+            }
             if (group > 0) {
                 poses.pushPose();
                 transform(poses, sample(action.clip().parts().get(group - 1).track(), time));
             }
-            for (var quad : mesh.groups.get(group))
+            for (var quad : mesh.groups.get(group)) {
                 buffer.putBulkData(poses.last(), quad, 1, 1, 1, 1, light, overlay);
-            if (group > 0) poses.popPose();
+            }
+            if (group > 0) {
+                poses.popPose();
+            }
         }
     }
 

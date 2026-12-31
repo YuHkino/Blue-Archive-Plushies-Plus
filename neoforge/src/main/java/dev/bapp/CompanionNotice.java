@@ -33,7 +33,8 @@ public record CompanionNotice(String role, int level) implements CustomPacketPay
     }
 
     public static void send(ServerPlayer player, String role, int level) {
-        if (player.connection != null)
+        if (player.connection != null) {
             PacketDistributor.sendToPlayer(player, new CompanionNotice(role, level));
+        }
     }
 }

@@ -12,6 +12,7 @@ import net.neoforged.neoforge.event.OnDatapackSyncEvent;
 import net.neoforged.neoforge.event.server.*;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
+import net.neoforged.neoforge.network.registration.NetworkRegistry;
 
 /** Each open menu binds the server snapshot it opened against. No client-supplied prices. */
 public record CostSync(long revision, Book book) implements CustomPacketPayload {
@@ -44,7 +45,9 @@ public record CostSync(long revision, Book book) implements CustomPacketPayload 
     }
 
     static CostSync current() {
-        if (server == null) server = new CostSync(0, defaults());
+        if (server == null) {
+            server = new CostSync(0, defaults());
+        }
         return server;
     }
 
@@ -64,13 +67,17 @@ public record CostSync(long revision, Book book) implements CustomPacketPayload 
             var candidate = new CostSync(server == null ? 1 : server.revision + 1, next);
             // Bound the resolved snapshot before publishing it.
             int entries = 0;
-            for (var cost : next.overrides().values())
+            for (var cost : next.overrides().values()) {
                 entries += cost.first().options().size() + cost.second().options().size();
-            if (entries > 100000 || next.overrides().size() > Bapp.MAX_DESIGNS)
+            }
+            if (entries > 100000 || next.overrides().size() > Bapp.MAX_DESIGNS) {
                 throw new IllegalArgumentException("Sewing override payload too large");
+            }
             server = candidate;
         } catch (Exception e) {
-            if (server == null) throw new IllegalStateException("Invalid " + FILE, e);
+            if (server == null) {
+                throw new IllegalStateException("Invalid " + FILE, e);
+            }
             com.mojang.logging.LogUtils.getLogger()
                     .error("Invalid {}; keeping sewing revision {}", FILE, server.revision, e);
         }
@@ -78,20 +85,24 @@ public record CostSync(long revision, Book book) implements CustomPacketPayload 
 
     public static void sync(OnDatapackSyncEvent event) {
         boolean reloading = event.getPlayer() == null;
-        if (reloading) reload(event.getPlayerList().getServer().getResourceManager());
+        if (reloading) {
+            reload(event.getPlayerList().getServer().getResourceManager());
+        }
         var snapshot = current();
         event.getRelevantPlayers()
                 .forEach(
                         p -> {
                             if (reloading
                                     && p.containerMenu instanceof SewingMenu menu
-                                    && !menu.currentPrices()) p.closeContainer();
+                                    && !menu.currentPrices()) {
+                                p.closeContainer();
+                            }
                             // Fake players and server-side actors have no negotiated client
                             // channels.
                             if (p.connection != null
-                                    && net.neoforged.neoforge.network.registration.NetworkRegistry
-                                            .hasChannel(p.connection, TYPE.id()))
+                                    && NetworkRegistry.hasChannel(p.connection, TYPE.id())) {
                                 PacketDistributor.sendToPlayer(p, snapshot);
+                            }
                         });
     }
 

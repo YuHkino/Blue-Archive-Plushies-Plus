@@ -3,14 +3,20 @@ package dev.bapp.client;
 import dev.bapp.*;
 import dev.bapp.TabletRequests.*;
 import java.util.*;
+import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffect;
+import net.neoforged.fml.ModList;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
 
 /** Bind the shared tablet to NeoForge packets and client preferences. */
 final class TabletPlatform {
     static final boolean ARCHIVE = false, ADOPT_NUMBERED = true;
     static final int COLORS = 4;
 
-    static List<Component> statistics(net.minecraft.nbt.CompoundTag row) {
+    static List<Component> statistics(CompoundTag row) {
         return List.of();
     }
 
@@ -33,7 +39,7 @@ final class TabletPlatform {
         return CostSync.clientBook().forId(id);
     }
 
-    static net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect(String id) {
+    static Holder<MobEffect> effect(String id) {
         return HeldBuffs.forDoll(id).effect();
     }
 
@@ -298,14 +304,8 @@ final class TabletPlatform {
         screen.add(
                 () -> Component.translatable(Bapp.ID + ".configuration.title"),
                 () -> {
-                    var mod =
-                            net.neoforged.fml.ModList.get()
-                                    .getModContainerById(Bapp.ID)
-                                    .orElseThrow();
-                    net.minecraft.client.Minecraft.getInstance()
-                            .setScreen(
-                                    new net.neoforged.neoforge.client.gui.ConfigurationScreen(
-                                            mod, screen));
+                    var mod = ModList.get().getModContainerById(Bapp.ID).orElseThrow();
+                    Minecraft.getInstance().setScreen(new ConfigurationScreen(mod, screen));
                 });
     }
 }

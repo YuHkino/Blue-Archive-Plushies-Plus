@@ -53,7 +53,9 @@ public class SewingStation extends Block {
             LevelAccessor world,
             BlockPos pos,
             BlockPos other) {
-        if (side != Direction.DOWN) return state;
+        if (side != Direction.DOWN) {
+            return state;
+        }
         return canSurvive(state, world, pos)
                 ? state.setValue(LOWERED, PlushBlock.bottomSlab(adjacent))
                 : Blocks.AIR.defaultBlockState();
@@ -87,8 +89,9 @@ public class SewingStation extends Block {
         if (!world.isClientSide && !player.isSpectator()) {
             // Old worlds have no lowered property. Repair existing stations when first opened.
             boolean lowered = PlushBlock.bottomSlab(world.getBlockState(pos.below()));
-            if (state.getValue(LOWERED) != lowered)
+            if (state.getValue(LOWERED) != lowered) {
                 world.setBlockAndUpdate(pos, state.setValue(LOWERED, lowered));
+            }
             player.openMenu(menu(ContainerLevelAccess.create(world, pos)));
         }
         return InteractionResult.sidedSuccess(world.isClientSide);

@@ -80,10 +80,11 @@ record SewingCategory(RecipeType<Entry> type, IDrawable icon) implements IRecipe
         layout.addInputSlot(kind == Kind.CHARGE ? 54 : 37, 7)
                 .setStandardSlotBackground()
                 .addItemStacks(kind.materials());
-        if (kind.stringCount > 0)
+        if (kind.stringCount > 0) {
             layout.addInputSlot(64, 7)
                     .setStandardSlotBackground()
                     .addItemStack(new ItemStack(Items.STRING, kind.stringCount));
+        }
     }
 
     @Override
@@ -93,7 +94,9 @@ record SewingCategory(RecipeType<Entry> type, IDrawable icon) implements IRecipe
         g.fill(1, 32, 140, 80, 0xffe5f4fc);
         g.fill(1, 32, 3, 80, 0xff12a9cf);
         g.fill(88, 14, 108, 16, 0xff17679b);
-        for (int i = 0; i < 5; i++) g.fill(104 + i, 10 + i, 106 + i, 20 - i, 0xff17679b);
+        for (int i = 0; i < 5; i++) {
+            g.fill(104 + i, 10 + i, 106 + i, 20 - i, 0xff17679b);
+        }
         Component hint =
                 switch (entry.kind()) {
                     case SEW ->
@@ -112,8 +115,9 @@ record SewingCategory(RecipeType<Entry> type, IDrawable icon) implements IRecipe
         g.pose().pushPose();
         g.pose().translate(7, 35, 0);
         g.pose().scale(scale, scale, 1);
-        for (int i = 0; i < lines.size(); i++)
+        for (int i = 0; i < lines.size(); i++) {
             g.drawString(font, lines.get(i), 0, i * 10, 0xff203e60, false);
+        }
         g.pose().popPose();
     }
 }

@@ -6,13 +6,24 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Supplier;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.flag.FeatureFlags;
+import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
+import net.neoforged.fml.ModList;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.fml.config.ModConfig;
+import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.registries.DeferredRegister;
 
 @Mod(Bapp.ID)
@@ -21,10 +32,7 @@ public final class Bapp {
         return doll.pinned();
     }
 
-    static boolean bondAtLeast(
-            net.minecraft.world.entity.player.Player p,
-            net.minecraft.world.item.ItemStack stack,
-            int level) {
+    static boolean bondAtLeast(Player p, ItemStack stack, int level) {
         return p.getUUID().equals(Companions.holder(stack))
                 && Companions.id(stack) != null
                 && Companions.registered(p, Companions.id(stack))
@@ -33,17 +41,15 @@ public final class Bapp {
 
     public static final int MAX_ID_LENGTH = 128, MAX_DESIGNS = 1000;
     public static final String ID = "blue_archive_plushies_plus";
-    private static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES =
+    private static final DeferredRegister<ParticleType<?>> PARTICLES =
             DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
-    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> NOTE =
-            PARTICLES.register(
-                    "note", () -> new net.minecraft.core.particles.SimpleParticleType(false));
-    public static final Supplier<net.minecraft.core.particles.SimpleParticleType> STAR =
-            PARTICLES.register(
-                    "star", () -> new net.minecraft.core.particles.SimpleParticleType(false));
+    public static final Supplier<SimpleParticleType> NOTE =
+            PARTICLES.register("note", () -> new SimpleParticleType(false));
+    public static final Supplier<SimpleParticleType> STAR =
+            PARTICLES.register("star", () -> new SimpleParticleType(false));
     private static final DeferredRegister.Blocks BLOCKS = DeferredRegister.createBlocks(ID);
     private static final DeferredRegister.Items ITEMS = DeferredRegister.createItems(ID);
-    private static final DeferredRegister<net.minecraft.world.inventory.MenuType<?>> MENUS =
+    private static final DeferredRegister<MenuType<?>> MENUS =
             DeferredRegister.create(Registries.MENU, ID);
     public static final Supplier<SewingStation> STATION =
             BLOCKS.register("sewing_station", SewingStation::new);
@@ -62,13 +68,10 @@ public final class Bapp {
             ITEMS.register("bond_test_minus", () -> new BondTester(false));
     public static final Supplier<Item> ACTION_CONTROLLER =
             ITEMS.register("action_controller", ActionController::new);
-    public static final Supplier<net.minecraft.world.inventory.MenuType<SewingMenu>> SEWING =
+    public static final Supplier<MenuType<SewingMenu>> SEWING =
             MENUS.register(
                     "sewing_station",
-                    () ->
-                            new net.minecraft.world.inventory.MenuType<>(
-                                    SewingMenu::new,
-                                    net.minecraft.world.flag.FeatureFlags.DEFAULT_FLAGS));
+                    () -> new MenuType<>(SewingMenu::new, FeatureFlags.DEFAULT_FLAGS));
     private static final DeferredRegister<BlockEntityType<?>> ENTITIES =
             DeferredRegister.create(Registries.BLOCK_ENTITY_TYPE, ID);
     private static final DeferredRegister<CreativeModeTab> TABS =
@@ -87,13 +90,11 @@ public final class Bapp {
                                                     .toArray(Block[]::new))
                                     .build(null));
 
-    public Bapp(IEventBus bus, net.neoforged.fml.ModContainer container) {
-        container.registerConfig(
-                net.neoforged.fml.config.ModConfig.Type.SERVER, CompanionEvents.SPEC);
-        container.registerConfig(
-                net.neoforged.fml.config.ModConfig.Type.COMMON, CompanionEvents.DEBUG_SPEC);
-        var events = net.neoforged.neoforge.common.NeoForge.EVENT_BUS;
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, FramePlacement::interact);
+    public Bapp(IEventBus bus, ModContainer container) {
+        container.registerConfig(ModConfig.Type.SERVER, CompanionEvents.SPEC);
+        container.registerConfig(ModConfig.Type.COMMON, CompanionEvents.DEBUG_SPEC);
+        var events = NeoForge.EVENT_BUS;
+        events.addListener(EventPriority.LOWEST, FramePlacement::interact);
         events.addListener(FramePlacement::joined);
         events.addListener(FramePlacement::removed);
         events.addListener(FramePlacement::attack);
@@ -109,9 +110,9 @@ public final class Bapp {
         events.addListener(SaveFormat::preflight);
         events.addListener(StorageCommands::tick);
         events.addListener(StorageCommands::stop);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServiceDesk::pickup);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServiceDesk::breaking);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, ServiceDesk::expire);
+        events.addListener(EventPriority.LOWEST, ServiceDesk::pickup);
+        events.addListener(EventPriority.LOWEST, ServiceDesk::breaking);
+        events.addListener(EventPriority.LOWEST, ServiceDesk::expire);
         bus.addListener(TabletAction::register);
         bus.addListener(PartnerDelete::register);
         bus.addListener(CompanionLocate::register);
@@ -121,13 +122,13 @@ public final class Bapp {
         events.addListener(CostSync::sync);
         events.addListener(CompanionEvents::trade);
         events.addListener(CompanionEvents::craft);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::drops);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::bed);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::boss);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, CompanionEvents::tame);
-        ExternalMusic.register(net.neoforged.fml.ModList.get()::isLoaded);
+        events.addListener(EventPriority.LOWEST, CompanionEvents::drops);
+        events.addListener(EventPriority.LOWEST, CompanionEvents::bed);
+        events.addListener(EventPriority.LOWEST, CompanionEvents::boss);
+        events.addListener(EventPriority.LOWEST, CompanionEvents::tame);
+        ExternalMusic.register(ModList.get()::isLoaded);
         events.addListener(Music::tick);
-        events.addListener(net.neoforged.bus.api.EventPriority.LOWEST, Rescue::dying);
+        events.addListener(EventPriority.LOWEST, Rescue::dying);
         bus.addListener(Cue::register);
         bus.addListener(CompanionNotice::register);
         bus.addListener(RescueBurst::register);

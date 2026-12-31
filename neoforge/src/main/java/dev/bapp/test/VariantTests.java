@@ -1,9 +1,12 @@
 package dev.bapp;
 
+import com.google.gson.JsonParser;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.Boat;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.*;
@@ -13,8 +16,7 @@ import net.neoforged.neoforge.gametest.*;
 public final class VariantTests {
     private static VariantEvent event(String fields) {
         return VariantEvent.parse(
-                com.google.gson.JsonParser.parseString("{\"trigger\":\"event\"," + fields + "}")
-                        .getAsJsonObject());
+                JsonParser.parseString("{\"trigger\":\"event\"," + fields + "}").getAsJsonObject());
     }
 
     @GameTest(template = "empty")
@@ -29,7 +31,7 @@ public final class VariantTests {
                 "wrong vehicle");
         p.stopRiding();
         var boat = EntityType.CHEST_BOAT.create(h.getLevel());
-        boat.setVariant(net.minecraft.world.entity.vehicle.Boat.Type.BAMBOO);
+        boat.setVariant(Boat.Type.BAMBOO);
         p.startRiding(boat, true);
         h.assertTrue(
                 event("\"action\":\"ride\",\"value\":\"chest_raft\"").sampled(p, ItemStack.EMPTY),
@@ -44,7 +46,7 @@ public final class VariantTests {
     @GameTest(template = "empty")
     public static void filters(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
-        p.setPos(h.absolutePos(net.minecraft.core.BlockPos.ZERO).getCenter());
+        p.setPos(h.absolutePos(BlockPos.ZERO).getCenter());
         String press = "\"action\":\"press\",\"match\":\"all\",\"conditions\":";
         var a = event(press + "{\"music\":true,\"offhand\":\"minecraft:map\"}");
         var b = event(press + "{\"offhand\":\"minecraft:map\",\"music\":true}");
@@ -82,7 +84,7 @@ public final class VariantTests {
     public static void customPress(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var row =
-                com.google.gson.JsonParser.parseString(
+                JsonParser.parseString(
                                 """
             {"trigger":"press","match":"all","conditions":["offhand","music"],"item":"minecraft:map"}
             """)
@@ -112,8 +114,9 @@ public final class VariantTests {
     @GameTest(template = "empty")
     public static void unlocks(GameTestHelper h) {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
-        for (String base : new String[] {"ayane", "mutsuki", "koyuki"})
+        for (String base : new String[] {"ayane", "mutsuki", "koyuki"}) {
             VariantUnlocks.press(p, base, false);
+        }
         h.assertTrue(
                 !Patterns.known(p, "ayane-ii")
                         && !Patterns.known(p, "mutsuki-ii")
@@ -142,8 +145,9 @@ public final class VariantTests {
         p.stopRiding();
         h.assertTrue(Patterns.known(p, "yuuka-motors"), "minecart");
         String id = "hoshino-wandering";
-        for (String key : new String[] {"plains", "forest", "forest"})
+        for (String key : new String[] {"plains", "forest", "forest"}) {
             VariantUnlocks.visit(p, id, ResourceLocation.withDefaultNamespace(key));
+        }
         h.assertTrue(!Patterns.known(p, id), "duplicate biome");
         VariantUnlocks.visit(p, id, ResourceLocation.withDefaultNamespace("desert"));
         h.assertTrue(

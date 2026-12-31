@@ -57,9 +57,10 @@ final class FabricParticles {
         ClientPlayNetworking.registerGlobalReceiver(
                 RescueBurst.TYPE,
                 (packet, ctx) -> {
-                    if (PREFERENCES.rescueParticles)
+                    if (PREFERENCES.rescueParticles) {
                         AccentParticle.burst(
                                 Bapp.STAR, packet.entity(), packet.rgb(), PREFERENCES.rescueCount);
+                    }
                 });
         ClientTickEvents.END_CLIENT_TICK.register(FabricParticles::tick);
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> reset());
@@ -84,13 +85,17 @@ final class FabricParticles {
     }
 
     static void observe(PlushEntity doll) {
-        if (!sampling || !active(doll)) return;
+        if (!sampling || !active(doll)) {
+            return;
+        }
         var mc = Minecraft.getInstance();
         if (!mc.isPaused()
                 && doll.getBlockPos()
                         .closerToCenterThan(
                                 mc.gameRenderer.getMainCamera().getPosition(),
-                                PREFERENCES.particleDistance)) visible.add(doll);
+                                PREFERENCES.particleDistance)) {
+            visible.add(doll);
+        }
     }
 
     private static void tick(Minecraft mc) {
@@ -112,10 +117,13 @@ final class FabricParticles {
         if (!visible.isEmpty() && density.allowance(ticks, interval, live.size(), limit) > 0) {
             int index = Math.floorMod(cursor, visible.size());
             for (var doll : visible) {
-                if (index-- > 0) continue;
+                if (index-- > 0) {
+                    continue;
+                }
                 cursor++;
-                if (!doll.isRemoved() && doll.getLevel() == mc.level && active(doll))
+                if (!doll.isRemoved() && doll.getLevel() == mc.level && active(doll)) {
                     emit(mc, doll);
+                }
                 break;
             }
         }

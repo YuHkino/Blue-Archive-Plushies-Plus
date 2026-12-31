@@ -104,10 +104,13 @@ public final class HeldBuffs {
                     var effect = BuiltInRegistries.MOB_EFFECT.getHolder(key).orElseThrow();
                     if (!key.getNamespace().equals("minecraft")
                             || !effect.value().isBeneficial()
-                            || ALLOWED.putIfAbsent(key.toString(), new Buff(effect, 0)) != null)
+                            || ALLOWED.putIfAbsent(key.toString(), new Buff(effect, 0)) != null) {
                         throw new IllegalStateException("Invalid or duplicate effect " + key);
+                    }
                 }
-                if (ALLOWED.isEmpty()) throw new IllegalStateException("Empty effect catalogue");
+                if (ALLOWED.isEmpty()) {
+                    throw new IllegalStateException("Empty effect catalogue");
+                }
             }
         } catch (IOException ex) {
             throw new IllegalStateException(ex);
@@ -121,16 +124,18 @@ public final class HeldBuffs {
             JsonObject root = JsonParser.parseReader(reader).getAsJsonObject();
             for (var entry : root.entrySet()) {
                 String base = entry.getKey();
-                if (!Bapp.PLUSHIES.containsKey(base))
+                if (!Bapp.PLUSHIES.containsKey(base)) {
                     throw new IllegalStateException("Buff entry for unknown plush: " + base);
+                }
                 JsonObject row = entry.getValue().getAsJsonObject();
                 if (row.has("student")) {
                     var parent = row.get("student").getAsString();
                     if (!root.has(parent)
                             || parent.equals(base)
                             || root.getAsJsonObject(parent).has("student")
-                            || row.has("variants"))
+                            || row.has("variants")) {
                         throw new IllegalStateException("Invalid student link " + base);
+                    }
                     STUDENTS.put(base, parent);
                 }
                 JsonElement rawEffect = row.get("effect");
@@ -138,12 +143,14 @@ public final class HeldBuffs {
                     throw new IllegalStateException("Buff entry " + base + " needs an effect id");
                 }
                 ResourceLocation id = ResourceLocation.tryParse(rawEffect.getAsString());
-                if (id == null)
+                if (id == null) {
                     throw new IllegalStateException(
                             "Invalid effect id for " + base + ": " + rawEffect);
+                }
                 Holder<MobEffect> effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElse(null);
-                if (effect == null)
+                if (effect == null) {
                     throw new IllegalStateException("Unknown mob effect for " + base + ": " + id);
+                }
                 int amplifier = row.has("amplifier") ? row.get("amplifier").getAsInt() : 0;
                 if (amplifier != 0
                         || !id.getNamespace().equals("minecraft")
@@ -154,14 +161,20 @@ public final class HeldBuffs {
                                     + " must be zero for an allowed vanilla benefit");
                 }
                 Buff buff = new Buff(effect, amplifier);
-                if (legacy) ALLOWED.putIfAbsent(id.toString(), buff);
-                else if (!ALLOWED.containsKey(id.toString()))
+                if (legacy) {
+                    ALLOWED.putIfAbsent(id.toString(), buff);
+                } else if (!ALLOWED.containsKey(id.toString())) {
                     throw new IllegalStateException("Unlisted recommendation " + id);
-                if (ALLOWED.size() > 14)
+                }
+                if (ALLOWED.size() > 14) {
                     throw new IllegalStateException("Sewing UI supports 14 effects");
-                if (loaded.put(base, buff) != null)
+                }
+                if (loaded.put(base, buff) != null) {
                     throw new IllegalStateException("Duplicate buff entry for plush: " + base);
-                if (!row.has("variants")) continue;
+                }
+                if (!row.has("variants")) {
+                    continue;
+                }
                 if (!row.get("variants").isJsonArray()) {
                     throw new IllegalStateException(
                             "Buff variants for " + base + " must be an array");
@@ -183,8 +196,9 @@ public final class HeldBuffs {
             throw new IllegalStateException("Unreadable held buff catalogue", e);
         }
         for (String id : Bapp.PLUSHIES.keySet()) {
-            if (!RoleLifecycle.legacy(id) && !loaded.containsKey(id))
+            if (!RoleLifecycle.legacy(id) && !loaded.containsKey(id)) {
                 throw new IllegalStateException("Missing held buff for plush: " + id);
+            }
         }
         byDoll = Collections.unmodifiableMap(loaded);
     }
@@ -198,13 +212,16 @@ public final class HeldBuffs {
     }
 
     public static void initialize(ItemStack stack) {
-        if (!stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(KEY))
+        if (!stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).contains(KEY)) {
             CustomData.update(
                     DataComponents.CUSTOM_DATA, stack, tag -> tag.putString(KEY, "locked"));
+        }
     }
 
     private static String choice(ItemStack stack) {
-        if (!(stack.getItem() instanceof PlushItem)) return "locked";
+        if (!(stack.getItem() instanceof PlushItem)) {
+            return "locked";
+        }
         return stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
                 .getUnsafe()
                 .getString(KEY);
@@ -228,7 +245,9 @@ public final class HeldBuffs {
 
     /** Returns the effective zero-based vanilla amplifier for a player's bond level. */
     public static int amplifier(Buff buff, int bondLevel) {
-        if (buff == null) return -1;
+        if (buff == null) {
+            return -1;
+        }
         String id = buff.effect().unwrapKey().orElseThrow().location().toString();
         int cap = BOND_CAPS.getOrDefault(id, buff.amplifier());
         int growth = Math.max(0, (bondLevel - 1) / 2);
@@ -237,8 +256,9 @@ public final class HeldBuffs {
 
     public static void select(ItemStack stack, Buff buff) {
         if (!(stack.getItem() instanceof PlushItem)
-                || (buff != null && !ALLOWED.containsValue(buff)))
+                || (buff != null && !ALLOWED.containsValue(buff))) {
             throw new IllegalArgumentException("Invalid plush upgrade");
+        }
         String key =
                 buff == null
                         ? "off"
@@ -248,7 +268,9 @@ public final class HeldBuffs {
 
     public static void tick(PlayerTickEvent.Post event) {
         Player player = event.getEntity();
-        if (!player.level().isClientSide) apply(player);
+        if (!player.level().isClientSide) {
+            apply(player);
+        }
     }
 
     // Vanilla updates an existing instance in place. Relinquish ownership when another
@@ -258,7 +280,9 @@ public final class HeldBuffs {
         var incoming = event.getEffectInstance();
         if (old != null
                 && !incoming.getCures().contains(GRANTED)
-                && incoming.getAmplifier() >= old.getAmplifier()) old.getCures().remove(GRANTED);
+                && incoming.getAmplifier() >= old.getAmplifier()) {
+            old.getCures().remove(GRANTED);
+        }
     }
 
     public static void apply(Player player) {
@@ -278,20 +302,31 @@ public final class HeldBuffs {
         }
         for (var active : List.copyOf(player.getActiveEffects())) {
             if (active.getCures().contains(GRANTED)
-                    && (selected == null || !selected.effect().equals(active.getEffect())))
+                    && (selected == null || !selected.effect().equals(active.getEffect()))) {
                 player.removeEffect(active.getEffect());
+            }
         }
-        if (selected == null) return;
+        if (selected == null) {
+            return;
+        }
         int actualAmplifier = amplifier(selected, Companions.level(player, source));
         var active = player.getEffect(selected.effect());
-        if (active != null && !active.getCures().contains(GRANTED)) return;
-        if (active != null && active.isInfiniteDuration()) return;
+        if (active != null && !active.getCures().contains(GRANTED)) {
+            return;
+        }
+        if (active != null && active.isInfiniteDuration()) {
+            return;
+        }
         if (active != null
                 && active.getAmplifier() == actualAmplifier
-                && active.getDuration() > 250) return;
+                && active.getDuration() > 250) {
+            return;
+        }
         if (active != null
                 && active.getCures().contains(GRANTED)
-                && active.getAmplifier() != actualAmplifier) player.removeEffect(selected.effect());
+                && active.getAmplifier() != actualAmplifier) {
+            player.removeEffect(selected.effect());
+        }
         player.addEffect(selected.instance(actualAmplifier));
     }
 

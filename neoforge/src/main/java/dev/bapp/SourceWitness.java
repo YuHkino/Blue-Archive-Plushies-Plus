@@ -15,8 +15,12 @@ final class SourceWitness {
     }
 
     static boolean clear(Player player, String id, CompoundTag parcel, CompanionLedger ledger) {
-        if (!parcel.contains("sourceDrop")) return true; // pre-witness parcel or direct gift
-        if (!parcel.hasUUID("sourceDrop")) return false;
+        if (!parcel.contains("sourceDrop")) {
+            return true;
+        } // pre-witness parcel or direct gift
+        if (!parcel.hasUUID("sourceDrop")) {
+            return false;
+        }
         for (var world : player.getServer().getAllLevels()) {
             var entity = world.getEntity(parcel.getUUID("sourceDrop"));
             if (entity != null && !entity.isRemoved()) {

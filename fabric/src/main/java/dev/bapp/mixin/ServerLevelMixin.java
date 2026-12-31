@@ -16,7 +16,9 @@ abstract class ServerLevelMixin {
     private void bappEvent(
             Holder<GameEvent> event, Vec3 location, GameEvent.Context context, CallbackInfo ci) {
         var world = (ServerLevel) (Object) this;
-        if (event.equals(GameEvent.EXPLODE)) Patterns.explosion(world, location);
+        if (event.equals(GameEvent.EXPLODE)) {
+            Patterns.explosion(world, location);
+        }
         Music.event(world, event, location);
     }
 }

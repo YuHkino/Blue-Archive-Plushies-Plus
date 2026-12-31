@@ -19,8 +19,12 @@ public final class FrameBatch<T extends FrameBatch.Batch> {
     }
 
     public T acquire(Object world, Supplier<T> create) {
-        if (world == null || world != owner) return null;
-        if (pending == null) pending = create.get();
+        if (world == null || world != owner) {
+            return null;
+        }
+        if (pending == null) {
+            pending = create.get();
+        }
         return pending;
     }
 
@@ -31,7 +35,9 @@ public final class FrameBatch<T extends FrameBatch.Batch> {
     public void flush(Object world, Consumer<T> draw) {
         try (T batch = pending) {
             pending = null;
-            if (world != null && world == owner && batch != null) draw.accept(batch);
+            if (world != null && world == owner && batch != null) {
+                draw.accept(batch);
+            }
         }
     }
 

@@ -5,9 +5,15 @@ import dev.bapp.TabletItem.Progress;
 import dev.bapp.TabletRoster.Filter;
 import io.netty.buffer.Unpooled;
 import java.util.*;
+import java.util.stream.IntStream;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.GameType;
@@ -28,18 +34,12 @@ public final class TabletTests {
                 level.getRecipeManager()
                         .getRecipeFor(RecipeType.CRAFTING, grid, level)
                         .orElseThrow();
-        var id =
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                        Bapp.ID, "schale_tablet");
+        var id = ResourceLocation.fromNamespaceAndPath(Bapp.ID, "schale_tablet");
         h.assertTrue(
                 id.equals(recipe.id())
-                        && id.equals(
-                                net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(
-                                        Bapp.TABLET.get())),
+                        && id.equals(BuiltInRegistries.ITEM.getKey(Bapp.TABLET.get())),
                 "tablet registry and recipe IDs");
-        var goal =
-                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(
-                        Bapp.ID, "recipes/misc/schale_tablet");
+        var goal = ResourceLocation.fromNamespaceAndPath(Bapp.ID, "recipes/misc/schale_tablet");
         h.assertTrue(
                 level.getServer().getAdvancements().get(goal) != null, "tablet recipe advancement");
         var tablet = recipe.value().assemble(grid, level.registryAccess());
@@ -61,7 +61,7 @@ public final class TabletTests {
         var query =
                 new TabletAction.PartnerQuery(
                         "Hina",
-                        java.util.stream.IntStream.range(0, Bapp.MAX_DESIGNS).boxed().toList(),
+                        IntStream.range(0, Bapp.MAX_DESIGNS).boxed().toList(),
                         Companions.Order.TIME.ordinal(),
                         true,
                         false,
@@ -103,11 +103,11 @@ public final class TabletTests {
         h.assertTrue(Progress.snapshot(old).collected().isEmpty(), "shared progress");
         // Simulate loading the death-persistent tag from a dev.12/13 save.
         var root = old.getPersistentData();
-        var key = net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG;
-        var legacy = new net.minecraft.nbt.CompoundTag();
+        var key = Player.PERSISTED_NBT_TAG;
+        var legacy = new CompoundTag();
         legacy.putBoolean("doll/hoshino", true);
         legacy.putBoolean("claimed", true);
-        root.put(key, new net.minecraft.nbt.CompoundTag());
+        root.put(key, new CompoundTag());
         root.getCompound(key).put(Bapp.ID + ":patterns", legacy);
         var before = Progress.snapshot(old);
         h.assertTrue(
@@ -146,10 +146,12 @@ public final class TabletTests {
     @GameTest(template = "empty")
     public static void tabletUnknownPartners(GameTestHelper h) {
         var player = h.makeMockPlayer(GameType.SURVIVAL);
-        var partners = new net.minecraft.nbt.CompoundTag();
+        var partners = new CompoundTag();
         for (String role : List.of("retired-partner", "", " ")) {
-            var row = new net.minecraft.nbt.CompoundTag();
-            if (!role.isEmpty()) row.putString("role", role);
+            var row = new CompoundTag();
+            if (!role.isEmpty()) {
+                row.putString("role", role);
+            }
             row.putInt("bond", 123);
             row.putLong("time", 456);
             var item = new ItemStack(Bapp.PLUSHIES.get("hina").get());
@@ -158,9 +160,7 @@ public final class TabletTests {
             var name = TabletRoster.name(role, null);
             h.assertTrue(
                     role.isBlank()
-                            ? name.equals(
-                                    net.minecraft.network.chat.Component.translatable(
-                                            Bapp.ID + ".album.unknownPartner"))
+                            ? name.equals(Component.translatable(Bapp.ID + ".album.unknownPartner"))
                             : name.getString().equals(role),
                     "unknown partner label");
             h.assertTrue(
@@ -170,12 +170,11 @@ public final class TabletTests {
         h.assertTrue(
                 TabletRoster.name(null, null).equals(TabletRoster.name("", null)),
                 "null role label");
-        var data = new net.minecraft.nbt.CompoundTag();
+        var data = new CompoundTag();
         data.put("partners", partners);
-        var kept = new net.minecraft.nbt.CompoundTag();
+        var kept = new CompoundTag();
         kept.put(Bapp.ID + ":patterns", data);
-        player.getPersistentData()
-                .put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG, kept);
+        player.getPersistentData().put(Player.PERSISTED_NBT_TAG, kept);
         var before = partners.copy();
         var progress = Progress.snapshot(player);
         h.assertTrue(
@@ -202,9 +201,7 @@ public final class TabletTests {
         for (var item : Bapp.PLUSHIES.entrySet()) {
             var stack = new ItemStack(item.getValue().get());
             String full = stack.getHoverName().getString();
-            String suffix =
-                    net.minecraft.network.chat.Component.translatable(Bapp.ID + ".album.suffix")
-                            .getString();
+            String suffix = Component.translatable(Bapp.ID + ".album.suffix").getString();
             String expected =
                     !suffix.isBlank() && full.endsWith(suffix)
                             ? full.substring(0, full.length() - suffix.length()).strip()

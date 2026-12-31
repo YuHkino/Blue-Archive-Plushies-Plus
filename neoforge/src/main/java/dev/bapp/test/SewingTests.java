@@ -1,19 +1,30 @@
 package dev.bapp.test;
 
 import dev.bapp.*;
+import dev.bapp.core.Dance;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.ItemContainerContents;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.item.crafting.*;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.phys.BlockHitResult;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.gametest.*;
+import net.neoforged.neoforge.items.IItemHandler;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
@@ -27,8 +38,7 @@ public final class SewingTests {
         var full = new ItemStack(Items.SHULKER_BOX);
         full.set(
                 DataComponents.CONTAINER,
-                net.minecraft.world.item.component.ItemContainerContents.fromItems(
-                        List.of(new ItemStack(Items.DIAMOND))));
+                ItemContainerContents.fromItems(List.of(new ItemStack(Items.DIAMOND))));
         var empty = new ItemStack(Items.SHULKER_BOX);
         var thread = new ItemStack(Items.STRING, 2);
         var slots = List.of(full, empty, thread);
@@ -42,8 +52,10 @@ public final class SewingTests {
                 StorageAdapters.register(
                         new StorageAdapters.Adapter() {
                             @Override
-                            public net.neoforged.neoforge.items.IItemHandler item(ItemStack item) {
-                                if (item == empty) throw new IllegalStateException("unreadable");
+                            public IItemHandler item(ItemStack item) {
+                                if (item == empty) {
+                                    throw new IllegalStateException("unreadable");
+                                }
                                 return null;
                             }
                         })) {
@@ -70,10 +82,10 @@ public final class SewingTests {
 
     @GameTest(template = "empty")
     public static void viewerCatalogue(GameTestHelper h) {
-        boolean loaded = net.neoforged.fml.ModList.get().isLoaded("jei");
+        boolean loaded = ModList.get().isLoaded("jei");
         h.assertTrue(
                 loaded == Boolean.getBoolean("bapp.testWithJei"), "unexpected JEI environment");
-        var mods = net.neoforged.fml.ModList.get();
+        var mods = ModList.get();
         var range =
                 mods
                         .getModContainerById(Bapp.ID)
@@ -86,14 +98,17 @@ public final class SewingTests {
                         .orElseThrow()
                         .getVersionRange();
         for (String version :
-                java.util.List.of("19.8.4.110", "19.22.0.315", "19.76.1.484", "20.0.0"))
+                java.util.List.of("19.8.4.110", "19.22.0.315", "19.76.1.484", "20.0.0")) {
             h.assertTrue(
                     range.containsVersion(
                             new org.apache.maven.artifact.versioning.DefaultArtifactVersion(
                                     version)),
                     "optional JEI rejected by metadata " + version);
-        if (loaded) JeiProbe.check(h);
-        var ids = new java.util.HashSet<net.minecraft.resources.ResourceLocation>();
+        }
+        if (loaded) {
+            JeiProbe.check(h);
+        }
+        var ids = new HashSet<ResourceLocation>();
         for (var kind : SewingRecipes.Kind.values()) {
             var entries = kind.entries();
             int expected =
@@ -139,8 +154,7 @@ public final class SewingTests {
                             "input changed");
                     h.assertTrue(
                             Rescue.charged(out) == (kind == SewingRecipes.Kind.CHARGE)
-                                    && java.util.Objects.equals(
-                                            HeldBuffs.forStack(out), entry.buff()),
+                                    && Objects.equals(HeldBuffs.forStack(out), entry.buff()),
                             "preview lost state");
                 }
             }
@@ -154,9 +168,10 @@ public final class SewingTests {
         var menu = open(h, p);
         var make = SewingRecipes.Kind.SEW.entries(menu.priceBook()).getLast();
         var beforeSync = SewingRecipes.Kind.SEW.entries().getLast();
-        if (!make.cost().equals(beforeSync.cost()))
+        if (!make.cost().equals(beforeSync.cost())) {
             h.assertTrue(
                     "stale".equals(beforeSync.plan(menu).error()), "old viewer price accepted");
+        }
         var upgrade = SewingRecipes.Kind.UPGRADE.entries().getLast();
         var charge = SewingRecipes.Kind.CHARGE.entries().getFirst();
         h.assertTrue(make.plan(menu).design() == menu.designs.size() - 1, "page two");
@@ -194,17 +209,11 @@ public final class SewingTests {
         var pos = h.absolutePos(new BlockPos(2, 2, 2));
         level.setBlockAndUpdate(pos.below(), Blocks.OAK_SLAB.defaultBlockState());
         var player = h.makeMockPlayer(GameType.SURVIVAL);
-        player.setItemInHand(
-                net.minecraft.world.InteractionHand.MAIN_HAND, new ItemStack(Bapp.MACHINE.get()));
-        var hit =
-                new net.minecraft.world.phys.BlockHitResult(
-                        pos.getCenter(), Direction.UP, pos.below(), false);
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.MACHINE.get()));
+        var hit = new BlockHitResult(pos.getCenter(), Direction.UP, pos.below(), false);
         var ctx =
-                new net.minecraft.world.item.context.BlockPlaceContext(
-                        player,
-                        net.minecraft.world.InteractionHand.MAIN_HAND,
-                        player.getMainHandItem(),
-                        hit);
+                new BlockPlaceContext(
+                        player, InteractionHand.MAIN_HAND, player.getMainHandItem(), hit);
         var low = Bapp.STATION.get().getStateForPlacement(ctx);
         h.assertTrue(low.getValue(SewingStation.LOWERED), "slab placement");
         for (var facing : Direction.Plane.HORIZONTAL) {
@@ -228,7 +237,7 @@ public final class SewingTests {
         var regs = level.registryAccess();
         var pos = h.absolutePos(new BlockPos(2, 2, 2));
         var player = h.makeMockPlayer(GameType.SURVIVAL);
-        var hand = net.minecraft.world.InteractionHand.MAIN_HAND;
+        var hand = InteractionHand.MAIN_HAND;
         var pin = new ItemStack(Bapp.PIN.get());
         var grid =
                 CraftingInput.of(
@@ -262,17 +271,15 @@ public final class SewingTests {
         tag.putInt("beat", 12);
         plush.loadWithComponents(tag, regs);
         float yaw = plush.yaw(plush.clock().sample(now, 0).degrees());
-        var hit =
-                new net.minecraft.world.phys.BlockHitResult(
-                        pos.getCenter(), Direction.UP, pos, false);
-        var ctx = new net.minecraft.world.item.context.UseOnContext(player, hand, hit);
+        var hit = new BlockHitResult(pos.getCenter(), Direction.UP, pos, false);
+        var ctx = new UseOnContext(player, hand, hit);
         h.assertTrue(
                 pin.getItem().useOn(ctx).consumesAction() && plush.pinned() && pin.getCount() == 1,
                 "pin interaction");
         h.assertTrue(
                 plush.yaw(300) == yaw
                         && plush.dancePose(now, 0).height() < 1
-                        && plush.dancePose(now + 6, 0).equals(dev.bapp.core.Dance.REST),
+                        && plush.dancePose(now + 6, 0).equals(Dance.REST),
                 "freeze yaw and relax");
         var client = new PlushEntity(pos, state);
         client.loadWithComponents(plush.getUpdateTag(regs), regs);
@@ -340,10 +347,11 @@ public final class SewingTests {
         level.setBlockAndUpdate(pos, station);
         var drops = Block.getDrops(station, level, pos, null);
         h.assertTrue(drops.size() == 1 && drops.getFirst().is(Bapp.MACHINE.get()), "station loot");
-        for (var facing : Direction.Plane.HORIZONTAL)
+        for (var facing : Direction.Plane.HORIZONTAL) {
             h.assertTrue(
                     !station.setValue(SewingStation.FACING, facing).getShape(level, pos).isEmpty(),
                     "missing shape");
+        }
         h.succeed();
     }
 
@@ -500,7 +508,7 @@ public final class SewingTests {
         var pos = h.absolutePos(new BlockPos(2, 1, 2));
         var level = h.getLevel();
         level.setBlockAndUpdate(pos.below(), Blocks.STONE.defaultBlockState());
-        for (var base : new java.util.HashSet<>(HeldBuffs.variants().values())) {
+        for (var base : new HashSet<>(HeldBuffs.variants().values())) {
             level.setBlockAndUpdate(
                     pos, Bapp.PLUSHIES.get(base).get().getBlock().defaultBlockState());
             var entity = (PlushEntity) level.getBlockEntity(pos);
@@ -513,8 +521,9 @@ public final class SewingTests {
             playing.putLong("stop", -1);
             entity.loadWithComponents(playing, level.registryAccess());
             entity.startPress(player, 15);
-            if (base.equals("hoshino"))
+            if (base.equals("hoshino")) {
                 h.assertTrue(Patterns.known(player, "hoshino-classic"), "dance unlock");
+            }
             level.removeBlock(pos, false);
         }
         h.assertTrue(

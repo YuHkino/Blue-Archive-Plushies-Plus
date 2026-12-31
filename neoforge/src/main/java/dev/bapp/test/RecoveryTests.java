@@ -5,12 +5,20 @@ import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.MinecartChest;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BarrelBlockEntity;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.gametest.*;
 
@@ -22,7 +30,7 @@ public final class RecoveryTests {
         String id = UUID.randomUUID().toString();
         var request = new PartnerDelete("confirm", id, UUID.randomUUID().toString(), 42);
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             PartnerDelete.CODEC.encode(buf, request);
@@ -49,8 +57,7 @@ public final class RecoveryTests {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get());
         Companions.sewn(p, stack);
-        net.minecraft.world.item.component.CustomData.update(
-                DataComponents.CUSTOM_DATA, stack, t -> t.putInt(Bapp.ID + ":holder", 0));
+        CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.putInt(Bapp.ID + ":holder", 0));
         stack.getItem().inventoryTick(stack, h.getLevel(), p, 0, false);
         h.assertTrue(
                 !ServiceDesk.permitted(p, stack)
@@ -60,8 +67,7 @@ public final class RecoveryTests {
         h.succeed();
     }
 
-    private static void loss(
-            GameTestHelper h, net.minecraft.world.entity.player.Player owner, ItemStack original) {
+    private static void loss(GameTestHelper h, Player owner, ItemStack original) {
         Companions.sewn(owner, original);
         var pos = h.absolutePos(new BlockPos(1, 1, 1)).getCenter();
         var drop = new ItemEntity(h.getLevel(), pos.x, pos.y, pos.z, original.copy());
@@ -72,11 +78,8 @@ public final class RecoveryTests {
                 "unverified claim exposed");
     }
 
-    public static boolean deposit(
-            net.minecraft.world.entity.player.Player player,
-            ItemStack item,
-            net.minecraft.world.phys.Vec3 pos) {
-        var level = (net.minecraft.server.level.ServerLevel) player.level();
+    public static boolean deposit(Player player, ItemStack item, Vec3 pos) {
+        var level = (ServerLevel) player.level();
         var ledger = CompanionLedger.get(level);
         var drop = new ItemEntity(level, pos.x, pos.y, pos.z, item);
         return ledger.desk.deposit(drop, player.getUUID()) && drop.isRemoved();
@@ -170,13 +173,9 @@ public final class RecoveryTests {
         var level = h.getLevel();
         var pos = h.absolutePos(new BlockPos(1, 1, 1));
         level.setBlockAndUpdate(pos, Blocks.BARREL.defaultBlockState());
-        var barrel =
-                (net.minecraft.world.level.block.entity.BarrelBlockEntity)
-                        level.getBlockEntity(pos);
-        var cart =
-                new net.minecraft.world.entity.vehicle.MinecartChest(
-                        level, pos.getX(), pos.getY(), pos.getZ());
-        var loot = net.minecraft.world.level.storage.loot.BuiltInLootTables.SIMPLE_DUNGEON;
+        var barrel = (BarrelBlockEntity) level.getBlockEntity(pos);
+        var cart = new MinecartChest(level, pos.getX(), pos.getY(), pos.getZ());
+        var loot = BuiltInLootTables.SIMPLE_DUNGEON;
         barrel.setLootTable(loot);
         cart.setLootTable(loot);
         var search = new CompanionSearch(level, UUID.randomUUID());

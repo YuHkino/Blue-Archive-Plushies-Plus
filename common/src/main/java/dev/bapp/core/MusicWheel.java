@@ -28,13 +28,16 @@ public final class MusicWheel {
                     || targets.isEmpty()
                     || targets.stream()
                             .anyMatch(t -> !t.equals("*") && !t.matches("[a-z0-9_-]{1,128}"))
-                    || targets.contains("*") && targets.size() != 1)
+                    || targets.contains("*") && targets.size() != 1) {
                 throw new IllegalArgumentException("Invalid action or targets: " + id);
+            }
             if (id.equals(DEFAULT) != (clip == null)
-                    || id.equals(DEFAULT) && playback != Playback.MUSIC_LOOP)
+                    || id.equals(DEFAULT) && playback != Playback.MUSIC_LOOP) {
                 throw new IllegalArgumentException("Invalid built-in action");
-            if (clip != null && clip.hasParts() && targets.contains("*"))
+            }
+            if (clip != null && clip.hasParts() && targets.contains("*")) {
                 throw new IllegalArgumentException("Part bindings require explicit targets");
+            }
         }
 
         public boolean applies(String target) {
@@ -50,7 +53,9 @@ public final class MusicWheel {
         }
 
         public OptionalDouble time(Dance music, long start, long tick, float partial) {
-            if (clip == null) return OptionalDouble.empty();
+            if (clip == null) {
+                return OptionalDouble.empty();
+            }
             return oneShot()
                     ? clip.time(start, tick, partial)
                     : clip.loopTime(music, tick, partial);
@@ -63,9 +68,11 @@ public final class MusicWheel {
 
     public MusicWheel(List<Action> additions) {
         actions.put(DEFAULT, BUILTIN);
-        for (var action : additions)
-            if (actions.putIfAbsent(action.id(), action) != null)
+        for (var action : additions) {
+            if (actions.putIfAbsent(action.id(), action) != null) {
                 throw new IllegalArgumentException("Duplicate action: " + action.id());
+            }
+        }
     }
 
     public Action resolve(String target, String saved) {
@@ -86,14 +93,18 @@ public final class MusicWheel {
         /** Screen coordinates. Twelve o'clock is zero, clockwise. Last slot may mean more. */
         public int hit(double x, double y, double inner, double outer) {
             double radius = Math.hypot(x, y);
-            if (!(radius > inner && radius <= outer)) return -1;
+            if (!(radius > inner && radius <= outer)) {
+                return -1;
+            }
             return Math.floorMod(
                     (int) Math.round(Math.atan2(x, -y) * slots() / (2 * Math.PI)), slots());
         }
     }
 
     public Layout layout(String target, int capacity) {
-        if (capacity < 2) throw new IllegalArgumentException("Need room for default and more");
+        if (capacity < 2) {
+            throw new IllegalArgumentException("Need room for default and more");
+        }
         var available = actions.values().stream().filter(a -> a.applies(target)).toList();
         int split = available.size() <= capacity ? available.size() : capacity - 1;
         return new Layout(available.subList(0, split), available.subList(split, available.size()));

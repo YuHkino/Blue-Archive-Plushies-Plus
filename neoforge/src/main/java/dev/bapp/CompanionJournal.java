@@ -4,6 +4,7 @@ import com.mojang.logging.LogUtils;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.*;
+import java.util.concurrent.CompletionException;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.player.Player;
@@ -31,8 +32,12 @@ final class CompanionJournal {
     }
 
     void stageDelivery(String id, UUID owner, int slot, CompoundTag entry) {
-        if (delivery != null || unavailable || pending.containsKey(id) || ledger.safety.blocked(id))
+        if (delivery != null
+                || unavailable
+                || pending.containsKey(id)
+                || ledger.safety.blocked(id)) {
             return;
+        }
         var data = intent(id, "deliver", owner);
         delivery = DeliveryWrite.stage(store, data, owner, slot, entry);
     }
@@ -40,10 +45,12 @@ final class CompanionJournal {
     // Releasing a cancelled write leaves only an ignored, reusable .tmp; the queue is still
     // authoritative.
     void releaseDelivery() {
-        if (delivery == null) return;
+        if (delivery == null) {
+            return;
+        }
         try {
             delivery.work().join();
-        } catch (java.util.concurrent.CompletionException e) {
+        } catch (CompletionException e) {
             LogUtils.getLogger()
                     .error("BAPP could not stage return {}; parcel retained", delivery.id(), e);
         } finally {
@@ -56,7 +63,9 @@ final class CompanionJournal {
                 || !delivery.id().equals(id)
                 || !delivery.work().isDone()
                 || delivery.work().isCompletedExceptionally()
-                || ledger.safety.blocked(id)) return false;
+                || ledger.safety.blocked(id)) {
+            return false;
+        }
         try {
             delivery.work().join().publish();
             pending.put(id, delivery.token());
@@ -94,7 +103,9 @@ final class CompanionJournal {
             var token = receipts.getCompound(id).getString("token");
             if (!JournalFiles.canonical(token)
                     || !JournalFiles.canonical(id)
-                    || !ledger.registry.active(id) && ledger.reserved(id)) errors++;
+                    || !ledger.registry.active(id) && ledger.reserved(id)) {
+                errors++;
+            }
         }
         return errors;
     }
@@ -104,10 +115,17 @@ final class CompanionJournal {
         this.receipts = receipts;
         for (String id : receipts.getAllKeys()) {
             var entry = receipts.getCompound(id);
-            if (entry.hasUUID("player")) index(entry.getUUID("player"), id);
-            if (entry.hasUUID("sender")) index(entry.getUUID("sender"), id);
-            for (String owner : entry.getCompound("priorSenders").getAllKeys())
-                if (JournalFiles.canonical(owner)) index(UUID.fromString(owner), id);
+            if (entry.hasUUID("player")) {
+                index(entry.getUUID("player"), id);
+            }
+            if (entry.hasUUID("sender")) {
+                index(entry.getUUID("sender"), id);
+            }
+            for (String owner : entry.getCompound("priorSenders").getAllKeys()) {
+                if (JournalFiles.canonical(owner)) {
+                    index(UUID.fromString(owner), id);
+                }
+            }
         }
     }
 
@@ -120,12 +138,13 @@ final class CompanionJournal {
     }
 
     void attach(ServerLevel level) {
-        if (store == null)
+        if (store == null) {
             open(
                     level.getServer()
                             .getWorldPath(LevelResource.ROOT)
                             .resolve("data")
                             .resolve(Bapp.ID + "_journal"));
+        }
     }
 
     void open(Path directory) {
@@ -136,10 +155,13 @@ final class CompanionJournal {
                     (id, token) -> {
                         missing.remove(id);
                         if (token.isEmpty()
-                                || !token.equals(receipts.getCompound(id).getString("token")))
+                                || !token.equals(receipts.getCompound(id).getString("token"))) {
                             ledger.safety.hold(id, "journal_mismatch");
+                        }
                     });
-            for (String id : missing) ledger.safety.hold(id, "journal_missing");
+            for (String id : missing) {
+                ledger.safety.hold(id, "journal_missing");
+            }
         } catch (IOException | RuntimeException ex) {
             unavailable = true;
             LogUtils.getLogger().error("BAPP cannot verify custody journal; transfers paused", ex);
@@ -153,7 +175,9 @@ final class CompanionJournal {
         intent.putString("phase", "prepared");
         intent.putString("token", token);
         String previous = ledger.registry.owner(id);
-        if (!previous.isEmpty()) intent.putUUID("registered", UUID.fromString(previous));
+        if (!previous.isEmpty()) {
+            intent.putUUID("registered", UUID.fromString(previous));
+        }
         intent.putString("action", action);
         intent.putString("id", id);
         intent.putUUID("owner", owner);
@@ -164,10 +188,14 @@ final class CompanionJournal {
         if (unavailable
                 || ledger.safety.blocked(id)
                 || pending.containsKey(id)
-                || delivery != null && delivery.reserves(id)) return false;
+                || delivery != null && delivery.reserves(id)) {
+            return false;
+        }
         var intent = intent(id, action, owner);
         try {
-            if (store != null) store.write(id, intent);
+            if (store != null) {
+                store.write(id, intent);
+            }
         } catch (IOException | RuntimeException ex) {
             LogUtils.getLogger().error("BAPP custody write failed for {}; source retained", id, ex);
             return false;
@@ -186,12 +214,15 @@ final class CompanionJournal {
         receipt.putString("token", token);
         receipt.putString("phase", "applied");
         var previous = receipts.getCompound(id);
-        for (String key : List.of("player", "sender"))
+        for (String key : List.of("player", "sender")) {
             if (previous.hasUUID(key)) {
                 UUID old = previous.getUUID(key);
                 var ids = byPlayer.get(old);
-                if (ids != null && ids.remove(id) && ids.isEmpty()) byPlayer.remove(old);
+                if (ids != null && ids.remove(id) && ids.isEmpty()) {
+                    byPlayer.remove(old);
+                }
             }
+        }
         // One removal token per distinct former sender, not a list of snapshots.
         var prior = previous.getCompound("priorSenders");
         if (previous.hasUUID("sender")) {
@@ -199,10 +230,15 @@ final class CompanionJournal {
             prior.putString(old.toString(), previous.getString("sent"));
             index(old, id);
         }
-        if (actor != null) prior.remove(actor.getStringUUID());
-        if (!prior.isEmpty()) receipt.put("priorSenders", prior);
-        if (previous.hasUUID("sourceDrop"))
+        if (actor != null) {
+            prior.remove(actor.getStringUUID());
+        }
+        if (!prior.isEmpty()) {
+            receipt.put("priorSenders", prior);
+        }
+        if (previous.hasUUID("sourceDrop")) {
             receipt.putUUID("sourceDrop", previous.getUUID("sourceDrop"));
+        }
         if (acceptedGift
                 && previous.hasUUID("player")
                 && actor != null
@@ -239,26 +275,34 @@ final class CompanionJournal {
         var ids = byPlayer.get(player.getUUID());
         var saved = playerReceipts(player);
         // Prune superseded player receipts only when the newer world receipt is verified.
-        for (String id : new HashSet<>(saved.getAllKeys()))
+        for (String id : new HashSet<>(saved.getAllKeys())) {
             if (!unavailable
                     && receipts.contains(id)
                     && !ledger.safety.blocked(id)
-                    && (ids == null || !ids.contains(id))) saved.remove(id);
-        if (ids == null) return;
+                    && (ids == null || !ids.contains(id))) {
+                saved.remove(id);
+            }
+        }
+        if (ids == null) {
+            return;
+        }
         for (var id : ids) {
             var expected = receipts.getCompound(id);
             var prior = expected.getCompound("priorSenders");
             if (prior.contains(player.getStringUUID())
-                    && !prior.getString(player.getStringUUID()).equals(saved.getString(id)))
+                    && !prior.getString(player.getStringUUID()).equals(saved.getString(id))) {
                 ledger.safety.hold(id, "sender_rollback");
+            }
             if (expected.hasUUID("sender")
                     && player.getUUID().equals(expected.getUUID("sender"))
-                    && !expected.getString("sent").equals(saved.getString(id)))
+                    && !expected.getString("sent").equals(saved.getString(id))) {
                 ledger.safety.hold(id, "sender_rollback");
+            }
             if (expected.hasUUID("player")
                     && player.getUUID().equals(expected.getUUID("player"))
-                    && !expected.getString("token").equals(saved.getString(id)))
+                    && !expected.getString("token").equals(saved.getString(id))) {
                 ledger.safety.hold(id, "player_rollback");
+            }
         }
     }
 
@@ -271,7 +315,9 @@ final class CompanionJournal {
         try {
             if (store != null) {
                 var record = store.read(id);
-                if (id.equals(record.getString("id"))) return record;
+                if (id.equals(record.getString("id"))) {
+                    return record;
+                }
             }
         } catch (IOException | RuntimeException ignored) {
         }

@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from java_source import method, start
 
 ROOT=Path(__file__).resolve().parents[1]
 SCREEN=ROOT/'neoforge/src/main/java/dev/bapp/client/HudNotice.java'
@@ -94,16 +95,6 @@ public class HudNoticeCheck {
 '''
 
 
-def method(source,signature):
-    start=source.index(signature)
-    end=source.index('{',start)+1
-    depth=1
-    while depth:
-        depth+=(source[end]=='{')-(source[end]=='}')
-        end+=1
-    return source[start:end]
-
-
 class HudNoticeTests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -122,10 +113,9 @@ class HudNoticeTests(unittest.TestCase):
         subprocess.run([tool('javac'),'--release','21','-encoding','UTF-8','-d',str(folder),
                         str(folder/'HudNoticeCheck.java'),str(folder/'Util.java')],check=True)
         render=method(source,'static void render(')
-        if render.index('flushPending();')>render.index('if(active==null) return;'):
+        if start(render,'flushPending();') > start(render,'if(active==null) { return; }'):
             raise AssertionError('Render must drain pending notices before returning')
-        if 'started=now;\n            flushPending();' not in render:
-            raise AssertionError('Render must refill after advancing the active notice')
+        start(render,'started=now; flushPending();')
 
     def run_case(self,name):
         result=subprocess.run([self.java,'-cp',self.temp.name,'HudNoticeCheck',name],capture_output=True,text=True)

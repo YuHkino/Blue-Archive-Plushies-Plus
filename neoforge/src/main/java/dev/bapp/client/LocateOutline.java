@@ -8,9 +8,12 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.*;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 
 /**
@@ -47,12 +50,18 @@ final class LocateOutline {
             };
 
     static void render(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) {
+            return;
+        }
         var packet = LocateClient.current();
-        if (packet == null || packet.markers().isEmpty() || !Feedback.LOCATE_EFFECT.get()) return;
+        if (packet == null || packet.markers().isEmpty() || !Feedback.LOCATE_EFFECT.get()) {
+            return;
+        }
         var mc = Minecraft.getInstance();
         var stage = IrisCompat.stage();
-        if (mc.level == null || stage == IrisCompat.Stage.SHADOW) return;
+        if (mc.level == null || stage == IrisCompat.Stage.SHADOW) {
+            return;
+        }
         var levelRenderer = event.getLevelRenderer();
         boolean vanilla =
                 stage == IrisCompat.Stage.VANILLA && levelRenderer.shouldShowEntityOutlines();
@@ -70,25 +79,42 @@ final class LocateOutline {
                     || m.kind() == CompanionLocate.FRAME
                     || m.kind() == CompanionLocate.MOB) {
                 entity = mc.level.getEntity(m.entityId());
-                if (entity == null || entity == mc.player || entity.isRemoved()) continue;
+                if (entity == null || entity == mc.player || entity.isRemoved()) {
+                    continue;
+                }
                 if (m.kind() == CompanionLocate.DROP) {
                     if (!(entity instanceof ItemEntity drop)
-                            || !LocateClient.matches(drop.getItem())) continue;
+                            || !LocateClient.matches(drop.getItem())) {
+                        continue;
+                    }
                 } else if (m.kind() == CompanionLocate.FRAME) {
-                    if (!(entity instanceof net.minecraft.world.entity.decoration.ItemFrame frame)
-                            || !LocateClient.matches(frame.getItem())) continue;
+                    if (!(entity instanceof ItemFrame frame)
+                            || !LocateClient.matches(frame.getItem())) {
+                        continue;
+                    }
                 } else if (m.kind() == CompanionLocate.MOB) {
-                    if (!(entity instanceof net.minecraft.world.entity.LivingEntity)
-                            || entity instanceof Player) continue;
-                } else if (!(entity instanceof Player)) continue;
-                if (mc.shouldEntityAppearGlowing(entity)) continue;
+                    if (!(entity instanceof LivingEntity) || entity instanceof Player) {
+                        continue;
+                    }
+                } else if (!(entity instanceof Player)) {
+                    continue;
+                }
+                if (mc.shouldEntityAppearGlowing(entity)) {
+                    continue;
+                }
             } else {
-                if (!mc.level.hasChunkAt(pos)) continue;
+                if (!mc.level.hasChunkAt(pos)) {
+                    continue;
+                }
                 if (m.kind() == CompanionLocate.PLACED) {
                     if (!(mc.level.getBlockEntity(pos) instanceof PlushEntity doll)
-                            || !doll.target().equals(m.role())) continue;
+                            || !doll.target().equals(m.role())) {
+                        continue;
+                    }
                     plush = doll;
-                } else if (mc.level.getBlockEntity(pos) == null) continue;
+                } else if (mc.level.getBlockEntity(pos) == null) {
+                    continue;
+                }
             }
             pose.pushPose();
             try {
@@ -134,7 +160,7 @@ final class LocateOutline {
             float partial,
             PoseStack pose,
             MultiBufferSource buffers,
-            net.minecraft.world.phys.Vec3 camera) {
+            Vec3 camera) {
         var renderer = mc.getEntityRenderDispatcher().getRenderer(entity);
         var offset =
                 entity.getPosition(partial)

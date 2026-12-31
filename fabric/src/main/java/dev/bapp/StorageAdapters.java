@@ -1,5 +1,6 @@
 package dev.bapp;
 
+import java.util.Objects;
 import java.util.concurrent.CopyOnWriteArrayList;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.Entity;
@@ -31,8 +32,9 @@ public final class StorageAdapters {
     static final CopyOnWriteArrayList<Adapter> adapters = new CopyOnWriteArrayList<>();
 
     public static AutoCloseable register(Adapter adapter) {
-        if (!adapters.addIfAbsent(java.util.Objects.requireNonNull(adapter)))
+        if (!adapters.addIfAbsent(Objects.requireNonNull(adapter))) {
             throw new IllegalArgumentException("Already registered");
+        }
         return () -> adapters.remove(adapter);
     }
 }

@@ -18,16 +18,23 @@ public final class PartnerRecovery {
     static void init() {
         ServerTickEvents.END_SERVER_TICK.register(
                 server -> {
-                    if (server.getTickCount() % 20 != 0) return;
+                    if (server.getTickCount() % 20 != 0) {
+                        return;
+                    }
                     var ledger = FabricLedger.get(server.overworld());
-                    if (!ledger.automatic.isEmpty())
-                        for (var p : server.getPlayerList().getPlayers()) deliver(p);
+                    if (!ledger.automatic.isEmpty()) {
+                        for (var p : server.getPlayerList().getPlayers()) {
+                            deliver(p);
+                        }
+                    }
                 });
     }
 
     static boolean deliver(Player p) {
         var queue = FabricLedger.get((ServerLevel) p.level()).automatic.get(p.getUUID());
-        if (queue == null || queue.isEmpty() || !p.isAlive() || p.isSpectator()) return false;
+        if (queue == null || queue.isEmpty() || !p.isAlive() || p.isSpectator()) {
+            return false;
+        }
         // One attempt per second. A disputed item must not block the rest of the queue.
         var id = queue.iterator().next();
         if (p.getInventory().getFreeSlot() < 0
@@ -39,7 +46,9 @@ public final class PartnerRecovery {
             queue.add(id);
             return false;
         }
-        if (PartnerMail.claim(p, id)) return true;
+        if (PartnerMail.claim(p, id)) {
+            return true;
+        }
         queue.remove(id);
         queue.add(id);
         return false;
@@ -60,7 +69,9 @@ public final class PartnerRecovery {
                 || item.isRemoved()
                 || !(stack.getItem() instanceof PlushItem)
                 || FabricPartners.standard(stack)
-                || stack.isEmpty()) return false;
+                || stack.isEmpty()) {
+            return false;
+        }
         var ledger = FabricLedger.get(world);
         var id = FabricPartners.id(stack);
         if (!ledger.matches(stack)
@@ -89,9 +100,14 @@ public final class PartnerRecovery {
     }
 
     private static boolean duplicate(ServerLevel world, UUID id, Player holder, ItemStack stack) {
-        if (holder != null && FabricPartners.duplicate(holder, id, stack)) return true;
-        for (var p : world.getServer().getPlayerList().getPlayers())
-            if (p != holder && FabricPartners.duplicate(p, id, null)) return true;
+        if (holder != null && FabricPartners.duplicate(holder, id, stack)) {
+            return true;
+        }
+        for (var p : world.getServer().getPlayerList().getPlayers()) {
+            if (p != holder && FabricPartners.duplicate(p, id, null)) {
+                return true;
+            }
+        }
         return false;
     }
 
@@ -99,15 +115,20 @@ public final class PartnerRecovery {
         if (!KEEP
                 || !(p.level() instanceof ServerLevel world)
                 || p.isSpectator()
-                || world.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) return;
+                || world.getGameRules().getBoolean(GameRules.RULE_KEEPINVENTORY)) {
+            return;
+        }
         var inv = p.getInventory();
         for (int slot = 0; slot < inv.getContainerSize(); slot++) {
             var stack = inv.getItem(slot);
             if (!PartnerLife.owned(p, stack)
                     || PartnerLife.level(p, stack) != 5
-                    || duplicate(world, FabricPartners.id(stack), p, stack)) continue;
-            if (PartnerMail.reserve(world, stack, new CompoundTag(), p.getUUID(), "auto"))
+                    || duplicate(world, FabricPartners.id(stack), p, stack)) {
+                continue;
+            }
+            if (PartnerMail.reserve(world, stack, new CompoundTag(), p.getUUID(), "auto")) {
                 inv.removeItemNoUpdate(slot);
+            }
         }
     }
 }

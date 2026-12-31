@@ -1,5 +1,6 @@
 package dev.bapp;
 
+import java.lang.ref.WeakReference;
 import java.util.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -16,14 +17,18 @@ final class CompanionCopies {
 
     // World-local and transient. Re-check the actual other inventory before touching either stack.
     private final Map<Player, Set<UUID>> samples = new WeakHashMap<>();
-    private final Map<UUID, java.lang.ref.WeakReference<Player>> carriers = new WeakHashMap<>();
+    private final Map<UUID, WeakReference<Player>> carriers = new WeakHashMap<>();
 
     void forget(Player player) {
         var old = samples.remove(player);
-        if (old == null) return;
+        if (old == null) {
+            return;
+        }
         for (var id : old) {
             var ref = carriers.get(id);
-            if (ref != null && ref.get() == player) carriers.remove(id);
+            if (ref != null && ref.get() == player) {
+                carriers.remove(id);
+            }
         }
     }
 
@@ -35,10 +40,16 @@ final class CompanionCopies {
     }
 
     UUID inspect(Player player, ItemStack stack, Set<UUID> seen) {
-        if (DollKind.standard(stack)) return null;
-        if (!ledger.registry.matches(stack)) return null;
+        if (DollKind.standard(stack)) {
+            return null;
+        }
+        if (!ledger.registry.matches(stack)) {
+            return null;
+        }
         var serial = Companions.id(stack);
-        if (serial == null) return null;
+        if (serial == null) {
+            return null;
+        }
         if (!seen.add(serial)) {
             ledger.safety.hold(serial.toString(), "duplicate_inventory");
             return null;
@@ -54,7 +65,7 @@ final class CompanionCopies {
             return null;
         }
         // Use the exact UUID object held by the new sample as the weak key.
-        carriers.put(serial, new java.lang.ref.WeakReference<>(player));
+        carriers.put(serial, new WeakReference<>(player));
         return serial;
     }
 
@@ -66,8 +77,9 @@ final class CompanionCopies {
                     && other.getItem() == stack.getItem()
                     && other.getCount() == 1
                     && Companions.id(stack).equals(Companions.id(other))
-                    && Objects.equals(Companions.holder(stack), Companions.holder(other)))
+                    && Objects.equals(Companions.holder(stack), Companions.holder(other))) {
                 return other;
+            }
         }
         return ItemStack.EMPTY;
     }

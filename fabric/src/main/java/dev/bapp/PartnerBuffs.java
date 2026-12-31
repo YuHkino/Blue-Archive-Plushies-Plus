@@ -1,5 +1,6 @@
 package dev.bapp;
 
+import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -36,34 +37,40 @@ final class PartnerBuffs {
                 var effect = BuiltInRegistries.MOB_EFFECT.getHolder(id).orElseThrow();
                 if (!id.getNamespace().equals("minecraft")
                         || effect.value().isInstantenous()
-                        || choices.putIfAbsent(id.getPath(), effect) != null)
+                        || choices.putIfAbsent(id.getPath(), effect) != null) {
                     throw new IllegalArgumentException(id.toString());
+                }
             }
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
         ServerTickEvents.END_WORLD_TICK.register(
                 world -> {
-                    for (var player : world.players()) apply(player);
+                    for (var player : world.players()) {
+                        apply(player);
+                    }
                 });
     }
 
     private static final Map<String, String> recommended = new HashMap<>();
 
-    static void recommendations(com.google.gson.JsonObject buffs) {
+    static void recommendations(JsonObject buffs) {
         buffs.entrySet()
                 .forEach(
                         entry -> {
                             var row = entry.getValue().getAsJsonObject();
                             var id = ResourceLocation.parse(row.get("effect").getAsString());
                             if (!id.getNamespace().equals("minecraft")
-                                    || !choices.containsKey(id.getPath()))
+                                    || !choices.containsKey(id.getPath())) {
                                 throw new IllegalArgumentException(
                                         "Invalid recommended effect for " + entry.getKey());
+                            }
                             recommended.put(entry.getKey(), id.getPath());
-                            if (row.has("variants"))
-                                for (var variant : row.getAsJsonArray("variants"))
+                            if (row.has("variants")) {
+                                for (var variant : row.getAsJsonArray("variants")) {
                                     recommended.put(variant.getAsString(), id.getPath());
+                                }
+                            }
                         });
     }
 
@@ -73,7 +80,9 @@ final class PartnerBuffs {
 
     static int preferred(ItemStack stack) {
         var key = choice(stack);
-        if (!choices.containsKey(key)) key = recommendation(stack);
+        if (!choices.containsKey(key)) {
+            key = recommendation(stack);
+        }
         return Math.max(0, List.copyOf(choices.keySet()).indexOf(key));
     }
 
@@ -88,19 +97,28 @@ final class PartnerBuffs {
     static boolean install(Player p, ItemStack stack, String key) {
         if (!PartnerLife.owned(p, stack)
                 || !p.isAlive()
-                || (!key.equals("off") && !choices.containsKey(key))) return false;
+                || (!key.equals("off") && !choices.containsKey(key))) {
+            return false;
+        }
         String old = choice(stack);
-        if (old.equals(key)) return false;
+        if (old.equals(key)) {
+            return false;
+        }
         if (old.equals("locked")) {
-            if (key.equals("off") || !p.isCreative() && !COST.pay(p.getInventory().items, true))
+            if (key.equals("off") || !p.isCreative() && !COST.pay(p.getInventory().items, true)) {
                 return false;
-        } else if (!old.equals("off") && !choices.containsKey(old)) return false;
+            }
+        } else if (!old.equals("off") && !choices.containsKey(old)) {
+            return false;
+        }
         CustomData.update(
                 DataComponents.CUSTOM_DATA,
                 stack,
                 t -> t.putString(KEY, key.equals("off") ? key : "minecraft:" + key));
         p.getInventory().setChanged();
-        if (!key.equals("off")) PartnerLife.event(p, stack, "buff");
+        if (!key.equals("off")) {
+            PartnerLife.event(p, stack, "buff");
+        }
         return true;
     }
 
@@ -118,7 +136,7 @@ final class PartnerBuffs {
     static void apply(Player p) {
         Holder<MobEffect> selected = null;
         int amp = 0;
-        if (p.isAlive() && !p.isSpectator())
+        if (p.isAlive() && !p.isSpectator()) {
             for (int slot = 0; slot < 3; slot++) {
                 var stack =
                         switch (slot) {
@@ -126,14 +144,19 @@ final class PartnerBuffs {
                             case 1 -> p.getOffhandItem();
                             default -> p.getItemBySlot(EquipmentSlot.HEAD);
                         };
-                if (!(stack.getItem() instanceof PlushItem)) continue;
+                if (!(stack.getItem() instanceof PlushItem)) {
+                    continue;
+                }
                 var key = choice(stack);
                 var effect = choices.get(key);
-                if (effect == null || !PartnerLife.owned(p, stack)) continue;
+                if (effect == null || !PartnerLife.owned(p, stack)) {
+                    continue;
+                }
                 selected = effect;
                 amp = amplifier(key, PartnerLife.level(p, stack));
                 break;
             }
+        }
         long now = p.level().getGameTime();
         var grant = grants.get(p);
         if (grant != null) {
@@ -148,18 +171,27 @@ final class PartnerBuffs {
             if (ours
                     && old.equals(selected)
                     && amp == grant.amplifier()
-                    && instance.getDuration() > 250) return;
-            if (ours && (!old.equals(selected) || amp != grant.amplifier())) p.removeEffect(old);
+                    && instance.getDuration() > 250) {
+                return;
+            }
+            if (ours && (!old.equals(selected) || amp != grant.amplifier())) {
+                p.removeEffect(old);
+            }
             grants.remove(p);
             if (ours && old.equals(selected) && amp == grant.amplifier()) {
                 p.addEffect(new MobEffectInstance(old, 300, amp, false, false, true));
-                if (p.getEffect(old) == instance)
+                if (p.getEffect(old) == instance) {
                     grants.put(p, new Grant(instance, amp, now + 300));
+                }
                 return;
             }
         }
-        if (selected == null || p.getEffect(selected) != null) return;
+        if (selected == null || p.getEffect(selected) != null) {
+            return;
+        }
         var next = new MobEffectInstance(selected, 300, amp, false, false, true);
-        if (p.addEffect(next)) grants.put(p, new Grant(next, amp, now + 300));
+        if (p.addEffect(next)) {
+            grants.put(p, new Grant(next, amp, now + 300));
+        }
     }
 }

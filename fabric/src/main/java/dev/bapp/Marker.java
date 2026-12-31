@@ -14,7 +14,9 @@ record Marker(ResourceLocation dimension, UUID serial, List<Target> targets)
     record Target(BlockPos pos, int entity) {}
 
     Marker {
-        if (targets.size() > MAX) throw new IllegalArgumentException("Too many locator targets");
+        if (targets.size() > MAX) {
+            throw new IllegalArgumentException("Too many locator targets");
+        }
         targets = List.copyOf(targets);
     }
 
@@ -34,11 +36,13 @@ record Marker(ResourceLocation dimension, UUID serial, List<Target> targets)
                         var dimension = b.readResourceLocation();
                         var serial = b.readUUID();
                         int count = b.readUnsignedByte();
-                        if (count > MAX)
+                        if (count > MAX) {
                             throw new IllegalArgumentException("Too many locator targets");
+                        }
                         var list = new ArrayList<Target>();
-                        for (int i = 0; i < count; i++)
+                        for (int i = 0; i < count; i++) {
                             list.add(new Target(b.readBlockPos(), b.readVarInt()));
+                        }
                         return new Marker(dimension, serial, list);
                     });
 

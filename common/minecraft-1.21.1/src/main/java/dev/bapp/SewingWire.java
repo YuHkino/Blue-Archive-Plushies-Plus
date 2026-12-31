@@ -11,16 +11,22 @@ final class SewingWire {
 
     private static Need readNeed(RegistryFriendlyByteBuf b) {
         int n = b.readVarInt();
-        if (n < 1 || n > 1024) throw new IllegalArgumentException("Ingredient size");
+        if (n < 1 || n > 1024) {
+            throw new IllegalArgumentException("Ingredient size");
+        }
         var values = new ArrayList<Item>();
-        for (int i = 0; i < n; i++) values.add(Item.byId(b.readVarInt()));
+        for (int i = 0; i < n; i++) {
+            values.add(Item.byId(b.readVarInt()));
+        }
         return new Need(values, b.readVarInt());
     }
 
     private static void writeCost(RegistryFriendlyByteBuf b, Cost cost) {
         for (var need : cost.needs()) {
             b.writeVarInt(need.options().size());
-            for (var item : need.options()) b.writeVarInt(Item.getId(item));
+            for (var item : need.options()) {
+                b.writeVarInt(Item.getId(item));
+            }
             b.writeVarInt(need.count());
         }
     }
@@ -44,12 +50,14 @@ final class SewingWire {
         var standard = readCost(b);
         var map = new LinkedHashMap<String, Cost>();
         int count = b.readVarInt();
-        if (count < 0 || count > Bapp.MAX_DESIGNS)
+        if (count < 0 || count > Bapp.MAX_DESIGNS) {
             throw new IllegalArgumentException("Override count");
+        }
         for (int i = 0; i < count; i++) {
             var id = b.readUtf(Bapp.MAX_ID_LENGTH);
-            if (!Bapp.PLUSHIES.containsKey(id) || map.put(id, readCost(b)) != null)
+            if (!Bapp.PLUSHIES.containsKey(id) || map.put(id, readCost(b)) != null) {
                 throw new IllegalArgumentException("Invalid override " + id);
+            }
         }
         return new Book(standard, map);
     }

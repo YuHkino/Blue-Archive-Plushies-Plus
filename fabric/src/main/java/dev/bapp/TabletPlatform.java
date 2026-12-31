@@ -5,10 +5,14 @@ import dev.bapp.TabletRequests.*;
 import dev.bapp.TabletView.Reply;
 import dev.bapp.client.*;
 import java.util.*;
+import java.util.function.Consumer;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.Holder;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffect;
 
 /** Fabric bindings. Client-only, never loaded during server initialization. */
 public final class TabletPlatform {
@@ -32,8 +36,7 @@ public final class TabletPlatform {
         return Prices.current == null ? null : Prices.current.forId(id);
     }
 
-    public static net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect(
-            String id) {
+    public static Holder<MobEffect> effect(String id) {
         return PartnerBuffs.choices.get(PartnerBuffs.recommendation(TabletAccess.preview(id)));
     }
 
@@ -66,26 +69,31 @@ public final class TabletPlatform {
     }
 
     public static void anniversary(String role, String serial, int day) {
-        if (prefs().anniversary) notice(PartnerCommands.text("album.anniversary", day));
+        if (prefs().anniversary) {
+            notice(PartnerCommands.text("album.anniversary", day));
+        }
     }
 
     private static void notice(Component text) {
         var player = Minecraft.getInstance().player;
-        if (player != null && text != null) player.displayClientMessage(text, true);
+        if (player != null && text != null) {
+            player.displayClientMessage(text, true);
+        }
     }
 
     static void save() {
-        if (!prefs().save()) notice(PartnerCommands.text("fabric.save_error"));
+        if (!prefs().save()) {
+            notice(PartnerCommands.text("fabric.save_error"));
+        }
     }
 
     // Fabric replies rotate the token. Only one request can be outstanding.
     private static UUID token;
-    private static java.util.function.Consumer<CompoundTag> pending;
+    private static Consumer<CompoundTag> pending;
     private static Runnable nextRead;
 
     static void register() {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT.register(
-                (handler, mc) -> clear());
+        ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> clear());
         ClientPlayNetworking.registerGlobalReceiver(
                 View.TYPE,
                 (view, ctx) -> {
@@ -100,7 +108,9 @@ public final class TabletPlatform {
                         handler.accept(data);
                         if (queued != null
                                 && pending == null
-                                && ctx.client().screen instanceof TabletScreen) queued.run();
+                                && ctx.client().screen instanceof TabletScreen) {
+                            queued.run();
+                        }
                     }
                 });
     }
@@ -111,7 +121,7 @@ public final class TabletPlatform {
         token = null;
     }
 
-    private static void send(Request request, java.util.function.Consumer<CompoundTag> handler) {
+    private static void send(Request request, Consumer<CompoundTag> handler) {
         if (pending != null || token == null || !ClientPlayNetworking.canSend(Request.TYPE)) {
             notice(PartnerCommands.text("album.failed"));
             return;
@@ -125,10 +135,11 @@ public final class TabletPlatform {
                 new Request(token, Op.LOCATE, id, 0, "", "", 0),
                 d -> {
                     var player = Minecraft.getInstance().player;
-                    if (player != null && d.contains("location"))
+                    if (player != null && d.contains("location")) {
                         notice(
                                 Component.Serializer.fromJson(
                                         d.getString("location"), player.registryAccess()));
+                    }
                 });
     }
 
@@ -183,8 +194,9 @@ public final class TabletPlatform {
         send(
                 new Request(token, op, id, 0, plain ? m.serial().substring(1) : m.ticket(), "", 0),
                 d -> {
-                    if (op == Op.STAR && d.getString("action").equals("failed"))
+                    if (op == Op.STAR && d.getString("action").equals("failed")) {
                         notice(PartnerCommands.text("album.failed"));
+                    }
                     PartnerPage.deleteReply(
                             new Management(
                                     d.getString("action"),
@@ -207,18 +219,20 @@ public final class TabletPlatform {
                                         + " s · "
                                         + (long) row.getDouble("totalMeters")
                                         + " m"));
-        for (String key : List.of("hug", "music", "rescue"))
+        for (String key : List.of("hug", "music", "rescue")) {
             entries.add(
                     PartnerCommands.text("album." + (key.equals("music") ? "sessions" : key))
                             .append(" " + row.getLong(key)));
+        }
         entries.add(PartnerCommands.text("fabric.gifts", row.getLong("gifts")));
         for (String key : List.of("wither", "end_city")) {
-            if (row.getLong(key) > 0)
+            if (row.getLong(key) > 0) {
                 entries.add(
                         PartnerCommands.text("album.day", row.getLong(key))
                                 .append(" · ")
                                 .append(PartnerCommands.text("fabric." + key)));
-            if (row.getLong("legacy_" + key) > 0)
+            }
+            if (row.getLong("legacy_" + key) > 0) {
                 entries.add(
                         PartnerCommands.text("album.total")
                                 .append(" · ")
@@ -227,6 +241,7 @@ public final class TabletPlatform {
                                                 "album.day", row.getLong("legacy_" + key)))
                                 .append(" · ")
                                 .append(PartnerCommands.text("fabric." + key)));
+            }
         }
         return entries;
     }
@@ -243,8 +258,11 @@ public final class TabletPlatform {
                     default -> throw new IllegalArgumentException(m.action());
                 };
         if (pending != null) {
-            if (op == Op.MAIL || op == Op.HISTORY) nextRead = () -> mail(m);
-            else show(new CompoundTag(), Reply.BUSY, m.request(), 0);
+            if (op == Op.MAIL || op == Op.HISTORY) {
+                nextRead = () -> mail(m);
+            } else {
+                show(new CompoundTag(), Reply.BUSY, m.request(), 0);
+            }
             return;
         }
         var id =
@@ -275,7 +293,9 @@ public final class TabletPlatform {
                 row.putString("serialLabel", row.getUUID("id").toString());
                 row.putString("shortId", CompanionIdentity.shortId(row.getUUID("id")));
             }
-            if (row.contains("operation")) row.putString("ticket", row.getString("operation"));
+            if (row.contains("operation")) {
+                row.putString("ticket", row.getString("operation"));
+            }
             rows.add(row);
         }
         int messages = data.getBoolean("history") ? rows.size() : data.getInt("messages");

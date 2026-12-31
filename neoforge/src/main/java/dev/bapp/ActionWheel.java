@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
@@ -50,8 +51,9 @@ public record ActionWheel(UUID token, String target, String selected, boolean pl
                                     b.readBoolean()));
 
     public static ActionWheel offer(ServerPlayer player, PlushEntity entity) {
-        if (!ActionController.permitted(player, entity))
+        if (!ActionController.permitted(player, entity)) {
             throw new IllegalArgumentException("Invalid wheel target");
+        }
         var stack = entity == null ? player.getOffhandItem() : entity.takeCopy();
         UUID token = UUID.randomUUID();
         OFFERS.put(
@@ -74,22 +76,34 @@ public record ActionWheel(UUID token, String target, String selected, boolean pl
 
     static void open(ServerPlayer player, PlushEntity entity) {
         var packet = offer(player, entity);
-        if (player.connection != null) PacketDistributor.sendToPlayer(player, packet);
+        if (player.connection != null) {
+            PacketDistributor.sendToPlayer(player, packet);
+        }
     }
 
     public static boolean choose(ServerPlayer player, UUID token, String id) {
         Offer offer = OFFERS.get(player);
-        if (offer == null || !offer.token.equals(token)) return false;
+        if (offer == null || !offer.token.equals(token)) {
+            return false;
+        }
         OFFERS.remove(player);
-        if (offer.expires <= player.level().getGameTime()) return false;
+        if (offer.expires <= player.level().getGameTime()) {
+            return false;
+        }
         PlushEntity entity = null;
         if (offer.entity != null) {
             if (!player.level().hasChunkAt(offer.pos)
-                    || player.level().getBlockEntity(offer.pos) != offer.entity) return false;
+                    || player.level().getBlockEntity(offer.pos) != offer.entity) {
+                return false;
+            }
             entity = offer.entity;
-            if (!ItemStack.matches(entity.takeCopy(), offer.snapshot)) return false;
+            if (!ItemStack.matches(entity.takeCopy(), offer.snapshot)) {
+                return false;
+            }
         } else if (player.getOffhandItem() != offer.original
-                || !ItemStack.matches(offer.original, offer.snapshot)) return false;
+                || !ItemStack.matches(offer.original, offer.snapshot)) {
+            return false;
+        }
         return ActionController.choose(player, entity, id);
     }
 
@@ -130,7 +144,7 @@ public record ActionWheel(UUID token, String target, String selected, boolean pl
                                 offer != null && offer.entity != null && offer.entity.pinned();
                         boolean ok = choose(player, p.token, p.id);
                         player.displayClientMessage(
-                                net.minecraft.network.chat.Component.translatable(
+                                Component.translatable(
                                         Bapp.ID
                                                 + (expired
                                                         ? ".motion.expired"

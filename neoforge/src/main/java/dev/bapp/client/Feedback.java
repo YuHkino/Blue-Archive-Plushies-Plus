@@ -3,6 +3,7 @@ package dev.bapp.client;
 import com.google.gson.*;
 import com.mojang.logging.LogUtils;
 import dev.bapp.*;
+import dev.bapp.RoleLifecycle;
 import dev.bapp.core.FeedbackPolicy;
 import dev.bapp.core.VoiceSchedule;
 import java.io.IOException;
@@ -14,6 +15,7 @@ import net.minecraft.client.resources.sounds.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.*;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.resources.*;
 import net.minecraft.sounds.SoundEvent;
@@ -21,6 +23,7 @@ import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.config.ModConfig;
 import net.neoforged.neoforge.common.ModConfigSpec;
+import net.neoforged.neoforge.common.TranslatableEnum;
 
 final class Feedback {
     private static final ModConfigSpec.Builder CONFIG = new ModConfigSpec.Builder();
@@ -41,13 +44,13 @@ final class Feedback {
     static final ModConfigSpec.BooleanValue CARRIED = CONFIG.define("partnerCarriedOnly", false);
     static final ModConfigSpec.BooleanValue SENT = CONFIG.define("partnerSentOnly", false);
 
-    enum SerialDisplay implements net.neoforged.neoforge.common.TranslatableEnum {
+    enum SerialDisplay implements TranslatableEnum {
         HIDDEN,
         SHORT,
         FULL;
 
-        public net.minecraft.network.chat.Component getTranslatedName() {
-            return net.minecraft.network.chat.Component.translatable(
+        public Component getTranslatedName() {
+            return Component.translatable(
                     Bapp.ID + ".configuration.serialDisplay." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -61,14 +64,14 @@ final class Feedback {
     static final ModConfigSpec.IntValue RESCUE_COUNT =
             CONFIG.defineInRange("rescueParticleCount", 16, 2, 48);
 
-    enum Density implements net.neoforged.neoforge.common.TranslatableEnum {
+    enum Density implements TranslatableEnum {
         LIGHT,
         STANDARD,
         LIVELY;
         final FeedbackPolicy.Density policy = FeedbackPolicy.Density.valueOf(name());
 
-        public net.minecraft.network.chat.Component getTranslatedName() {
-            return net.minecraft.network.chat.Component.translatable(
+        public Component getTranslatedName() {
+            return Component.translatable(
                     Bapp.ID + ".configuration.density." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -88,15 +91,15 @@ final class Feedback {
                     v -> v instanceof String s && s.matches("[a-z0-9_-]+"));
     static final ModConfigSpec.BooleanValue VOICES = CONFIG.define("voices", true);
 
-    enum Frequency implements net.neoforged.neoforge.common.TranslatableEnum {
+    enum Frequency implements TranslatableEnum {
         OFF,
         RARE,
         NORMAL,
         FREQUENT;
         final VoiceSchedule.Rate policy = VoiceSchedule.Rate.valueOf(name());
 
-        public net.minecraft.network.chat.Component getTranslatedName() {
-            return net.minecraft.network.chat.Component.translatable(
+        public Component getTranslatedName() {
+            return Component.translatable(
                     Bapp.ID + ".configuration.voiceRate." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -124,9 +127,10 @@ final class Feedback {
         Cue.receive = Feedback::cue;
         RescueBurst.receive =
                 packet -> {
-                    if (RESCUE.get())
+                    if (RESCUE.get()) {
                         AccentParticle.burst(
                                 Bapp.STAR.get(), packet.entity(), packet.rgb(), RESCUE_COUNT.get());
+                    }
                 };
     }
 
@@ -141,7 +145,9 @@ final class Feedback {
     }
 
     private static void stopVoice() {
-        if (playing != null) Minecraft.getInstance().getSoundManager().stop(playing);
+        if (playing != null) {
+            Minecraft.getInstance().getSoundManager().stop(playing);
+        }
         playing = null;
         VoiceCaptions.clear();
     }
@@ -159,9 +165,12 @@ final class Feedback {
 
     static boolean playable(String role, String action) {
         var sounds = Minecraft.getInstance().getSoundManager();
-        for (String clip : clips(role, action))
-            if (sounds.getSoundEvent(ResourceLocation.fromNamespaceAndPath(Bapp.ID, clip)) != null)
+        for (String clip : clips(role, action)) {
+            if (sounds.getSoundEvent(ResourceLocation.fromNamespaceAndPath(Bapp.ID, clip))
+                    != null) {
                 return true;
+            }
+        }
         return false;
     }
 
@@ -170,16 +179,22 @@ final class Feedback {
     }
 
     static void stopPreview() {
-        if (preview != null) Minecraft.getInstance().getSoundManager().stop(preview);
+        if (preview != null) {
+            Minecraft.getInstance().getSoundManager().stop(preview);
+        }
         preview = null;
     }
 
     static boolean audition(String path) {
         stopPreview();
-        if (!audible()) return false;
+        if (!audible()) {
+            return false;
+        }
         var id = ResourceLocation.tryBuild(Bapp.ID, path);
         var sounds = Minecraft.getInstance().getSoundManager();
-        if (id == null || sounds.getSoundEvent(id) == null) return false;
+        if (id == null || sounds.getSoundEvent(id) == null) {
+            return false;
+        }
         stopVoice();
         preview =
                 SimpleSoundInstance.forUI(
@@ -199,7 +214,9 @@ final class Feedback {
         for (String doll : Bapp.PLUSHIES.keySet()) {
             var file = ResourceLocation.fromNamespaceAndPath(Bapp.ID, "voices/" + doll + ".json");
             var resource = manager.getResource(file);
-            if (resource.isEmpty()) continue;
+            if (resource.isEmpty()) {
+                continue;
+            }
             try (var stream = resource.get().open()) {
                 var clips = StudentCatalog.pools(StudentCatalog.read(stream));
                 clips.forEach((action, values) -> pools.put(doll + "/" + action, values));
@@ -221,12 +238,19 @@ final class Feedback {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null
                 || !Bapp.PLUSHIES.containsKey(cue.doll())
-                || dev.bapp.RoleLifecycle.legacy(cue.doll())) return;
+                || RoleLifecycle.legacy(cue.doll())) {
+            return;
+        }
         boolean rescue = cue.action().equals("rescue");
         var sounds = mc.getSoundManager();
-        if (rescue) stopPreview();
-        else if (previewing()) return;
-        if (!policy.allow(ticks, playing != null && sounds.isActive(playing), rescue)) return;
+        if (rescue) {
+            stopPreview();
+        } else if (previewing()) {
+            return;
+        }
+        if (!policy.allow(ticks, playing != null && sounds.isActive(playing), rescue)) {
+            return;
+        }
         if (rescue) {
             mc.gameRenderer.displayItemActivation(
                     new ItemStack(Bapp.PLUSHIES.get(cue.doll()).get()));
@@ -234,7 +258,9 @@ final class Feedback {
         }
         String key = cue.doll() + "/" + cue.action();
         var bank = pools.get(key);
-        if (!VOICES.get() || bank == null || VOLUME.get() == 0) return;
+        if (!VOICES.get() || bank == null || VOLUME.get() == 0) {
+            return;
+        }
         var available =
                 bank.stream()
                         .filter(
@@ -262,15 +288,20 @@ final class Feedback {
     }
 
     static void observe(PlushEntity entity) {
-        if (!sampling || entity.clock().beat() <= 0 || entity.clock().stop() >= 0) return;
+        if (!sampling || entity.clock().beat() <= 0 || entity.clock().stop() >= 0) {
+            return;
+        }
         var player = Minecraft.getInstance().player;
         if (player != null
-                && entity.getBlockPos().closerToCenterThan(player.position(), DISTANCE.get()))
+                && entity.getBlockPos().closerToCenterThan(player.position(), DISTANCE.get())) {
             visible.put(entity.getBlockPos(), entity);
+        }
     }
 
     static void tick(Minecraft mc) {
-        if (preview != null && (world != mc.level || !audible())) stopPreview();
+        if (preview != null && (world != mc.level || !audible())) {
+            stopPreview();
+        }
         if (world != mc.level) {
             stopVoice();
             AmbientVoices.reset();
@@ -281,8 +312,12 @@ final class Feedback {
             sampling = false;
             live.clear();
         }
-        if (world == null || mc.isPaused()) return;
-        if (playing != null && !audible()) stopVoice();
+        if (world == null || mc.isPaused()) {
+            return;
+        }
+        if (playing != null && !audible()) {
+            stopVoice();
+        }
         VoiceCaptions.tick(mc);
         ticks++;
         AmbientVoices.tick(mc, ticks);
@@ -294,19 +329,23 @@ final class Feedback {
                     case DECREASED -> 2;
                     case MINIMAL -> 0;
                 };
-        if (!MUSIC.get() || !DANCE.get()) interval = 0;
+        if (!MUSIC.get() || !DANCE.get()) {
+            interval = 0;
+        }
         var density = DENSITY.get().policy;
         sampling = density.allowance(ticks + 1, interval, live.size(), LIMIT.get()) > 0;
         int count = density.allowance(ticks, interval, live.size(), LIMIT.get());
         if (count > 0 && mc.player != null && !visible.isEmpty()) {
             int radius = DISTANCE.get();
-            for (var target : visible.values())
+            for (var target : visible.values()) {
                 if (!target.isRemoved()
                         && !target.pinned()
                         && target.clock().beat() > 0
                         && target.clock().stop() < 0
-                        && target.getBlockPos().closerToCenterThan(mc.player.position(), radius))
+                        && target.getBlockPos().closerToCenterThan(mc.player.position(), radius)) {
                     candidates.add(target);
+                }
+            }
             for (int i = 0; i < Math.min(count, candidates.size()); i++) {
                 var target = candidates.get(Math.floorMod(cursor++, candidates.size()));
                 var pos = target.getBlockPos();

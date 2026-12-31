@@ -28,7 +28,9 @@ public record Press(long start, long stop) {
      * into stretch, a recoil, then rest.
      */
     public Pose squash(long tick, float partial) {
-        if (start < 0) return REST;
+        if (start < 0) {
+            return REST;
+        }
         double age = Math.max(0, tick - start + (double) partial);
         double held = stop < 0 ? age : Math.max(0, stop - start);
         double released = stop < 0 ? -1 : Math.max(0, tick - stop + (double) partial);

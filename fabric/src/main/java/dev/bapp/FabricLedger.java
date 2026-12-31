@@ -3,12 +3,16 @@ package dev.bapp;
 import java.io.*;
 import java.nio.file.*;
 import java.util.*;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.SharedConstants;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.datafix.DataFixTypes;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.DimensionDataStorage;
 import net.minecraft.world.level.storage.LevelResource;
 
 /** Server thread only. One overworld ledger, never an incomplete writer of NeoForge schema 3. */
@@ -20,10 +24,11 @@ final class FabricLedger extends SavedData {
     final Map<UUID, Set<UUID>> automatic = new HashMap<>();
 
     void index(UUID id, CompoundTag parcel) {
-        if ("auto".equals(parcel.getString("kind")) || parcel.hasUUID("ticket"))
+        if ("auto".equals(parcel.getString("kind")) || parcel.hasUUID("ticket")) {
             automatic
                     .computeIfAbsent(parcel.getUUID("to"), ignored -> new LinkedHashSet<>())
                     .add(id);
+        }
     }
 
     CompoundTag anchor(UUID id) {
@@ -52,10 +57,14 @@ final class FabricLedger extends SavedData {
     Set<UUID> sentBy(UUID sender) {
         var result = new TreeSet<UUID>();
         var known = bySender.get(sender);
-        if (known != null) result.addAll(known);
+        if (known != null) {
+            result.addAll(known);
+        }
         for (var entry : history.getList(sender.toString(), 10)) {
             var letter = (CompoundTag) entry;
-            if (letter.getBoolean("sent")) result.add(letter.getUUID("serial"));
+            if (letter.getBoolean("sent")) {
+                result.add(letter.getUUID("serial"));
+            }
         }
         return result;
     }
@@ -73,18 +82,24 @@ final class FabricLedger extends SavedData {
         var owner = identity(id).getUUID("owner");
         var ids = byOwner.get(owner);
         ids.remove(id);
-        if (ids.isEmpty()) byOwner.remove(owner);
+        if (ids.isEmpty()) {
+            byOwner.remove(owner);
+        }
         for (var key : identity(id).getCompound("senders").getAllKeys()) {
             var sender = UUID.fromString(key);
             var sent = bySender.get(sender);
-            if (sent != null && sent.remove(id) && sent.isEmpty()) bySender.remove(sender);
+            if (sent != null && sent.remove(id) && sent.isEmpty()) {
+                bySender.remove(sender);
+            }
         }
         identities.remove(id.toString());
         record(id, "unlink");
         for (String key : new HashSet<>(history.getAllKeys())) {
             var list = history.getList(key, 10);
             list.removeIf(t -> id.equals(((CompoundTag) t).getUUID("serial")));
-            if (list.isEmpty()) history.remove(key);
+            if (list.isEmpty()) {
+                history.remove(key);
+            }
         }
         setDirty();
     }
@@ -92,10 +107,14 @@ final class FabricLedger extends SavedData {
     void transfer(UUID id, UUID owner) {
         var row = identity(id);
         var previous = row.getUUID("owner");
-        if (previous.equals(owner)) return;
+        if (previous.equals(owner)) {
+            return;
+        }
         var old = byOwner.get(previous);
         old.remove(id);
-        if (old.isEmpty()) byOwner.remove(previous);
+        if (old.isEmpty()) {
+            byOwner.remove(previous);
+        }
         row.putUUID("owner", owner);
         indexOwner(id, owner);
         setDirty();
@@ -113,7 +132,9 @@ final class FabricLedger extends SavedData {
         entry.putUUID("serial", id);
         entry.putString("action", action);
         entry.putLong("time", System.currentTimeMillis());
-        if (journal.size() == JOURNAL_LIMIT) journal.remove(0);
+        if (journal.size() == JOURNAL_LIMIT) {
+            journal.remove(0);
+        }
         journal.add(entry);
         setDirty();
     }
@@ -121,8 +142,9 @@ final class FabricLedger extends SavedData {
     String lastAction(UUID id) {
         for (int i = journal.size() - 1; i >= 0; i--) {
             var entry = journal.getCompound(i);
-            if (id.equals(entry.getUUID("serial")))
+            if (id.equals(entry.getUUID("serial"))) {
                 return entry.getString("action") + "@" + entry.getLong("time");
+            }
         }
         return "none";
     }
@@ -140,11 +162,17 @@ final class FabricLedger extends SavedData {
         for (var owners = automatic.entrySet().iterator(); owners.hasNext(); ) {
             var entry = owners.next();
             for (var ids = entry.getValue().iterator(); ids.hasNext(); ) {
-                if (queued(entry.getKey(), ids.next())) continue;
+                if (queued(entry.getKey(), ids.next())) {
+                    continue;
+                }
                 stale++;
-                if (apply) ids.remove();
+                if (apply) {
+                    ids.remove();
+                }
             }
-            if (apply && entry.getValue().isEmpty()) owners.remove();
+            if (apply && entry.getValue().isEmpty()) {
+                owners.remove();
+            }
         }
         return stale;
     }
@@ -161,22 +189,32 @@ final class FabricLedger extends SavedData {
             var stack =
                     ItemStack.parse(world.registryAccess(), parcel.getCompound("stack"))
                             .orElse(ItemStack.EMPTY);
-            if (!id.equals(FabricPartners.id(stack)) || !authentic(stack)) invalid++;
+            if (!id.equals(FabricPartners.id(stack)) || !authentic(stack)) {
+                invalid++;
+            }
             var to = parcel.getUUID("to");
-            if (queued(to, id) && !automatic.getOrDefault(to, Set.of()).contains(id)) missing++;
-            if (placed(id)) overlap++;
+            if (queued(to, id) && !automatic.getOrDefault(to, Set.of()).contains(id)) {
+                missing++;
+            }
+            if (placed(id)) {
+                overlap++;
+            }
         }
         for (var entry : frames.entrySet()) {
             UUID id = entry.getKey();
             if (entry.getValue().size() > 1
                     || !contains(id)
                     || placed(id)
-                    || parcels.contains(id.toString())) overlap++;
+                    || parcels.contains(id.toString())) {
+                overlap++;
+            }
         }
         for (String key : identities.getAllKeys()) {
             var id = UUID.fromString(key);
             var owner = identity(id).getUUID("owner");
-            if (!byOwner.containsKey(owner) || !byOwner.get(owner).contains(id)) invalid++;
+            if (!byOwner.containsKey(owner) || !byOwner.get(owner).contains(id)) {
+                invalid++;
+            }
         }
         int stale = cleanup(false);
         return " inconsistent="
@@ -202,7 +240,9 @@ final class FabricLedger extends SavedData {
     }
 
     private static void require(boolean valid, String field) {
-        if (!valid) throw new IllegalStateException("Invalid Fabric companion ledger: " + field);
+        if (!valid) {
+            throw new IllegalStateException("Invalid Fabric companion ledger: " + field);
+        }
     }
 
     private static void serial(String key) {
@@ -219,15 +259,18 @@ final class FabricLedger extends SavedData {
                         && !root.getString("last_writer").isBlank()
                         && root.hasUUID("world"),
                 "header");
-        for (String name : List.of("roles", "identities", "anchors", "quarantine"))
+        for (String name : List.of("roles", "identities", "anchors", "quarantine")) {
             require(root.contains(name, Tag.TAG_COMPOUND), name);
+        }
         var roles = root.getCompound("roles");
         require(!roles.isEmpty(), "missing role history");
         RoleLifecycle.validateHistory(roles);
         world = root.getUUID("world");
-        if (root.getInt("storage_schema") == 2)
+        if (root.getInt("storage_schema") == 2) {
             require(root.contains("parcels", 10) && root.contains("history", 10), "mail");
-        else require(!root.contains("parcels") && !root.contains("history"), "mixed format");
+        } else {
+            require(!root.contains("parcels") && !root.contains("history"), "mixed format");
+        }
         parcels = root.getCompound("parcels").copy();
         history = root.getCompound("history").copy();
         identities = root.getCompound("identities").copy();
@@ -258,9 +301,11 @@ final class FabricLedger extends SavedData {
                     row.hasUUID("owner") && roles.contains(row.getString("role"), Tag.TAG_COMPOUND),
                     key);
             indexOwner(UUID.fromString(key), row.getUUID("owner"));
-            for (var sender : row.getCompound("senders").getAllKeys())
-                if (row.getCompound("senders").getBoolean(sender))
+            for (var sender : row.getCompound("senders").getAllKeys()) {
+                if (row.getCompound("senders").getBoolean(sender)) {
                     indexSender(UUID.fromString(key), UUID.fromString(sender));
+                }
+            }
         }
         for (String key : history.getAllKeys()) {
             serial(key);
@@ -269,8 +314,9 @@ final class FabricLedger extends SavedData {
                             && list.size() <= 8
                             && list.getElementType() == 10,
                     "history");
-            for (var entry : history.getList(key, 10))
+            for (var entry : history.getList(key, 10)) {
                 require(((CompoundTag) entry).hasUUID("serial"), "history serial");
+            }
         }
         for (String key : parcels.getAllKeys()) {
             serial(key);
@@ -293,9 +339,12 @@ final class FabricLedger extends SavedData {
                                     == null,
                     "anchor " + key);
         }
-        for (String key : quarantine.getAllKeys())
+        for (String key : quarantine.getAllKeys()) {
             require(quarantine.contains(key, Tag.TAG_COMPOUND), "quarantine " + key);
-        if (!roles.equals(RoleLifecycle.history())) setDirty();
+        }
+        if (!roles.equals(RoleLifecycle.history())) {
+            setDirty();
+        }
     }
 
     private static Path marker(Path file) {
@@ -312,14 +361,16 @@ final class FabricLedger extends SavedData {
 
     static void preflight(Path data) {
         var file = data.resolve(NAME + ".dat");
-        if (Files.notExists(file) && Files.notExists(marker(file))) return;
+        if (Files.notExists(file) && Files.notExists(marker(file))) {
+            return;
+        }
         try {
             var root = NbtIo.readCompressed(file, NbtAccounter.create(512L * 1024 * 1024));
             int version = NbtUtils.getDataVersion(root, -1);
             require(
                     version > 0
                             && version
-                                    <= net.minecraft.SharedConstants.getCurrentVersion()
+                                    <= SharedConstants.getCurrentVersion()
                                             .getDataVersion()
                                             .getVersion(),
                     "missing or newer Minecraft DataVersion");
@@ -354,13 +405,12 @@ final class FabricLedger extends SavedData {
                 server.getWorldPath(LevelResource.ROOT).resolve("data"));
     }
 
-    static FabricLedger open(
-            net.minecraft.world.level.storage.DimensionDataStorage storage, Path data) {
+    static FabricLedger open(DimensionDataStorage storage, Path data) {
         return storage.computeIfAbsent(
                 new Factory<FabricLedger>(
                         () -> fresh(data.resolve(NAME + ".dat")),
                         (root, provider) -> checked(root, data.resolve(NAME + ".dat")),
-                        net.minecraft.util.datafix.DataFixTypes.SAVED_DATA_COMMAND_STORAGE),
+                        DataFixTypes.SAVED_DATA_COMMAND_STORAGE),
                 NAME);
     }
 
@@ -371,7 +421,7 @@ final class FabricLedger extends SavedData {
         root.putString("migration_state", "complete");
         root.putString(
                 "last_writer",
-                net.fabricmc.loader.api.FabricLoader.getInstance()
+                FabricLoader.getInstance()
                         .getModContainer(Bapp.ID)
                         .orElseThrow()
                         .getMetadata()
@@ -384,14 +434,18 @@ final class FabricLedger extends SavedData {
         root.put("history", history.copy());
         root.put("parcels", parcels.copy());
         root.put("quarantine", quarantine.copy());
-        if (!journal.isEmpty()) root.put("recentActions", journal.copy());
+        if (!journal.isEmpty()) {
+            root.put("recentActions", journal.copy());
+        }
         return root;
     }
 
     // Publish a complete snapshot before marking it clean. Never replace a foreign ledger.
     @Override
     public void save(File target, HolderLookup.Provider provider) {
-        if (!isDirty()) return;
+        if (!isDirty()) {
+            return;
+        }
         Path file = target.toPath();
         try {
             var envelope = NbtUtils.addCurrentDataVersion(new CompoundTag());
@@ -399,13 +453,14 @@ final class FabricLedger extends SavedData {
             var temp = Files.createTempFile(file.getParent(), NAME, ".tmp");
             try {
                 NbtIo.writeCompressed(envelope, temp);
-                if (Files.notExists(file) && Files.notExists(marker(file)))
+                if (Files.notExists(file) && Files.notExists(marker(file))) {
                     Files.writeString(
                             marker(file), world.toString(), StandardOpenOption.CREATE_NEW);
-                else
+                } else {
                     require(
                             Files.isRegularFile(file) && world.equals(worldId(file)),
                             "world changed");
+                }
                 Files.move(
                         temp,
                         file,
@@ -511,12 +566,17 @@ final class FabricLedger extends SavedData {
     }
 
     void frame(UUID entity, ItemStack stack, boolean present) {
-        if (!FabricPartners.numbered(stack)) return;
+        if (!FabricPartners.numbered(stack)) {
+            return;
+        }
         var id = FabricPartners.id(stack);
-        if (present) frames.computeIfAbsent(id, k -> new HashSet<>()).add(entity);
-        else {
+        if (present) {
+            frames.computeIfAbsent(id, k -> new HashSet<>()).add(entity);
+        } else {
             var set = frames.get(id);
-            if (set != null && set.remove(entity) && set.isEmpty()) frames.remove(id);
+            if (set != null && set.remove(entity) && set.isEmpty()) {
+                frames.remove(id);
+            }
         }
     }
 

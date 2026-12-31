@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from java_source import start
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / 'common/minecraft-1.21.1/src/main/java/dev/bapp/client/VoiceCaptions.java'
@@ -104,7 +105,7 @@ class CaptionCheck {
 class CaptionTests(unittest.TestCase):
     def test_playback_and_layout(self):
         source = SOURCE.read_text(encoding='utf8')
-        body = 'static ' + source[source.index('final class VoiceCaptions'):]
+        body = 'static ' + source[start(source,'final class VoiceCaptions'):]
         with tempfile.TemporaryDirectory(prefix='bapp-caption-') as tmp:
             test = Path(tmp) / 'CaptionCheck.java'
             test.write_text(HARNESS.replace('// IMPLEMENTATION', body), encoding='utf8')

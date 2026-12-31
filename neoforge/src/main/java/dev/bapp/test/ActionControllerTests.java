@@ -5,7 +5,11 @@ import dev.bapp.core.*;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.util.Mth;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
@@ -19,8 +23,7 @@ public final class ActionControllerTests {
         return new ItemStack(Bapp.PLUSHIES.get(id).get());
     }
 
-    private static PlushEntity placed(
-            GameTestHelper h, String id, net.minecraft.world.entity.player.Player p) {
+    private static PlushEntity placed(GameTestHelper h, String id, Player p) {
         var pos = h.absolutePos(new BlockPos(1, 1, 1));
         var item = Bapp.PLUSHIES.get(id).get();
         var stack = doll(id);
@@ -141,7 +144,7 @@ public final class ActionControllerTests {
         p.getMainHandItem().useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
         h.assertTrue(entity.pinned(), "pin");
         h.assertTrue(
-                Math.abs(net.minecraft.util.Mth.wrapDegrees(entity.yaw(0) - expected)) < .01
+                Math.abs(Mth.wrapDegrees(entity.yaw(0) - expected)) < .01
                         && entity.actionStart() == Long.MIN_VALUE,
                 "pin captured background music instead of active action");
         p.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Bapp.ACTION_CONTROLLER.get()));
@@ -179,9 +182,7 @@ public final class ActionControllerTests {
     @GameTest(template = "empty")
     public static void actionCodecs(GameTestHelper h) {
         var registry = h.getLevel().registryAccess();
-        var b =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
-                        io.netty.buffer.Unpooled.buffer(), registry);
+        var b = new RegistryFriendlyByteBuf(io.netty.buffer.Unpooled.buffer(), registry);
         try {
             var packet = new ActionWheel(UUID.randomUUID(), "rio", "sakurono_rio", true);
             ActionWheel.CODEC.encode(b, packet);
@@ -226,9 +227,7 @@ public final class ActionControllerTests {
             h.assertTrue(
                     !ActionWheel.choose(p, offer.token(), "sakurono_rio"), "placed target removed");
         } finally {
-            h.getLevel()
-                    .removePlayerImmediately(
-                            p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
         }
         h.succeed();
     }
@@ -247,10 +246,7 @@ public final class ActionControllerTests {
                                 !ActionWheel.choose(p, offer.token(), "sakurono_rio"),
                                 "expired offer accepted");
                     } finally {
-                        h.getLevel()
-                                .removePlayerImmediately(
-                                        p,
-                                        net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                        h.getLevel().removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
                     }
                     h.succeed();
                 });

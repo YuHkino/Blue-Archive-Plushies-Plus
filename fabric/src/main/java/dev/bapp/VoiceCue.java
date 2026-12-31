@@ -30,7 +30,8 @@ public record VoiceCue(String role, String scene) implements CustomPacketPayload
     static void send(LivingEntity actor, ItemStack stack, String scene) {
         if (actor instanceof ServerPlayer p
                 && p.connection != null
-                && ServerPlayNetworking.canSend(p, TYPE))
+                && ServerPlayNetworking.canSend(p, TYPE)) {
             ServerPlayNetworking.send(p, new VoiceCue(FabricPartners.role(stack), scene));
+        }
     }
 }

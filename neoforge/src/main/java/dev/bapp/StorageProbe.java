@@ -80,8 +80,12 @@ final class StorageProbe {
             incomplete = true;
             return ItemStack.EMPTY;
         }
-        if (stack.isEmpty()) return ItemStack.EMPTY;
-        if (match.test(stack)) return stack;
+        if (stack.isEmpty()) {
+            return ItemStack.EMPTY;
+        }
+        if (match.test(stack)) {
+            return stack;
+        }
         var box = stack.get(DataComponents.CONTAINER);
         var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
         if (box != null || bundle != null) {
@@ -89,27 +93,37 @@ final class StorageProbe {
                 incomplete = true;
                 return ItemStack.EMPTY;
             }
-            if (box != null)
+            if (box != null) {
                 for (var child : box.nonEmptyItems()) {
                     var found = item(child, depth + 1);
-                    if (!found.isEmpty() || exhausted()) return found;
+                    if (!found.isEmpty() || exhausted()) {
+                        return found;
+                    }
                 }
-            if (bundle != null)
+            }
+            if (bundle != null) {
                 for (var child : bundle.items()) {
                     var found = item(child, depth + 1);
-                    if (!found.isEmpty() || exhausted()) return found;
+                    if (!found.isEmpty() || exhausted()) {
+                        return found;
+                    }
                 }
+            }
         }
         if (!(stack.getItem() instanceof PlushItem)) {
             var found = handler(stack.getCapability(Capabilities.ItemHandler.ITEM), depth + 1);
-            if (!found.isEmpty()) return found;
+            if (!found.isEmpty()) {
+                return found;
+            }
             return StorageAdapters.probe(this, a -> a.item(stack), depth + 1);
         }
         return ItemStack.EMPTY;
     }
 
     private int limit(int slots) {
-        if (slots < 0 || slots > MAX_SLOTS || slots > remaining) incomplete = true;
+        if (slots < 0 || slots > MAX_SLOTS || slots > remaining) {
+            incomplete = true;
+        }
         return Math.min(slots, Math.min(MAX_SLOTS, remaining));
     }
 
@@ -119,14 +133,18 @@ final class StorageProbe {
                     int count = limit(container.getContainerSize());
                     for (int i = 0; i < count && !exhausted(); i++) {
                         var found = item(container.getItem(i), 0);
-                        if (!found.isEmpty()) return found;
+                        if (!found.isEmpty()) {
+                            return found;
+                        }
                     }
                     return ItemStack.EMPTY;
                 });
     }
 
     ItemStack handler(IItemHandler handler, int depth) {
-        if (handler == null) return ItemStack.EMPTY;
+        if (handler == null) {
+            return ItemStack.EMPTY;
+        }
         if (depth > MAX_DEPTH) {
             incomplete = true;
             return ItemStack.EMPTY;
@@ -136,14 +154,18 @@ final class StorageProbe {
                     int count = limit(handler.getSlots());
                     for (int i = 0; i < count && !exhausted(); i++) {
                         var found = item(handler.getStackInSlot(i), depth);
-                        if (!found.isEmpty()) return found;
+                        if (!found.isEmpty()) {
+                            return found;
+                        }
                     }
                     return ItemStack.EMPTY;
                 });
     }
 
     ItemStack block(BlockEntity block) {
-        if (block == null || block.getLevel() == null) return ItemStack.EMPTY;
+        if (block == null || block.getLevel() == null) {
+            return ItemStack.EMPTY;
+        }
         var found =
                 read(
                         () ->

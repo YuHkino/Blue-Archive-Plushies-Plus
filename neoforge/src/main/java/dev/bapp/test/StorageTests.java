@@ -1,10 +1,14 @@
 package dev.bapp;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.*;
 
@@ -16,13 +20,13 @@ public final class StorageTests {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var q = h.makeMockPlayer(GameType.SURVIVAL);
         var ledger = CompanionLedger.get(h.getLevel());
-        var item = new net.minecraft.world.item.ItemStack(Bapp.PLUSHIES.get("hina").get());
+        var item = new ItemStack(Bapp.PLUSHIES.get("hina").get());
         Companions.sewn(p, item);
         var serial = Companions.id(item);
         var copies = ledger.copies;
         p.getInventory().setItem(0, item);
         copies.inspect(p, item, copies.begin(p));
-        p.getInventory().setItem(0, net.minecraft.world.item.ItemStack.EMPTY);
+        p.getInventory().setItem(0, ItemStack.EMPTY);
         q.getInventory().setItem(0, item);
         h.assertTrue(
                 serial.equals(copies.inspect(q, item, copies.begin(q))),
@@ -42,13 +46,13 @@ public final class StorageTests {
             var player = h.makeMockPlayer(GameType.SURVIVAL);
             var all = Companions.records(player);
             for (int i = 0; i < size; i++) {
-                var item = new net.minecraft.world.item.ItemStack(Bapp.PLUSHIES.get("hina").get());
+                var item = new ItemStack(Bapp.PLUSHIES.get("hina").get());
                 Companions.adopt(player, item);
                 var row = all.getCompound(ServiceDesk.key(item));
                 row.putString("role", "hina");
                 row.putLong("seen", i);
             }
-            var bytes = new java.io.ByteArrayOutputStream();
+            var bytes = new ByteArrayOutputStream();
             NbtIo.writeCompressed(all, bytes);
             long queried = System.nanoTime();
             var first = Companions.page(player, 0);
@@ -94,7 +98,7 @@ public final class StorageTests {
             var root = new CompanionLedger().save(new CompoundTag(), registries);
             var queue = new ListTag();
             root.getCompound("pending").put(p.getStringUUID(), queue);
-            var sample = new net.minecraft.world.item.ItemStack(Bapp.PLUSHIES.get("hina").get());
+            var sample = new ItemStack(Bapp.PLUSHIES.get("hina").get());
             Companions.sewn(p, sample);
             for (int i = 0; i < n; i++) {
                 var mail = Companions.child(root.getCompound("desk"), key(i));
@@ -106,8 +110,8 @@ public final class StorageTests {
                 var identity = Companions.child(root.getCompound("identities"), serial.toString());
                 identity.putUUID("owner", p.getUUID());
                 identity.putString("role", "hina");
-                net.minecraft.world.item.component.CustomData.update(
-                        net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                CustomData.update(
+                        DataComponents.CUSTOM_DATA,
                         sample,
                         t -> t.putUUID(Bapp.ID + ":serial", serial));
                 var entry = new CompoundTag();
@@ -177,7 +181,9 @@ public final class StorageTests {
 
     @GameTest(template = "empty")
     public static void storageScale(GameTestHelper h) {
-        for (int size : new int[] {10000, 50000}) storageRoundTrip(h, size);
+        for (int size : new int[] {10000, 50000}) {
+            storageRoundTrip(h, size);
+        }
         h.succeed();
     }
 

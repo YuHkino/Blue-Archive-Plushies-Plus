@@ -5,6 +5,7 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from java_source import method
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -92,14 +93,9 @@ class ActionWheelRenderTests(unittest.TestCase):
         if not cls.java or not javac:
             raise RuntimeError('JDK 21 is required')
         source = SCREEN.read_text(encoding='utf8')
-        start = source.index('@Override public void render(')
-        end = source.index('{', start)+1
-        depth = 1
-        while depth:
-            depth += (source[end] == '{')-(source[end] == '}')
-            end += 1
+        render = method(source,'@Override public void render(')
         test = cls.folder/'WheelRenderCheck.java'
-        test.write_text(HARNESS.replace('// RENDER', source[start:end]), encoding='utf8')
+        test.write_text(HARNESS.replace('// RENDER', render), encoding='utf8')
         subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test)], check=True)
 
     def run_case(self, name):

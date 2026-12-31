@@ -1,6 +1,7 @@
 package dev.bapp;
 
 import java.util.*;
+import java.util.Set;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.*;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
 import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder(Bapp.ID)
@@ -61,7 +63,9 @@ public final class DollKindTests {
         var stack = standard(16);
         p.setItemInHand(InteractionHand.OFF_HAND, stack);
         var token = Registration.preview(p);
-        for (int i = 0; i < 36; i++) inv.setItem(i, new ItemStack(Items.STONE));
+        for (int i = 0; i < 36; i++) {
+            inv.setItem(i, new ItemStack(Items.STONE));
+        }
         h.assertTrue(
                 !Registration.confirm(p, token) && stack.getCount() == 16, "full bag ate a doll");
         inv.removeItemNoUpdate(0);
@@ -99,7 +103,7 @@ public final class DollKindTests {
                 "first adoption");
         var filter =
                 new Companions.Query(
-                        "no_such_role", java.util.Set.of(), Companions.Order.RECENT, false, false);
+                        "no_such_role", Set.of(), Companions.Order.RECENT, false, false);
         var view = TabletItem.Progress.partners(p, 0, filter, 1).mergePage(home);
         h.assertTrue(
                 view.cursor().partners() == 0
@@ -140,7 +144,7 @@ public final class DollKindTests {
         var fuel = new ItemStack(Items.TOTEM_OF_UNDYING);
         var drop = new ItemEntity(h.getLevel(), 0, 0, 0, single);
         drop.setThrower(p);
-        ServiceDesk.expire(new net.neoforged.neoforge.event.entity.item.ItemExpireEvent(drop));
+        ServiceDesk.expire(new ItemExpireEvent(drop));
         h.assertTrue(
                 before == ledger.registry.size()
                         && Companions.snapshot(p).isEmpty()

@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.util.*;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
+import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
 import net.fabricmc.fabric.api.resource.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -43,7 +44,9 @@ public final class Feedback {
     }
 
     public static void stopPreview() {
-        if (preview != null) Minecraft.getInstance().getSoundManager().stop(preview);
+        if (preview != null) {
+            Minecraft.getInstance().getSoundManager().stop(preview);
+        }
         preview = null;
     }
 
@@ -53,7 +56,9 @@ public final class Feedback {
 
     public static boolean audition(StudentCatalog.Line line) {
         stopPreview();
-        if (volume <= 0 || !available(line.sound())) return false;
+        if (volume <= 0 || !available(line.sound())) {
+            return false;
+        }
         stop();
         preview =
                 SimpleSoundInstance.forUI(
@@ -88,8 +93,7 @@ public final class Feedback {
         ClientPlayNetworking.registerGlobalReceiver(
                 VoiceCue.TYPE, (cue, ctx) -> play(cue.role(), cue.scene()));
         ClientTickEvents.END_CLIENT_TICK.register(Feedback::tick);
-        net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback.EVENT.register(
-                (g, t) -> VoiceCaptions.render(g));
+        HudRenderCallback.EVENT.register((g, t) -> VoiceCaptions.render(g));
     }
 
     private static ResourceLocation id(String path) {
@@ -113,7 +117,9 @@ public final class Feedback {
         for (String role : RoleLifecycle.designs()) {
             var file = id("voices/" + role + ".json");
             var resource = manager.getResource(file);
-            if (resource.isEmpty()) continue;
+            if (resource.isEmpty()) {
+                continue;
+            }
             try (var in = resource.get().open()) {
                 StudentCatalog.pools(StudentCatalog.read(in))
                         .forEach((action, clips) -> pools.put(role + "/" + action, clips));
@@ -126,7 +132,9 @@ public final class Feedback {
 
     public static void stop() {
         stopPreview();
-        if (playing != null) Minecraft.getInstance().getSoundManager().stop(playing);
+        if (playing != null) {
+            Minecraft.getInstance().getSoundManager().stop(playing);
+        }
         playing = null;
         VoiceCaptions.clear();
     }
@@ -139,13 +147,17 @@ public final class Feedback {
         var mc = Minecraft.getInstance();
         if (mc.player == null
                 || !RoleLifecycle.interactive(role)
-                || !StudentCatalog.ACTIONS.contains(scene)) return;
+                || !StudentCatalog.ACTIONS.contains(scene)) {
+            return;
+        }
         if (scene.equals("rescue")) {
             stop();
             mc.gameRenderer.displayItemActivation(
                     new ItemStack(BuiltInRegistries.ITEM.get(id(role))));
         }
-        if (volume <= 0 || previewing()) return;
+        if (volume <= 0 || previewing()) {
+            return;
+        }
         var sounds = mc.getSoundManager();
         var bank = clips(role, scene).stream().filter(Feedback::available).toList();
         var candidate = new FeedbackPolicy.Candidate(scene, false, 0, 0, bank);
@@ -168,9 +180,13 @@ public final class Feedback {
         for (var slot :
                 List.of(EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD)) {
             var stack = p.getItemBySlot(slot);
-            if (!(stack.getItem() instanceof PlushItem)) continue;
+            if (!(stack.getItem() instanceof PlushItem)) {
+                continue;
+            }
             var role = Motions.target(stack);
-            if (clips(role, action).stream().anyMatch(Feedback::available)) return role;
+            if (clips(role, action).stream().anyMatch(Feedback::available)) {
+                return role;
+            }
         }
         return null;
     }
@@ -196,7 +212,9 @@ public final class Feedback {
             listener = mc.player;
         }
         VoiceCaptions.tick(mc);
-        if (mc.isPaused() || ++ticks % 10 != 0 || !ready(mc)) return;
+        if (mc.isPaused() || ++ticks % 10 != 0 || !ready(mc)) {
+            return;
+        }
         var p = mc.player;
         var enemy = events ? equipped(p, "encounter") : null;
         var idle = rate == VoiceSchedule.Rate.OFF ? null : equipped(p, "idle");
@@ -222,21 +240,29 @@ public final class Feedback {
         }
         boolean ready = free(mc) && !p.isUsingItem();
         boolean encounter = schedule.encounter(ticks, nearby, ready && enemy != null);
-        if (!ready) return;
-        if (encounter) play(enemy, "encounter");
-        else if (schedule.idle(ticks, idle == null ? VoiceSchedule.Rate.OFF : rate, random))
+        if (!ready) {
+            return;
+        }
+        if (encounter) {
+            play(enemy, "encounter");
+        } else if (schedule.idle(ticks, idle == null ? VoiceSchedule.Rate.OFF : rate, random)) {
             play(idle, "idle");
+        }
     }
 
     public static void meal(LocalPlayer p) {
         var mc = Minecraft.getInstance();
-        if (p != mc.player || !events || !ready(mc) || !free(mc)) return;
+        if (p != mc.player || !events || !ready(mc) || !free(mc)) {
+            return;
+        }
         String scene = "eat";
         String role = equipped(p, scene);
         if (role == null && p.getDeltaMovement().horizontalDistanceSqr() > .0001) {
             scene = "eat_moving";
             role = equipped(p, scene);
         }
-        if (role != null && schedule.meal(ticks)) play(role, scene);
+        if (role != null && schedule.meal(ticks)) {
+            play(role, scene);
+        }
     }
 }

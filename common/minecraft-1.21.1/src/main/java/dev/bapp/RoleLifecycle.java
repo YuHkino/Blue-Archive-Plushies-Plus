@@ -4,6 +4,8 @@ import com.google.gson.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 
 /** Registration is permanent; visibility in new acquisition paths is not. */
 public final class RoleLifecycle {
@@ -41,34 +43,41 @@ public final class RoleLifecycle {
                                     new InputStreamReader(
                                             Objects.requireNonNull(input), StandardCharsets.UTF_8))
                             .getAsJsonObject();
-            if (data.get("version").getAsInt() != 1) throw new IOException("Unsupported lifecycle");
+            if (data.get("version").getAsInt() != 1) {
+                throw new IOException("Unsupported lifecycle");
+            }
             for (var pair : data.getAsJsonObject("roles").entrySet()) {
                 var row = pair.getValue().getAsJsonObject();
                 String id = pair.getKey();
                 State state =
                         State.valueOf(row.get("state").getAsString().toUpperCase(Locale.ROOT));
                 if (catalogue.contains(id) == (state == State.LEGACY)
-                        || row.get("revision").getAsInt() < 1)
+                        || row.get("revision").getAsInt() < 1) {
                     throw new IOException("Inconsistent lifecycle for " + id);
+                }
                 states.put(id, state);
                 revisions.put(id, row.get("revision").getAsInt());
             }
         }
-        if (!states.keySet().containsAll(catalogue))
+        if (!states.keySet().containsAll(catalogue)) {
             throw new IOException("Missing lifecycle entries");
+        }
         available = catalogue.stream().filter(RoleLifecycle::active).toList();
-        if (available.isEmpty()) throw new IOException("No active designs");
+        if (available.isEmpty()) {
+            throw new IOException("No active designs");
+        }
         var all = new LinkedHashSet<>(catalogue);
         all.addAll(states.keySet());
         // Recipe buttons and search hints transmit ordered indices, not registry names.
         var manifest = new StringBuilder();
-        for (String id : all)
+        for (String id : all) {
             manifest.append(id)
                     .append(':')
                     .append(states.get(id))
                     .append(':')
                     .append(revisions.get(id))
                     .append(';');
+        }
         protocol =
                 PROTOCOL_PREFIX
                         + UUID.nameUUIDFromBytes(
@@ -76,11 +85,11 @@ public final class RoleLifecycle {
         return all;
     }
 
-    static net.minecraft.nbt.CompoundTag history() {
-        var roles = new net.minecraft.nbt.CompoundTag();
+    static CompoundTag history() {
+        var roles = new CompoundTag();
         states.forEach(
                 (id, state) -> {
-                    var row = new net.minecraft.nbt.CompoundTag();
+                    var row = new CompoundTag();
                     row.putString("state", state.name());
                     row.putInt("revision", revisions.get(id));
                     roles.put(id, row);
@@ -88,7 +97,7 @@ public final class RoleLifecycle {
         return roles;
     }
 
-    static void validateHistory(net.minecraft.nbt.CompoundTag roles) {
+    static void validateHistory(CompoundTag roles) {
         for (String id : roles.getAllKeys()) {
             var old = roles.getCompound(id);
             State before;
@@ -99,13 +108,14 @@ public final class RoleLifecycle {
             }
             var now = states.get(id);
             if (now == null
-                    || !old.contains("revision", net.minecraft.nbt.Tag.TAG_INT)
+                    || !old.contains("revision", Tag.TAG_INT)
                     || old.getInt("revision") < 1
                     || old.getInt("revision") > revisions.get(id)
                     || before == State.LEGACY && now != State.LEGACY
-                    || before == State.RETIRED && now != State.RETIRED && now != State.LEGACY)
+                    || before == State.RETIRED && now != State.RETIRED && now != State.LEGACY) {
                 throw new IllegalStateException(
                         "Missing, reactivated or downgraded historical role " + id);
+            }
         }
     }
 

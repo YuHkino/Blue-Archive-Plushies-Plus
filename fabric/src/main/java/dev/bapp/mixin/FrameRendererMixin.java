@@ -33,7 +33,8 @@ abstract class FrameRendererMixin {
             int seed,
             Operation<Void> original,
             ItemFrame frame) {
-        if (!FabricClient.framed(stack, frame.getDirection(), pose, buffers, light, overlay))
+        if (!FabricClient.framed(stack, frame.getDirection(), pose, buffers, light, overlay)) {
             original.call(renderer, stack, context, light, overlay, pose, buffers, level, seed);
+        }
     }
 }

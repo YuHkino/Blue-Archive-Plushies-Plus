@@ -8,11 +8,15 @@ import java.util.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
+import net.neoforged.neoforge.common.TranslatableEnum;
 
 /** Identity travels with the stack. Bond and memories belong to the player/doll pair. */
 public final class Companions {
@@ -22,7 +26,9 @@ public final class Companions {
             STAR = Bapp.ID + ":star";
 
     static CompoundTag child(CompoundTag tag, String key) {
-        if (!tag.contains(key)) tag.put(key, new CompoundTag());
+        if (!tag.contains(key)) {
+            tag.put(key, new CompoundTag());
+        }
         return tag.getCompound(key);
     }
 
@@ -47,8 +53,9 @@ public final class Companions {
     }
 
     public static void reactivate(Player p, ItemStack stack) {
-        if (dormant(p, stack))
+        if (dormant(p, stack)) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.remove(ERASED));
+        }
     }
 
     static String role(ItemStack stack) {
@@ -60,12 +67,13 @@ public final class Companions {
     }
 
     static boolean registered(Player p, UUID serial) {
-        return serial != null
-                && records(p).contains(serial.toString(), net.minecraft.nbt.Tag.TAG_COMPOUND);
+        return serial != null && records(p).contains(serial.toString(), Tag.TAG_COMPOUND);
     }
 
     static boolean starred(Player p, UUID serial) {
-        if (serial == null || !registered(p, serial)) return false;
+        if (serial == null || !registered(p, serial)) {
+            return false;
+        }
         var row = records(p).getCompound(serial.toString());
         return starred(row);
     }
@@ -77,7 +85,9 @@ public final class Companions {
     static boolean toggleStar(Player p, UUID serial) {
         if (!(p.level() instanceof ServerLevel)
                 || !registered(p, serial)
-                || !ledger(p).registry.active(serial.toString())) return false;
+                || !ledger(p).registry.active(serial.toString())) {
+            return false;
+        }
         var row = records(p).getCompound(serial.toString());
         boolean active = !starred(p, serial);
         row.putBoolean(STAR, active);
@@ -91,11 +101,13 @@ public final class Companions {
 
     /** Only the player's own record. A subsequent pickup or explicit interaction starts fresh. */
     public static boolean erasePersonal(Player p, UUID serial) {
-        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !registered(p, serial))
+        if (!(p.level() instanceof ServerLevel) || p.isSpectator() || !registered(p, serial)) {
             return false;
+        }
         var inventory = p.getInventory();
-        for (int i = 0; i < inventory.getContainerSize(); i++)
+        for (int i = 0; i < inventory.getContainerSize(); i++) {
             markErased(p, serial, inventory.getItem(i));
+        }
         markErased(p, serial, p.containerMenu.getCarried());
         records(p).remove(serial.toString());
         CompanionEvents.forgetActive(p, serial);
@@ -103,13 +115,16 @@ public final class Companions {
     }
 
     private static void markErased(Player p, UUID serial, ItemStack stack) {
-        if (serial.equals(id(stack)))
+        if (serial.equals(id(stack))) {
             CustomData.update(
                     DataComponents.CUSTOM_DATA, stack, t -> t.putUUID(ERASED, p.getUUID()));
+        }
     }
 
     static boolean releasable(Player actor, UUID serial) {
-        if (!CompanionRegistry.manages(actor, serial)) return false;
+        if (!CompanionRegistry.manages(actor, serial)) {
+            return false;
+        }
         var stack = actor.getOffhandItem();
         return serial.equals(id(stack))
                 && !Rescue.charged(stack)
@@ -118,14 +133,18 @@ public final class Companions {
     }
 
     public static boolean release(Player actor, UUID serial) {
-        if (!releasable(actor, serial)) return false;
+        if (!releasable(actor, serial)) {
+            return false;
+        }
         var ledger = ledger(actor);
         var plain = actor.getOffhandItem().copy();
         resetIdentity(plain);
-        if (!DollKind.standard(plain)) return false;
+        if (!DollKind.standard(plain)) {
+            return false;
+        }
         String id = serial.toString();
         // Local conversion only: no custody hand-off, parcel or permanent release receipt.
-        actor.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, plain);
+        actor.setItemInHand(InteractionHand.OFF_HAND, plain);
         records(actor).remove(id);
         CompanionEvents.forgetActive(actor, serial);
         CompanionProfiles.changed(actor);
@@ -145,7 +164,9 @@ public final class Companions {
                                     ERASED,
                                     Bapp.ID + ":maker",
                                     Bapp.ID + ":made",
-                                    Bapp.ID + ":charged")) t.remove(key);
+                                    Bapp.ID + ":charged")) {
+                        t.remove(key);
+                    }
                     t.putString(Bapp.ID + ":ability", "locked");
                     t.putBoolean(Bapp.ID + ":plain", true);
                 });
@@ -181,9 +202,13 @@ public final class Companions {
                 || !p.isAlive()
                 || p.isSpectator()
                 || !(stack.getItem() instanceof PlushItem)
-                || !ServiceDesk.permitted(p, stack)) return false;
+                || !ServiceDesk.permitted(p, stack)) {
+            return false;
+        }
         if (stack.getCount() != 1
-                || !CompanionEvents.registrationAllowed() && holder(stack) == null) return false;
+                || !CompanionEvents.registrationAllowed() && holder(stack) == null) {
+            return false;
+        }
         if (id(stack) == null) {
             // No prior custody can exist for a freshly minted identity.
             mint(stack);
@@ -191,8 +216,12 @@ public final class Companions {
             return true;
         }
         UUID serial = id(stack);
-        if (p.getUUID().equals(holder(stack)) && registered(p, serial)) return false;
-        if (!ledger(p).registry.transferable(p, stack)) return false;
+        if (p.getUUID().equals(holder(stack)) && registered(p, serial)) {
+            return false;
+        }
+        if (!ledger(p).registry.transferable(p, stack)) {
+            return false;
+        }
         // Personal re-enrollment leaves the only physical item in place; no custody hand-off to
         // journal.
         if (p.getUUID().equals(holder(stack))) {
@@ -201,15 +230,18 @@ public final class Companions {
             return true;
         }
         var journal = ledger(p).journal;
-        if (!journal.begin(serial.toString(), "adopt", p.getUUID())) return false;
+        if (!journal.begin(serial.toString(), "adopt", p.getUUID())) {
+            return false;
+        }
         transfer(p, stack);
         journal.commit(serial.toString(), p);
         return true;
     }
 
     private static void mint(ItemStack stack) {
-        if (stack.getCount() != 1 || !DollKind.standard(stack))
+        if (stack.getCount() != 1 || !DollKind.standard(stack)) {
             throw new IllegalArgumentException("Invalid registration input");
+        }
         DollKind.protect(stack);
         UUID serial = UUID.randomUUID();
         CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.putUUID(ID, serial));
@@ -222,13 +254,19 @@ public final class Companions {
         if (p.level().isClientSide
                 || p.isSpectator()
                 || !(stack.getItem() instanceof PlushItem)
-                || dormant(p, stack)) return;
+                || dormant(p, stack)) {
+            return;
+        }
         UUID serial = id(stack), owner = holder(stack);
         if (serial == null
                 || owner == null
                 || !p.getUUID().equals(owner)
-                || !ServiceDesk.permitted(p, stack)) return;
-        if (records(p).contains(serial.toString())) return;
+                || !ServiceDesk.permitted(p, stack)) {
+            return;
+        }
+        if (records(p).contains(serial.toString())) {
+            return;
+        }
         registerPersonal(p, stack, serial, owner);
     }
 
@@ -247,29 +285,44 @@ public final class Companions {
             summary.putString("maker", maker);
             summary.putString("date", made);
         }
-        if (serial != null && r.getCompound("memories").contains("met") && !p.getUUID().equals(old))
+        if (serial != null
+                && r.getCompound("memories").contains("met")
+                && !p.getUUID().equals(old)) {
             remember(p, r, "reunion", 10);
+        }
         remember(p, r, "met", 0);
-        if (HeldBuffs.variants().containsKey(role)) remember(p, r, "variant", 5);
+        if (HeldBuffs.variants().containsKey(role)) {
+            remember(p, r, "variant", 5);
+        }
     }
 
     static void collected(Player p, String role) {
-        if (Patterns.collected(p, role)) return;
+        if (Patterns.collected(p, role)) {
+            return;
+        }
         Patterns.collect(p, role);
         int count =
                 (int)
                         RoleLifecycle.designs().stream()
                                 .filter(k -> Patterns.collected(p, k))
                                 .count();
-        for (int n : new int[] {5, 15, 34}) if (count >= n) award(p, "set" + n);
+        for (int n : new int[] {5, 15, 34}) {
+            if (count >= n) {
+                award(p, "set" + n);
+            }
+        }
     }
 
     static void separate(Player p, ItemStack stack) {
-        if (!(p.level() instanceof ServerLevel) || !ledger(p).registry.matches(stack)) return;
+        if (!(p.level() instanceof ServerLevel) || !ledger(p).registry.matches(stack)) {
+            return;
+        }
         boolean enrolled =
                 p.getUUID().equals(holder(stack)) && registered(p, id(stack)) && !dormant(p, stack);
         resetIdentity(stack);
-        if (enrolled && CompanionEvents.registrationAllowed()) adopt(p, stack);
+        if (enrolled && CompanionEvents.registrationAllowed()) {
+            adopt(p, stack);
+        }
     }
 
     /** A freshly sewn doll belongs to its maker and starts a personal record immediately. */
@@ -307,19 +360,28 @@ public final class Companions {
     static boolean syncName(CompoundTag r, ItemStack stack) {
         var name =
                 stack.has(DataComponents.CUSTOM_NAME) ? stack.getHoverName().getString(48) : null;
-        if (name == null ? !r.contains("name") : name.equals(r.getString("name"))) return false;
-        if (name != null) r.putString("name", name);
-        else r.remove("name");
+        if (name == null ? !r.contains("name") : name.equals(r.getString("name"))) {
+            return false;
+        }
+        if (name != null) {
+            r.putString("name", name);
+        } else {
+            r.remove("name");
+        }
         return true;
     }
 
     static void award(Player p, String key) {
-        if (!(p instanceof ServerPlayer sp) || sp.connection == null) return;
+        if (!(p instanceof ServerPlayer sp) || sp.connection == null) {
+            return;
+        }
         var a =
                 sp.getServer()
                         .getAdvancements()
                         .get(ResourceLocation.fromNamespaceAndPath(Bapp.ID, "companions/" + key));
-        if (a != null) sp.getAdvancements().award(a, "event");
+        if (a != null) {
+            sp.getAdvancements().award(a, "event");
+        }
     }
 
     static int adjustTestBond(Player p, ItemStack stack, int points) {
@@ -350,14 +412,14 @@ public final class Companions {
         return query(p, requested, Query.DEFAULT);
     }
 
-    public enum Order implements net.neoforged.neoforge.common.TranslatableEnum {
+    public enum Order implements TranslatableEnum {
         RECENT,
         BOND,
         TIME,
         MET;
 
-        public net.minecraft.network.chat.Component getTranslatedName() {
-            return net.minecraft.network.chat.Component.translatable(
+        public Component getTranslatedName() {
+            return Component.translatable(
                     Bapp.ID + ".album.order." + name().toLowerCase(Locale.ROOT));
         }
     }
@@ -378,12 +440,13 @@ public final class Companions {
 
         boolean matches(String id, CompoundTag row) {
             boolean shortMatch = false;
-            if (!text.isEmpty())
+            if (!text.isEmpty()) {
                 try {
                     shortMatch =
                             shortId(UUID.fromString(id)).toLowerCase(Locale.ROOT).contains(text);
                 } catch (IllegalArgumentException ignored) {
                 }
+            }
             return text.isEmpty()
                     || id.contains(text)
                     || row.getString("role").contains(text)

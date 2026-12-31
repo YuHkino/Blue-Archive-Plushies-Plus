@@ -37,8 +37,12 @@ final class IrisCompat {
     static Stage stage() {
         if (api != null) {
             try {
-                if (Boolean.TRUE.equals(api.shadow.invoke(api.instance))) return Stage.SHADOW;
-                if (Boolean.TRUE.equals(api.active.invoke(api.instance))) return Stage.WORLD;
+                if (Boolean.TRUE.equals(api.shadow.invoke(api.instance))) {
+                    return Stage.SHADOW;
+                }
+                if (Boolean.TRUE.equals(api.active.invoke(api.instance))) {
+                    return Stage.WORLD;
+                }
             } catch (ReflectiveOperationException | LinkageError ex) {
                 api = fallback(ex);
             }

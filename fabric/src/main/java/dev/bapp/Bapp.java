@@ -7,15 +7,21 @@ import java.nio.file.*;
 import java.util.*;
 import net.fabricmc.api.ModInitializer;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
+import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.fabricmc.fabric.api.itemgroup.v1.FabricItemGroup;
+import net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry;
 import net.fabricmc.fabric.api.object.builder.v1.block.entity.FabricBlockEntityTypeBuilder;
 import net.fabricmc.fabric.api.particle.v1.FabricParticleTypes;
 import net.fabricmc.fabric.api.screenhandler.v1.ExtendedScreenHandlerType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.core.Registry;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -31,16 +37,14 @@ public final class Bapp implements ModInitializer {
         return doll.pinned();
     }
 
-    static boolean bondAtLeast(
-            net.minecraft.world.entity.player.Player p, ItemStack stack, int level) {
+    static boolean bondAtLeast(Player p, ItemStack stack, int level) {
         return PartnerLife.level(p, stack) >= level && PartnerLife.owned(p, stack);
     }
 
     static final SewingStation STATION =
             new SewingStation() {
                 @Override
-                protected net.minecraft.world.MenuProvider menu(
-                        net.minecraft.world.inventory.ContainerLevelAccess access) {
+                protected MenuProvider menu(ContainerLevelAccess access) {
                     return SewingMenu.provider(getName(), access);
                 }
             };
@@ -74,9 +78,10 @@ public final class Bapp implements ModInitializer {
     static void checkWorld(Path data) {
         FabricLedger.preflight(data);
         if (!Files.notExists(data.resolve(ID + "_companions.dat"))
-                || !Files.notExists(data.resolve(ID + "_journal")))
+                || !Files.notExists(data.resolve(ID + "_journal"))) {
             throw new IllegalStateException(
                     "BAPP Fabric cannot read NeoForge companion data. Use a new test world.");
+        }
     }
 
     @Override
@@ -84,14 +89,17 @@ public final class Bapp implements ModInitializer {
         PartnerSettings.load();
         Registry.register(BuiltInRegistries.PARTICLE_TYPE, id("note"), NOTE);
         Registry.register(BuiltInRegistries.PARTICLE_TYPE, id("star"), STAR);
-        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
-                .register(RescueBurst.TYPE, RescueBurst.CODEC);
+        PayloadTypeRegistry.playS2C().register(RescueBurst.TYPE, RescueBurst.CODEC);
         ServerLifecycleEvents.SERVER_STARTED.register(
                 server -> FabricLedger.get(server.overworld()));
-        net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.BEFORE.register(
+        PlayerBlockBreakEvents.BEFORE.register(
                 (level, p, pos, state, entity) -> {
-                    if (!(state.getBlock() instanceof PlushBlock)) return true;
-                    if (!(entity instanceof PlushEntity doll) || !doll.readable()) return false;
+                    if (!(state.getBlock() instanceof PlushBlock)) {
+                        return true;
+                    }
+                    if (!(entity instanceof PlushEntity doll) || !doll.readable()) {
+                        return false;
+                    }
                     return doll.validPlacement()
                             && (doll.standard()
                                     || !p.isCreative() && PartnerSettings.allowed(p, doll.copy()));
@@ -147,9 +155,8 @@ public final class Bapp implements ModInitializer {
         TabletNetwork.init();
         PressIntent.init();
         VoiceCue.register();
-        net.fabricmc.fabric.api.networking.v1.PayloadTypeRegistry.playS2C()
-                .register(Marker.TYPE, Marker.CODEC);
-        ExternalMusic.register(net.fabricmc.loader.api.FabricLoader.getInstance()::isModLoaded);
+        PayloadTypeRegistry.playS2C().register(Marker.TYPE, Marker.CODEC);
+        ExternalMusic.register(FabricLoader.getInstance()::isModLoaded);
         Registry.register(BuiltInRegistries.ITEM, id("action_controller"), ACTION_CONTROLLER);
         Motions.catalogue();
         Registry.register(BuiltInRegistries.ITEM, id("pose_pin"), PIN);

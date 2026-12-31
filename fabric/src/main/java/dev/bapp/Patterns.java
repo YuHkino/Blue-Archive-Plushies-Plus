@@ -13,6 +13,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.item.Item;
@@ -64,12 +65,13 @@ public final class Patterns {
         try {
             var rule = VariantRules.parse(role, base, row, version);
             var event = rule.event();
-            if (event != null && !EVENTS.contains(event.action()))
+            if (event != null && !EVENTS.contains(event.action())) {
                 throw new IllegalArgumentException(
                         "Unsupported Fabric event "
                                 + event.action()
                                 + " "
                                 + event.conditions().keySet());
+            }
             return rule;
         } catch (RuntimeException invalid) {
             throw new IllegalArgumentException(
@@ -82,64 +84,81 @@ public final class Patterns {
         var bases = new LinkedHashMap<String, String>();
         var root = Bapp.rules;
         int version = VariantRules.number(root, "version");
-        if (root.size() != 2 || version > 3)
+        if (root.size() != 2 || version > 3) {
             throw new IllegalArgumentException("Invalid variant_unlocks.json version");
+        }
         var rows = root.getAsJsonObject("rules");
         buffs.entrySet()
                 .forEach(
                         entry -> {
                             var details = entry.getValue().getAsJsonObject();
-                            if (details.has("student"))
+                            if (details.has("student")) {
                                 bases.put(entry.getKey(), details.get("student").getAsString());
-                            if (details.has("variants"))
-                                for (var variant : details.getAsJsonArray("variants"))
+                            }
+                            if (details.has("variants")) {
+                                for (var variant : details.getAsJsonArray("variants")) {
                                     bases.put(variant.getAsString(), entry.getKey());
+                                }
+                            }
                         });
-        if (!bases.keySet().containsAll(rows.keySet()))
+        if (!bases.keySet().containsAll(rows.keySet())) {
             throw new IllegalArgumentException("Unknown variant " + rows.keySet());
+        }
         bases.forEach(
                 (role, base) -> {
-                    if (!Bapp.PLUSHIES.containsKey(base) || !Bapp.PLUSHIES.containsKey(role))
+                    if (!Bapp.PLUSHIES.containsKey(base) || !Bapp.PLUSHIES.containsKey(role)) {
                         throw new IllegalArgumentException(
                                 "Unknown role " + role + " or base " + base);
-                    if (!RoleLifecycle.active(role)) return;
+                    }
+                    if (!RoleLifecycle.active(role)) {
+                        return;
+                    }
                     var row = rows.getAsJsonObject(role);
                     if (row == null) {
                         row = new JsonObject();
                         row.addProperty("trigger", buffs.has(role) ? "paper" : "dance");
                     }
                     var rule = parse(role, base, row, version);
-                    if (!rule.trigger().equals("paper") && !RoleLifecycle.active(base))
+                    if (!rule.trigger().equals("paper") && !RoleLifecycle.active(base)) {
                         throw new IllegalArgumentException("Inactive base " + base);
+                    }
                     rules.put(role, rule);
                 });
         RoleLifecycle.bindUnlocks(bases + ";" + root);
-        if (listens("travel"))
+        if (listens("travel")) {
             ServerEntityWorldChangeEvents.AFTER_PLAYER_CHANGE_WORLD.register(
                     (player, from, to) -> signalHands(player, "travel", ""));
-        if (listens("mine"))
+        }
+        if (listens("mine")) {
             PlayerBlockBreakEvents.AFTER.register(
                     (world, player, pos, state, entity) ->
                             signalHands(
                                     player,
                                     "mine",
                                     BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString()));
-        if (listens("kill"))
+        }
+        if (listens("kill")) {
             ServerLivingEntityEvents.AFTER_DEATH.register(
                     (victim, source) -> {
-                        if (source.getEntity() instanceof Player player && player != victim)
+                        if (source.getEntity() instanceof Player player && player != victim) {
                             signalHands(
                                     player,
                                     "kill",
                                     BuiltInRegistries.ENTITY_TYPE
                                             .getKey(victim.getType())
                                             .toString());
+                        }
                     });
+        }
         ServerTickEvents.END_WORLD_TICK.register(
                 world -> {
                     Music.tick(world);
-                    if (world.getGameTime() % 20 == 0) world.players().forEach(Patterns::inventory);
-                    if (world.getGameTime() % 10 == 0) world.players().forEach(Patterns::held);
+                    if (world.getGameTime() % 20 == 0) {
+                        world.players().forEach(Patterns::inventory);
+                    }
+                    if (world.getGameTime() % 10 == 0) {
+                        world.players().forEach(Patterns::held);
+                    }
                 });
     }
 
@@ -149,11 +168,18 @@ public final class Patterns {
     }
 
     public static void signalHands(Player p, String action, String value) {
-        if (p == null || p.level().isClientSide) return;
-        if (action.equals("trade")) PartnerLife.milestone(p, "trade");
-        if (action.equals("tame") && value.equals("minecraft:wolf"))
+        if (p == null || p.level().isClientSide) {
+            return;
+        }
+        if (action.equals("trade")) {
+            PartnerLife.milestone(p, "trade");
+        }
+        if (action.equals("tame") && value.equals("minecraft:wolf")) {
             PartnerLife.milestone(p, "wolf");
-        if (!listens(action)) return;
+        }
+        if (!listens(action)) {
+            return;
+        }
         signal(p, p.getMainHandItem().getItem(), action, value);
         signal(p, p.getOffhandItem().getItem(), action, value);
     }
@@ -162,14 +188,18 @@ public final class Patterns {
         if (!(base instanceof PlushItem)
                 || p.level().isClientSide
                 || p.isSpectator()
-                || !p.isAlive()) return;
+                || !p.isAlive()) {
+            return;
+        }
         for (var rule : rules.values()) {
             var event = rule.event();
             if (event != null
                     && Bapp.PLUSHIES.get(rule.base()) == base
                     && event.action().equals(action)
                     && event.value().equals(value)
-                    && event.matches(p, false)) discover(p, rule);
+                    && event.matches(p, false)) {
+                discover(p, rule);
+            }
         }
     }
 
@@ -184,30 +214,43 @@ public final class Patterns {
     }
 
     static void collect(Player p, ItemStack stack) {
-        if (!(stack.getItem() instanceof PlushItem) || p.isSpectator()) return;
+        if (!(stack.getItem() instanceof PlushItem) || p.isSpectator()) {
+            return;
+        }
         String role = FabricPartners.role(stack);
-        if (!RoleLifecycle.active(role) || collected(p, role)) return;
+        if (!RoleLifecycle.active(role) || collected(p, role)) {
+            return;
+        }
         var tag = copy(p);
         tag.putBoolean("collected/" + role, true);
         long count =
                 RoleLifecycle.designs().stream()
                         .filter(id -> tag.getBoolean("collected/" + id))
                         .count();
-        for (int limit : new int[] {5, 15, 34})
-            if (count >= limit) PartnerLife.award(p, "set" + limit);
+        for (int limit : new int[] {5, 15, 34}) {
+            if (count >= limit) {
+                PartnerLife.award(p, "set" + limit);
+            }
+        }
         p.setAttached(DATA, tag);
     }
 
     static void inventory(Player p) {
         var inv = p.getInventory();
-        for (int i = 0; i < inv.getContainerSize(); i++) collect(p, inv.getItem(i));
+        for (int i = 0; i < inv.getContainerSize(); i++) {
+            collect(p, inv.getItem(i));
+        }
     }
 
     static Component hint(String role) {
         var rule = rules.get(role);
         var base = Bapp.PLUSHIES.get(rule.base()).getDescription();
-        if (rule.event() != null) return rule.event().hint(base);
-        if (rule.press() != null) return rule.press().hint(base);
+        if (rule.event() != null) {
+            return rule.event().hint(base);
+        }
+        if (rule.press() != null) {
+            return rule.press().hint(base);
+        }
         return Component.translatable(
                 Bapp.ID + ".unlock." + rule.trigger(),
                 base,
@@ -240,7 +283,9 @@ public final class Patterns {
                 || !RoleLifecycle.active(rule.design())
                 || known(p, rule.design())
                 || p.isSpectator()
-                || !p.isAlive()) return;
+                || !p.isAlive()) {
+            return;
+        }
         learn(p, rule.design());
         p.displayClientMessage(
                 Component.translatable(
@@ -253,7 +298,7 @@ public final class Patterns {
     }
 
     static void press(Player p, Item base, boolean music, PlushEntity doll) {
-        for (var rule : rules.values())
+        for (var rule : rules.values()) {
             if (Bapp.PLUSHIES.get(rule.base()) == base
                     && switch (rule.trigger()) {
                         case "event" ->
@@ -264,45 +309,57 @@ public final class Patterns {
                         case "snow" -> p.isInPowderSnow;
                         case "offhand" -> p.getOffhandItem().is(rule.item());
                         default -> false;
-                    }) discover(p, rule);
+                    }) {
+                discover(p, rule);
+            }
+        }
     }
 
     public static void explosion(ServerLevel world, Vec3 center) {
-        for (var p : world.players()) explosionAt(p, p.distanceToSqr(center));
+        for (var p : world.players()) {
+            explosionAt(p, p.distanceToSqr(center));
+        }
     }
 
     static void explosionAt(Player p, double distanceSquared) {
-        for (var rule : rules.values())
+        for (var rule : rules.values()) {
             if (rule.trigger().equals("explosion")
                     || rule.event() != null && rule.event().action().equals("explosion")) {
                 if (distanceSquared <= rule.amount() * rule.amount()
                         && p.isHolding(Bapp.PLUSHIES.get(rule.base()))
-                        && (rule.event() == null || rule.event().matches(p, false)))
+                        && (rule.event() == null || rule.event().matches(p, false))) {
                     discover(p, rule);
+                }
             }
+        }
     }
 
     static void held(Player p) {
-        if (p.isSpectator() || !p.isAlive() || p.level().isClientSide) return;
-        signal(
-                p,
-                p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD).getItem(),
-                "wear",
-                "");
+        if (p.isSpectator() || !p.isAlive() || p.level().isClientSide) {
+            return;
+        }
+        signal(p, p.getItemBySlot(EquipmentSlot.HEAD).getItem(), "wear", "");
         if (!(p.getMainHandItem().getItem() instanceof PlushItem)
-                && !(p.getOffhandItem().getItem() instanceof PlushItem)) return;
+                && !(p.getOffhandItem().getItem() instanceof PlushItem)) {
+            return;
+        }
         for (var rule : rules.values()) {
             var item = Bapp.PLUSHIES.get(rule.base());
-            if (!p.isHolding(item) || known(p, rule.design())) continue;
+            if (!p.isHolding(item) || known(p, rule.design())) {
+                continue;
+            }
             if (rule.event() != null
                     && rule.event()
                             .sampled(
                                     p,
                                     p.getMainHandItem().is(item)
                                             ? p.getMainHandItem()
-                                            : p.getOffhandItem())) discover(p, rule);
-            if (rule.trigger().equals("minecart") && p.getVehicle() instanceof AbstractMinecart)
+                                            : p.getOffhandItem())) {
                 discover(p, rule);
+            }
+            if (rule.trigger().equals("minecart") && p.getVehicle() instanceof AbstractMinecart) {
+                discover(p, rule);
+            }
             if (rule.trigger().equals("biomes") && p.level().hasChunkAt(p.blockPosition())) {
                 p.level()
                         .getBiome(p.blockPosition())
@@ -316,15 +373,21 @@ public final class Patterns {
         for (var rule : rules.values()) {
             if (!rule.trigger().equals("biomes")
                     || !p.isHolding(Bapp.PLUSHIES.get(rule.base()))
-                    || known(p, rule.design())) continue;
+                    || known(p, rule.design())) {
+                continue;
+            }
             var tag = copy(p);
             var visits = tag.getCompound(rule.design());
             String id = biome.toString();
-            if (visits.contains(id)) continue;
+            if (visits.contains(id)) {
+                continue;
+            }
             visits.putBoolean(id, true);
             tag.put(rule.design(), visits);
             p.setAttached(DATA, tag);
-            if (visits.size() >= rule.amount()) discover(p, rule);
+            if (visits.size() >= rule.amount()) {
+                discover(p, rule);
+            }
         }
     }
 }

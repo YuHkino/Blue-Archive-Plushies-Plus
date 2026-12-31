@@ -18,21 +18,31 @@ final class CompanionTransit {
 
     static void tick(ServerTickEvent.Post event) {
         var level = event.getServer().overworld();
-        if (level == null) return;
+        if (level == null) {
+            return;
+        }
         var ledger = CompanionLedger.get(level);
         ledger.transit.poll(level, ledger);
     }
 
     void checkAnchor(UUID serial) {
-        if (serial != null) recheck.add(serial);
+        if (serial != null) {
+            recheck.add(serial);
+        }
     }
 
     void leave(ServerLevel level, ItemEntity drop, CompanionLedger ledger) {
-        if (drop.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) return;
+        if (drop.getRemovalReason() != Entity.RemovalReason.CHANGED_DIMENSION) {
+            return;
+        }
         var stack = drop.getItem();
-        if (Companions.id(stack) == null || !ledger.registry.matches(stack)) return;
+        if (Companions.id(stack) == null || !ledger.registry.matches(stack)) {
+            return;
+        }
         String id = ServiceDesk.key(stack);
-        if (ledger.reserved(id)) return;
+        if (ledger.reserved(id)) {
+            return;
+        }
         ledger.desk.drops.watch(drop, stack, ServiceDesk.owner(drop));
         ledger.desk.drops.transition(id, drop.getStringUUID(), "transit");
         flights.put(id, new Flight(drop.getUUID(), level.getGameTime() + 40));
@@ -40,10 +50,14 @@ final class CompanionTransit {
 
     void poll(ServerLevel level, CompanionLedger ledger) {
         if (!recheck.isEmpty()) {
-            for (var serial : recheck) ledger.presence.anchored(level, serial);
+            for (var serial : recheck) {
+                ledger.presence.anchored(level, serial);
+            }
             recheck.clear();
         }
-        if (flights.isEmpty()) return;
+        if (flights.isEmpty()) {
+            return;
+        }
         var it = flights.entrySet().iterator();
         while (it.hasNext()) {
             var entry = it.next();
@@ -60,8 +74,9 @@ final class CompanionTransit {
                     break;
                 }
             }
-            if (arrived) it.remove();
-            else if (level.getGameTime() >= flight.deadline) {
+            if (arrived) {
+                it.remove();
+            } else if (level.getGameTime() >= flight.deadline) {
                 // A cancelled destination, pickup, or still-unloaded destination is never proof of
                 // destruction.
                 ledger.desk.drops.transition(id, flight.entity.toString(), "unknown");

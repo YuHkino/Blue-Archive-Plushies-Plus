@@ -11,6 +11,7 @@ import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
+import net.minecraft.world.level.gameevent.GameEvent;
 
 final class PartnerRescue {
     private static final String KEY = CompanionIdentity.PREFIX + "charged";
@@ -31,7 +32,9 @@ final class PartnerRescue {
         if (!p.isAlive()
                 || !PartnerLife.owned(p, stack)
                 || !fuel.is(Items.TOTEM_OF_UNDYING)
-                || charged(stack)) return false;
+                || charged(stack)) {
+            return false;
+        }
         CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.putBoolean(KEY, true));
         fuel.consume(1, p);
         PartnerLife.event(p, stack, "charge");
@@ -50,10 +53,14 @@ final class PartnerRescue {
     static boolean rescue(Player p, DamageSource damage) {
         if (!(p.level() instanceof ServerLevel world)
                 || damage.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                || p.isHolding(Items.TOTEM_OF_UNDYING)) return false;
+                || p.isHolding(Items.TOTEM_OF_UNDYING)) {
+            return false;
+        }
         for (var hand : InteractionHand.values()) {
             var stack = p.getItemInHand(hand);
-            if (!charged(stack) || !PartnerLife.owned(p, stack)) continue;
+            if (!charged(stack) || !PartnerLife.owned(p, stack)) {
+                continue;
+            }
             // Consume before invoking any effects that could cause a nested event.
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.remove(KEY));
             p.getInventory().setChanged();
@@ -66,7 +73,7 @@ final class PartnerRescue {
             p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 900, 1));
             p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
             p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 800, 0));
-            p.gameEvent(net.minecraft.world.level.gameevent.GameEvent.ITEM_INTERACT_FINISH);
+            p.gameEvent(GameEvent.ITEM_INTERACT_FINISH);
             world.playSound(
                     null,
                     p.blockPosition(),

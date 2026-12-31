@@ -34,8 +34,9 @@ public record Cue(String doll, String action) implements CustomPacketPayload {
     }
 
     public static void send(LivingEntity player, Item item, String action) {
-        if (player instanceof ServerPlayer server && server.connection != null)
+        if (player instanceof ServerPlayer server && server.connection != null) {
             PacketDistributor.sendToPlayer(
                     server, new Cue(BuiltInRegistries.ITEM.getKey(item).getPath(), action));
+        }
     }
 }

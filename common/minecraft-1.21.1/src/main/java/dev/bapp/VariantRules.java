@@ -33,7 +33,9 @@ final class VariantRules {
                             case "offhand" -> p.getOffhandItem().is(catalyst);
                             default -> throw new IllegalStateException(condition);
                         };
-                if (match != all) return !all;
+                if (match != all) {
+                    return !all;
+                }
             }
             return all;
         }
@@ -43,7 +45,9 @@ final class VariantRules {
                     Component.translatable(
                             Bapp.ID + ".unlock.press_" + (all ? "all" : "any"), base);
             for (int i = 0; i < conditions.size(); i++) {
-                if (i != 0) result.append(all ? " + " : " / ");
+                if (i != 0) {
+                    result.append(all ? " + " : " / ");
+                }
                 String key = conditions.get(i);
                 result.append(
                         Component.translatable(
@@ -56,41 +60,51 @@ final class VariantRules {
 
     static Press pressRule(JsonObject row) {
         String mode = text(row, "match");
-        if (!Set.of("all", "any").contains(mode) || !text(row, "trigger").equals("press"))
+        if (!Set.of("all", "any").contains(mode) || !text(row, "trigger").equals("press")) {
             throw new IllegalArgumentException("Invalid press mode");
+        }
         var names = new TreeSet<String>();
         for (var value : row.getAsJsonArray("conditions")) {
             if (!(value instanceof JsonPrimitive v)
                     || !v.isString()
                     || !Set.of("music", "snow", "rain", "night", "offhand")
                             .contains(v.getAsString())
-                    || !names.add(v.getAsString()))
+                    || !names.add(v.getAsString())) {
                 throw new IllegalArgumentException("Invalid press condition");
+            }
         }
         boolean needsItem = names.contains("offhand");
-        if (names.isEmpty() || row.size() != (needsItem ? 4 : 3))
+        if (names.isEmpty() || row.size() != (needsItem ? 4 : 3)) {
             throw new IllegalArgumentException("Invalid press fields");
+        }
         return new Press(mode.equals("all"), List.copyOf(names), needsItem ? vanilla(row) : null);
     }
 
     private static Item vanilla(JsonObject row) {
         String id = text(row, "item");
-        if (!id.matches("minecraft:[a-z0-9_.-]+"))
+        if (!id.matches("minecraft:[a-z0-9_.-]+")) {
             throw new IllegalArgumentException("Invalid item " + id);
+        }
         var item = BuiltInRegistries.ITEM.get(ResourceLocation.parse(id));
-        if (item == Items.AIR) throw new IllegalArgumentException("Unknown vanilla item " + id);
+        if (item == Items.AIR) {
+            throw new IllegalArgumentException("Unknown vanilla item " + id);
+        }
         return item;
     }
 
     private static String text(JsonObject row, String key) {
-        if (row.get(key) instanceof JsonPrimitive v && v.isString()) return v.getAsString();
+        if (row.get(key) instanceof JsonPrimitive v && v.isString()) {
+            return v.getAsString();
+        }
         throw new IllegalArgumentException("Expected string " + key);
     }
 
     static int number(JsonObject row, String key) {
         if (row.get(key) instanceof JsonPrimitive v
                 && v.isNumber()
-                && v.getAsString().matches("[1-9]|[12][0-9]|3[0-2]")) return v.getAsInt();
+                && v.getAsString().matches("[1-9]|[12][0-9]|3[0-2]")) {
+            return v.getAsInt();
+        }
         throw new IllegalArgumentException("Expected 1..32 for " + key);
     }
 
@@ -104,21 +118,26 @@ final class VariantRules {
             case "explosion" -> amount = number(row, "radius");
             case "offhand" -> item = vanilla(row);
             case "event" -> {
-                if (version != 3) throw new IllegalArgumentException("event requires v3");
+                if (version != 3) {
+                    throw new IllegalArgumentException("event requires v3");
+                }
                 var event = VariantEvent.parse(row);
                 int radius =
                         event.action().equals("explosion") ? Integer.parseInt(event.value()) : 0;
                 return new Rule(design, base, kind, radius, null, null, event);
             }
             case "press" -> {
-                if (version < 2) throw new IllegalArgumentException("press requires v2");
+                if (version < 2) {
+                    throw new IllegalArgumentException("press requires v2");
+                }
                 var press = pressRule(row);
                 return new Rule(design, base, kind, 0, press.catalyst, press, null);
             }
             default -> throw new IllegalArgumentException("Unknown trigger " + kind);
         }
-        if (row.size() != (amount > 0 || item != null ? 2 : 1))
+        if (row.size() != (amount > 0 || item != null ? 2 : 1)) {
             throw new IllegalArgumentException("Unexpected fields " + design);
+        }
         return new Rule(design, base, kind, amount, item, null, null);
     }
 }

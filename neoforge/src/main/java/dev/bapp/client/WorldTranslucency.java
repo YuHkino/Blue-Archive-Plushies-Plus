@@ -36,14 +36,17 @@ public final class WorldTranslucency {
 
     static VertexConsumer buffer(MultiBufferSource normal, ItemDisplayContext context) {
         // GUI and first person have their own projection and draw time.
-        if (context != null && !worldItem(context))
+        if (context != null && !worldItem(context)) {
             return normal.getBuffer(RenderType.translucent());
+        }
         switch (IrisCompat.stage()) {
             case SHADOW:
                 return null; // cast only the fabric shadow
             case WORLD:
                 var batch = FRAME.acquire(Minecraft.getInstance().level, Vertices::new);
-                if (batch != null) return batch.buffers.getBuffer(RenderType.translucent());
+                if (batch != null) {
+                    return batch.buffers.getBuffer(RenderType.translucent());
+                }
                 break;
             case VANILLA:
                 break;
@@ -60,9 +63,13 @@ public final class WorldTranslucency {
     }
 
     public static void beforeLayer(RenderType layer) {
-        if (!FRAME.pending() || layer != RenderType.translucent()) return;
+        if (!FRAME.pending() || layer != RenderType.translucent()) {
+            return;
+        }
         var stage = IrisCompat.stage();
-        if (stage == IrisCompat.Stage.SHADOW) return;
+        if (stage == IrisCompat.Stage.SHADOW) {
+            return;
+        }
         FRAME.flush(
                 stage == IrisCompat.Stage.WORLD ? Minecraft.getInstance().level : null,
                 Vertices::draw);

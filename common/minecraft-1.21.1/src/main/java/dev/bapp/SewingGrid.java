@@ -17,7 +17,9 @@ public final class SewingGrid {
                 || dy < 0
                 || dy >= 22 * ROWS
                 || page < 0
-                || page > lastPage(size)) return -1;
+                || page > lastPage(size)) {
+            return -1;
+        }
         int index = page * PAGE + dx / 20 + COLUMNS * (dy / 22);
         return index < size ? index : -1;
     }

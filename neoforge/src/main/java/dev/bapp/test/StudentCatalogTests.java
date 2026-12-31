@@ -1,8 +1,13 @@
 package dev.bapp;
 
 import com.google.gson.*;
+import com.google.gson.JsonArray;
 import dev.bapp.core.VoiceSchedule;
+import java.io.ByteArrayInputStream;
+import java.io.IOException;
 import java.util.*;
+import java.util.Arrays;
+import java.util.stream.IntStream;
 import net.minecraft.gametest.framework.*;
 import net.neoforged.neoforge.gametest.*;
 
@@ -41,7 +46,9 @@ public final class StudentCatalogTests {
         for (var rate : VoiceSchedule.Rate.values()) {
             schedule = new VoiceSchedule();
             int first = 0;
-            while (first <= 6000 && !schedule.idle(first, rate, rng)) first += 10;
+            while (first <= 6000 && !schedule.idle(first, rate, rng)) {
+                first += 10;
+            }
             h.assertTrue(
                     switch (rate) {
                         case OFF -> first > 6000;
@@ -99,14 +106,14 @@ public final class StudentCatalogTests {
     }
 
     @GameTest(template = "empty")
-    public static void manifestLimits(GameTestHelper h) throws java.io.IOException {
+    public static void manifestLimits(GameTestHelper h) throws IOException {
         var pool = new com.google.gson.JsonObject();
-        pool.add("chat", new com.google.gson.JsonArray());
+        pool.add("chat", new JsonArray());
         h.assertTrue(StudentCatalog.pools(pool).isEmpty(), "silent pool");
         pool.getAsJsonArray("chat").add("v".repeat(192));
         h.assertTrue(StudentCatalog.pools(pool).size() == 1, "valid boundary");
         for (String path : List.of("v".repeat(193), "v".repeat(206), "a/../b", "a/./b", "a//b")) {
-            pool.add("idle", new com.google.gson.JsonArray());
+            pool.add("idle", new JsonArray());
             pool.getAsJsonArray("idle").add(path);
             try {
                 StudentCatalog.pools(pool);
@@ -115,14 +122,14 @@ public final class StudentCatalogTests {
             }
         }
         var bytes = new byte[131073];
-        java.util.Arrays.fill(bytes, (byte) ' ');
+        Arrays.fill(bytes, (byte) ' ');
         bytes[0] = '{';
         bytes[1] = '}';
-        StudentCatalog.read(new java.io.ByteArrayInputStream(bytes, 0, 131072));
+        StudentCatalog.read(new ByteArrayInputStream(bytes, 0, 131072));
         try {
-            StudentCatalog.read(new java.io.ByteArrayInputStream(bytes));
+            StudentCatalog.read(new ByteArrayInputStream(bytes));
             h.fail("oversized manifest");
-        } catch (java.io.IOException expected) {
+        } catch (IOException expected) {
         }
         for (String json :
                 List.of(
@@ -139,7 +146,7 @@ public final class StudentCatalogTests {
 
     @GameTest(template = "empty")
     public static void legacyLimit(GameTestHelper h) {
-        var list = java.util.stream.IntStream.range(0, 10000).mapToObj(i -> "voice/" + i).toList();
+        var list = IntStream.range(0, 10000).mapToObj(i -> "voice/" + i).toList();
         var voices =
                 StudentCatalog.legacy(
                         action -> action.equals("chat") ? list : List.of("voice/" + action));

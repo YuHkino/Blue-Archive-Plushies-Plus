@@ -13,7 +13,9 @@ record Prices(SewingCosts.Book book) implements CustomPacketPayload {
             StreamCodec.of(
                     (b, p) -> {
                         b.writeBoolean(p.book != null);
-                        if (p.book != null) SewingMenu.CODEC.encode(b, p.book);
+                        if (p.book != null) {
+                            SewingMenu.CODEC.encode(b, p.book);
+                        }
                     },
                     b -> new Prices(b.readBoolean() ? SewingMenu.CODEC.decode(b) : null));
 
@@ -22,7 +24,9 @@ record Prices(SewingCosts.Book book) implements CustomPacketPayload {
     }
 
     static void send(ServerPlayer p, SewingCosts.Book prices) {
-        if (ServerPlayNetworking.canSend(p, TYPE)) ServerPlayNetworking.send(p, new Prices(prices));
+        if (ServerPlayNetworking.canSend(p, TYPE)) {
+            ServerPlayNetworking.send(p, new Prices(prices));
+        }
     }
 
     static SewingCosts.Book current;

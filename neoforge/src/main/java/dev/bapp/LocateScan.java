@@ -19,7 +19,9 @@ final class LocateScan {
 
     private Marker block(CompanionSearch search, BlockEntity entry) {
         var stack = search.find(entry);
-        if (stack.isEmpty()) return null;
+        if (stack.isEmpty()) {
+            return null;
+        }
         int kind = entry instanceof PlushEntity ? PLACED : CONTAINER;
         return new Marker(kind, 0, entry.getBlockPos(), Companions.role(stack));
     }
@@ -31,17 +33,22 @@ final class LocateScan {
                         !m.pos().closerToCenterThan(player.position(), RADIUS)
                                 || !level.hasChunkAt(m.pos())
                                 || !m.equals(block(search, level.getBlockEntity(m.pos()))));
-        if (!blocks.isEmpty() || now < nextScan) return;
+        if (!blocks.isEmpty() || now < nextScan) {
+            return;
+        }
         nextScan = now + 20;
         CompanionSearch.blocks(
                 level,
                 player.blockPosition(),
                 RADIUS,
                 entry -> {
-                    if (!entry.getBlockPos().closerToCenterThan(player.position(), RADIUS))
+                    if (!entry.getBlockPos().closerToCenterThan(player.position(), RADIUS)) {
                         return false;
+                    }
                     Marker marker = block(search, entry);
-                    if (marker != null) blocks.add(marker);
+                    if (marker != null) {
+                        blocks.add(marker);
+                    }
                     return blocks.size() >= 64;
                 });
     }
@@ -53,15 +60,18 @@ final class LocateScan {
             if (other == player
                     || !other.isAlive()
                     || other.isSpectator()
-                    || !other.closerThan(player, RADIUS)) continue;
+                    || !other.closerThan(player, RADIUS)) {
+                continue;
+            }
             var stack = search.find(other.getInventory());
-            if (!stack.isEmpty())
+            if (!stack.isEmpty()) {
                 markers.add(
                         new Marker(
                                 HELD,
                                 other.getId(),
                                 other.blockPosition(),
                                 Companions.role(stack)));
+            }
         }
         for (var entity :
                 level.getEntities(
@@ -77,7 +87,7 @@ final class LocateScan {
                                                         && !(e instanceof ServerPlayer))
                                         && e.closerThan(player, RADIUS))) {
             var item = search.find(entity);
-            if (!item.isEmpty())
+            if (!item.isEmpty()) {
                 markers.add(
                         new Marker(
                                 entity instanceof ItemFrame
@@ -86,6 +96,7 @@ final class LocateScan {
                                 entity.getId(),
                                 entity.blockPosition(),
                                 Companions.role(item)));
+            }
         }
         if (markers.isEmpty()) {
             blocks(search, player, now);

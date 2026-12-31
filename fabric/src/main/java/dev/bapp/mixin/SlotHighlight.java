@@ -12,6 +12,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 abstract class SlotHighlight {
     @Inject(method = "renderSlot", at = @At("TAIL"))
     private void bapp$highlight(GuiGraphics g, Slot slot, CallbackInfo ci) {
-        if (LocationHint.active(slot)) g.renderOutline(slot.x - 1, slot.y - 1, 18, 18, 0xff16dfea);
+        if (LocationHint.active(slot)) {
+            g.renderOutline(slot.x - 1, slot.y - 1, 18, 18, 0xff16dfea);
+        }
     }
 }

@@ -28,7 +28,9 @@ public final class Squeeze {
 
     /** Negative release time means the use button remains pressed. */
     public static Pose sample(Kind kind, double held, double released) {
-        if (held <= 0 || released >= SETTLE) return REST;
+        if (held <= 0 || released >= SETTLE) {
+            return REST;
+        }
         double t = Math.max(0, released);
         if (kind == Kind.PRESS) {
             double wave = Math.exp(-5 * t) * (Math.cos(15 * t) + Math.sin(15 * t) / 3);

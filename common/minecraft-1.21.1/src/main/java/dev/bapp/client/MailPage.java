@@ -47,8 +47,10 @@ final class MailPage {
         var rows = ui.progress.desk();
         g.fill(0, 0, W, H, INK);
         g.fill(0, 26, W, 230, 0xffe2f3fc);
-        if (!TabletPlatform.ARCHIVE) ui.label(g, literal("S C H A L E   /   03"), 8, 9, 98, WHITE);
-        for (var tab : TABS)
+        if (!TabletPlatform.ARCHIVE) {
+            ui.label(g, literal("S C H A L E   /   03"), 8, 9, 98, WHITE);
+        }
+        for (var tab : TABS) {
             ui.cardButton(
                     g,
                     tab.x,
@@ -56,6 +58,7 @@ final class MailPage {
                     tab.width,
                     tr(tab.label),
                     tab.action.equals(ui.composing ? "compose" : folder));
+        }
         ui.cardButton(g, 319, 5, 45, tr("refresh"), false);
         ui.cardButton(g, 9, 235, 98, tr("back"), false);
         boolean recent = net.minecraft.Util.getMillis() - ui.opened < 5000;
@@ -124,7 +127,7 @@ final class MailPage {
                 g.fill(x + 2, 133, x + STEP - 4, 146, ribbon(i));
             }
             ui.label(g, tr("boxCost"), 151, 158, 205, INK);
-            if (TabletAccess.standard(plush))
+            if (TabletAccess.standard(plush)) {
                 ui.label(
                         g,
                         Component.translatable(Bapp.ID + ".sew.registerFirst"),
@@ -132,7 +135,7 @@ final class MailPage {
                         192,
                         205,
                         BLUE);
-            else
+            } else {
                 ui.cardButton(
                         g,
                         161,
@@ -140,6 +143,7 @@ final class MailPage {
                         184,
                         ui.confirm ? tr("confirm", ui.target.getValue()) : tr("send"),
                         true);
+            }
             return;
         }
         var r = rows.get(ui.rowIndex);
@@ -169,8 +173,10 @@ final class MailPage {
         g.fill(151, 41, 356, 62, 0xffe0f2fc);
         g.fill(151, 41, 156, 62, r.contains("color") ? ribbon(r.getInt("color")) : 0xff55d9e9);
         ui.label(g, tr(state.equals("letters") ? "letters" : "status." + state), 154, 47, 199, INK);
-        if (r.contains("day")) ui.label(g, tr("day", r.getLong("day")), 151, 72, 205, BLUE);
-        if (r.contains("serialLabel") && TabletPlatform.display() != Display.HIDDEN)
+        if (r.contains("day")) {
+            ui.label(g, tr("day", r.getLong("day")), 151, 72, 205, BLUE);
+        }
+        if (r.contains("serialLabel") && TabletPlatform.display() != Display.HIDDEN) {
             ui.label(
                     g,
                     literal(
@@ -182,6 +188,7 @@ final class MailPage {
                     177,
                     205,
                     BLUE);
+        }
         if (r.contains("fromName")) {
             ui.label(
                     g,
@@ -197,14 +204,19 @@ final class MailPage {
             ui.label(g, literal(r.getString("id")), 151, 133, 205, BLUE);
             ui.cardButton(g, 157, 154, 193, tr("copyId"), false);
         }
-        if (state.equals("death")) ui.label(g, tr("deathHint"), 148, 192, 211, BLUE);
-        if (state.equals("unknown") || state.equals("transit") || state.equals("conflict"))
+        if (state.equals("death")) {
+            ui.label(g, tr("deathHint"), 148, 192, 211, BLUE);
+        }
+        if (state.equals("unknown") || state.equals("transit") || state.equals("conflict")) {
             ui.label(g, tr("recoveryWarning"), 148, 192, 211, 0xffae3155);
+        }
         if (r.contains("ticket")) {
             boolean inbox = state.equals("inbox");
             String label = state.equals("gift") ? "withdraw" : "claim";
             ui.cardButton(g, 157, 190, inbox ? 93 : 193, tr(label), true);
-            if (inbox) ui.cardButton(g, 255, 190, 95, tr("decline"), false);
+            if (inbox) {
+                ui.cardButton(g, 255, 190, 95, tr("decline"), false);
+            }
         }
     }
 
@@ -213,38 +225,57 @@ final class MailPage {
     private long started;
 
     void checkTimeout() {
-        if (pending == null || net.minecraft.Util.getMillis() - started < 10_000) return;
+        if (pending == null || net.minecraft.Util.getMillis() - started < 10_000) {
+            return;
+        }
         pending = null;
         var player = Minecraft.getInstance().player;
         ui.onClose();
-        if (player != null) player.displayClientMessage(tr("checkResult"), false);
+        if (player != null) {
+            player.displayClientMessage(tr("checkResult"), false);
+        }
     }
 
     private void submit(String action, String ticket, String target, String note, int color) {
-        if (pending != null && !loading()) return;
+        if (pending != null && !loading()) {
+            return;
+        }
         started = net.minecraft.Util.getMillis();
-        if (++sequence == 0) ++sequence;
+        if (++sequence == 0) {
+            ++sequence;
+        }
         pending = new Mail(action, ticket, target, note, color, sequence);
         TabletPlatform.mail(pending);
     }
 
     boolean accepts(TabletView data) {
-        if (pending == null || pending.request() != data.cursor().request()) return false;
+        if (pending == null || pending.request() != data.cursor().request()) {
+            return false;
+        }
         var sent = pending;
         pending = null;
         if (data.reply() == Reply.BUSY) {
             var player = Minecraft.getInstance().player;
-            if (player != null) player.displayClientMessage(tr("failed"), true);
+            if (player != null) {
+                player.displayClientMessage(tr("failed"), true);
+            }
             return false;
         }
-        if (!sent.expects(data.reply(), data.cursor().request())) return false;
-        if (sent.action().equals("send"))
+        if (!sent.expects(data.reply(), data.cursor().request())) {
+            return false;
+        }
+        if (sent.action().equals("send")) {
             return ui.composing
                     && sent.target().equals(ui.target.getValue().strip())
                     && sent.message().equals(ui.note.getValue())
                     && sent.color() == ui.color;
-        if (sent.action().equals("refresh")) return true;
-        if (ui.composing) return false;
+        }
+        if (sent.action().equals("refresh")) {
+            return true;
+        }
+        if (ui.composing) {
+            return false;
+        }
         if (data.reply() == Reply.MAIL) {
             folder = sent.action();
             return true;
@@ -285,7 +316,9 @@ final class MailPage {
         if (pending != null
                 || ui.composing
                 || ui.progress.desk().isEmpty()
-                || cursor.messages() == 0) return;
+                || cursor.messages() == 0) {
+            return;
+        }
         int next =
                 Math.floorMod(
                         cursor.mail() / TabletPlatform.MAIL * TabletPlatform.MAIL
@@ -295,7 +328,9 @@ final class MailPage {
         if (next / TabletPlatform.MAIL == cursor.mail() / TabletPlatform.MAIL) {
             pending = null;
             ui.rowIndex = next % TabletPlatform.MAIL;
-        } else submit("mail", "", "", "", next);
+        } else {
+            submit("mail", "", "", "", next);
+        }
     }
 
     boolean deskClick(int button) {
@@ -303,7 +338,9 @@ final class MailPage {
         ui.note.setFocused(false);
         boolean ready = ui.confirm;
         ui.confirm = false;
-        if (pending != null && !loading()) return true;
+        if (pending != null && !loading()) {
+            return true;
+        }
         if (button == 0) {
             if (ui.hit(9, 235, 98, 17)) {
                 cancel();
@@ -311,15 +348,17 @@ final class MailPage {
                 ui.composing = false;
                 return true;
             }
-            for (var tab : TABS)
+            for (var tab : TABS) {
                 if (tab.hit(ui)) {
-                    if (tab.action.equals("compose")) compose();
-                    else {
+                    if (tab.action.equals("compose")) {
+                        compose();
+                    } else {
                         ui.composing = false;
                         submit(tab.action, "", "", "", 0);
                     }
                     return true;
                 }
+            }
             if (ui.hit(319, 5, 45, 17)) {
                 submit(ui.composing || folder.equals("mail") ? "refresh" : folder, "", "", "", 0);
                 return true;
@@ -327,46 +366,58 @@ final class MailPage {
         }
         if (!ui.composing && (loading() || ui.progress.desk().isEmpty())) {
             if (button == 0 && !loading() && ui.hit(CTA_X, CTA_Y, CTA_W, 17)) {
-                if (folder.equals("mail")) compose();
-                else enter();
+                if (folder.equals("mail")) {
+                    compose();
+                } else {
+                    enter();
+                }
             }
             return true;
         }
         if (ui.composing) {
-            for (var field : List.of(ui.target, ui.note))
+            for (var field : List.of(ui.target, ui.note)) {
                 if (field.isMouseOver(ui.mx, ui.my)) {
                     field.setFocused(true);
                     field.mouseClicked(ui.mx, ui.my, button);
                     return true;
                 }
-            for (int i = 0; i < TabletPlatform.COLORS; i++)
-                if (ui.hit(156 + STEP * i, 131, STEP - 2, 17)) ui.color = i;
+            }
+            for (int i = 0; i < TabletPlatform.COLORS; i++) {
+                if (ui.hit(156 + STEP * i, 131, STEP - 2, 17)) {
+                    ui.color = i;
+                }
+            }
             if (button == 0
                     && ui.hit(161, 188, 184, 17)
                     && ui.progress.offhand().length() == 36
                     && !ui.target.getValue().isBlank()) {
-                if (!ready) ui.confirm = true;
-                else
+                if (!ready) {
+                    ui.confirm = true;
+                } else {
                     submit(
                             "send",
                             ui.progress.offhand(),
                             ui.target.getValue().strip(),
                             ui.note.getValue(),
                             ui.color);
+                }
             }
         } else if (!ui.progress.desk().isEmpty() && button == 0) {
             var r = ui.progress.desk().get(ui.rowIndex);
-            if (ui.hit(14, 192, 25, 17)) deskTurn(-1);
-            else if (ui.hit(105, 192, 25, 17)) deskTurn(1);
-            else if (!r.contains("fromName") && ui.hit(157, 154, 193, 17))
+            if (ui.hit(14, 192, 25, 17)) {
+                deskTurn(-1);
+            } else if (ui.hit(105, 192, 25, 17)) {
+                deskTurn(1);
+            } else if (!r.contains("fromName") && ui.hit(157, 154, 193, 17)) {
                 Minecraft.getInstance().keyboardHandler.setClipboard(r.getString("id"));
-            else if (r.contains("ticket")) {
+            } else if (r.contains("ticket")) {
                 boolean incoming = r.getString("state").equals("inbox");
                 if (ui.hit(157, 190, incoming ? 93 : 193, 17)) {
                     String ticket = r.getString("ticket");
                     submit("claim", ticket, "", "", 0);
-                } else if (incoming && ui.hit(255, 190, 95, 17))
+                } else if (incoming && ui.hit(255, 190, 95, 17)) {
                     submit("decline", r.getString("ticket"), "", "", 0);
+                }
             }
         }
         return true;

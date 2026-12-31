@@ -2,9 +2,11 @@ package dev.bapp.test;
 
 import dev.bapp.Bapp;
 import dev.bapp.MotionDraft;
+import dev.bapp.Motions;
 import dev.bapp.core.*;
 import dev.bapp.core.MotionClip.*;
 import java.io.StringReader;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import net.minecraft.gametest.framework.*;
 import net.neoforged.neoforge.gametest.*;
@@ -35,7 +37,9 @@ public final class MusicWheelTests {
                 var pose = samples.get(track, time);
                 h.assertTrue(pose.equals(expected), "clip drift");
                 for (int i = 0; i < count; i++) {
-                    if (samples.get(track, time) != pose) misses++;
+                    if (samples.get(track, time) != pose) {
+                        misses++;
+                    }
                     h.assertTrue(dance.get(Dance.IDLE, frame, 0) == Dance.REST, "idle pose");
                     h.assertTrue(
                             dance.get(clock, frame, .5f).equals(clock.sample(frame, .5f)),
@@ -61,13 +65,14 @@ public final class MusicWheelTests {
         var special = MotionDraft.read(new StringReader(SAMPLE), Map.of("rio", 158));
         var actions = new ArrayList<MusicWheel.Action>();
         actions.add(special);
-        for (int i = 0; i < 7; i++)
+        for (int i = 0; i < 7; i++) {
             actions.add(
                     new MusicWheel.Action(
                             "shared_" + i,
                             Set.of("*"),
                             MusicWheel.Playback.MUSIC_LOOP,
                             special.clip()));
+        }
         var wheel = new MusicWheel(actions);
         var exact = wheel.layout("haruka", MusicWheel.DEFAULT_CAPACITY);
         var full = wheel.layout("rio", MusicWheel.DEFAULT_CAPACITY);
@@ -141,11 +146,9 @@ public final class MusicWheelTests {
         rejects(h, () -> new MotionClip(2, track, parts.reversed()));
         rejects(h, () -> new MotionClip(121, track, parts));
         rejects(h, () -> new Vec(4097, 0, 0));
-        var lf = "test\nmodel".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        var crlf = "test\r\nmodel".getBytes(java.nio.charset.StandardCharsets.UTF_8);
-        h.assertTrue(
-                dev.bapp.Motions.fingerprint(lf).equals(dev.bapp.Motions.fingerprint(crlf)),
-                "model EOL");
+        var lf = "test\nmodel".getBytes(StandardCharsets.UTF_8);
+        var crlf = "test\r\nmodel".getBytes(StandardCharsets.UTF_8);
+        h.assertTrue(Motions.fingerprint(lf).equals(Motions.fingerprint(crlf)), "model EOL");
         rejects(h, () -> MotionDraft.read(new StringReader(SAMPLE), Map.of("haruka", 160)));
         rejects(
                 h,

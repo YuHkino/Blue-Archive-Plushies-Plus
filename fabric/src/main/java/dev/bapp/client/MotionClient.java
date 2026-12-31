@@ -3,22 +3,25 @@ package dev.bapp.client;
 import com.mojang.blaze3d.vertex.*;
 import dev.bapp.*;
 import dev.bapp.core.*;
+import java.util.stream.Stream;
 import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.resource.*;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.client.resources.model.SimpleBakedModel;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 public final class MotionClient {
     private static final boolean VANILLA =
-            java.util.stream.Stream.of("iris", "sodium", "embeddium")
-                    .noneMatch(net.fabricmc.loader.api.FabricLoader.getInstance()::isModLoaded);
+            Stream.of("iris", "sodium", "embeddium")
+                    .noneMatch(FabricLoader.getInstance()::isModLoaded);
 
     public static boolean idle(
             Dance clock,
@@ -31,14 +34,12 @@ public final class MotionClient {
             int overlay) {
         if (!VANILLA
                 || !IdleQuads.settled(clock, press, tick)
-                || model.getClass() != net.minecraft.client.resources.model.SimpleBakedModel.class
-                || buffer.getClass() != BufferBuilder.class) return false;
+                || model.getClass() != SimpleBakedModel.class
+                || buffer.getClass() != BufferBuilder.class) {
+            return false;
+        }
         IdleQuads.draw(
-                (net.minecraft.client.resources.model.SimpleBakedModel) model,
-                pose.last(),
-                (BufferBuilder) buffer,
-                light,
-                overlay);
+                (SimpleBakedModel) model, pose.last(), (BufferBuilder) buffer, light, overlay);
         return true;
     }
 
@@ -85,7 +86,9 @@ public final class MotionClient {
         var manager = mc.getModelManager();
         for (var layer : PlushMaterials.layers(id)) {
             var model = manager.getModel(layer.model());
-            if (model == manager.getMissingModel()) continue;
+            if (model == manager.getMissingModel()) {
+                continue;
+            }
             var buffer =
                     buffers.getBuffer(RenderType.entityTranslucent(TextureAtlas.LOCATION_BLOCKS));
             renderer.draw(mc, model, poses, buffer, light, overlay, angle);
@@ -105,7 +108,9 @@ public final class MotionClient {
             int light,
             int overlay) {
         MotionModels.transform(poses, MotionModels.sample(action.clip().root(), time));
-        if (!action.clip().hasParts()) return false;
+        if (!action.clip().hasParts()) {
+            return false;
+        }
         MotionModels.draw(role, action, time, poses, buffer, light, overlay);
         return true;
     }

@@ -5,3 +5,8 @@ pluginManagement {
     }
 }
 rootProject.name = 'BlueArchivePlushiesPlus'
+
+// Keep formatting plugins off the game and normal offline build classpaths.
+if (providers.gradleProperty('bappFormatOnly').isPresent()) {
+    rootProject.buildFileName = 'gradle/format.gradle'
+}

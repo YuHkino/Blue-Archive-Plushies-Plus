@@ -26,12 +26,16 @@ final class StudentResources {
     }
 
     private static <T> T read(String file, Function<JsonObject, T> decoder, T fallback) {
-        if (resources == null) return fallback;
+        if (resources == null) {
+            return fallback;
+        }
         try {
             var resource =
                     resources.getResource(
                             ResourceLocation.fromNamespaceAndPath(Bapp.ID, file + ".json"));
-            if (resource.isEmpty()) return fallback;
+            if (resource.isEmpty()) {
+                return fallback;
+            }
             try (var stream = resource.get().open()) {
                 return decoder.apply(StudentCatalog.read(stream));
             }
@@ -64,7 +68,9 @@ final class StudentResources {
     }
 
     static List<Line> lines(String id, String base, boolean collected) {
-        if (!collected) return List.of();
+        if (!collected) {
+            return List.of();
+        }
         return explicit(id, base)
                 .orElseGet(() -> StudentCatalog.legacy(action -> Feedback.clips(id, action)));
     }

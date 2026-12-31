@@ -34,7 +34,9 @@ final class CompanionSafety {
     }
 
     void hold(String id, String reason) {
-        if (blocked(id)) return;
+        if (blocked(id)) {
+            return;
+        }
         holds.putString(id, reason);
         ledger.setDirty();
         LogUtils.getLogger().warn("BAPP protected companion {}: {}", id, reason);

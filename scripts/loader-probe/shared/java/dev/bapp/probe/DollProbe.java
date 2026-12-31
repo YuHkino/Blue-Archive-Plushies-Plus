@@ -36,7 +36,9 @@ public final class DollProbe extends Block {
     @Override
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!level.isClientSide) level.setBlockAndUpdate(pos, state.cycle(PRESSED));
+        if (!level.isClientSide) {
+            level.setBlockAndUpdate(pos, state.cycle(PRESSED));
+        }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 

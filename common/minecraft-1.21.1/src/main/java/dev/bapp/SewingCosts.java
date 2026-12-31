@@ -26,8 +26,9 @@ public final class SewingCosts {
                     || options.size() > 1024
                     || options.contains(Items.AIR)
                     || options.stream().anyMatch(PlushItem.class::isInstance)
-                    || new HashSet<>(options).size() != options.size())
+                    || new HashSet<>(options).size() != options.size()) {
                 throw new IllegalArgumentException("Invalid sewing ingredient");
+            }
         }
 
         public List<ItemStack> icons() {
@@ -47,9 +48,13 @@ public final class SewingCosts {
         if (stack.has(DataComponents.BLOCK_ENTITY_DATA)
                 || stack.has(DataComponents.CONTAINER_LOOT)
                 || stack.has(DataComponents.BUCKET_ENTITY_DATA)
-                || stack.has(DataComponents.ENTITY_DATA)) return false;
+                || stack.has(DataComponents.ENTITY_DATA)) {
+            return false;
+        }
         var charged = stack.get(DataComponents.CHARGED_PROJECTILES);
-        if (charged != null && !charged.isEmpty()) return false;
+        if (charged != null && !charged.isEmpty()) {
+            return false;
+        }
         // Ignore the root, stop at the first nonempty child. Exceptions and exhausted budgets veto
         // payment.
         var probe = new StorageProbe(child -> child != stack);
@@ -66,7 +71,9 @@ public final class SewingCosts {
         }
 
         private int[] allocate(List<ItemStack> slots, int copies) {
-            if (copies < 1 || copies > 16) return null;
+            if (copies < 1 || copies > 16) {
+                return null;
+            }
             int[] used = new int[slots.size()];
             int a = first.count() * copies, b = second.count() * copies;
             // Spend exclusive slots first. All remaining shared slots are interchangeable.
@@ -74,7 +81,9 @@ public final class SewingCosts {
                 for (int i = 0; i < slots.size() && a + b > 0; i++) {
                     var stack = slots.get(i);
                     boolean x = first.matches(stack), y = second.matches(stack);
-                    if (!(x || y) || (x && y) != (shared == 1) || !expendable(stack)) continue;
+                    if (!(x || y) || (x && y) != (shared == 1) || !expendable(stack)) {
+                        continue;
+                    }
                     int takeA = x ? Math.min(a, stack.getCount()) : 0;
                     int takeB = y ? Math.min(b, stack.getCount() - takeA) : 0;
                     a -= takeA;
@@ -91,9 +100,16 @@ public final class SewingCosts {
 
         public boolean pay(List<ItemStack> slots, boolean consume, int copies) {
             var plan = allocate(slots, copies);
-            if (plan == null) return false;
-            if (consume)
-                for (int i = 0; i < plan.length; i++) if (plan[i] > 0) slots.get(i).shrink(plan[i]);
+            if (plan == null) {
+                return false;
+            }
+            if (consume) {
+                for (int i = 0; i < plan.length; i++) {
+                    if (plan[i] > 0) {
+                        slots.get(i).shrink(plan[i]);
+                    }
+                }
+            }
             return true;
         }
     }
@@ -112,7 +128,9 @@ public final class SewingCosts {
             "{\"version\":1,\"default\":[{\"tag\":\"minecraft:wool\",\"count\":2},{\"item\":\"minecraft:string\",\"count\":4}],\"overrides\":{}}";
 
     private static void require(boolean ok, String what) {
-        if (!ok) throw new IllegalArgumentException("sewing.json: " + what);
+        if (!ok) {
+            throw new IllegalArgumentException("sewing.json: " + what);
+        }
     }
 
     private static String unique(JsonReader in, Set<String> keys) throws IOException {
@@ -134,8 +152,9 @@ public final class SewingCosts {
         ResourceLocation key = null;
         while (in.hasNext()) {
             String field = unique(in, keys);
-            if (field.equals("count")) count = integer(in);
-            else {
+            if (field.equals("count")) {
+                count = integer(in);
+            } else {
                 require(
                         kind == null
                                 && (field.equals("item") || field.equals("tag"))
@@ -150,7 +169,7 @@ public final class SewingCosts {
         in.endObject();
         require(key != null && count >= 1 && count <= 64, in.getPath());
         var items = BuiltInRegistries.ITEM;
-        if (kind.equals("item"))
+        if (kind.equals("item")) {
             return new Need(
                     List.of(
                             items.getOptional(key)
@@ -159,6 +178,7 @@ public final class SewingCosts {
                                                     new IllegalArgumentException(
                                                             "Unknown item at " + in.getPath()))),
                     count);
+        }
         var tag = TagKey.create(Registries.ITEM, key);
         var values =
                 items.getTag(tag).orElseThrow(() -> new IllegalArgumentException("Missing " + tag));

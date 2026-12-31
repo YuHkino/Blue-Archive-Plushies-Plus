@@ -1,6 +1,9 @@
 package dev.bapp;
 
+import dev.bapp.mixin.ContainerLock;
 import java.util.*;
+import java.util.function.Function;
+import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerTickEvents;
 import net.fabricmc.fabric.api.networking.v1.*;
 import net.minecraft.core.BlockPos;
@@ -28,14 +31,16 @@ final class PartnerLocator {
                     watches.remove(handler.player);
                     last.remove(handler.player);
                 });
-        net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents.SERVER_STOPPED.register(
+        ServerLifecycleEvents.SERVER_STOPPED.register(
                 server -> {
                     watches.clear();
                     last.clear();
                 });
         ServerTickEvents.END_SERVER_TICK.register(
                 server -> {
-                    if (watches.isEmpty() || server.getTickCount() % 20 != 0) return;
+                    if (watches.isEmpty() || server.getTickCount() % 20 != 0) {
+                        return;
+                    }
                     watches.entrySet()
                             .removeIf(entry -> !refresh(entry.getKey(), entry.getValue()));
                 });
@@ -60,14 +65,17 @@ final class PartnerLocator {
                 var pos = target.pos();
                 if (pos.closerToCenterThan(player.position(), 64)
                         && world.hasChunkAt(pos)
-                        && scan.block(world.getBlockEntity(pos))) remaining.add(target);
+                        && scan.block(world.getBlockEntity(pos))) {
+                    remaining.add(target);
+                }
             } else {
                 Entity e = world.getEntity(target.entity());
                 if (e != null
                         && e.isAlive()
                         && e.distanceToSqr(player) <= 4096
-                        && scan.entity(e) != null)
+                        && scan.entity(e) != null) {
                     remaining.add(new Marker.Target(e.blockPosition(), e.getId()));
+                }
             }
         }
         watch.targets.clear();
@@ -77,8 +85,9 @@ final class PartnerLocator {
     }
 
     private static void send(ServerPlayer p, UUID id, List<Marker.Target> points) {
-        if (p.connection != null && ServerPlayNetworking.canSend(p, Marker.TYPE))
+        if (p.connection != null && ServerPlayNetworking.canSend(p, Marker.TYPE)) {
             ServerPlayNetworking.send(p, new Marker(p.level().dimension().location(), id, points));
+        }
     }
 
     private static Component status(String key, String detail) {
@@ -92,25 +101,35 @@ final class PartnerLocator {
     static Component find(ServerPlayer p, UUID id) {
         var world = p.serverLevel();
         var ledger = FabricLedger.get(world);
-        if (!p.isAlive() || p.isSpectator() || !owns(p, ledger, id))
+        if (!p.isAlive() || p.isSpectator() || !owns(p, ledger, id)) {
             return PartnerCommands.text("bond_test.denied");
+        }
         long now = world.getGameTime();
-        if (now - last.getOrDefault(p, -20L) < 10) return PartnerCommands.text("album.refresh");
+        if (now - last.getOrDefault(p, -20L) < 10) {
+            return PartnerCommands.text("album.refresh");
+        }
         last.put(p, now);
         watches.remove(p);
         send(p, id, List.of());
-        if (ledger.parcels.contains(id.toString()))
+        if (ledger.parcels.contains(id.toString())) {
             return status(
                     ledger.automatic.getOrDefault(p.getUUID(), Set.of()).contains(id)
                             ? "returning"
                             : "desk",
                     " · /bapp mail");
+        }
         var scan = new Scan(ledger, id, 16384, p);
         int i = scan.slot(p.getInventory());
-        if (i >= 0) return status("inventory", " #" + (i + 1));
-        if (scan.item(p.containerMenu.getCarried(), 0)) return status("cursor", "");
+        if (i >= 0) {
+            return status("inventory", " #" + (i + 1));
+        }
+        if (scan.item(p.containerMenu.getCarried(), 0)) {
+            return status("cursor", "");
+        }
         i = scan.slot(p.getEnderChestInventory());
-        if (i >= 0) return status("ender", " #" + (i + 1));
+        if (i >= 0) {
+            return status("ender", " #" + (i + 1));
+        }
         var points = new ArrayList<Marker.Target>();
         String state = "missing";
         if (ledger.placed(id)) {
@@ -133,7 +152,9 @@ final class PartnerLocator {
                                         && (e instanceof ItemEntity
                                                 || e instanceof ItemFrame
                                                 || e instanceof LivingEntity))) {
-            if (points.size() >= Marker.MAX || scan.remaining <= 0) break;
+            if (points.size() >= Marker.MAX || scan.remaining <= 0) {
+                break;
+            }
             String kind = scan.entity(e);
             if (kind != null) {
                 points.add(new Marker.Target(e.blockPosition(), e.getId()));
@@ -142,7 +163,9 @@ final class PartnerLocator {
         }
         if (points.isEmpty()) {
             var pos = scan.container(world, p);
-            if (pos == null) return status("missing", "");
+            if (pos == null) {
+                return status("missing", "");
+            }
             state = "container";
             points.add(new Marker.Target(pos, -1));
         }
@@ -171,38 +194,59 @@ final class PartnerLocator {
         }
 
         boolean item(ItemStack stack, int depth) {
-            if (remaining-- <= 0 || stack.isEmpty()) return false;
-            if (stack.getItem() instanceof PlushItem)
+            if (remaining-- <= 0 || stack.isEmpty()) {
+                return false;
+            }
+            if (stack.getItem() instanceof PlushItem) {
                 return id.equals(FabricPartners.id(stack)) && ledger.matches(stack);
+            }
             if (depth >= 3
                     || stack.has(DataComponents.CONTAINER_LOOT)
-                    || stack.has(DataComponents.LOCK)) return false;
+                    || stack.has(DataComponents.LOCK)) {
+                return false;
+            }
             var contents = stack.get(DataComponents.CONTAINER);
-            if (contents != null)
+            if (contents != null) {
                 for (var inside : contents.nonEmptyItems()) {
-                    if (remaining <= 0) return false;
-                    if (item(inside, depth + 1)) return true;
+                    if (remaining <= 0) {
+                        return false;
+                    }
+                    if (item(inside, depth + 1)) {
+                        return true;
+                    }
                 }
+            }
             var bundle = stack.get(DataComponents.BUNDLE_CONTENTS);
-            if (bundle != null)
+            if (bundle != null) {
                 for (var inside : bundle.items()) {
-                    if (remaining <= 0) return false;
-                    if (item(inside, depth + 1)) return true;
+                    if (remaining <= 0) {
+                        return false;
+                    }
+                    if (item(inside, depth + 1)) {
+                        return true;
+                    }
                 }
+            }
             return !StorageAdapters.adapters.isEmpty()
                     && extra(a -> a.item(viewer, stack), depth + 1);
         }
 
-        private boolean extra(
-                java.util.function.Function<StorageAdapters.Adapter, Container> read, int depth) {
+        private boolean extra(Function<StorageAdapters.Adapter, Container> read, int depth) {
             for (var adapter : StorageAdapters.adapters) {
-                if (remaining-- <= 0) break;
+                if (remaining-- <= 0) {
+                    break;
+                }
                 try {
                     var items = read.apply(adapter);
-                    if (items == null) continue;
+                    if (items == null) {
+                        continue;
+                    }
                     int size = Math.min(2048, items.getContainerSize());
-                    for (int i = 0; i < size && remaining > 0; i++)
-                        if (item(items.getItem(i), depth)) return true;
+                    for (int i = 0; i < size && remaining > 0; i++) {
+                        if (item(items.getItem(i), depth)) {
+                            return true;
+                        }
+                    }
                 } catch (RuntimeException unavailable) {
                     // One unavailable view must not break a tablet request.
                 }
@@ -212,32 +256,56 @@ final class PartnerLocator {
 
         int slot(Container items) {
             int size = Math.min(2048, items.getContainerSize());
-            for (int i = 0; i < size && remaining > 0; i++) if (item(items.getItem(i), 0)) return i;
+            for (int i = 0; i < size && remaining > 0; i++) {
+                if (item(items.getItem(i), 0)) {
+                    return i;
+                }
+            }
             return -1;
         }
 
         String entity(Entity e) {
-            if (e instanceof ItemEntity drop && item(drop.getItem(), 0)) return "drop";
-            if (e instanceof ItemFrame frame && item(frame.getItem(), 0)) return "frame";
-            if (e.isSpectator()) return null;
-            if (e instanceof Player p && slot(p.getInventory()) >= 0) return "held";
+            if (e instanceof ItemEntity drop && item(drop.getItem(), 0)) {
+                return "drop";
+            }
+            if (e instanceof ItemFrame frame && item(frame.getItem(), 0)) {
+                return "frame";
+            }
+            if (e.isSpectator()) {
+                return null;
+            }
+            if (e instanceof Player p && slot(p.getInventory()) >= 0) {
+                return "held";
+            }
             if (e instanceof LivingEntity mob) {
-                for (var s : mob.getHandSlots()) if (item(s, 0)) return "carrier";
-                for (var s : mob.getArmorSlots()) if (item(s, 0)) return "carrier";
+                for (var s : mob.getHandSlots()) {
+                    if (item(s, 0)) {
+                        return "carrier";
+                    }
+                }
+                for (var s : mob.getArmorSlots()) {
+                    if (item(s, 0)) {
+                        return "carrier";
+                    }
+                }
             }
             return extra(a -> a.entity(viewer, e), 0) ? "carrier" : null;
         }
 
         boolean block(BlockEntity be) {
-            if (be == null || be.isRemoved()) return false;
-            if (be instanceof PlushEntity doll)
+            if (be == null || be.isRemoved()) {
+                return false;
+            }
+            if (be instanceof PlushEntity doll) {
                 return doll.validPlacement() && item(doll.copy(), 0);
-            if (!(be instanceof BaseContainerBlockEntity box))
+            }
+            if (!(be instanceof BaseContainerBlockEntity box)) {
                 return extra(a -> a.block(viewer, be), 0);
+            }
             if (box instanceof RandomizableContainerBlockEntity loot && loot.getLootTable() != null
-                    || !((dev.bapp.mixin.ContainerLock) box)
-                            .bapp$lock()
-                            .unlocksWith(ItemStack.EMPTY)) return false;
+                    || !((ContainerLock) box).bapp$lock().unlocksWith(ItemStack.EMPTY)) {
+                return false;
+            }
             var type = box.getType();
             return (type == BlockEntityType.CHEST
                                     || type == BlockEntityType.TRAPPED_CHEST
@@ -253,19 +321,29 @@ final class PartnerLocator {
         BlockPos container(ServerLevel world, Player p) {
             int budget = 512;
             var center = p.chunkPosition();
-            for (int r = 0; r <= 4; r++)
-                for (int x = -r; x <= r; x++)
+            for (int r = 0; r <= 4; r++) {
+                for (int x = -r; x <= r; x++) {
                     for (int z = -r; z <= r; z++) {
-                        if (Math.max(Math.abs(x), Math.abs(z)) != r) continue;
+                        if (Math.max(Math.abs(x), Math.abs(z)) != r) {
+                            continue;
+                        }
                         var chunk = world.getChunkSource().getChunkNow(center.x + x, center.z + z);
-                        if (chunk == null) continue;
+                        if (chunk == null) {
+                            continue;
+                        }
                         for (var be : chunk.getBlockEntities().values()) {
-                            if (--budget < 0 || remaining <= 0) return null;
+                            if (--budget < 0 || remaining <= 0) {
+                                return null;
+                            }
                             if (be.getBlockPos().closerToCenterThan(p.position(), 64)
                                     && !(be instanceof PlushEntity)
-                                    && block(be)) return be.getBlockPos();
+                                    && block(be)) {
+                                return be.getBlockPos();
+                            }
                         }
                     }
+                }
+            }
             return null;
         }
     }

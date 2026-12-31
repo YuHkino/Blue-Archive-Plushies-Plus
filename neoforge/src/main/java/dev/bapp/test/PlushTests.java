@@ -6,11 +6,14 @@ import dev.bapp.core.FeedbackPolicy;
 import dev.bapp.core.FrameBatch;
 import dev.bapp.core.Press;
 import dev.bapp.core.Squeeze;
+import java.util.HashSet;
+import java.util.List;
 import net.minecraft.core.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.*;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ItemFrame;
@@ -21,6 +24,9 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraft.world.phys.*;
+import net.neoforged.neoforge.common.NeoForge;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
 
@@ -37,13 +43,10 @@ public final class PlushTests {
         player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         player.moveTo(2.5, 2.5, 1.5);
         var first =
-                new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
-                        player, InteractionHand.MAIN_HAND, upper);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(first);
+                new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, upper);
+        NeoForge.EVENT_BUS.post(first);
         h.assertTrue(
-                first.isCanceled()
-                        && first.getCancellationResult()
-                                == net.minecraft.world.InteractionResult.CONSUME,
+                first.isCanceled() && first.getCancellationResult() == InteractionResult.CONSUME,
                 "vertical frame placement handled once");
         h.assertTrue(
                 upper.getItem().is(Bapp.PLUSHIES.get("hoshino").get())
@@ -52,9 +55,8 @@ public final class PlushTests {
                 "upper frame should face east and consume one plush");
         player.moveTo(5.5, 2.5, 1.5);
         var second =
-                new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
-                        player, InteractionHand.MAIN_HAND, lower);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(second);
+                new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, lower);
+        NeoForge.EVENT_BUS.post(second);
         h.assertTrue(
                 second.isCanceled()
                         && lower.getItem().is(Bapp.PLUSHIES.get("hoshino").get())
@@ -67,9 +69,8 @@ public final class PlushTests {
         player.setItemInHand(
                 InteractionHand.MAIN_HAND, new ItemStack(Bapp.PLUSHIES.get("hoshino").get()));
         var third =
-                new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract(
-                        player, InteractionHand.MAIN_HAND, centered);
-        net.neoforged.neoforge.common.NeoForge.EVENT_BUS.post(third);
+                new PlayerInteractEvent.EntityInteract(player, InteractionHand.MAIN_HAND, centered);
+        NeoForge.EVENT_BUS.post(third);
         h.assertTrue(
                 third.isCanceled() && centered.getRotation() == 6,
                 "centered player should use their back-facing direction");
@@ -126,34 +127,29 @@ public final class PlushTests {
     @GameTest(template = "empty")
     public static void voiceArbitration(GameTestHelper h) {
         var policy = new FeedbackPolicy();
-        var missing = new FeedbackPolicy.Candidate("rain", true, 4, 50, java.util.List.of());
-        var rain = new FeedbackPolicy.Candidate("rain", false, 1, 100, java.util.List.of("a"));
-        var favorite = new FeedbackPolicy.Candidate("rain", true, 1, 100, java.util.List.of("b"));
-        var danger =
-                new FeedbackPolicy.Candidate(
-                        "danger", false, 2, 100, java.util.List.of("b", "b", "c"));
-        var rescue = new FeedbackPolicy.Candidate("rescue", false, 0, 0, java.util.List.of("save"));
-        h.assertTrue(
-                policy.choose(0, false, java.util.List.of(missing)).isEmpty(),
-                "missing scene fallback");
-        var first =
-                policy.choose(0, false, java.util.List.of(missing, rain, favorite)).orElseThrow();
+        var missing = new FeedbackPolicy.Candidate("rain", true, 4, 50, List.of());
+        var rain = new FeedbackPolicy.Candidate("rain", false, 1, 100, List.of("a"));
+        var favorite = new FeedbackPolicy.Candidate("rain", true, 1, 100, List.of("b"));
+        var danger = new FeedbackPolicy.Candidate("danger", false, 2, 100, List.of("b", "b", "c"));
+        var rescue = new FeedbackPolicy.Candidate("rescue", false, 0, 0, List.of("save"));
+        h.assertTrue(policy.choose(0, false, List.of(missing)).isEmpty(), "missing scene fallback");
+        var first = policy.choose(0, false, List.of(missing, rain, favorite)).orElseThrow();
         h.assertTrue(first.clip().equals("b"), "preferred speaker");
         policy.started(0, first);
         h.assertTrue(
-                policy.choose(23, false, java.util.List.of(danger)).isEmpty()
-                        && policy.choose(24, false, java.util.List.of(rain)).isEmpty(),
+                policy.choose(23, false, List.of(danger)).isEmpty()
+                        && policy.choose(24, false, List.of(rain)).isEmpty(),
                 "scene and global delays");
-        var second = policy.choose(24, false, java.util.List.of(danger)).orElseThrow();
+        var second = policy.choose(24, false, List.of(danger)).orElseThrow();
         h.assertTrue(second.clip().equals("c"), "overlapping pools repeated clip");
         policy.started(24, second);
         h.assertTrue(
-                policy.choose(25, true, java.util.List.of(favorite, rescue))
+                policy.choose(25, true, List.of(favorite, rescue))
                                 .orElseThrow()
                                 .clip()
                                 .equals("save")
-                        && policy.choose(100, false, java.util.List.of(favorite)).isPresent()
-                        && policy.choose(124, false, java.util.List.of(favorite, danger))
+                        && policy.choose(100, false, List.of(favorite)).isPresent()
+                        && policy.choose(124, false, List.of(favorite, danger))
                                         .orElseThrow()
                                         .candidate()
                                 == danger,
@@ -164,15 +160,16 @@ public final class PlushTests {
     @GameTest(template = "empty")
     public static void sharedDanceSamples(GameTestHelper h) {
         var samples = new Dance.Samples();
-        for (long tick = 99; tick < 145; tick++)
+        for (long tick = 99; tick < 145; tick++) {
             for (float partial : new float[] {0, .25f, .9f}) {
                 var clock = new Dance(100, 12, -1);
                 var pose = samples.get(clock, tick, partial);
                 h.assertTrue(pose.equals(clock.sample(tick, partial)), "clock drift");
-                for (int i = 1; i < 1000; i++)
+                for (int i = 1; i < 1000; i++) {
                     h.assertTrue(
                             samples.get(new Dance(100, 12, -1), tick, partial) == pose,
                             "same instant missed");
+                }
                 for (int i = 0; i < 80; i++) {
                     var other = new Dance(i, 9 + i, 130);
                     h.assertTrue(
@@ -180,16 +177,17 @@ public final class PlushTests {
                             "tail or overflow");
                 }
             }
+        }
         h.succeed();
     }
 
     @GameTest(template = "empty")
     public static void feedback(GameTestHelper h) {
         var policy = new FeedbackPolicy();
-        var pool = java.util.List.of("a", "b", "c", "d");
+        var pool = List.of("a", "b", "c", "d");
         String last = "";
         for (int cycle = 0; cycle < 50; cycle++) {
-            var seen = new java.util.HashSet<String>();
+            var seen = new HashSet<String>();
             for (int i = 0; i < 4; i++) {
                 String clip = policy.take(pool);
                 h.assertTrue(!clip.equals(last) && seen.add(clip), "voice repeated");
@@ -244,9 +242,7 @@ public final class PlushTests {
             var extra = new ItemStack(Items.TOTEM_OF_UNDYING);
             h.assertTrue(
                     !Rescue.charge(player, doll, extra) && extra.getCount() == 1, "double charge");
-            var bypass =
-                    new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(
-                            player, player.damageSources().genericKill());
+            var bypass = new LivingDeathEvent(player, player.damageSources().genericKill());
             Rescue.dying(bypass);
             h.assertTrue(!bypass.isCanceled() && Rescue.charged(doll), "bypass damage protected");
             player.hurt(player.damageSources().generic(), 100);
@@ -263,9 +259,7 @@ public final class PlushTests {
                             && player.hasEffect(
                                     net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE),
                     "missing effects");
-            var next =
-                    new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(
-                            player, player.damageSources().generic());
+            var next = new LivingDeathEvent(player, player.damageSources().generic());
             Rescue.dying(next);
             h.assertTrue(
                     !next.isCanceled() && Rescue.charge(player, doll, extra),
@@ -594,9 +588,10 @@ public final class PlushTests {
             h.assertTrue(
                     Math.abs(pose.width() * pose.width() * pose.height() - 1) < .0001,
                     "hold volume");
-            if (frame >= 48)
+            if (frame >= 48) {
                 h.assertTrue(
                         Math.abs(pose.height() - .66f) < .0001f, "hold did not stay compressed");
+            }
             previous = pose.height();
         }
 
@@ -618,8 +613,12 @@ public final class PlushTests {
                     Math.abs(pose.width() * pose.width() * pose.height() - 1) < .0001,
                     "release volume");
             highest = Math.max(highest, pose.height());
-            if (pose.height() > 1.1f) stretched = true;
-            if (stretched) lowestAfterStretch = Math.min(lowestAfterStretch, pose.height());
+            if (pose.height() > 1.1f) {
+                stretched = true;
+            }
+            if (stretched) {
+                lowestAfterStretch = Math.min(lowestAfterStretch, pose.height());
+            }
         }
         h.assertTrue(stretched && highest > 1.11f, "release did not overshoot into stretch");
         h.assertTrue(lowestAfterStretch < .97f, "release did not recoil after stretching");

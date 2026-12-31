@@ -133,31 +133,39 @@ public final class TabletScreen extends Screen {
     }
 
     private boolean launch(int button) {
-        if (button != 0) return true;
+        if (button != 0) {
+            return true;
+        }
         if (hit(340, 6, 23, 17)) {
             onClose();
             return true;
         }
-        for (int i = 0; i < NAV.length; i++)
+        for (int i = 0; i < NAV.length; i++) {
             if (hit(162 + 66 * (i % 3), 47 + 87 * (i / 3), 61, 76)) {
                 if (i == 4) {
-                    if (minecraft.getConnection() != null)
+                    if (minecraft.getConnection() != null) {
                         minecraft.setScreen(
                                 new net.minecraft.client.gui.screens.advancements
                                         .AdvancementsScreen(
                                         minecraft.getConnection().getAdvancements(), this));
+                    }
                 } else if (i == 5) {
                     minecraft.setScreen(new TabletSettingsScreen(this));
                 } else {
                     home = false;
                     partners = i == 1;
-                    if (partners) partnerPage.enter();
+                    if (partners) {
+                        partnerPage.enter();
+                    }
                     desk = i >= 2;
                     composing = i == 2;
-                    if (desk && !composing) mailPage.enter();
+                    if (desk && !composing) {
+                        mailPage.enter();
+                    }
                 }
                 return true;
             }
+        }
         return true;
     }
 
@@ -173,13 +181,17 @@ public final class TabletScreen extends Screen {
             return;
         }
         // A delayed reply must not reopen the tablet or replace another mod's screen.
-        if (!(mc.screen instanceof TabletScreen old)) return;
+        if (!(mc.screen instanceof TabletScreen old)) {
+            return;
+        }
         data = data.mergePage(old.progress);
         if (data.reply() == Reply.PARTNERS) {
             if (!old.partners
                     || old.deleteMode > 0
                     || old.adoptionMode > 0
-                    || !old.partnerPage.accepts(data.cursor().request())) return;
+                    || !old.partnerPage.accepts(data.cursor().request())) {
+                return;
+            }
             var next = new TabletScreen(data);
             next.home = false;
             next.partners = true;
@@ -192,7 +204,9 @@ public final class TabletScreen extends Screen {
             mc.setScreen(next);
             return;
         }
-        if (!old.desk || !old.mailPage.accepts(data)) return;
+        if (!old.desk || !old.mailPage.accepts(data)) {
+            return;
+        }
         var screen = new TabletScreen(data);
         if (data.reply() == Reply.MAIL) {
             screen.mailPage.restore(old.mailPage);
@@ -227,7 +241,9 @@ public final class TabletScreen extends Screen {
 
     void changePartner(int step) {
         var cursor = progress.cursor();
-        if (progress.companions().isEmpty() || cursor.partners() == 0) return;
+        if (progress.companions().isEmpty() || cursor.partners() == 0) {
+            return;
+        }
         int next =
                 Math.clamp(
                         cursor.partner() / TabletPlatform.PARTNERS * TabletPlatform.PARTNERS
@@ -237,14 +253,19 @@ public final class TabletScreen extends Screen {
                         cursor.partners() - 1);
         if (next
                 == cursor.partner() / TabletPlatform.PARTNERS * TabletPlatform.PARTNERS
-                        + partnerIndex) return;
-        if (next / TabletPlatform.PARTNERS == cursor.partner() / TabletPlatform.PARTNERS)
+                        + partnerIndex) {
+            return;
+        }
+        if (next / TabletPlatform.PARTNERS == cursor.partner() / TabletPlatform.PARTNERS) {
             partnerIndex = next % TabletPlatform.PARTNERS;
-        else partnerPage.request(next);
+        } else {
+            partnerPage.request(next);
+        }
         memoryPage = 0;
         yaw = 0;
-        if (partnerIndex < partnerListStart || partnerIndex >= partnerListStart + 7)
+        if (partnerIndex < partnerListStart || partnerIndex >= partnerListStart + 7) {
             partnerListStart = Math.max(0, partnerIndex - 3);
+        }
     }
 
     void cardButton(GuiGraphics g, int x, int y, int w, Component text, boolean active) {
@@ -303,7 +324,9 @@ public final class TabletScreen extends Screen {
     protected void init() {
         opened = net.minecraft.Util.getMillis();
         scale = Math.min(1.5f, Math.min(width / (W + 20f), height / (H + 20f)));
-        if (scale > 1 && scale < 1.5f) scale = 1;
+        if (scale > 1 && scale < 1.5f) {
+            scale = 1;
+        }
         left = Math.round((width - W * scale) / 2);
         top = Math.round((height - H * scale) / 2);
         String old = search == null ? "" : search.getValue();
@@ -425,12 +448,16 @@ public final class TabletScreen extends Screen {
 
     void doll(GuiGraphics g, String id, int cx, int cy, float size, float angle) {
         var stack = preview(id);
-        if (stack == null || stack.isEmpty()) return;
+        if (stack == null || stack.isEmpty()) {
+            return;
+        }
         var pose = g.pose();
         pose.pushPose();
         // GuiGraphics draws at z=150. Rotate around the model center, not the screen origin.
         pose.translate(cx, cy, 150);
-        if (angle != 0) pose.mulPose(Axis.YP.rotationDegrees(angle));
+        if (angle != 0) {
+            pose.mulPose(Axis.YP.rotationDegrees(angle));
+        }
         pose.scale(size / 16, size / 16, size / 16);
         pose.translate(0, 0, -150);
         g.renderItem(stack, -8, -8);
@@ -448,20 +475,30 @@ public final class TabletScreen extends Screen {
         g.fill(-2, -2, W + 2, H + 3, 0x660a2440);
         bezel(g);
         if (home || partners || desk || student.open) {
-            if (student.open) student.draw(g);
-            else if (home) homePage(g);
-            else if (desk) mailPage.deskPage(g, partial);
-            else partnerPage.companionPage(g, partial);
+            if (student.open) {
+                student.draw(g);
+            } else if (home) {
+                homePage(g);
+            } else if (desk) {
+                mailPage.deskPage(g, partial);
+            } else {
+                partnerPage.companionPage(g, partial);
+            }
             if (partners && (deleteMode > 0 || adoptionMode > 0)) {
                 tip = null;
                 g.pose().pushPose();
                 g.pose().translate(0, 0, 300);
-                if (adoptionMode > 0) partnerPage.adoptionDialog(g);
-                else partnerPage.deleteDialog(g);
+                if (adoptionMode > 0) {
+                    partnerPage.adoptionDialog(g);
+                } else {
+                    partnerPage.deleteDialog(g);
+                }
                 g.pose().popPose();
             }
             g.pose().popPose();
-            if (tip != null) g.renderTooltip(font, font.split(tip, Math.min(200, width / 2)), x, y);
+            if (tip != null) {
+                g.renderTooltip(font, font.split(tip, Math.min(200, width / 2)), x, y);
+            }
             return;
         }
         g.blit(PANEL, 0, 0, 0f, 0f, W, 230, W, 230);
@@ -469,7 +506,9 @@ public final class TabletScreen extends Screen {
         label(g, title, 29, 9, 72, WHITE);
         g.fill(106, 5, 122, 21, help || hit(106, 5, 16, 16) ? 0xff118ec5 : 0xff183c62);
         label(g, literal("?"), 106, 9, 16, WHITE);
-        if (hit(106, 5, 16, 16)) tip = tr("help");
+        if (hit(106, 5, 16, 16)) {
+            tip = tr("help");
+        }
         int count = progress.collected().size(), total = roster.total();
         cardButton(g, 126, 5, 69, tr("partners"), true);
         cardButton(
@@ -483,17 +522,23 @@ public final class TabletScreen extends Screen {
 
         g.fill(282, 18, 338, 21, 0xff405775);
         g.fill(282, 18, 282 + 56 * count / Math.max(1, total), 21, 0xff48ebdf);
-        if (hit(282, 2, 56, 23)) tip = tr("patterns", progress.learned().size(), total);
+        if (hit(282, 2, 56, 23)) {
+            tip = tr("patterns", progress.learned().size(), total);
+        }
         directoryPage.directory(g);
-        if (help) directoryPage.guide(g);
-        else if (roster.selected() != null) directoryPage.detail(g, roster.selected());
-        else {
+        if (help) {
+            directoryPage.guide(g);
+        } else if (roster.selected() != null) {
+            directoryPage.detail(g, roster.selected());
+        } else {
             g.fill(191, 53, 363, 219, WHITE);
             label(g, tr("empty"), 196, 83, 161, INK);
             paragraph(g, tr("record"), 201, 113, 152, 75);
         }
         g.pose().popPose();
-        if (tip != null) g.renderTooltip(font, font.split(tip, Math.min(200, width / 2)), x, y);
+        if (tip != null) {
+            g.renderTooltip(font, font.split(tip, Math.min(200, width / 2)), x, y);
+        }
     }
 
     private void reset() {
@@ -519,16 +564,25 @@ public final class TabletScreen extends Screen {
     @Override
     public boolean mouseClicked(double x, double y, int button) {
         mouse(x, y);
-        if (student.open) return student.click(button);
-        if (home) return launch(button);
-        if (partners && (deleteMode > 0 || adoptionMode > 0))
+        if (student.open) {
+            return student.click(button);
+        }
+        if (home) {
+            return launch(button);
+        }
+        if (partners && (deleteMode > 0 || adoptionMode > 0)) {
             return partnerPage.partnerClick(button);
+        }
         if (button == 0 && hit(144, H, 84, 7)) {
             goHome();
             return true;
         }
-        if (desk) return mailPage.deskClick(button);
-        if (partners) return partnerPage.partnerClick(button);
+        if (desk) {
+            return mailPage.deskClick(button);
+        }
+        if (partners) {
+            return partnerPage.partnerClick(button);
+        }
         if (button == 0 && hit(198, 5, 81, 17)) {
             search.setFocused(false);
             desk = true;
@@ -551,8 +605,11 @@ public final class TabletScreen extends Screen {
         boolean typing = hit(9, 235, 153, 16);
         search.setFocused(typing);
         if (typing) {
-            if (button == 1) search.setValue("");
-            else search.mouseClicked(mx, my, button);
+            if (button == 1) {
+                search.setValue("");
+            } else {
+                search.mouseClicked(mx, my, button);
+            }
             return true;
         }
         if (hit(168, 235, 98, 16)) {
@@ -566,7 +623,9 @@ public final class TabletScreen extends Screen {
         }
         if (button == 0 && hit(271, 235, 93, 16) && roster.selected() != null) {
             String id = roster.selected();
-            if (!favorites.add(id)) favorites.remove(id);
+            if (!favorites.add(id)) {
+                favorites.remove(id);
+            }
             TabletPlatform.favorites(favorites);
 
             refine(roster.school());
@@ -577,11 +636,16 @@ public final class TabletScreen extends Screen {
             return true;
         }
         if (!help && roster.selected() != null && hit(192, 52, 78, 74)) {
-            if (button == 1) yaw = 0;
-            else if (button == 0) dragging = true;
+            if (button == 1) {
+                yaw = 0;
+            } else if (button == 0) {
+                dragging = true;
+            }
             return true;
         }
-        if (button != 0) return false;
+        if (button != 0) {
+            return false;
+        }
         if (hit(106, 5, 16, 16)
                 || (help && hit(340, 34, 23, 18))
                 || (!help && roster.selected() != null && hit(194, 198, 21, 22))) {
@@ -589,19 +653,23 @@ public final class TabletScreen extends Screen {
             dragging = false;
             return true;
         }
-        for (var f : Filter.values())
+        for (var f : Filter.values()) {
             if (hit(8 + 35 * f.ordinal(), 34, 33, 16)) {
                 roster.filter(f);
                 reset();
                 return true;
             }
-        for (int i = 0; i < roster.cards().size(); i++)
+        }
+        for (int i = 0; i < roster.cards().size(); i++) {
             if (hit(8 + i % 4 * 44, 55 + i / 4 * 48, 42, 45)) {
                 roster.select(i);
                 reset();
                 return true;
             }
-        if (!help && directoryPage.selectFamily()) return true;
+        }
+        if (!help && directoryPage.selectFamily()) {
+            return true;
+        }
         if (hit(8, 202, 32, 20)) {
             turn(-1);
             return true;
@@ -617,17 +685,25 @@ public final class TabletScreen extends Screen {
     public boolean mouseDragged(double x, double y, int button, double dx, double dy) {
         if (student.open && button == 0) {
             mouse(x, y);
-            if (student.details.drag(my)) return true;
+            if (student.details.drag(my)) {
+                return true;
+            }
         }
-        if (partners && (deleteMode > 0 || adoptionMode > 0)) return true;
-        if (!dragging || button != 0) return false;
+        if (partners && (deleteMode > 0 || adoptionMode > 0)) {
+            return true;
+        }
+        if (!dragging || button != 0) {
+            return false;
+        }
         yaw = (yaw + (float) dx * 3 / scale) % 360;
         return true;
     }
 
     @Override
     public boolean mouseReleased(double x, double y, int button) {
-        if (button == 0) student.details.release();
+        if (button == 0) {
+            student.details.release();
+        }
         dragging = false;
         return super.mouseReleased(x, y, button);
     }
@@ -638,34 +714,57 @@ public final class TabletScreen extends Screen {
             student.scroll(dy);
             return true;
         }
-        if (home || partners && (deleteMode > 0 || adoptionMode > 0)) return true;
+        if (home || partners && (deleteMode > 0 || adoptionMode > 0)) {
+            return true;
+        }
         if (desk) {
-            if (dy != 0) mailPage.deskTurn(dy > 0 ? -1 : 1);
+            if (dy != 0) {
+                mailPage.deskTurn(dy > 0 ? -1 : 1);
+            }
             return true;
         }
         if (partners && dy != 0) {
-            if ((history || stamps) && mx >= 164) memoryPage += dy > 0 ? -1 : 1;
-            else changePartner(dy > 0 ? -1 : 1);
+            if ((history || stamps) && mx >= 164) {
+                memoryPage += dy > 0 ? -1 : 1;
+            } else {
+                changePartner(dy > 0 ? -1 : 1);
+            }
             return true;
         }
-        if (dy != 0) turn(dy > 0 ? -1 : 1);
+        if (dy != 0) {
+            turn(dy > 0 ? -1 : 1);
+        }
         return true;
     }
 
     @Override
     public boolean charTyped(char c, int mods) {
-        if (partners && (deleteMode > 0 || adoptionMode > 0)) return true;
-        if (desk && composing) return target.charTyped(c, mods) || note.charTyped(c, mods);
-        if (partners) return partnerSearch.isFocused() && partnerSearch.charTyped(c, mods);
+        if (partners && (deleteMode > 0 || adoptionMode > 0)) {
+            return true;
+        }
+        if (desk && composing) {
+            return target.charTyped(c, mods) || note.charTyped(c, mods);
+        }
+        if (partners) {
+            return partnerSearch.isFocused() && partnerSearch.charTyped(c, mods);
+        }
         return search.isFocused() && search.charTyped(c, mods);
     }
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        if (student.open && student.key(key)) return true;
-        if (student.open) return super.keyPressed(key, scan, mods);
-        if (home) return super.keyPressed(key, scan, mods);
-        if (partners && key == GLFW.GLFW_KEY_ESCAPE && partnerPage.leavePending()) return true;
+        if (student.open && student.key(key)) {
+            return true;
+        }
+        if (student.open) {
+            return super.keyPressed(key, scan, mods);
+        }
+        if (home) {
+            return super.keyPressed(key, scan, mods);
+        }
+        if (partners && key == GLFW.GLFW_KEY_ESCAPE && partnerPage.leavePending()) {
+            return true;
+        }
         if (partners && adoptionMode > 0) {
             if (key == GLFW.GLFW_KEY_ESCAPE && adoptionMode == 1) {
                 adoptionMode = 0;
@@ -689,8 +788,11 @@ public final class TabletScreen extends Screen {
             return true;
         }
         if (desk && key == GLFW.GLFW_KEY_ESCAPE) {
-            if (confirm) confirm = false;
-            else goHome();
+            if (confirm) {
+                confirm = false;
+            } else {
+                goHome();
+            }
             return true;
         }
         if (desk && composing && (target.isFocused() || note.isFocused())) {
@@ -723,8 +825,11 @@ public final class TabletScreen extends Screen {
             return true;
         }
         if (search.isFocused()) {
-            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) search.setFocused(false);
-            else search.keyPressed(key, scan, mods);
+            if (key == GLFW.GLFW_KEY_ESCAPE || key == GLFW.GLFW_KEY_ENTER) {
+                search.setFocused(false);
+            } else {
+                search.keyPressed(key, scan, mods);
+            }
             return true;
         }
         if (key == GLFW.GLFW_KEY_LEFT || key == GLFW.GLFW_KEY_RIGHT) {

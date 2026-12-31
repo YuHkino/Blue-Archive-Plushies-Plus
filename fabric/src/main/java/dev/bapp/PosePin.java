@@ -1,7 +1,11 @@
 package dev.bapp;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.CustomData;
@@ -22,18 +26,22 @@ public final class PosePin extends Item {
     public InteractionResult useOn(UseOnContext context) {
         var world = context.getLevel();
         var pos = context.getClickedPos();
-        if (!(world.getBlockEntity(pos) instanceof PlushEntity plush))
+        if (!(world.getBlockEntity(pos) instanceof PlushEntity plush)) {
             return InteractionResult.PASS;
+        }
         var player = context.getPlayer();
         if (player == null
                 || player.isSpectator()
                 || !player.mayBuild()
-                || !world.mayInteract(player, pos)) return InteractionResult.FAIL;
+                || !world.mayInteract(player, pos)) {
+            return InteractionResult.FAIL;
+        }
         if (!world.isClientSide) {
             if (!plush.validPlacement()
                     || !RoleLifecycle.interactive(plush.target())
-                    || !plush.standard() && !PartnerLife.owned(player, plush.copy()))
+                    || !plush.standard() && !PartnerLife.owned(player, plush.copy())) {
                 return InteractionResult.FAIL;
+            }
             boolean pinned = plush.togglePin(world.getGameTime());
             if (pinned) {
                 PartnerLife.event(player, plush.copy(), "pin");
@@ -44,8 +52,8 @@ public final class PosePin extends Item {
             world.playSound(
                     null,
                     pos,
-                    net.minecraft.sounds.SoundEvents.UI_LOOM_SELECT_PATTERN,
-                    net.minecraft.sounds.SoundSource.BLOCKS,
+                    SoundEvents.UI_LOOM_SELECT_PATTERN,
+                    SoundSource.BLOCKS,
                     .5f,
                     pinned ? 1.25f : .85f);
         }
@@ -54,12 +62,7 @@ public final class PosePin extends Item {
 
     @Override
     public void appendHoverText(
-            ItemStack stack,
-            TooltipContext context,
-            java.util.List<Component> lines,
-            TooltipFlag flags) {
-        lines.add(
-                Component.translatable(Bapp.ID + ".pin.hint")
-                        .withStyle(net.minecraft.ChatFormatting.AQUA));
+            ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flags) {
+        lines.add(Component.translatable(Bapp.ID + ".pin.hint").withStyle(ChatFormatting.AQUA));
     }
 }

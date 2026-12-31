@@ -2,6 +2,7 @@ package dev.bapp;
 
 import java.util.List;
 import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -11,6 +12,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.PushReaction;
@@ -53,9 +56,10 @@ public final class PlushBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
-        if (ctx.getLevel() instanceof net.minecraft.server.level.ServerLevel world
-                && FabricLedger.get(world).occupant(world, ctx.getClickedPos()) != null)
+        if (ctx.getLevel() instanceof ServerLevel world
+                && FabricLedger.get(world).occupant(world, ctx.getClickedPos()) != null) {
             return null;
+        }
         BlockPos base = ctx.getClickedPos().below();
         BlockState support = ctx.getLevel().getBlockState(base);
         int step = Mth.floor(ctx.getRotation() * 16 / 360 + .5) & 15;
@@ -82,7 +86,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             LevelAccessor level,
             BlockPos pos,
             BlockPos other) {
-        if (side != Direction.DOWN) return state;
+        if (side != Direction.DOWN) {
+            return state;
+        }
         return canSurvive(state, level, pos)
                 ? state.setValue(LOWERED, bottomSlab(adjacent))
                 : Blocks.AIR.defaultBlockState();
@@ -99,7 +105,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
             doll.store(stack);
-            if (placer instanceof Player p) Patterns.signal(p, asItem(), "place", "");
+            if (placer instanceof Player p) {
+                Patterns.signal(p, asItem(), "place", "");
+            }
         }
     }
 
@@ -107,8 +115,10 @@ public final class PlushBlock extends Block implements EntityBlock {
     protected void onRemove(
             BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
         if (!next.is(this)
-                && level instanceof net.minecraft.server.level.ServerLevel world
-                && level.getBlockEntity(pos) instanceof PlushEntity doll) doll.removed(world);
+                && level instanceof ServerLevel world
+                && level.getBlockEntity(pos) instanceof PlushEntity doll) {
+            doll.removed(world);
+        }
         super.onRemove(state, level, pos, next, moving);
     }
 
@@ -117,11 +127,14 @@ public final class PlushBlock extends Block implements EntityBlock {
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PlushEntity doll
                 && doll.readable()) {
             var stack = doll.copy();
-            if (doll.standard()) return doll.validPlacement() ? List.of(stack) : List.of();
+            if (doll.standard()) {
+                return doll.validPlacement() ? List.of(stack) : List.of();
+            }
             var ledger = FabricLedger.get(params.getLevel());
             if (ledger.matches(stack)
-                    && (!ledger.placed(FabricPartners.id(stack)) || doll.validPlacement()))
+                    && (!ledger.placed(FabricPartners.id(stack)) || doll.validPlacement())) {
                 return List.of(stack);
+            }
         }
         return List.of();
     }
@@ -129,13 +142,16 @@ public final class PlushBlock extends Block implements EntityBlock {
     @Override
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.getMainHandItem().isEmpty() || player.isSpectator())
+        if (!player.getMainHandItem().isEmpty() || player.isSpectator()) {
             return InteractionResult.PASS;
-        if (player.isShiftKeyDown() && (!player.mayBuild() || !level.mayInteract(player, pos)))
+        }
+        if (player.isShiftKeyDown() && (!player.mayBuild() || !level.mayInteract(player, pos))) {
             return InteractionResult.FAIL;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
-            if (!doll.validPlacement() || !PartnerSettings.allowed(player, doll.copy()))
+            if (!doll.validPlacement() || !PartnerSettings.allowed(player, doll.copy())) {
                 return InteractionResult.FAIL;
+            }
             if (player.isShiftKeyDown()) {
                 var stack = doll.copy();
                 if (level.removeBlock(pos, false)) {
@@ -143,7 +159,9 @@ public final class PlushBlock extends Block implements EntityBlock {
                     Patterns.signal(player, asItem(), "retrieve", "");
                 }
             } else {
-                if (!doll.begin(player)) return InteractionResult.FAIL;
+                if (!doll.begin(player)) {
+                    return InteractionResult.FAIL;
+                }
                 Patterns.press(player, asItem(), Music.at(level, pos).beat() > 0, doll);
             }
         }
@@ -151,15 +169,15 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public <T extends BlockEntity>
-            net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
-                    Level level,
-                    BlockState state,
-                    net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        if (level.isClientSide || type != Bapp.type) return null;
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != Bapp.type) {
+            return null;
+        }
         return (world, pos, block, entity) -> {
-            if ((world.getGameTime() & 1) == 0 && entity instanceof PlushEntity doll)
+            if ((world.getGameTime() & 1) == 0 && entity instanceof PlushEntity doll) {
                 doll.music(world);
+            }
         };
     }
 }

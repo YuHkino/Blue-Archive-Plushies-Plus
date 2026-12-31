@@ -78,8 +78,9 @@ public record PartnerDelete(String action, String serial, String ticket, int req
                         TYPE,
                         CODEC,
                         (packet, context) -> {
-                            if (context.player() instanceof ServerPlayer player)
+                            if (context.player() instanceof ServerPlayer player) {
                                 handle(player, packet);
+                            }
                         });
         event.registrar("10")
                 .playToClient(REPLY_TYPE, CODEC, (packet, context) -> receive.accept(packet));

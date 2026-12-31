@@ -4,12 +4,21 @@ import java.io.IOException;
 import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.*;
+import net.neoforged.neoforge.items.IItemHandler;
+import net.neoforged.neoforge.items.ItemStackHandler;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
@@ -101,7 +110,9 @@ public final class LifecycleSafetyTests {
                         "totals",
                         "desk",
                         "pending",
-                        "quarantine")) old.put(branch, new CompoundTag());
+                        "quarantine")) {
+            old.put(branch, new CompoundTag());
+        }
         var role = Companions.child(old.getCompound("roles"), "hina");
         role.putString("state", "ACTIVE");
         role.putInt("revision", 1);
@@ -186,7 +197,7 @@ public final class LifecycleSafetyTests {
             var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get());
             Companions.sewn(player, stack);
             ledger.registry.assign(stack);
-            var drop = new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), 0, 0, 0, stack);
+            var drop = new ItemEntity(h.getLevel(), 0, 0, 0, stack);
             h.assertTrue(ledger.recover(drop, player.getUUID(), "returned"), "queue setup");
             ledger.returns.schedule(player);
         }
@@ -212,43 +223,39 @@ public final class LifecycleSafetyTests {
         var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get());
         Companions.sewn(p, stack);
         String id = ServiceDesk.key(stack);
-        var drop =
-                new net.minecraft.world.entity.item.ItemEntity(h.getLevel(), 0, 0, 0, stack.copy());
+        var drop = new ItemEntity(h.getLevel(), 0, 0, 0, stack.copy());
         h.assertTrue(ledger.desk.deposit(drop, p.getUUID()), "test deposit");
         String ticket = ledger.desk.snapshot(p).getFirst().getString("ticket");
-        var aux = new net.neoforged.neoforge.items.ItemStackHandler(1);
+        var aux = new ItemStackHandler(1);
         var box = new ItemStack(Items.SHULKER_BOX);
         box.set(
-                net.minecraft.core.component.DataComponents.CONTAINER,
-                net.minecraft.world.item.component.ItemContainerContents.fromItems(
-                        List.of(new ItemStack(Items.STONE))));
+                DataComponents.CONTAINER,
+                ItemContainerContents.fromItems(List.of(new ItemStack(Items.STONE))));
         p.getInventory().setItem(4, box);
         aux.setStackInSlot(0, stack);
-        var chest =
-                new net.minecraft.world.level.block.entity.ChestBlockEntity(
-                        BlockPos.ZERO,
-                        net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
+        var chest = new ChestBlockEntity(BlockPos.ZERO, Blocks.CHEST.defaultBlockState());
         var adapter =
                 new StorageAdapters.Adapter() {
                     @Override
-                    public net.neoforged.neoforge.items.IItemHandler block(
-                            net.minecraft.world.level.block.entity.BlockEntity target) {
+                    public IItemHandler block(BlockEntity target) {
                         return target == chest ? aux : null;
                     }
 
                     @Override
-                    public net.neoforged.neoforge.items.IItemHandler item(ItemStack target) {
-                        if (target != box) return null;
-                        if (aux.getStackInSlot(0).isEmpty())
+                    public IItemHandler item(ItemStack target) {
+                        if (target != box) {
+                            return null;
+                        }
+                        if (aux.getStackInSlot(0).isEmpty()) {
                             throw new IllegalStateException("test unavailable");
+                        }
                         return aux;
                     }
                 };
         try (var registration = StorageAdapters.register(adapter)) {
             var search = new CompanionSearch(h.getLevel(), Companions.id(stack));
             h.assertTrue(
-                    search.find((net.minecraft.world.level.block.entity.BlockEntity) chest)
-                            == stack,
+                    search.find((BlockEntity) chest) == stack,
                     "ignored auxiliary slot attached to a vanilla container");
             h.assertTrue(
                     CompanionSearch.custody(p, Companions.id(stack), false)
@@ -261,9 +268,7 @@ public final class LifecycleSafetyTests {
                                     == StorageProbe.Result.UNKNOWN
                             && !ledger.desk.handle(p, ticket, "claim"),
                     "incomplete probe allowed release");
-            CompanionPresence.logout(
-                    new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(
-                            p));
+            CompanionPresence.logout(new PlayerEvent.PlayerLoggedOutEvent(p));
             h.assertTrue(
                     !ledger.save(new CompoundTag(), p.registryAccess()).contains("offline"),
                     "offline index");

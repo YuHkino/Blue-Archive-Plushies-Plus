@@ -2,11 +2,13 @@ package dev.bapp;
 
 import dev.bapp.TabletItem.Progress.Reply;
 import java.util.*;
+import java.util.stream.Collectors;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.StringUtil;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 
@@ -81,17 +83,19 @@ public record TabletAction(
         }
 
         private void apply(ServerPlayer player) {
-            if (!canRead(player)) return;
+            if (!canRead(player)) {
+                return;
+            }
             var ids = List.copyOf(Bapp.PLUSHIES.keySet());
             var safeRoles =
                     roles.stream()
                             .filter(i -> i >= 0 && i < ids.size())
                             .map(ids::get)
-                            .collect(java.util.stream.Collectors.toSet());
+                            .collect(Collectors.toSet());
             var orders = Companions.Order.values();
             var query =
                     new Companions.Query(
-                            net.minecraft.util.StringUtil.filterText(text),
+                            StringUtil.filterText(text),
                             safeRoles,
                             orders[Math.floorMod(order, orders.length)],
                             carried,
@@ -106,16 +110,26 @@ public record TabletAction(
     }
 
     static void poll(ServerPlayer p) {
-        if (p.tickCount % 5 != 0 || pending.isEmpty() && mailPages.isEmpty()) return;
+        if (p.tickCount % 5 != 0 || pending.isEmpty() && mailPages.isEmpty()) {
+            return;
+        }
         var query = pending.remove(p);
         var mail = mailPages.remove(p);
-        if (!canRead(p)) return;
-        if (query != null) query.apply(p);
-        if (mail != null) mail.reply(p, Reply.MAIL, mail.color);
+        if (!canRead(p)) {
+            return;
+        }
+        if (query != null) {
+            query.apply(p);
+        }
+        if (mail != null) {
+            mail.reply(p, Reply.MAIL, mail.color);
+        }
     }
 
     private static boolean allowed(ServerPlayer p) {
-        if (!canRead(p) || p.tickCount - last.getOrDefault(p, -10) < 5) return false;
+        if (!canRead(p) || p.tickCount - last.getOrDefault(p, -10) < 5) {
+            return false;
+        }
         last.put(p, p.tickCount);
         return true;
     }
@@ -134,15 +148,18 @@ public record TabletAction(
                         TYPE,
                         CODEC,
                         (a, ctx) -> {
-                            if (ctx.player() instanceof ServerPlayer p) a.apply(p);
+                            if (ctx.player() instanceof ServerPlayer p) {
+                                a.apply(p);
+                            }
                         });
         event.registrar(RoleLifecycle.protocol())
                 .playToServer(
                         PartnerQuery.TYPE,
                         PartnerQuery.CODEC,
                         (query, ctx) -> {
-                            if (ctx.player() instanceof ServerPlayer p && canRead(p))
+                            if (ctx.player() instanceof ServerPlayer p && canRead(p)) {
                                 pending.put(p, query);
+                            }
                         });
     }
 
@@ -157,12 +174,16 @@ public record TabletAction(
     }
 
     private void apply(ServerPlayer p) {
-        if (!canRead(p) || request == 0) return;
+        if (!canRead(p) || request == 0) {
+            return;
+        }
         if (action.equals("mail")) {
             mailPages.put(p, this);
             return;
         }
-        if (!Set.of("refresh", "send", "claim", "decline").contains(action)) return;
+        if (!Set.of("refresh", "send", "claim", "decline").contains(action)) {
+            return;
+        }
         mailPages.remove(p);
         if (!allowed(p)) {
             PacketDistributor.sendToPlayer(
@@ -181,7 +202,9 @@ public record TabletAction(
         if (action.equals("send")) {
             var to = p.getServer().getPlayerList().getPlayerByName(target);
             ok = to != null && desk.send(p, to, message, color, ticket);
-        } else ok = action.equals("refresh") || desk.handle(p, ticket, action);
+        } else {
+            ok = action.equals("refresh") || desk.handle(p, ticket, action);
+        }
         var reply = action.equals("refresh") ? Reply.REFRESH : ok ? Reply.DONE : Reply.FAILED;
         reply(p, reply, 0);
     }

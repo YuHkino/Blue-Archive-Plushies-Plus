@@ -27,7 +27,9 @@ final class TabletPreferences {
     }
 
     TabletPreferences() {
-        if (!Files.isRegularFile(FILE)) return;
+        if (!Files.isRegularFile(FILE)) {
+            return;
+        }
         try (var reader = Files.newBufferedReader(FILE)) {
             var props = new Properties();
             props.load(reader);
@@ -52,15 +54,24 @@ final class TabletPreferences {
             Feedback.events = Boolean.parseBoolean(props.getProperty("events", "true"));
             Feedback.captions = Boolean.parseBoolean(props.getProperty("captions", "true"));
             String rate = props.getProperty("rate", "NORMAL");
-            for (var value : VoiceSchedule.Rate.values())
-                if (value.name().equals(rate)) Feedback.rate = value;
+            for (var value : VoiceSchedule.Rate.values()) {
+                if (value.name().equals(rate)) {
+                    Feedback.rate = value;
+                }
+            }
             String level = props.getProperty("volume", "85");
-            if (level.matches("[0-9]{1,3}"))
+            if (level.matches("[0-9]{1,3}")) {
                 Feedback.volume = Math.min(100, Integer.parseInt(level)) / 100f;
+            }
             String mode = props.getProperty("display", "short");
-            if (MODES.contains(mode)) display = mode;
-            for (String role : props.getProperty("favorites", "").split(","))
-                if (!role.isBlank()) favorites.add(role);
+            if (MODES.contains(mode)) {
+                display = mode;
+            }
+            for (String role : props.getProperty("favorites", "").split(",")) {
+                if (!role.isBlank()) {
+                    favorites.add(role);
+                }
+            }
         } catch (IOException | IllegalArgumentException e) {
             com.mojang.logging.LogUtils.getLogger().warn("Unable to load tablet preferences", e);
         }

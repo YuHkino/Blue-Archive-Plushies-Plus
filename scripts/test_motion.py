@@ -6,8 +6,8 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from java_source import method
 from motion_resources import validate_motions, NS
-from test_tablet_input import handler
 
 ROOT = Path(__file__).resolve().parents[1]
 RESOURCES = ROOT / 'src/main/resources'
@@ -177,19 +177,15 @@ class MotionTests(unittest.TestCase):
         def tool(name):
             return str(Path(java_home) / 'bin' / (name + ('.exe' if os.name == 'nt' else ''))) if java_home else shutil.which(name)
         source = (ROOT / 'common/minecraft-1.21.1/src/main/java/dev/bapp/client/MotionModels.java').read_text(encoding='utf8')
-        start = source.index('    static void transform(')
-        # Reuse brace extraction against a temporary signature, without changing the method body.
-        method = handler(source[start:].replace('static void transform(', '@Override public boolean transform(', 1), 'transform')
-        method = method.replace('@Override public boolean transform(', 'static void transform(', 1)
+        extracted = method(source,'static void transform(')
         renderer = (ROOT / 'neoforge/src/main/java/dev/bapp/client/PlushRenderer.java').read_text(encoding='utf8')
-        frame = handler(renderer.replace('private static void framePose(', '@Override public boolean framePose('), 'framePose')
-        method += '\n' + frame.replace('@Override public boolean', 'static void').replace('net.minecraft.core.Direction','Direction')
+        frame = method(renderer,'static void framePose(')
+        extracted += '\n' + frame.replace('net.minecraft.core.Direction','Direction')
         placement = (ROOT / 'neoforge/src/main/java/dev/bapp/FramePlacement.java').read_text(encoding='utf8')
-        rotation = handler(placement.replace('static int rotationFor(', '@Override public boolean rotationFor('), 'rotationFor')
-        method += '\n' + rotation.replace('@Override public boolean rotationFor(', 'static int rotationFor(')
+        extracted += '\n' + method(placement,'static int rotationFor(')
         with tempfile.TemporaryDirectory(prefix='bapp-motion-math-') as folder:
             path = Path(folder) / 'MotionTransformCheck.java'
-            path.write_text(HARNESS.replace('// TRANSFORM', method), encoding='utf8')
+            path.write_text(HARNESS.replace('// TRANSFORM', extracted), encoding='utf8')
             classpath = os.pathsep.join(map(str, jars))
             core = ROOT / 'common/src/main/java/dev/bapp/core'
             subprocess.run([tool('javac'), '--release', '21', '-encoding', 'UTF-8', '-cp', classpath,

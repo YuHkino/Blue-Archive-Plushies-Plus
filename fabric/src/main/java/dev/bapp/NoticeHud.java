@@ -3,8 +3,10 @@ package dev.bapp;
 import java.util.ArrayDeque;
 import net.fabricmc.fabric.api.client.networking.v1.*;
 import net.fabricmc.fabric.api.client.rendering.v1.HudRenderCallback;
+import net.minecraft.Util;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.locale.Language;
 import net.minecraft.network.chat.Component;
 
 final class NoticeHud {
@@ -19,17 +21,22 @@ final class NoticeHud {
                 (notice, ctx) -> {
                     var prefs = FabricClient.PREFERENCES;
                     boolean card = notice.anniversary();
-                    if (queue.size() >= 16 || !(card ? prefs.anniversary : prefs.bond)) return;
+                    if (queue.size() >= 16 || !(card ? prefs.anniversary : prefs.bond)) {
+                        return;
+                    }
                     var item = Bapp.PLUSHIES.get(notice.role());
-                    if (item == null) return;
+                    if (item == null) {
+                        return;
+                    }
                     var title =
                             card
                                     ? PartnerCommands.text("notice.anniversary")
                                     : PartnerCommands.text("notice.bond", notice.value());
                     var detail = item.getDescription().copy();
-                    if (card)
+                    if (card) {
                         detail.append("  ")
                                 .append(PartnerCommands.text("album.anniversary", notice.value()));
+                    }
                     queue.addLast(
                             new Notice(title, detail, card, (card ? 65L : 42L) * prefs.duration));
                 });
@@ -42,12 +49,18 @@ final class NoticeHud {
     }
 
     private static void render(GuiGraphics g) {
-        if (queue.isEmpty()) return;
+        if (queue.isEmpty()) {
+            return;
+        }
         var mc = Minecraft.getInstance();
-        if (mc.options.hideGui || mc.player == null) return;
+        if (mc.options.hideGui || mc.player == null) {
+            return;
+        }
         var active = queue.getFirst();
-        long now = net.minecraft.Util.getMillis();
-        if (started == 0) started = now;
+        long now = Util.getMillis();
+        if (started == 0) {
+            started = now;
+        }
         if (now - started >= active.duration()) {
             queue.removeFirst();
             started = 0;
@@ -64,7 +77,7 @@ final class NoticeHud {
         g.fill(x + 4, y, x + boxWidth, y + 1, 0xff9bdce7);
         g.drawString(
                 mc.font,
-                net.minecraft.locale.Language.getInstance()
+                Language.getInstance()
                         .getVisualOrder(mc.font.substrByWidth(active.title(), boxWidth - 20)),
                 x + 12,
                 y + 5,
@@ -72,7 +85,7 @@ final class NoticeHud {
                 false);
         g.drawString(
                 mc.font,
-                net.minecraft.locale.Language.getInstance()
+                Language.getInstance()
                         .getVisualOrder(mc.font.substrByWidth(active.detail(), boxWidth - 20)),
                 x + 12,
                 y + (active.card() ? 23 : 18),

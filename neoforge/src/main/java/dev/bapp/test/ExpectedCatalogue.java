@@ -10,7 +10,9 @@ import java.util.*;
 record ExpectedCatalogue(List<String> ids, Map<String, String> parents, List<String> effects) {
     private static JsonElement input(String name) {
         try (var stream = ExpectedCatalogue.class.getResourceAsStream("/bapp/" + name + ".json")) {
-            if (stream == null) return null;
+            if (stream == null) {
+                return null;
+            }
             return JsonParser.parseReader(new InputStreamReader(stream, StandardCharsets.UTF_8));
         } catch (IOException ex) {
             throw new UncheckedIOException(ex);
@@ -25,21 +27,28 @@ record ExpectedCatalogue(List<String> ids, Map<String, String> parents, List<Str
         for (String base : roots.keySet()) {
             var row = roots.getAsJsonObject(base);
             effects.add(row.get("effect").getAsString());
-            if (row.has("variants"))
+            if (row.has("variants")) {
                 for (var v : row.getAsJsonArray("variants")) {
                     String id = v.getAsString();
-                    if (roots.has(id) || parents.put(id, base) != null)
+                    if (roots.has(id) || parents.put(id, base) != null) {
                         throw new AssertionError("duplicate family " + id);
+                    }
                 }
+            }
         }
         var all = new HashSet<>(roots.keySet());
         all.addAll(parents.keySet());
-        if (!all.equals(new HashSet<>(ids))) throw new AssertionError("family coverage");
+        if (!all.equals(new HashSet<>(ids))) {
+            throw new AssertionError("family coverage");
+        }
         var pool = input("effects");
         if (pool != null) {
             effects.clear();
-            for (var e : pool.getAsJsonArray())
-                if (!effects.add(e.getAsString())) throw new AssertionError("duplicate effect");
+            for (var e : pool.getAsJsonArray()) {
+                if (!effects.add(e.getAsString())) {
+                    throw new AssertionError("duplicate effect");
+                }
+            }
         }
         return new ExpectedCatalogue(ids, parents, List.copyOf(effects));
     }
@@ -52,8 +61,9 @@ record ExpectedCatalogue(List<String> ids, Map<String, String> parents, List<Str
                 .forEach(
                         e -> {
                             var row = e.getValue().getAsJsonObject();
-                            if (row.has("student"))
+                            if (row.has("student")) {
                                 links.put(e.getKey(), row.get("student").getAsString());
+                            }
                         });
         return links;
     }

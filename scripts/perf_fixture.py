@@ -5,6 +5,7 @@ import subprocess
 import tempfile
 import os
 import argparse
+from java_source import span
 
 root = Path(__file__).resolve().parents[1]
 parser = argparse.ArgumentParser()
@@ -26,9 +27,8 @@ if phase == 'latency':
     for step, anchor in enumerate(('fault.check("before_write");', 'fault.check("before_force");',
                                    'file.getChannel().force(true);', 'fault.check("before_replace");',
                                    'Files.move(tmp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);')):
-        if code.count(anchor) != 1:
-            raise RuntimeError('Review journal timing anchors: '+anchor)
-        code = code.replace(anchor, anchor+' PerfTests.mark('+str(step)+');')
+        _, end = span(code,anchor,unique=True)
+        code = code[:end] + ' PerfTests.mark('+str(step)+');' + code[end:]
     journal.write_text(code,encoding='utf8')
 with (folder/'build.gradle').open('a',encoding='utf8') as f:
     f.write("""

@@ -1,7 +1,10 @@
 package dev.bapp.mixin;
 
 import dev.bapp.FrameGuard;
+import dev.bapp.PartnerSettings;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.*;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.player.Player;
@@ -14,19 +17,19 @@ import org.spongepowered.asm.mixin.injection.callback.*;
 abstract class ItemFrameMixin {
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
     private void bapp$protect(
-            net.minecraft.world.damagesource.DamageSource source,
-            float amount,
-            CallbackInfoReturnable<Boolean> ci) {
+            DamageSource source, float amount, CallbackInfoReturnable<Boolean> ci) {
         if (source.getEntity() instanceof Player p
-                && !dev.bapp.PartnerSettings.allowed(p, ((ItemFrame) (Object) this).getItem()))
+                && !PartnerSettings.allowed(p, ((ItemFrame) (Object) this).getItem())) {
             ci.setReturnValue(false);
+        }
     }
 
     @Inject(method = "interact", at = @At("HEAD"), cancellable = true)
     private void bapp$validate(
             Player player, InteractionHand hand, CallbackInfoReturnable<InteractionResult> ci) {
-        if (!FrameGuard.allowed((ItemFrame) (Object) this, player, hand))
+        if (!FrameGuard.allowed((ItemFrame) (Object) this, player, hand)) {
             ci.setReturnValue(InteractionResult.FAIL);
+        }
     }
 
     @Inject(
@@ -49,9 +52,11 @@ abstract class ItemFrameMixin {
     @Inject(method = "setItem(Lnet/minecraft/world/item/ItemStack;Z)V", at = @At("RETURN"))
     private void bapp$track(ItemStack stack, boolean update, CallbackInfo ci) {
         var frame = (ItemFrame) (Object) this;
-        if (frame.level() instanceof net.minecraft.server.level.ServerLevel world
+        if (frame.level() instanceof ServerLevel world
                 && FrameGuard.partner(frame)
-                && world.getEntity(frame.getUUID()) == frame) FrameGuard.track(frame, true);
+                && world.getEntity(frame.getUUID()) == frame) {
+            FrameGuard.track(frame, true);
+        }
     }
 
     @Inject(method = "getPickResult", at = @At("RETURN"), cancellable = true)

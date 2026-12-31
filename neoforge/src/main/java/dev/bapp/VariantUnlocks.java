@@ -11,6 +11,7 @@ import java.util.*;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.item.*;
@@ -41,12 +42,16 @@ public final class VariantUnlocks {
                 var reader = new InputStreamReader(stream, StandardCharsets.UTF_8)) {
             var root = JsonParser.parseReader(reader).getAsJsonObject();
             int version = number(root, "version");
-            if (root.size() != 2 || version > 3) throw new IOException("Invalid version");
+            if (root.size() != 2 || version > 3) {
+                throw new IOException("Invalid version");
+            }
             var rows = root.getAsJsonObject("rules");
             var signature = new StringBuilder();
             for (String id : Bapp.PLUSHIES.keySet()) {
                 String base = HeldBuffs.student(id);
-                if (base.equals(id)) continue;
+                if (base.equals(id)) {
+                    continue;
+                }
                 var rule =
                         rows.has(id)
                                 ? parse(id, base, rows.getAsJsonObject(id), version)
@@ -73,12 +78,13 @@ public final class VariantUnlocks {
                                         ? ""
                                         : BuiltInRegistries.ITEM.getKey(rule.item()))
                         .append(';');
-                if (rule.press() != null)
+                if (rule.press() != null) {
                     signature
                             .append(rule.press().all())
                             .append(rule.press().conditions())
                             .append(';');
-                if (rule.event() != null)
+                }
+                if (rule.event() != null) {
                     signature
                             .append(rule.event().action())
                             .append(':')
@@ -87,15 +93,25 @@ public final class VariantUnlocks {
                             .append(rule.event().all())
                             .append(rule.event().conditions())
                             .append(';');
-                if (!special(id) || !RoleLifecycle.active(id)) continue;
-                if (!RoleLifecycle.active(base)) throw new IOException("Inactive base " + base);
-                if (rule.event() != null) actions.add(rule.event().action());
+                }
+                if (!special(id) || !RoleLifecycle.active(id)) {
+                    continue;
+                }
+                if (!RoleLifecycle.active(base)) {
+                    throw new IOException("Inactive base " + base);
+                }
+                if (rule.event() != null) {
+                    actions.add(rule.event().action());
+                }
                 byBase.computeIfAbsent(base, k -> new ArrayList<>()).add(rule);
-                if (rule.trigger().equals("explosion") || rule.event() != null && rule.amount() > 0)
+                if (rule.trigger().equals("explosion")
+                        || rule.event() != null && rule.amount() > 0) {
                     maxRadius = Math.max(maxRadius, rule.amount());
+                }
             }
-            if (!rules.keySet().containsAll(rows.keySet()))
+            if (!rules.keySet().containsAll(rows.keySet())) {
                 throw new IOException("Unknown variant");
+            }
             RoleLifecycle.bindUnlocks(signature.toString());
         } catch (IOException ex) {
             throw new IllegalStateException("Invalid variant_unlocks.json", ex);
@@ -109,10 +125,12 @@ public final class VariantUnlocks {
 
     public static Component hint(String id) {
         var rule = rules.get(id);
-        if (rule.event() != null)
+        if (rule.event() != null) {
             return rule.event().hint(Bapp.PLUSHIES.get(rule.base()).get().getDescription());
-        if (rule.press() != null)
+        }
+        if (rule.press() != null) {
             return rule.press().hint(Bapp.PLUSHIES.get(rule.base()).get().getDescription());
+        }
         return Component.translatable(
                 Bapp.ID + ".unlock." + rule.trigger(),
                 Bapp.PLUSHIES.get(rule.base()).get().getDescription(),
@@ -124,7 +142,9 @@ public final class VariantUnlocks {
     }
 
     static void press(Player p, String base, boolean music, PlushEntity doll) {
-        if (p.level().isClientSide || p.isSpectator() || !p.isAlive()) return;
+        if (p.level().isClientSide || p.isSpectator() || !p.isAlive()) {
+            return;
+        }
         for (var rule : byBase.getOrDefault(base, List.of())) {
             boolean match =
                     switch (rule.trigger()) {
@@ -137,46 +157,59 @@ public final class VariantUnlocks {
                         case "offhand" -> p.getOffhandItem().is(rule.item());
                         default -> false;
                     };
-            if (match) Patterns.discover(p, rule.design());
+            if (match) {
+                Patterns.discover(p, rule.design());
+            }
         }
     }
 
     static void signal(Player p, String action, String value) {
-        if (p == null || p.level().isClientSide || p.isSpectator() || !p.isAlive()) return;
+        if (p == null || p.level().isClientSide || p.isSpectator() || !p.isAlive()) {
+            return;
+        }
         signalHand(p, p.getMainHandItem(), action, value);
         signalHand(p, p.getOffhandItem(), action, value);
     }
 
     private static void signalHand(Player p, ItemStack stack, String action, String value) {
-        if (stack.getItem() instanceof PlushItem)
+        if (stack.getItem() instanceof PlushItem) {
             signalBase(p, Companions.role(stack), action, value);
+        }
     }
 
     static void signalBase(Player p, String base, String action, String value) {
-        if (!listens(action) || p.level().isClientSide || p.isSpectator() || !p.isAlive()) return;
+        if (!listens(action) || p.level().isClientSide || p.isSpectator() || !p.isAlive()) {
+            return;
+        }
         for (var rule : byBase.getOrDefault(base, List.of())) {
             var event = rule.event();
             if (event != null
                     && event.action().equals(action)
                     && event.value().equals(value)
-                    && event.matches(p, false)) Patterns.discover(p, rule.design());
+                    && event.matches(p, false)) {
+                Patterns.discover(p, rule.design());
+            }
         }
     }
 
     static void tick(Player p) {
         held(p, p.getMainHandItem(), -1);
         held(p, p.getOffhandItem(), -1);
-        if (listens("wear"))
-            signalHand(
-                    p, p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD), "wear", "");
+        if (listens("wear")) {
+            signalHand(p, p.getItemBySlot(EquipmentSlot.HEAD), "wear", "");
+        }
     }
 
     static void explosion(ExplosionEvent.Detonate event) {
-        if (maxRadius == 0 || event.getLevel().isClientSide) return;
+        if (maxRadius == 0 || event.getLevel().isClientSide) {
+            return;
+        }
         var center = event.getExplosion().center();
         for (var p : event.getLevel().players()) {
             double distance = p.distanceToSqr(center);
-            if (distance > maxRadius * maxRadius) continue;
+            if (distance > maxRadius * maxRadius) {
+                continue;
+            }
             held(p, p.getMainHandItem(), distance);
             held(p, p.getOffhandItem(), distance);
         }
@@ -186,17 +219,22 @@ public final class VariantUnlocks {
         if (!(stack.getItem() instanceof PlushItem)
                 || p.level().isClientSide
                 || p.isSpectator()
-                || !p.isAlive()) return;
+                || !p.isAlive()) {
+            return;
+        }
         for (var rule : byBase.getOrDefault(Companions.role(stack), List.of())) {
             if (distanceSquared >= 0) {
                 if (distanceSquared <= rule.amount() * rule.amount()
                         && (rule.trigger().equals("explosion")
                                 || rule.event() != null
                                         && rule.amount() > 0
-                                        && rule.event().matches(p, false)))
+                                        && rule.event().matches(p, false))) {
                     Patterns.discover(p, rule.design());
+                }
             } else if (rule.event() != null) {
-                if (rule.event().sampled(p, stack)) Patterns.discover(p, rule.design());
+                if (rule.event().sampled(p, stack)) {
+                    Patterns.discover(p, rule.design());
+                }
             } else if (rule.trigger().equals("minecart")
                     && p.getVehicle() instanceof AbstractMinecart) {
                 Patterns.discover(p, rule.design());
@@ -217,11 +255,15 @@ public final class VariantUnlocks {
                 || !rule.trigger().equals("biomes")
                 || p.isSpectator()
                 || p.level().isClientSide
-                || Patterns.known(p, design)) return;
+                || Patterns.known(p, design)) {
+            return;
+        }
         var data = Patterns.data(p);
         String key = "biomes/" + design;
         var visited = Companions.child(data, key);
-        if (!visited.contains(biome.toString())) visited.putBoolean(biome.toString(), true);
+        if (!visited.contains(biome.toString())) {
+            visited.putBoolean(biome.toString(), true);
+        }
         if (visited.size() >= rule.amount()) {
             Patterns.discover(p, design);
             data.remove(key);

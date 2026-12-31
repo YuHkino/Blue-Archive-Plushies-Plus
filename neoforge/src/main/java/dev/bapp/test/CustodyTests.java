@@ -3,10 +3,13 @@ package dev.bapp;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder(Bapp.ID)
@@ -23,15 +26,12 @@ public final class CustodyTests {
         try {
             checkHeldItem(h, player);
         } finally {
-            h.getLevel()
-                    .removePlayerImmediately(
-                            player, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            h.getLevel().removePlayerImmediately(player, Entity.RemovalReason.DISCARDED);
         }
         h.succeed();
     }
 
-    private static void checkHeldItem(
-            GameTestHelper h, net.minecraft.server.level.ServerPlayer player) {
+    private static void checkHeldItem(GameTestHelper h, ServerPlayer player) {
         var item = toy();
         Companions.sewn(player, item);
         var serial = Companions.id(item);
@@ -143,8 +143,7 @@ public final class CustodyTests {
         var item = toy();
         Companions.sewn(p, item);
         p.containerMenu.setCarried(item);
-        CompanionPresence.logout(
-                new net.neoforged.neoforge.event.entity.player.PlayerEvent.PlayerLoggedOutEvent(p));
+        CompanionPresence.logout(new PlayerEvent.PlayerLoggedOutEvent(p));
         h.assertTrue(
                 !CompanionLedger.get(h.getLevel()).reserved(ServiceDesk.key(item)),
                 "cursor reserved");
@@ -181,8 +180,7 @@ public final class CustodyTests {
                                         && ItemStack.matches(item, p.getOffhandItem()),
                                 "identical death copy could not be reconciled");
                     } finally {
-                        level.removePlayerImmediately(
-                                p, net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+                        level.removePlayerImmediately(p, Entity.RemovalReason.DISCARDED);
                     }
                     h.succeed();
                 });

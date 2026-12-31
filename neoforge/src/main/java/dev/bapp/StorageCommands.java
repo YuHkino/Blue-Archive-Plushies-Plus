@@ -5,13 +5,14 @@ import static net.minecraft.commands.Commands.literal;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import net.minecraft.commands.*;
 import net.minecraft.network.chat.Component;
+import net.neoforged.neoforge.event.server.ServerStoppingEvent;
 import net.neoforged.neoforge.event.tick.ServerTickEvent;
 
 /** Permission inherited from /bapp. No whole-world scans; no editing third-party inventories. */
 final class StorageCommands {
     private StorageCommands() {}
 
-    static void stop(net.neoforged.neoforge.event.server.ServerStoppingEvent event) {
+    static void stop(ServerStoppingEvent event) {
         CompanionLedger.get(event.getServer().overworld()).journal.finish();
     }
 
@@ -22,11 +23,13 @@ final class StorageCommands {
 
     static LiteralArgumentBuilder<CommandSourceStack> commands() {
         var root = literal("storage");
-        for (String op : new String[] {"status", "audit"})
+        for (String op : new String[] {"status", "audit"}) {
             root.then(literal(op).executes(c -> run(c.getSource(), op)));
+        }
         var cleanup = literal("cleanup");
-        for (String op : new String[] {"preview", "confirm"})
+        for (String op : new String[] {"preview", "confirm"}) {
             cleanup.then(literal(op).executes(c -> run(c.getSource(), op)));
+        }
         return root.then(cleanup);
     }
 

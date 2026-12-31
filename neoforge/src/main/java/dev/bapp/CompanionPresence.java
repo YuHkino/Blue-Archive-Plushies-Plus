@@ -6,6 +6,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.ChunkPos;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
 /** Private evidence only. Never send last-known positions to the client. */
@@ -38,7 +39,9 @@ final class CompanionPresence {
 
     void anchored(ServerLevel level, ItemStack stack, BlockPos pos, ItemFrame frame) {
         UUID serial = Companions.id(stack);
-        if (serial == null || !ledger.registry.matches(stack)) return;
+        if (serial == null || !ledger.registry.matches(stack)) {
+            return;
+        }
         String id = serial.toString();
         var point = new CompoundTag();
         point.putString("world", level.dimension().location().toString());
@@ -47,7 +50,9 @@ final class CompanionPresence {
             point.putUUID("frame", frame.getUUID());
             frame.getPersistentData().putUUID(Bapp.ID + ":frame_serial", serial);
         }
-        if (point.equals(anchors.get(id))) return;
+        if (point.equals(anchors.get(id))) {
+            return;
+        }
         if (anchors.contains(id)) {
             var old = anchors.getCompound(id);
             if (frame == null
@@ -62,15 +67,19 @@ final class CompanionPresence {
     }
 
     boolean confirmedAnchor(ServerLevel level, UUID serial) {
-        if (!anchors.contains(serial.toString())) return false;
+        if (!anchors.contains(serial.toString())) {
+            return false;
+        }
         var point = anchors.getCompound(serial.toString());
         var pos = BlockPos.of(point.getLong("pos"));
         for (var world : level.getServer().getAllLevels()) {
-            if (!world.dimension().location().toString().equals(point.getString("world"))) continue;
+            if (!world.dimension().location().toString().equals(point.getString("world"))) {
+                continue;
+            }
             if (!world.hasChunkAt(pos)
-                    || point.hasUUID("frame")
-                            && !world.areEntitiesLoaded(
-                                    net.minecraft.world.level.ChunkPos.asLong(pos))) return false;
+                    || point.hasUUID("frame") && !world.areEntitiesLoaded(ChunkPos.asLong(pos))) {
+                return false;
+            }
             return anchored(level, serial);
         }
         return false;
@@ -79,20 +88,31 @@ final class CompanionPresence {
     /** Recheck a known anchor in any dimension. An unloaded anchor cannot be disproved. */
     boolean anchored(ServerLevel level, UUID serial) {
         String id = serial.toString();
-        if (!anchors.contains(id)) return false;
+        if (!anchors.contains(id)) {
+            return false;
+        }
         var point = anchors.getCompound(id);
         var pos = BlockPos.of(point.getLong("pos"));
         for (var world : level.getServer().getAllLevels()) {
-            if (!world.dimension().location().toString().equals(point.getString("world"))) continue;
-            if (!world.hasChunkAt(pos)) return true;
+            if (!world.dimension().location().toString().equals(point.getString("world"))) {
+                continue;
+            }
+            if (!world.hasChunkAt(pos)) {
+                return true;
+            }
             var search = new CompanionSearch(world, serial);
             if (point.hasUUID("frame")) {
-                if (!world.areEntitiesLoaded(net.minecraft.world.level.ChunkPos.asLong(pos)))
+                if (!world.areEntitiesLoaded(ChunkPos.asLong(pos))) {
                     return true;
+                }
                 var entity = world.getEntity(point.getUUID("frame"));
-                if (entity != null && !search.find(entity).isEmpty()) return true;
+                if (entity != null && !search.find(entity).isEmpty()) {
+                    return true;
+                }
             } else if (!search.find(world.getBlockEntity(pos)).isEmpty()
-                    || search.probe.incomplete()) return true;
+                    || search.probe.incomplete()) {
+                return true;
+            }
             forget(id);
             return false;
         }
@@ -101,10 +121,14 @@ final class CompanionPresence {
 
     void removed(ItemFrame frame) {
         var data = frame.getPersistentData();
-        if (!data.hasUUID(Bapp.ID + ":frame_serial")) return;
+        if (!data.hasUUID(Bapp.ID + ":frame_serial")) {
+            return;
+        }
         String id = data.getUUID(Bapp.ID + ":frame_serial").toString();
         var point = anchors.getCompound(id);
-        if (point.hasUUID("frame") && frame.getUUID().equals(point.getUUID("frame"))) forget(id);
+        if (point.hasUUID("frame") && frame.getUUID().equals(point.getUUID("frame"))) {
+            forget(id);
+        }
     }
 
     void forget(String id) {

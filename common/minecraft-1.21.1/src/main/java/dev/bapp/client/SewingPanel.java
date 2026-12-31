@@ -4,13 +4,18 @@ import dev.bapp.*;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /** The UI sends only a choice. Payment, pattern unlocks and stack changes are server-owned. */
-public abstract class SewingPanel<M extends net.minecraft.world.inventory.AbstractContainerMenu>
+public abstract class SewingPanel<M extends AbstractContainerMenu>
         extends AbstractContainerScreen<M> {
     private static final int INK = 0xff203e60,
             BLUE = 0xff146cbc,
@@ -27,9 +32,7 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
         ADOPT
     }
 
-    protected record Buff(
-            net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,
-            Component label) {
+    protected record Buff(Holder<MobEffect> effect, Component label) {
         public Buff {}
     }
 
@@ -74,8 +77,9 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
 
     protected final void send(Action intent) {
         int id = action(intent);
-        if (id >= 0 && canPay(intent))
+        if (id >= 0 && canPay(intent)) {
             minecraft.gameMode.handleInventoryButtonClick(menu.containerId, id);
+        }
     }
 
     private boolean special(int index) {
@@ -93,8 +97,11 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
 
     private void ingredient(GuiGraphics g, ItemStack icon, int need, int x, int mx, int my) {
         int have = 0;
-        for (var stack : minecraft.player.getInventory().items)
-            if (stack.is(icon.getItem())) have += stack.getCount();
+        for (var stack : minecraft.player.getInventory().items) {
+            if (stack.is(icon.getItem())) {
+                have += stack.getCount();
+            }
+        }
         ingredient(g, icon, need, have, x, mx, my);
     }
 
@@ -110,15 +117,15 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
                 114,
                 33,
                 enough ? 0xff096650 : 0xffa22726);
-        if (hit(x, 107, 55, 22, mx, my)) tooltip = tr("count", icon.getHoverName(), have, need);
+        if (hit(x, 107, 55, 22, mx, my)) {
+            tooltip = tr("count", icon.getHoverName(), have, need);
+        }
     }
 
     private void click() {
         minecraft
                 .getSoundManager()
-                .play(
-                        net.minecraft.client.resources.sounds.SimpleSoundInstance.forUI(
-                                net.minecraft.sounds.SoundEvents.UI_BUTTON_CLICK, 1.2f));
+                .play(SimpleSoundInstance.forUI(SoundEvents.UI_BUTTON_CLICK, 1.2f));
     }
 
     private ItemStack previous = ItemStack.EMPTY;
@@ -142,11 +149,15 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
     private void updateMode() {
         var stack = doll();
         editing = eligible(stack);
-        if (!registration()) partner = false;
+        if (!registration()) {
+            partner = false;
+        }
         if (!ItemStack.matches(stack, previous)) {
             previous = stack.copy();
             focusCharge = false;
-            if (editing) effect = Math.max(0, preferred(stack));
+            if (editing) {
+                effect = Math.max(0, preferred(stack));
+            }
         }
         preview();
     }
@@ -172,8 +183,12 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
     }
 
     private int gridIndex(int x, int y) {
-        if (!editing) return SewingGrid.cell(x - 82, y - 43, design / PAGE, previews.size());
-        if (!hit(82, 43, 182, 44, x, y)) return -1;
+        if (!editing) {
+            return SewingGrid.cell(x - 82, y - 43, design / PAGE, previews.size());
+        }
+        if (!hit(82, 43, 182, 44, x, y)) {
+            return -1;
+        }
         int index = (y - 43) / 22 * 7 + (x - 82) / 26;
         return index < effects.size() ? index : -1;
     }
@@ -188,14 +203,18 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
                             design / PAGE + (vertical < 0 ? 1 : -1),
                             0,
                             SewingGrid.lastPage(previews.size()));
-            if (page != design / PAGE) design = page * PAGE;
+            if (page != design / PAGE) {
+                design = page * PAGE;
+            }
             return true;
         }
         return super.mouseScrolled(x, y, horizontal, vertical);
     }
 
     private boolean canApply() {
-        if (!editing && !doll().isEmpty()) return false;
+        if (!editing && !doll().isEmpty()) {
+            return false;
+        }
         return editing ? effect != selected(doll()) : known(design) || !special(design);
     }
 
@@ -210,11 +229,12 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
         g.fill(0, 0, 274, 222, 0xffe3f0fa);
         g.fill(0, 0, 274, 20, INK);
         g.fill(0, 0, 5, 20, AQUA);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 3; i++) {
             for (int row = 0; row < 20; row++) {
                 int x = 130 + i * 7 - row / 2;
                 g.fill(x, row, x + 4, row + 1, i == 2 ? AQUA : 0xff3284bf);
             }
+        }
         text(g, title, 7, 6, 108, 0xffffffff);
         text(g, tr(editing ? "upgrade" : "designs"), 158, 6, 109, AQUA);
         g.fill(6, 24, 70, 132, PAPER);
@@ -229,18 +249,28 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
             text(g, tr(charged ? "ready" : "empty"), 8, 74, 58, charged ? BLUE : INK);
             button(g, 9, 87, 56, tr("charge"), !charged && canPay(Action.CHARGE), mx, my);
             button(g, 9, 110, 56, tr("remove"), active >= 0, mx, my);
-            if (hit(9, 87, 56, 17, mx, my)) tooltip = tr("fuel");
-            if (hit(9, 110, 56, 17, mx, my)) tooltip = tr("freeSwitch");
+            if (hit(9, 87, 56, 17, mx, my)) {
+                tooltip = tr("fuel");
+            }
+            if (hit(9, 110, 56, 17, mx, my)) {
+                tooltip = tr("freeSwitch");
+            }
             var hint = recommended(doll);
-            if (hint != null) text(g, tr("recommend", hint), 80, 29, 182, BLUE);
-            if (focusCharge) g.renderOutline(8, 86, 58, 19, AQUA);
+            if (hint != null) {
+                text(g, tr("recommend", hint), 80, 29, 182, BLUE);
+            }
+            if (focusCharge) {
+                g.renderOutline(8, 86, 58, 19, AQUA);
+            }
         } else {
-            if (!doll.isEmpty()) text(g, tr("take"), 8, 84, 60, BLUE);
-            else {
+            if (!doll.isEmpty()) {
+                text(g, tr("take"), 8, 84, 60, BLUE);
+            } else {
                 boolean enabled = registration();
                 button(g, 9, 72, 56, tr(partner ? "partner" : "plain"), enabled, mx, my);
-                if (hit(9, 72, 56, 17, mx, my))
+                if (hit(9, 72, 56, 17, mx, my)) {
                     tooltip = tr(enabled ? "partnerHint" : "noRegister");
+                }
                 button(g, 9, 99, 16, Component.literal("-"), copies > 1, mx, my);
                 text(g, Component.literal("" + copies), 26, 103, 22, INK);
                 button(g, 49, 99, 16, Component.literal("+"), !partner && copies < 16, mx, my);
@@ -267,7 +297,9 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
         int start = editing ? 0 : design / PAGE * PAGE;
         for (int cell = 0; cell < cols * 2; cell++) {
             int i = start + cell;
-            if (i >= (editing ? effects.size() : previews.size())) break;
+            if (i >= (editing ? effects.size() : previews.size())) {
+                break;
+            }
             int x = 82 + cell % cols * step, y = 43 + cell / cols * 22;
             boolean selected = i == (editing ? effect : design);
             boolean owned = editing ? i == active : known(i);
@@ -292,24 +324,35 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
                         17,
                         17,
                         minecraft.getMobEffectTextures().get(buff.effect()));
-                if (hot == i) tooltip = buff.label();
+                if (hot == i) {
+                    tooltip = buff.label();
+                }
             } else {
                 g.renderItem(previews.get(i), x + 1, y + 2);
-                if (hot == i) tooltip = previews.get(i).getHoverName();
+                if (hot == i) {
+                    tooltip = previews.get(i).getHoverName();
+                }
             }
-            if (owned) g.fill(x + 2, y + 18, x + step - 3, y + 20, 0xff13bd9b);
+            if (owned) {
+                g.fill(x + 2, y + 18, x + step - 3, y + 20, 0xff13bd9b);
+            }
         }
         Component label =
                 editing ? effects.get(effect).label() : previews.get(design).getHoverName();
         text(g, label, 80, 92, 182, INK);
         Component cost;
-        if (editing) cost = tr(unlocked(doll) ? "freeSwitch" : "upgradeCost");
-        else if (known(design))
+        if (editing) {
+            cost = tr(unlocked(doll) ? "freeSwitch" : "upgradeCost");
+        } else if (known(design)) {
             cost = DirectoryPage.costLabel(cost(design), minecraft.player.tickCount, copies);
-        else if (special(design)) {
+        } else if (special(design)) {
             cost = TabletPlatform.hint(RoleLifecycle.designs().get(design));
-        } else cost = tr("patternCost");
-        if (minecraft.player.isCreative()) cost = tr("creative");
+        } else {
+            cost = tr("patternCost");
+        }
+        if (minecraft.player.isCreative()) {
+            cost = tr("creative");
+        }
         boolean purchase = editing && !minecraft.player.isCreative() && !unlocked(doll);
         if (purchase) {
             ingredient(g, shard, shards, 81, mx, my);
@@ -335,9 +378,13 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
             }
         } else {
             text(g, cost, 80, 114, 119, INK);
-            if (hit(80, 106, 119, 24, mx, my)) tooltip = cost;
+            if (hit(80, 106, 119, 24, mx, my)) {
+                tooltip = cost;
+            }
         }
-        if (hit(202, 110, 60, 17, mx, my)) tooltip = cost;
+        if (hit(202, 110, 60, 17, mx, my)) {
+            tooltip = cost;
+        }
         boolean paid = canPay(primary());
         String actionLabel =
                 editing
@@ -354,7 +401,9 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
                 my);
         extras(g, mx, my);
         for (var slot : menu.slots) {
-            if (slot.index == 0) continue;
+            if (slot.index == 0) {
+                continue;
+            }
             g.fill(slot.x - 1, slot.y - 1, slot.x + 16, slot.y + 16, 0xffb7cfe2);
             g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, PAPER);
         }
@@ -367,8 +416,11 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
     @Override
     public void render(GuiGraphics g, int x, int y, float partial) {
         super.render(g, x, y, partial);
-        if (tooltip != null && menu.getCarried().isEmpty()) g.renderTooltip(font, tooltip, x, y);
-        else renderTooltip(g, x, y);
+        if (tooltip != null && menu.getCarried().isEmpty()) {
+            g.renderTooltip(font, tooltip, x, y);
+        } else {
+            renderTooltip(g, x, y);
+        }
     }
 
     @Override
@@ -376,7 +428,9 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
         updateMode();
         int mx = (int) x - leftPos, my = (int) y - topPos;
         if (key == 0 && menu.getCarried().isEmpty()) {
-            if (extraClick(mx, my)) return true;
+            if (extraClick(mx, my)) {
+                return true;
+            }
             if (!editing && doll().isEmpty()) {
                 if (hit(9, 72, 56, 17, mx, my) && registration()) {
                     partner = !partner;
@@ -395,7 +449,9 @@ public abstract class SewingPanel<M extends net.minecraft.world.inventory.Abstra
                 if (editing) {
                     effect = i;
                     focusCharge = false;
-                } else design = i;
+                } else {
+                    design = i;
+                }
                 click();
                 return true;
             }

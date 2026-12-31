@@ -14,14 +14,25 @@ final class StorageProbe {
     }
 
     Optional<ItemStack> item(ItemStack root) {
-        if (match.test(root)) return Optional.of(root);
+        if (match.test(root)) {
+            return Optional.of(root);
+        }
         var container = root.get(DataComponents.CONTAINER);
-        if (container != null)
-            for (var stack : container.nonEmptyItems())
-                if (match.test(stack)) return Optional.of(stack);
+        if (container != null) {
+            for (var stack : container.nonEmptyItems()) {
+                if (match.test(stack)) {
+                    return Optional.of(stack);
+                }
+            }
+        }
         var bundle = root.get(DataComponents.BUNDLE_CONTENTS);
-        if (bundle != null)
-            for (var stack : bundle.items()) if (match.test(stack)) return Optional.of(stack);
+        if (bundle != null) {
+            for (var stack : bundle.items()) {
+                if (match.test(stack)) {
+                    return Optional.of(stack);
+                }
+            }
+        }
         return Optional.empty();
     }
 

@@ -54,7 +54,9 @@ final class ActionWheelScreen extends Screen {
     }
 
     private int hit(double x, double y) {
-        if (!more) return layout.hit(x - cx, y - cy, inner, outer);
+        if (!more) {
+            return layout.hit(x - cx, y - cy, inner, outer);
+        }
         int row = (int) Math.floor((y - listTop()) / 24);
         return Math.abs(x - cx) <= Math.min(140, width / 2 - 10)
                         && row >= 0
@@ -71,7 +73,9 @@ final class ActionWheelScreen extends Screen {
     }
 
     private int color(int slot) {
-        if (slot < 0) return 0;
+        if (slot < 0) {
+            return 0;
+        }
         boolean selected =
                 slot < layout.ring().size()
                         && layout.ring().get(slot).id().equals(offer.selected());
@@ -103,13 +107,14 @@ final class ActionWheelScreen extends Screen {
             int maxWidth = count <= 2 ? outer : Math.max(28, (int) (outer * 1.5 / count * 3));
             var lines = font.split(label, maxWidth);
             int lineY = y - Math.min(2, lines.size()) * font.lineHeight / 2;
-            for (int i = 0; i < Math.min(2, lines.size()); i++)
+            for (int i = 0; i < Math.min(2, lines.size()); i++) {
                 g.drawCenteredString(
                         font,
                         lines.get(i),
                         x,
                         lineY + i * font.lineHeight,
                         !overflow && !enabled(layout.ring().get(slot)) ? 0xff7890a4 : TEXT);
+            }
         }
         var item =
                 net.minecraft.core.registries.BuiltInRegistries.ITEM.getOptional(
@@ -184,7 +189,9 @@ final class ActionWheelScreen extends Screen {
                         y + 7,
                         enabled(layout.more().get(index)) ? TEXT : 0xff7890a4);
             }
-        } else ring(g);
+        } else {
+            ring(g);
+        }
         var hovered =
                 focus < 0
                         ? null
@@ -207,14 +214,18 @@ final class ActionWheelScreen extends Screen {
     }
 
     private void confirm(int index) {
-        if (index < 0) return;
+        if (index < 0) {
+            return;
+        }
         if (!more && index == layout.ring().size()) {
             more = true;
             focus = -1;
             return;
         }
         var action = (more ? layout.more() : layout.ring()).get(index);
-        if (!enabled(action)) return;
+        if (!enabled(action)) {
+            return;
+        }
         ActionWheel.send(offer.token(), action.id());
         onClose();
     }
@@ -225,7 +236,9 @@ final class ActionWheelScreen extends Screen {
             if (more) {
                 more = false;
                 focus = -1;
-            } else onClose();
+            } else {
+                onClose();
+            }
             return true;
         }
         if (button == 0) {
@@ -260,12 +273,13 @@ final class ActionWheelScreen extends Screen {
                     focus < 0
                             ? (previous ? count - 1 : 0)
                             : Math.floorMod(focus + (previous ? -1 : 1), count);
-            if (more)
+            if (more) {
                 offset =
                         Math.clamp(
                                 focus - visible() + 1,
                                 0,
                                 Math.max(0, layout.more().size() - visible()));
+            }
             return true;
         }
         if (key == GLFW.GLFW_KEY_ENTER || key == GLFW.GLFW_KEY_KP_ENTER) {

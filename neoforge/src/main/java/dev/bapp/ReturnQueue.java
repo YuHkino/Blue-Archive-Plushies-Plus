@@ -1,6 +1,7 @@
 package dev.bapp;
 
 import java.util.*;
+import java.util.function.Function;
 import net.minecraft.core.RegistryAccess;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -34,10 +35,14 @@ final class ReturnQueue {
         for (String owner : new ArrayList<>(pending.getAllKeys())) {
             if (pending.get(owner) instanceof ListTag list && list.isEmpty()) {
                 count++;
-                if (apply) pending.remove(owner);
+                if (apply) {
+                    pending.remove(owner);
+                }
             }
         }
-        if (count > 0 && apply) ledger.setDirty();
+        if (count > 0 && apply) {
+            ledger.setDirty();
+        }
         return count;
     }
 
@@ -50,7 +55,9 @@ final class ReturnQueue {
     }
 
     void index(RegistryAccess registries) {
-        if (indexed) return;
+        if (indexed) {
+            return;
+        }
         indexed = true;
         ledger.desk.validateParcels(registries);
         for (String key : pending.getAllKeys()) {
@@ -60,32 +67,47 @@ final class ReturnQueue {
                         ItemStack.parseOptional(
                                 registries, queue.getCompound(i).getCompound("item"));
                 var serial = Companions.id(stack);
-                if (serial == null) throw new IllegalStateException("Unreadable pending companion");
+                if (serial == null) {
+                    throw new IllegalStateException("Unreadable pending companion");
+                }
                 String id = serial.toString();
                 indexDeath(key, queue.getCompound(i), id, stack);
                 if (!reserved.add(id)
                         || ledger.desk.occupied(id)
                         || !ledger.registry.matches(stack)
-                        || !key.equals(String.valueOf(Companions.holder(stack))))
+                        || !key.equals(String.valueOf(Companions.holder(stack)))) {
                     ledger.safety.hold(id, "invalid_return");
+                }
             }
         }
     }
 
     boolean enqueue(ItemEntity drop, UUID owner, String reason) {
         var stack = drop.getItem();
-        if (owner == null || drop.isRemoved() || !ledger.registry.matches(stack)) return false;
+        if (owner == null || drop.isRemoved() || !ledger.registry.matches(stack)) {
+            return false;
+        }
         UUID holder = Companions.holder(stack);
-        if (holder != null && !holder.equals(owner)) return false;
+        if (holder != null && !holder.equals(owner)) {
+            return false;
+        }
         index(drop.level().registryAccess());
         UUID serial = Companions.id(stack);
-        if (serial == null || ledger.reserved(serial.toString())) return false;
+        if (serial == null || ledger.reserved(serial.toString())) {
+            return false;
+        }
         var entry = new CompoundTag();
         entry.put("item", stack.save(drop.level().registryAccess()));
-        if (!"death".equals(reason)) SourceWitness.mark(entry, drop);
-        if ("death".equals(reason)) DeathGuard.mark(entry, drop);
+        if (!"death".equals(reason)) {
+            SourceWitness.mark(entry, drop);
+        }
+        if ("death".equals(reason)) {
+            DeathGuard.mark(entry, drop);
+        }
         entry.putString("reason", "death".equals(reason) ? "returned" : reason);
-        if (!ledger.journal.begin(serial.toString(), "enqueue", owner)) return false;
+        if (!ledger.journal.begin(serial.toString(), "enqueue", owner)) {
+            return false;
+        }
         String key = owner.toString();
         var queue = pending.getList(key, Tag.TAG_COMPOUND);
         queue.add(entry);
@@ -94,7 +116,9 @@ final class ReturnQueue {
         reserved.add(serial.toString());
         ledger.desk.acquired(stack);
         ledger.journal.commit(serial.toString(), null);
-        if (!"death".equals(reason)) ledger.journal.source(serial.toString(), drop.getUUID());
+        if (!"death".equals(reason)) {
+            ledger.journal.source(serial.toString(), drop.getUUID());
+        }
         ledger.setDirty();
         drop.setItem(ItemStack.EMPTY);
         drop.discard();
@@ -110,13 +134,19 @@ final class ReturnQueue {
         var queue = pending.getList(key, Tag.TAG_COMPOUND);
         for (int i = 0; i < queue.size(); i++) {
             var entry = queue.getCompound(i);
-            if (!entry.contains("deathWorld")) continue;
+            if (!entry.contains("deathWorld")) {
+                continue;
+            }
             var saved = ItemStack.parseOptional(player.registryAccess(), entry.getCompound("item"));
-            if (!ItemStack.matches(saved, chosen)) continue;
+            if (!ItemStack.matches(saved, chosen)) {
+                continue;
+            }
             if (settle) {
                 forgetDeath(key, entry);
                 queue.remove(i);
-                if (queue.isEmpty()) pending.remove(key);
+                if (queue.isEmpty()) {
+                    pending.remove(key);
+                }
                 reserved.remove(ServiceDesk.key(chosen));
                 ledger.setDirty();
             }
@@ -132,8 +162,12 @@ final class ReturnQueue {
             var item =
                     ItemStack.parseOptional(
                             owner.registryAccess(), queue.getCompound(i).getCompound("item"));
-            if (!id.equals(ServiceDesk.key(item))) continue;
-            if (!found.isEmpty()) return ItemStack.EMPTY;
+            if (!id.equals(ServiceDesk.key(item))) {
+                continue;
+            }
+            if (!found.isEmpty()) {
+                return ItemStack.EMPTY;
+            }
             found = item;
         }
         return found;
@@ -143,19 +177,24 @@ final class ReturnQueue {
     private final Map<String, Map<CompoundTag, ServiceDesk.Message>> deathViews = new HashMap<>();
 
     private void indexDeath(String owner, CompoundTag entry, String id, ItemStack stack) {
-        if (entry.contains("deathWorld"))
+        if (entry.contains("deathWorld")) {
             deathViews
                     .computeIfAbsent(owner, k -> new IdentityHashMap<>())
                     .put(
                             entry,
                             new ServiceDesk.Message(id, 0, false, entry, Companions.role(stack)));
+        }
     }
 
     private void forgetDeath(String owner, CompoundTag entry) {
         var messages = deathViews.get(owner);
-        if (messages == null) return;
+        if (messages == null) {
+            return;
+        }
         messages.remove(entry);
-        if (messages.isEmpty()) deathViews.remove(owner);
+        if (messages.isEmpty()) {
+            deathViews.remove(owner);
+        }
     }
 
     int deathCount(Player player) {
@@ -166,31 +205,42 @@ final class ReturnQueue {
     void describeDeath(Player player, List<ServiceDesk.Message> list) {
         index(player.registryAccess());
         var messages = deathViews.get(player.getStringUUID());
-        if (messages != null) list.addAll(messages.values());
+        if (messages != null) {
+            list.addAll(messages.values());
+        }
     }
 
     // Player ticks may all align. Queue IDs only and resolve the current player after
     // respawn/dimension changes.
     void schedule(Player player) {
-        if (pending.contains(player.getStringUUID())) ready.add(player.getUUID());
+        if (pending.contains(player.getStringUUID())) {
+            ready.add(player.getUUID());
+        }
     }
 
-    void advance(java.util.function.Function<UUID, Player> online) {
+    void advance(Function<UUID, Player> online) {
         var write = ledger.journal.delivery();
         if (write != null) {
-            if (!write.work().isDone()) return;
+            if (!write.work().isDone()) {
+                return;
+            }
             try {
                 var player = online.apply(write.owner());
-                if (player != null && player.getUUID().equals(write.owner()))
+                if (player != null && player.getUUID().equals(write.owner())) {
                     deliver(player, true, write);
+                }
             } finally {
                 ledger.journal.releaseDelivery();
             }
             return;
         }
-        if (ready.isEmpty()) return;
+        if (ready.isEmpty()) {
+            return;
+        }
         var player = online.apply(ready.removeFirst());
-        if (player != null) deliver(player, ledger.journal.persistent(), null);
+        if (player != null) {
+            deliver(player, ledger.journal.persistent(), null);
+        }
     }
 
     void deliver(Player player) {
@@ -199,7 +249,9 @@ final class ReturnQueue {
 
     private void deliver(Player player, boolean staged, DeliveryWrite write) {
         String key = player.getStringUUID();
-        if (!pending.contains(key) || !player.isAlive() || player.isSpectator()) return;
+        if (!pending.contains(key) || !player.isAlive() || player.isSpectator()) {
+            return;
+        }
         index(player.registryAccess());
         var queue = pending.getList(key, Tag.TAG_COMPOUND);
         int next = Math.min(cursors.getOrDefault(key, queue.size() - 1), queue.size() - 1);
@@ -207,8 +259,11 @@ final class ReturnQueue {
         int budget = Math.min(4, queue.size());
         if (write != null) {
             next = write.slot();
-            if (next < 0 || next >= queue.size() || !write.entry().equals(queue.getCompound(next)))
+            if (next < 0
+                    || next >= queue.size()
+                    || !write.entry().equals(queue.getCompound(next))) {
                 return;
+            }
             budget = 1;
         }
         while (budget-- > 0 && !queue.isEmpty()) {
@@ -216,26 +271,40 @@ final class ReturnQueue {
             next = i - 1;
             cursors.put(key, next);
             int slot = player.getInventory().getFreeSlot();
-            if (slot < 0) return;
+            if (slot < 0) {
+                return;
+            }
             var entry = queue.getCompound(i);
             var stack = ItemStack.parseOptional(player.registryAccess(), entry.getCompound("item"));
-            if (!ledger.registry.matches(stack)) continue;
+            if (!ledger.registry.matches(stack)) {
+                continue;
+            }
             var holder = Companions.holder(stack);
-            if (holder != null && !player.getUUID().equals(holder)) continue;
+            if (holder != null && !player.getUUID().equals(holder)) {
+                continue;
+            }
             var serial = Companions.id(stack);
-            if (serial == null) continue;
+            if (serial == null) {
+                continue;
+            }
             String id = serial.toString();
             if (!reserved.contains(id)
                     || ledger.desk.occupied(id)
                     || deaths.waiting(player, id, entry, ledger)
-                    || !CompanionRecovery.clear(ledger, player, id, entry)) continue;
+                    || !CompanionRecovery.clear(ledger, player, id, entry)) {
+                continue;
+            }
             if (staged) {
                 if (write == null) {
                     ledger.journal.stageDelivery(id, player.getUUID(), i, entry);
                     return;
                 }
-                if (!ledger.journal.publishDelivery(id)) return;
-            } else if (!ledger.journal.begin(id, "deliver", player.getUUID())) return;
+                if (!ledger.journal.publishDelivery(id)) {
+                    return;
+                }
+            } else if (!ledger.journal.begin(id, "deliver", player.getUUID())) {
+                return;
+            }
             reserved.remove(id);
             player.getInventory().setItem(slot, stack);
             forgetDeath(key, entry);

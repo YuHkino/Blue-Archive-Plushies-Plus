@@ -4,6 +4,7 @@ import java.util.*;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -66,16 +67,20 @@ public record CompanionLocate(
             var level = player.serverLevel();
             var ledger = CompanionLedger.get(level);
             String id = serial.toString();
-            if (!valid(player, now)) return new CompanionLocate(true, id, "clear", "", List.of());
-            if (ledger.safety.blocked(id))
+            if (!valid(player, now)) {
+                return new CompanionLocate(true, id, "clear", "", List.of());
+            }
+            if (ledger.safety.blocked(id)) {
                 return new CompanionLocate(true, id, "conflict", world, List.of());
-            if (ledger.reserved(id))
+            }
+            if (ledger.reserved(id)) {
                 return new CompanionLocate(
                         true,
                         id,
                         ledger.returns.contains(id) ? "returning" : "desk",
                         world,
                         List.of());
+            }
             var search = new CompanionSearch(level, serial);
             var own = search.find(player.getInventory());
             if (!own.isEmpty()) {
@@ -91,10 +96,12 @@ public record CompanionLocate(
                                         player.blockPosition(),
                                         Companions.role(own))));
             }
-            if (!search.find(player.getEnderChestInventory()).isEmpty())
+            if (!search.find(player.getEnderChestInventory()).isEmpty()) {
                 return new CompanionLocate(true, id, "ender", world, List.of());
-            if (!search.find(player.containerMenu.getCarried()).isEmpty())
+            }
+            if (!search.find(player.containerMenu.getCarried()).isEmpty()) {
                 return new CompanionLocate(true, id, "cursor", world, List.of());
+            }
             searching = true;
             var markers = scan.nearby(search, player, now);
             String state =
@@ -116,30 +123,31 @@ public record CompanionLocate(
         this(false, serial.toString(), "", "", List.of());
     }
 
-    static final net.minecraft.network.codec.StreamCodec<RegistryFriendlyByteBuf, CompanionLocate>
-            CODEC =
-                    net.minecraft.network.codec.StreamCodec.of(
-                            (b, p) -> {
-                                b.writeBoolean(p.reply);
-                                b.writeUtf(p.serial, 36);
-                                b.writeUtf(p.state, 24);
-                                b.writeUtf(p.world, 32767);
-                                b.writeVarInt(Math.min(64, p.markers.size()));
-                                p.markers.stream().limit(64).forEach(m -> Marker.write(b, m));
-                            },
-                            b -> {
-                                boolean reply = b.readBoolean();
-                                String serial = b.readUtf(36),
-                                        state = b.readUtf(24),
-                                        world = b.readUtf(32767);
-                                int count = b.readVarInt();
-                                if (count < 0 || count > 64)
-                                    throw new IllegalArgumentException(
-                                            "Invalid locator marker count");
-                                var markers = new ArrayList<Marker>(count);
-                                for (int i = 0; i < count; i++) markers.add(Marker.read(b));
-                                return new CompanionLocate(reply, serial, state, world, markers);
-                            });
+    static final StreamCodec<RegistryFriendlyByteBuf, CompanionLocate> CODEC =
+            StreamCodec.of(
+                    (b, p) -> {
+                        b.writeBoolean(p.reply);
+                        b.writeUtf(p.serial, 36);
+                        b.writeUtf(p.state, 24);
+                        b.writeUtf(p.world, 32767);
+                        b.writeVarInt(Math.min(64, p.markers.size()));
+                        p.markers.stream().limit(64).forEach(m -> Marker.write(b, m));
+                    },
+                    b -> {
+                        boolean reply = b.readBoolean();
+                        String serial = b.readUtf(36),
+                                state = b.readUtf(24),
+                                world = b.readUtf(32767);
+                        int count = b.readVarInt();
+                        if (count < 0 || count > 64) {
+                            throw new IllegalArgumentException("Invalid locator marker count");
+                        }
+                        var markers = new ArrayList<Marker>(count);
+                        for (int i = 0; i < count; i++) {
+                            markers.add(Marker.read(b));
+                        }
+                        return new CompanionLocate(reply, serial, state, world, markers);
+                    });
 
     @Override
     public Type<CompanionLocate> type() {
@@ -156,8 +164,9 @@ public record CompanionLocate(
                         REQUEST,
                         CODEC,
                         (packet, ctx) -> {
-                            if (ctx.player() instanceof ServerPlayer player)
+                            if (ctx.player() instanceof ServerPlayer player) {
                                 start(player, packet.serial);
+                            }
                         });
         event.registrar("4").playToClient(RESPONSE, CODEC, (packet, ctx) -> receive.accept(packet));
     }
@@ -167,16 +176,22 @@ public record CompanionLocate(
     }
 
     static Session start(ServerPlayer player, String text) {
-        if (!allowed(player)) return null;
+        if (!allowed(player)) {
+            return null;
+        }
         UUID serial;
         try {
             serial = UUID.fromString(text);
         } catch (IllegalArgumentException e) {
             return null;
         }
-        if (!CompanionRegistry.manages(player, serial)) return null;
+        if (!CompanionRegistry.manages(player, serial)) {
+            return null;
+        }
         Session old = SESSIONS.get(player);
-        if (old != null && player.level().getGameTime() - old.started < 10) return null;
+        if (old != null && player.level().getGameTime() - old.started < 10) {
+            return null;
+        }
         Session session = new Session(serial, player.serverLevel());
         SESSIONS.put(player, session);
         return session;
@@ -184,9 +199,13 @@ public record CompanionLocate(
 
     public static void tick(ServerPlayer player) {
         var session = SESSIONS.get(player);
-        if (session == null) return;
+        if (session == null) {
+            return;
+        }
         long now = player.level().getGameTime();
-        if (now < session.nextRefresh) return;
+        if (now < session.nextRefresh) {
+            return;
+        }
         if (!session.valid(player, now)) {
             SESSIONS.remove(player);
             PacketDistributor.sendToPlayer(
@@ -195,7 +214,9 @@ public record CompanionLocate(
             return;
         }
         var response = session.refresh(player, now);
-        if (response.state.equals("found")) SESSIONS.remove(player);
+        if (response.state.equals("found")) {
+            SESSIONS.remove(player);
+        }
         PacketDistributor.sendToPlayer(player, response);
     }
 }

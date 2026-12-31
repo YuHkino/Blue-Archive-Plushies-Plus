@@ -15,6 +15,8 @@ abstract class PlushHandMixin {
     @Inject(method = "itemUsed", at = @At("HEAD"), cancellable = true)
     private void bapp$steady(InteractionHand hand, CallbackInfo ci) {
         var player = Minecraft.getInstance().player;
-        if (PlushItem.squeezing(player, hand)) ci.cancel();
+        if (PlushItem.squeezing(player, hand)) {
+            ci.cancel();
+        }
     }
 }

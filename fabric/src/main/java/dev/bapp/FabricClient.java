@@ -2,15 +2,25 @@ package dev.bapp;
 
 import com.mojang.blaze3d.vertex.*;
 import com.mojang.math.Axis;
+import dev.bapp.client.Feedback;
 import dev.bapp.client.MotionClient;
+import dev.bapp.client.jei.JeiFeatures;
 import dev.bapp.core.*;
+import java.util.OptionalDouble;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
+import net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking;
 import net.fabricmc.fabric.api.client.rendering.v1.*;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
 import net.minecraft.client.renderer.*;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.texture.TextureAtlas;
 import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -23,26 +33,21 @@ public final class FabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         TabletPlatform.register();
         FabricParticles.init();
-        if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("jei")
-                && dev.bapp.client.jei.JeiFeatures.SUPPORTED) {
-            net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking
-                    .registerGlobalReceiver(
-                            Prices.TYPE, (packet, ctx) -> Prices.update(packet.book()));
-            net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
-                    .register((handler, mc) -> Prices.update(null));
+        if (FabricLoader.getInstance().isModLoaded("jei") && JeiFeatures.SUPPORTED) {
+            ClientPlayNetworking.registerGlobalReceiver(
+                    Prices.TYPE, (packet, ctx) -> Prices.update(packet.book()));
+            ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> Prices.update(null));
         }
         LocationHint.init();
         NoticeHud.init();
         MotionClient.init();
-        dev.bapp.client.Feedback.init();
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(
-                FabricInput::tick);
+        Feedback.init();
+        ClientTickEvents.END_CLIENT_TICK.register(FabricInput::tick);
         MenuScreens.register(Bapp.menu, SewingScreen::new);
         BlockEntityRendererRegistry.register(
                 Bapp.type,
                 context ->
-                        new net.minecraft.client.renderer.blockentity.BlockEntityRenderer<
-                                PlushEntity>() {
+                        new BlockEntityRenderer<PlushEntity>() {
                             @Override
                             public int getViewDistance() {
                                 return PREFERENCES.range;
@@ -59,18 +64,21 @@ public final class FabricClient implements ClientModInitializer {
                                 placed(doll, partial, pose, buffers, light, overlay);
                             }
                         });
-        for (var item : Bapp.PLUSHIES.values())
+        for (var item : Bapp.PLUSHIES.values()) {
             BuiltinItemRendererRegistry.INSTANCE.register(item, FabricClient::held);
+        }
     }
 
     public static boolean framed(
             ItemStack stack,
-            net.minecraft.core.Direction direction,
+            Direction direction,
             PoseStack pose,
             MultiBufferSource buffers,
             int light,
             int overlay) {
-        if (!(stack.getItem() instanceof PlushItem item)) return false;
+        if (!(stack.getItem() instanceof PlushItem item)) {
+            return false;
+        }
         pose.pushPose();
         try {
             framePose(pose, direction);
@@ -93,13 +101,14 @@ public final class FabricClient implements ClientModInitializer {
         return true;
     }
 
-    private static void framePose(PoseStack poses, net.minecraft.core.Direction direction) {
+    private static void framePose(PoseStack poses, Direction direction) {
         if (direction.getAxis().isHorizontal()) {
             poses.translate(-.5, -6.5 / 16, -.5 - .32);
         } else {
             poses.mulPose(Axis.XP.rotationDegrees(-90));
-            if (direction == net.minecraft.core.Direction.DOWN)
+            if (direction == Direction.DOWN) {
                 poses.mulPose(Axis.YP.rotationDegrees(180));
+            }
             poses.translate(-.5, 0, -.5);
         }
     }
@@ -154,13 +163,15 @@ public final class FabricClient implements ClientModInitializer {
                                 && action.clip() != null
                                 && (!action.oneShot() || doll.actionStart != Long.MIN_VALUE)
                         ? action.time(doll.clock, doll.actionStart, tick, partial)
-                        : java.util.OptionalDouble.empty();
-        if (time.isPresent() && !MotionClient.compatible(doll.target(), action))
-            time = java.util.OptionalDouble.empty();
+                        : OptionalDouble.empty();
+        if (time.isPresent() && !MotionClient.compatible(doll.target(), action)) {
+            time = OptionalDouble.empty();
+        }
         var dance = Dance.REST;
         if (PREFERENCES.dance && time.isEmpty()) {
-            if (doll.pinned()) dance = doll.dancePose(tick, partial);
-            else if (doll.clock.beat() > 0) {
+            if (doll.pinned()) {
+                dance = doll.dancePose(tick, partial);
+            } else if (doll.clock.beat() > 0) {
                 boolean distant =
                         PREFERENCES.full < PREFERENCES.range
                                 && doll.clock.stop() < 0
@@ -211,15 +222,21 @@ public final class FabricClient implements ClientModInitializer {
         pose.pushPose();
         try {
             pose.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
-            if (yaw != 0) pose.mulPose(Axis.YP.rotationDegrees(yaw));
-            if (width != 1 || height != 1) pose.scale(width, height, width);
+            if (yaw != 0) {
+                pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            }
+            if (width != 1 || height != 1) {
+                pose.scale(width, height, width);
+            }
             pose.translate(-.5, 0, -.5);
             var model = mc.getBlockRenderer().getBlockModel(state);
             var buffer =
                     buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
             if (action != null
                     && MotionClient.animate(
-                            doll.target(), action, time, pose, buffer, light, overlay)) return;
+                            doll.target(), action, time, pose, buffer, light, overlay)) {
+                return;
+            }
             if (doll == null
                     || !MusicWheel.DEFAULT.equals(doll.action)
                     || !MotionClient.idle(
@@ -230,9 +247,11 @@ public final class FabricClient implements ClientModInitializer {
                             pose,
                             buffer,
                             light,
-                            overlay)) drawLayer(mc, model, pose, buffer, light, overlay, angle);
+                            overlay)) {
+                drawLayer(mc, model, pose, buffer, light, overlay, angle);
+            }
             MotionClient.layers(
-                    net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+                    BuiltInRegistries.BLOCK.getKey(state.getBlock()),
                     pose,
                     buffers,
                     light,

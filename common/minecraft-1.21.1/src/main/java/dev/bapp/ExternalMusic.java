@@ -5,6 +5,7 @@ import dev.bapp.core.Dance;
 import dev.bapp.core.MusicSources;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import java.util.*;
+import java.util.function.Predicate;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
@@ -41,14 +42,20 @@ final class ExternalMusic {
         }
     }
 
-    static void register(java.util.function.Predicate<String> loaded) {
+    static void register(Predicate<String> loaded) {
         providers.clear();
-        if (loaded.test("iammusicplayer")) optional("iammusicplayer", ImpMusic::new);
-        if (loaded.test("netmusic")) optional("netmusic", NetMusicSource::new);
+        if (loaded.test("iammusicplayer")) {
+            optional("iammusicplayer", ImpMusic::new);
+        }
+        if (loaded.test("netmusic")) {
+            optional("netmusic", NetMusicSource::new);
+        }
     }
 
     static Dance at(ServerLevel world, BlockPos pos) {
-        if (providers.isEmpty()) return Dance.IDLE;
+        if (providers.isEmpty()) {
+            return Dance.IDLE;
+        }
         var state = worlds.computeIfAbsent(world, k -> new ExternalMusic());
         return state.sample(world, pos, world.getGameTime());
     }
@@ -59,21 +66,27 @@ final class ExternalMusic {
             checked.clear();
             listeners.clear();
         }
-        if (!listeners.add(ChunkPos.asLong(pos)))
+        if (!listeners.add(ChunkPos.asLong(pos))) {
             return sources.at(pos.getX() + .5, pos.getY() + .5, pos.getZ() + .5);
+        }
         for (var provider : providers) {
             Long retry = retryAt.get(provider);
-            if (retry != null && (now < retry || !refresh)) continue;
+            if (retry != null && (now < retry || !refresh)) {
+                continue;
+            }
             try {
                 provider.sample(world, pos, sources, checked, refresh);
-                if (retry != null) retryAt.remove(provider);
+                if (retry != null) {
+                    retryAt.remove(provider);
+                }
             } catch (ReflectiveOperationException | RuntimeException | LinkageError ex) {
-                if (retry == null)
+                if (retry == null) {
                     LogUtils.getLogger()
                             .warn(
                                     "BAPP paused music provider {}",
                                     provider.getClass().getSimpleName(),
                                     ex);
+                }
                 retryAt.put(provider, now + 1200);
             }
         }

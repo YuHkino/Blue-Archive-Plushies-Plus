@@ -31,8 +31,9 @@ final class CompanionIdentity {
 
     static void protect(ItemStack stack) {
         if (stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY)
-                .contains(PREFIX + "plain"))
+                .contains(PREFIX + "plain")) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.remove(PREFIX + "plain"));
+        }
         stack.set(DataComponents.MAX_STACK_SIZE, 1);
         stack.set(DataComponents.FIRE_RESISTANT, Unit.INSTANCE);
     }
@@ -51,7 +52,9 @@ final class CompanionIdentity {
     }
 
     static String shortId(UUID id) {
-        if (id == null) return "--------";
+        if (id == null) {
+            return "--------";
+        }
         long value =
                 id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(), 19);
         String alphabet = "23456789ABCDEFGHJKLMNPQRSTUVWXYZ";

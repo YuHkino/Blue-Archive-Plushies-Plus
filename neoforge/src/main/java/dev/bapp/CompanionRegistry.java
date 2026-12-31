@@ -44,7 +44,9 @@ final class CompanionRegistry {
         UUID serial = Companions.id(stack);
         if (!(stack.getItem() instanceof PlushItem)
                 || DollKind.of(stack) != DollKind.NUMBERED
-                || serial == null) return false;
+                || serial == null) {
+            return false;
+        }
         var entry = entries.getCompound(serial.toString());
         return CompanionIdentity.matches(entry, Companions.holder(stack), Companions.role(stack));
     }
@@ -59,9 +61,13 @@ final class CompanionRegistry {
     /** Never transfer a serial while a second physical copy is known to be elsewhere. */
     boolean transferable(Player player, ItemStack stack) {
         UUID serial = Companions.id(stack);
-        if (serial == null || !matches(stack) || ledger.reserved(serial.toString())) return false;
+        if (serial == null || !matches(stack) || ledger.reserved(serial.toString())) {
+            return false;
+        }
         var level = (ServerLevel) player.level();
-        if (ledger.presence.anchored(level, serial)) return false;
+        if (ledger.presence.anchored(level, serial)) {
+            return false;
+        }
         var inventory = player.getInventory();
         var search = new CompanionSearch(level, serial);
         boolean skipped = false;
@@ -71,11 +77,17 @@ final class CompanionRegistry {
                 skipped = true;
                 continue;
             }
-            if (!search.find(item).isEmpty()) return false;
+            if (!search.find(item).isEmpty()) {
+                return false;
+            }
         }
         if (!search.find(player.getEnderChestInventory()).isEmpty()
-                || CompanionSearch.menu(player, search.probe)) return false;
-        if (!StorageAdapters.probe(search.probe, a -> a.entity(player), 0).isEmpty()) return false;
+                || CompanionSearch.menu(player, search.probe)) {
+            return false;
+        }
+        if (!StorageAdapters.probe(search.probe, a -> a.entity(player), 0).isEmpty()) {
+            return false;
+        }
         return !search.probe.incomplete()
                 && CompanionSearch.custody(player, serial, true) == StorageProbe.Result.ABSENT;
     }
@@ -94,7 +106,9 @@ final class CompanionRegistry {
         if (!(player.level() instanceof ServerLevel level)
                 || !player.isAlive()
                 || player.isSpectator()
-                || !Companions.registered(player, serial)) return false;
+                || !Companions.registered(player, serial)) {
+            return false;
+        }
         return CompanionLedger.get(level).registry.owns(player, serial.toString());
     }
 

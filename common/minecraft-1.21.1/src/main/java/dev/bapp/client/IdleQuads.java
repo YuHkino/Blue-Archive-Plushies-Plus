@@ -41,12 +41,15 @@ final class IdleQuads {
             BufferBuilder buffer,
             int light,
             int overlay) {
-        if (faces.isEmpty()) return;
+        if (faces.isEmpty()) {
+            return;
+        }
         // Same arguments as NeoForge's readExistingColor overload, once per list rather than per
         // face.
         float[] brightness = {1, 1, 1, 1};
         int[] lights = {light, light, light, light};
-        for (var face : faces)
+        for (var face : faces) {
             buffer.putBulkData(pose, face, brightness, 1, 1, 1, 1, lights, overlay, true);
+        }
     }
 }

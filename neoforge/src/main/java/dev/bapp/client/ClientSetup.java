@@ -1,23 +1,37 @@
 package dev.bapp.client;
 
+import dev.bapp.ActionWheel;
 import dev.bapp.Bapp;
 import dev.bapp.CompanionLocate;
 import dev.bapp.CompanionNotice;
 import dev.bapp.CostSync;
 import dev.bapp.PartnerDelete;
+import dev.bapp.PlushEntity;
 import dev.bapp.PlushItem;
 import dev.bapp.TabletItem;
 import dev.bapp.core.Squeeze;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.server.packs.resources.ResourceManagerReloadListener;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.EventPriority;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
+import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.EntityRenderersEvent;
+import net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent;
+import net.neoforged.neoforge.client.event.RegisterMenuScreensEvent;
+import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
+import net.neoforged.neoforge.client.event.RenderGuiEvent;
 import net.neoforged.neoforge.client.extensions.common.*;
+import net.neoforged.neoforge.client.gui.ConfigurationScreen;
+import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
 
 @Mod(value = Bapp.ID, dist = Dist.CLIENT)
@@ -38,18 +52,18 @@ public final class ClientSetup {
 
     private static long tick;
 
-    public ClientSetup(IEventBus bus, net.neoforged.fml.ModContainer container) {
+    public ClientSetup(IEventBus bus, ModContainer container) {
         Feedback.init(container);
         NeoForge.EVENT_BUS.addListener(AmbientVoices::finished);
         net.neoforged.neoforge.common.NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent.LoggingOut e) -> {
+                (ClientPlayerNetworkEvent.LoggingOut e) -> {
                     CostSync.disconnect();
                     HudNotice.clear();
                     LocateClient.clear();
                     ACTIVE.clear();
                 });
         bus.addListener(
-                (net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent e) -> {
+                (RegisterParticleProvidersEvent e) -> {
                     e.registerSpriteSet(
                             Bapp.NOTE.get(),
                             sprites ->
@@ -82,46 +96,39 @@ public final class ClientSetup {
                                                     Feedback.SIZE.get().floatValue()));
                 });
         container.registerExtensionPoint(
-                net.neoforged.neoforge.client.gui.IConfigScreenFactory.class,
-                (mc, parent) ->
-                        new net.neoforged.neoforge.client.gui.ConfigurationScreen(
-                                container, parent));
+                IConfigScreenFactory.class,
+                (mc, parent) -> new ConfigurationScreen(container, parent));
         TabletItem.Progress.receive = TabletPlatform::open;
         CompanionNotice.receive = HudNotice::receive;
         CompanionLocate.receive = LocateClient::receive;
         PartnerDelete.receive = TabletPlatform::reply;
-        dev.bapp.ActionWheel.receive =
+        ActionWheel.receive =
                 packet -> {
                     var mc = Minecraft.getInstance();
                     if (mc.screen == null
                             && mc.player != null
                             && mc.player.isAlive()
-                            && mc.player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get()))
+                            && mc.player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get())) {
                         mc.setScreen(new ActionWheelScreen(packet));
+                    }
                 };
         bus.addListener(
-                (net.neoforged.neoforge.client.event.RegisterMenuScreensEvent e) ->
-                        e.register(Bapp.SEWING.get(), SewingScreen::new));
+                (RegisterMenuScreensEvent e) -> e.register(Bapp.SEWING.get(), SewingScreen::new));
         bus.addListener(
-                (net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
-                        e.registerReloadListener(
-                                (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
-                                        Feedback::reload));
+                (RegisterClientReloadListenersEvent e) ->
+                        e.registerReloadListener((ResourceManagerReloadListener) Feedback::reload));
         bus.addListener(
-                (net.neoforged.neoforge.client.event.RegisterClientReloadListenersEvent e) ->
+                (RegisterClientReloadListenersEvent e) ->
                         e.registerReloadListener(
-                                (net.minecraft.server.packs.resources.ResourceManagerReloadListener)
-                                        manager -> MotionModels.reload()));
+                                (ResourceManagerReloadListener) manager -> MotionModels.reload()));
         bus.addListener(ClientSetup::items);
         bus.addListener(PlushMaterials::register);
         bus.addListener(ClientSetup::blocks);
         NeoForge.EVENT_BUS.addListener(ClientSetup::update);
-        NeoForge.EVENT_BUS.addListener(
-                net.neoforged.bus.api.EventPriority.LOWEST, PlushRenderer::inFrame);
+        NeoForge.EVENT_BUS.addListener(EventPriority.LOWEST, PlushRenderer::inFrame);
         NeoForge.EVENT_BUS.addListener(HudNotice::render);
         NeoForge.EVENT_BUS.addListener(
-                (net.neoforged.neoforge.client.event.RenderGuiEvent.Post event) ->
-                        VoiceCaptions.render(event.getGuiGraphics()));
+                (RenderGuiEvent.Post event) -> VoiceCaptions.render(event.getGuiGraphics()));
         NeoForge.EVENT_BUS.addListener(LocateClient::renderHud);
         NeoForge.EVENT_BUS.addListener(LocateClient::renderSlots);
         NeoForge.EVENT_BUS.addListener(LocateOutline::render);
@@ -134,7 +141,9 @@ public final class ClientSetup {
 
                     @Override
                     public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                        if (renderer == null) renderer = new PlushRenderer(Minecraft.getInstance());
+                        if (renderer == null) {
+                            renderer = new PlushRenderer(Minecraft.getInstance());
+                        }
                         return renderer;
                     }
                 };
@@ -145,8 +154,7 @@ public final class ClientSetup {
         event.registerBlockEntityRenderer(
                 Bapp.TYPE.get(),
                 context ->
-                        new net.minecraft.client.renderer.blockentity.BlockEntityRenderer<
-                                dev.bapp.PlushEntity>() {
+                        new BlockEntityRenderer<PlushEntity>() {
                             @Override
                             public int getViewDistance() {
                                 return Feedback.RANGE.get();
@@ -154,10 +162,10 @@ public final class ClientSetup {
 
                             @Override
                             public void render(
-                                    dev.bapp.PlushEntity entity,
+                                    PlushEntity entity,
                                     float partial,
                                     com.mojang.blaze3d.vertex.PoseStack pose,
-                                    net.minecraft.client.renderer.MultiBufferSource buffers,
+                                    MultiBufferSource buffers,
                                     int light,
                                     int overlay) {
                                 PlushRenderer.placed(
@@ -176,21 +184,30 @@ public final class ClientSetup {
             ACTIVE.clear();
             return;
         }
-        if (mc.isPaused()) return;
+        if (mc.isPaused()) {
+            return;
+        }
         tick++;
         ACTIVE.values().removeIf(m -> tick - m.last > 31);
         for (var player : mc.level.players()) {
             ItemStack stack = player.getUseItem();
-            if (!player.isUsingItem() || !(stack.getItem() instanceof PlushItem)) continue;
+            if (!player.isUsingItem() || !(stack.getItem() instanceof PlushItem)) {
+                continue;
+            }
             Motion m = ACTIVE.get(stack);
-            if (m == null || m.last < tick - 1) ACTIVE.put(stack, new Motion(tick));
-            else m.last = tick;
+            if (m == null || m.last < tick - 1) {
+                ACTIVE.put(stack, new Motion(tick));
+            } else {
+                m.last = tick;
+            }
         }
     }
 
     static Squeeze.Pose pose(ItemStack stack) {
         Motion m = ACTIVE.get(stack);
-        if (m == null) return Squeeze.REST;
+        if (m == null) {
+            return Squeeze.REST;
+        }
         double now = tick + Minecraft.getInstance().getTimer().getGameTimeDeltaPartialTick(false);
         return Squeeze.sample(
                 m.kind, (Math.min(now, m.last + 1) - m.start) / 20, (now - m.last - 1) / 20);

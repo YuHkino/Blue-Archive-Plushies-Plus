@@ -63,9 +63,13 @@ public final class AccentParticle extends TextureSheetParticle {
 
     public static void burst(SimpleParticleType star, int entity, int rgb, int amount) {
         var mc = Minecraft.getInstance();
-        if (mc.level == null || mc.player == null) return;
+        if (mc.level == null || mc.player == null) {
+            return;
+        }
         var player = mc.level.getEntity(entity);
-        if (player == null || mc.player.distanceToSqr(player) > 32 * 32) return;
+        if (player == null || mc.player.distanceToSqr(player) > 32 * 32) {
+            return;
+        }
         int count =
                 switch (mc.options.particles().get()) {
                     case ALL -> amount;
@@ -84,7 +88,9 @@ public final class AccentParticle extends TextureSheetParticle {
                             .036 * x,
                             .048 + .016 * (i % 3),
                             .036 * z);
-            if (p != null) tint(p, i % 4 == 0 ? 0xffcd50 : rgb);
+            if (p != null) {
+                tint(p, i % 4 == 0 ? 0xffcd50 : rgb);
+            }
         }
     }
 }

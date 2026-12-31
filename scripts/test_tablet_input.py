@@ -9,21 +9,11 @@ import shutil
 import subprocess
 import tempfile
 import unittest
+from java_source import method, start
 
 
 ROOT = Path(__file__).resolve().parents[1]
 SCREEN = ROOT/'common/minecraft-1.21.1/src/main/java/dev/bapp/client/TabletScreen.java'
-
-
-def handler(source, name):
-    start = source.index('@Override public boolean '+name+'(')
-    opening = source.index('{', start)
-    depth = 1
-    end = opening+1
-    while depth:
-        depth += (source[end] == '{')-(source[end] == '}')
-        end += 1
-    return source[start:end]
 
 
 HARNESS = r'''
@@ -375,21 +365,20 @@ class TabletInputTests(unittest.TestCase):
         if not cls.java or not javac:
             raise RuntimeError('JDK 21 is required')
         source = SCREEN.read_text(encoding='utf8')
-        methods = '\n'.join(handler(source, name) for name in ('keyPressed','charTyped','mouseScrolled'))
+        methods = '\n'.join(method(source, '@Override public boolean '+name+'(') for name in ('keyPressed','charTyped','mouseScrolled'))
         test = cls.folder/'TabletInputCheck.java'
         page = SCREEN.with_name('PartnerPage.java').read_text(encoding='utf8')
-        start = page.index('boolean leavePending()')
-        leave = page[start:page.index('\n    }', start)+6]
+        leave = method(page,'boolean leavePending()')
         test.write_text(HARNESS.replace('// HANDLERS', methods).replace('// LEAVE_PENDING', leave), encoding='utf8')
         details = SCREEN.with_name('StudentDetails.java').read_text(encoding='utf8')
         document = cls.folder/'DetailsCheck.java'
-        document.write_text(DETAILS.replace('// DOCUMENT', 'static '+details[details.index('final class StudentDetails'):]),
+        document.write_text(DETAILS.replace('// DOCUMENT', 'static '+details[start(details,'final class StudentDetails'):]),
                             encoding='utf8')
         mail = SCREEN.with_name('MailPage.java').read_text(encoding='utf8')
-        tabs = mail[mail.index('    private record Tab'):mail.index('    void deskPage')]
-        inputs = mail[mail.index('    void cancel()'):mail.index('    void deskTurn')]
-        click = mail[mail.index('    boolean deskClick'):]
-        inputs += click[:click.index('        if(ui.composing) {')]
+        tabs = mail[start(mail,'private record Tab'):start(mail,'void deskPage')]
+        inputs = mail[start(mail,'void cancel()'):start(mail,'void deskTurn')]
+        click = mail[start(mail,'boolean deskClick'):]
+        inputs += click[:start(click,'if(ui.composing) {')]
         mailbox = cls.folder/'MailCheck.java'
         mailbox.write_text(MAIL.replace('// TABS', tabs).replace('// INPUT', inputs), encoding='utf8')
         subprocess.run([javac, '--release', '21', '-encoding', 'UTF-8', str(test), str(document), str(mailbox)], check=True)

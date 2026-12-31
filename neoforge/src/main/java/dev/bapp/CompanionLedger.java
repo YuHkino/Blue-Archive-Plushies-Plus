@@ -30,9 +30,13 @@ public final class CompanionLedger extends SavedData {
     }
 
     private CompanionLedger(CompoundTag root, boolean fresh) {
-        if (!fresh) SaveFormat.check(root);
+        if (!fresh) {
+            SaveFormat.check(root);
+        }
         quarantine = root.getCompound("quarantine");
-        if (fresh || !root.getCompound("roles").equals(RoleLifecycle.history())) setDirty();
+        if (fresh || !root.getCompound("roles").equals(RoleLifecycle.history())) {
+            setDirty();
+        }
         safety = new CompanionSafety(this, root.getCompound("holds"));
         journal = new CompanionJournal(this, root.getCompound("receipts"));
         presence = new CompanionPresence(this, root);

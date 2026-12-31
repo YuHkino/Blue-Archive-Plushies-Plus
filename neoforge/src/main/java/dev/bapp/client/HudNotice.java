@@ -38,7 +38,9 @@ final class HudNotice {
         Minecraft.getInstance()
                 .execute(
                         () -> {
-                            if (receivedSession != session || !Feedback.BOND_NOTICES.get()) return;
+                            if (receivedSession != session || !Feedback.BOND_NOTICES.get()) {
+                                return;
+                            }
                             // Coalesce a burst for one design while keeping other designs in
                             // arrival order.
                             PENDING_BOND.merge(
@@ -64,11 +66,17 @@ final class HudNotice {
     }
 
     static void anniversary(String role, String serial, int day) {
-        if (!Feedback.ANNIVERSARIES.get()) return;
+        if (!Feedback.ANNIVERSARIES.get()) {
+            return;
+        }
         String key = serial + ":" + day;
-        if (ANNOUNCED.contains(key) || (active != null && QUEUED.size() >= 4)) return;
+        if (ANNOUNCED.contains(key) || (active != null && QUEUED.size() >= 4)) {
+            return;
+        }
         ANNOUNCED.add(key);
-        if (ANNOUNCED.size() > 256) ANNOUNCED.remove(ANNOUNCED.iterator().next());
+        if (ANNOUNCED.size() > 256) {
+            ANNOUNCED.remove(ANNOUNCED.iterator().next());
+        }
         enqueue(
                 new Notice(
                         Component.translatable(Bapp.ID + ".notice.anniversary"),
@@ -91,18 +99,24 @@ final class HudNotice {
         if (active == null) {
             active = notice;
             started = net.minecraft.Util.getMillis();
-        } else if (QUEUED.size() < 4) QUEUED.addLast(notice);
+        } else if (QUEUED.size() < 4) {
+            QUEUED.addLast(notice);
+        }
     }
 
     static void render(RenderGuiEvent.Post event) {
         flushPending();
-        if (active == null) return;
+        if (active == null) {
+            return;
+        }
         long now = net.minecraft.Util.getMillis();
         if (now - started >= active.duration()) {
             active = QUEUED.pollFirst();
             started = now;
             flushPending();
-            if (active == null) return;
+            if (active == null) {
+                return;
+            }
         }
         Minecraft mc = Minecraft.getInstance();
         GuiGraphics g = event.getGuiGraphics();

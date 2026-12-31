@@ -34,7 +34,9 @@ public final class SewingRecipes {
         }
 
         public List<ItemStack> materials() {
-            if (this != SEW) return List.of(new ItemStack(material(), materialCount));
+            if (this != SEW) {
+                return List.of(new ItemStack(material(), materialCount));
+            }
             return Arrays.stream(Ingredient.of(ItemTags.WOOL).getItems())
                     .map(stack -> stack.copyWithCount(materialCount))
                     .toList();
@@ -82,13 +84,17 @@ public final class SewingRecipes {
 
         /** JEI shows the base as a non-consumed catalyst for event unlocks. */
         public ItemStack unlockHint() {
-            if (kind != Kind.SEW) return ItemStack.EMPTY;
+            if (kind != Kind.SEW) {
+                return ItemStack.EMPTY;
+            }
             var base = VariantUnlocks.special(design) ? HeldBuffs.student(design) : null;
             return new ItemStack(base == null ? Bapp.PATTERN.get() : Bapp.PLUSHIES.get(base).get());
         }
 
         public List<ItemStack> inputs() {
-            if (kind == Kind.SEW) return List.of();
+            if (kind == Kind.SEW) {
+                return List.of();
+            }
             return RoleLifecycle.designs().stream()
                     .map(Bapp.PLUSHIES::get)
                     .map(item -> new ItemStack(item.get()))
@@ -96,11 +102,16 @@ public final class SewingRecipes {
         }
 
         public List<ItemStack> outputs() {
-            if (kind == Kind.SEW) return List.of(new ItemStack(Bapp.PLUSHIES.get(design).get()));
+            if (kind == Kind.SEW) {
+                return List.of(new ItemStack(Bapp.PLUSHIES.get(design).get()));
+            }
             var results = inputs();
             for (var stack : results) {
-                if (kind == Kind.UPGRADE) HeldBuffs.select(stack, buff);
-                else Rescue.markCharged(stack);
+                if (kind == Kind.UPGRADE) {
+                    HeldBuffs.select(stack, buff);
+                } else {
+                    Rescue.markCharged(stack);
+                }
             }
             return results;
         }
@@ -108,11 +119,16 @@ public final class SewingRecipes {
         // A transfer is only a selection and optionally one vanilla shift-click.
         // Do not choose between multiple named/upgraded plushies on behalf of the player.
         public Selection plan(SewingMenu menu) {
-            if (!menu.getCarried().isEmpty()) return Selection.error("cursor");
+            if (!menu.getCarried().isEmpty()) {
+                return Selection.error("cursor");
+            }
             if (kind == Kind.SEW) {
-                if (!menu.doll().isEmpty()) return Selection.error("clear");
-                if (!cost.equals(menu.cost(menu.designs.indexOf(design))))
+                if (!menu.doll().isEmpty()) {
+                    return Selection.error("clear");
+                }
+                if (!cost.equals(menu.cost(menu.designs.indexOf(design)))) {
                     return Selection.error("stale");
+                }
                 return new Selection(-1, menu.designs.indexOf(design), -1, null);
             }
             int slot = -1;
@@ -120,17 +136,28 @@ public final class SewingRecipes {
             if (target.isEmpty()) {
                 for (int i = 1; i < menu.slots.size(); i++) {
                     var candidate = menu.getSlot(i).getItem();
-                    if (!DollKind.upgradeable(candidate)) continue;
-                    if (slot != -1) return Selection.error("choose");
+                    if (!DollKind.upgradeable(candidate)) {
+                        continue;
+                    }
+                    if (slot != -1) {
+                        return Selection.error("choose");
+                    }
                     slot = i;
                     target = candidate;
                 }
-                if (slot == -1) return Selection.error("insert");
+                if (slot == -1) {
+                    return Selection.error("insert");
+                }
             }
-            if (!DollKind.upgradeable(target)) return Selection.error("insert");
-            if (kind == Kind.CHARGE && Rescue.charged(target)) return Selection.error("charged");
-            if (kind == Kind.UPGRADE && buff.equals(HeldBuffs.forStack(target)))
+            if (!DollKind.upgradeable(target)) {
+                return Selection.error("insert");
+            }
+            if (kind == Kind.CHARGE && Rescue.charged(target)) {
+                return Selection.error("charged");
+            }
+            if (kind == Kind.UPGRADE && buff.equals(HeldBuffs.forStack(target))) {
                 return Selection.error("active");
+            }
             return new Selection(slot, -1, buff == null ? -1 : menu.effects.indexOf(buff), null);
         }
     }

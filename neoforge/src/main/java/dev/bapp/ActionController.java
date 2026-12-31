@@ -3,6 +3,7 @@ package dev.bapp;
 import java.util.List;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
@@ -21,12 +22,15 @@ public final class ActionController extends Item {
         if (!player.isAlive()
                 || player.isSpectator()
                 || !player.mayBuild()
-                || !player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get())) return false;
-        if (entity == null)
+                || !player.getMainHandItem().is(Bapp.ACTION_CONTROLLER.get())) {
+            return false;
+        }
+        if (entity == null) {
             return player.getOffhandItem().getItem() instanceof PlushItem
                     && RoleLifecycle.interactive(Motions.target(player.getOffhandItem()))
                     && player.getOffhandItem().getCount() == 1
                     && ServiceDesk.permitted(player, player.getOffhandItem());
+        }
         return RoleLifecycle.interactive(entity.target())
                 && entity.getLevel() == player.level()
                 && !entity.isRemoved()
@@ -36,11 +40,17 @@ public final class ActionController extends Item {
     }
 
     public static boolean choose(Player player, PlushEntity entity, String id) {
-        if (player.level().isClientSide || !permitted(player, entity)) return false;
+        if (player.level().isClientSide || !permitted(player, entity)) {
+            return false;
+        }
         String target = entity == null ? Motions.target(player.getOffhandItem()) : entity.target();
         var action = Motions.catalogue().wheel().resolve(target, id);
-        if (!action.id().equals(id)) return false;
-        if (entity != null) return entity.selectAction(id, player.level().getGameTime());
+        if (!action.id().equals(id)) {
+            return false;
+        }
+        if (entity != null) {
+            return entity.selectAction(id, player.level().getGameTime());
+        }
         Motions.select(player.getOffhandItem(), id);
         player.getInventory().setChanged();
         return true;
@@ -49,11 +59,15 @@ public final class ActionController extends Item {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (!(context.getLevel().getBlockEntity(context.getClickedPos())
-                instanceof PlushEntity entity)) return InteractionResult.PASS;
+                instanceof PlushEntity entity)) {
+            return InteractionResult.PASS;
+        }
         var player = context.getPlayer();
         if (player == null
                 || context.getHand() != InteractionHand.MAIN_HAND
-                || !permitted(player, entity)) return InteractionResult.FAIL;
+                || !permitted(player, entity)) {
+            return InteractionResult.FAIL;
+        }
         if (!context.getLevel().isClientSide) {
             if (player.isShiftKeyDown()) {
                 choose(player, entity, entity.action());
@@ -61,8 +75,9 @@ public final class ActionController extends Item {
                         Component.translatable(
                                 Bapp.ID + (entity.pinned() ? ".motion.pinned" : ".motion.applied")),
                         true);
-            } else if (player instanceof net.minecraft.server.level.ServerPlayer server)
+            } else if (player instanceof ServerPlayer server) {
                 ActionWheel.open(server, entity);
+            }
         }
         return InteractionResult.sidedSuccess(context.getLevel().isClientSide);
     }
@@ -71,10 +86,12 @@ public final class ActionController extends Item {
     public InteractionResultHolder<ItemStack> use(
             Level world, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND || !permitted(player, null))
+        if (hand != InteractionHand.MAIN_HAND || !permitted(player, null)) {
             return InteractionResultHolder.fail(stack);
-        if (!world.isClientSide && player instanceof net.minecraft.server.level.ServerPlayer server)
+        }
+        if (!world.isClientSide && player instanceof ServerPlayer server) {
             ActionWheel.open(server, null);
+        }
         return InteractionResultHolder.sidedSuccess(stack, world.isClientSide);
     }
 

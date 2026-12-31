@@ -1,15 +1,21 @@
 package dev.bapp;
 
 import dev.bapp.core.Dance;
+import dev.bapp.core.MusicWheel;
 import dev.bapp.core.Press;
 import java.util.UUID;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -30,7 +36,7 @@ public final class PlushEntity extends BlockEntity {
         return press;
     }
 
-    private String action = dev.bapp.core.MusicWheel.DEFAULT;
+    private String action = MusicWheel.DEFAULT;
     private long actionStart = Long.MIN_VALUE;
 
     public String action() {
@@ -42,16 +48,20 @@ public final class PlushEntity extends BlockEntity {
     }
 
     public String target() {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK
-                .getKey(getBlockState().getBlock())
-                .getPath();
+        return BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath();
     }
 
     boolean selectAction(String id, long tick) {
-        if (unreadable() || !RoleLifecycle.interactive(target())) return false;
+        if (unreadable() || !RoleLifecycle.interactive(target())) {
+            return false;
+        }
         var next = Motions.catalogue().wheel().resolve(target(), id);
-        if (!next.id().equals(id)) return false;
-        if (stored.isEmpty()) stored = takeCopy();
+        if (!next.id().equals(id)) {
+            return false;
+        }
+        if (stored.isEmpty()) {
+            stored = takeCopy();
+        }
         Motions.select(stored, id);
         action = id;
         actionStart = next.oneShot() && !pinned() ? tick : Long.MIN_VALUE;
@@ -62,9 +72,13 @@ public final class PlushEntity extends BlockEntity {
 
     /** One holder owns the press. Vanilla's repeated use packets only refresh that same hold. */
     public boolean startPress(Player player, long tick) {
-        if (!allowed(player) || !RoleLifecycle.interactive(target())) return false;
+        if (!allowed(player) || !RoleLifecycle.interactive(target())) {
+            return false;
+        }
         if (press.holding()) {
-            if (player.getUUID().equals(holder)) pressSeen = tick;
+            if (player.getUUID().equals(holder)) {
+                pressSeen = tick;
+            }
             return false;
         }
         holder = player.getUUID();
@@ -77,11 +91,15 @@ public final class PlushEntity extends BlockEntity {
     }
 
     public void keepPress(Player player, long tick) {
-        if (press.holding() && player.getUUID().equals(holder)) pressSeen = tick;
+        if (press.holding() && player.getUUID().equals(holder)) {
+            pressSeen = tick;
+        }
     }
 
     public void stopPress(Player player, long tick) {
-        if (press.holding() && player.getUUID().equals(holder)) release(tick);
+        if (press.holding() && player.getUUID().equals(holder)) {
+            release(tick);
+        }
     }
 
     /** Stop if the holder lets go, shifts, switches away, leaves, or the heartbeat goes silent. */
@@ -90,17 +108,27 @@ public final class PlushEntity extends BlockEntity {
     }
 
     void companionTick(ServerLevel server) {
-        if (DollKind.standard(stored)) return;
-        if (!stored.isEmpty()) CompanionEvents.nearby(server, this, stored);
+        if (DollKind.standard(stored)) {
+            return;
+        }
+        if (!stored.isEmpty()) {
+            CompanionEvents.nearby(server, this, stored);
+        }
     }
 
     void interaction(Player player, String event) {
         if (unreadable()
                 || !RoleLifecycle.interactive(target())
                 || player.level().isClientSide
-                || player.isSpectator()) return;
-        if (stored.isEmpty()) stored = takeCopy();
-        if (DollKind.standard(stored) || !allowed(player)) return;
+                || player.isSpectator()) {
+            return;
+        }
+        if (stored.isEmpty()) {
+            stored = takeCopy();
+        }
+        if (DollKind.standard(stored) || !allowed(player)) {
+            return;
+        }
         boolean changed = Companions.dormant(player, stored);
         Companions.reactivate(player, stored);
         if (changed) {
@@ -111,7 +139,9 @@ public final class PlushEntity extends BlockEntity {
     }
 
     void tickHold(Level world) {
-        if (!press.holding() || holder == null || !(world instanceof ServerLevel server)) return;
+        if (!press.holding() || holder == null || !(world instanceof ServerLevel server)) {
+            return;
+        }
         ServerPlayer player = server.getServer().getPlayerList().getPlayer(holder);
         if (player == null
                 || player.level() != server
@@ -119,7 +149,9 @@ public final class PlushEntity extends BlockEntity {
                 || player.isSpectator()
                 || player.isShiftKeyDown()
                 || !player.getMainHandItem().isEmpty()
-                || server.getGameTime() - pressSeen > HOLD_GRACE) release(server.getGameTime());
+                || server.getGameTime() - pressSeen > HOLD_GRACE) {
+            release(server.getGameTime());
+        }
     }
 
     private void release(long tick) {
@@ -129,17 +161,22 @@ public final class PlushEntity extends BlockEntity {
     }
 
     private void sync() {
-        if (level != null)
+        if (level != null) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
+        }
     }
 
     void updateMusic(Level world) {
         Dance next = Music.at(world, worldPosition);
         if (next.beat() == 0) {
-            if (clock.beat() == 0 || clock.stop() >= 0) return;
+            if (clock.beat() == 0 || clock.stop() >= 0) {
+                return;
+            }
             next = clock.stopping(world.getGameTime());
         }
-        if (clock.equals(next)) return;
+        if (clock.equals(next)) {
+            return;
+        }
         clock = next;
         world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
@@ -166,8 +203,12 @@ public final class PlushEntity extends BlockEntity {
     }
 
     boolean togglePin(long tick) {
-        if (unreadable() || !RoleLifecycle.interactive(target())) return false;
-        if (stored.isEmpty()) stored = takeCopy();
+        if (unreadable() || !RoleLifecycle.interactive(target())) {
+            return false;
+        }
+        if (stored.isEmpty()) {
+            stored = takeCopy();
+        }
         pinStart = tick;
         var pose = clock.sample(tick, 0);
         float degrees = pose.degrees();
@@ -184,15 +225,17 @@ public final class PlushEntity extends BlockEntity {
                 pinHeight = 1;
             }
         }
-        pinnedYaw =
-                pinned() ? null : Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
+        pinnedYaw = pinned() ? null : Float.valueOf(Mth.wrapDegrees(yaw(degrees)));
         actionStart = Long.MIN_VALUE;
-        net.minecraft.world.item.component.CustomData.update(
-                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
                 stored,
                 tag -> {
-                    if (pinned()) tag.putFloat(PosePin.ANGLE, pinnedYaw);
-                    else tag.remove(PosePin.ANGLE);
+                    if (pinned()) {
+                        tag.putFloat(PosePin.ANGLE, pinnedYaw);
+                    } else {
+                        tag.remove(PosePin.ANGLE);
+                    }
                 });
         setChanged();
         sync();
@@ -203,11 +246,13 @@ public final class PlushEntity extends BlockEntity {
         pinnedYaw =
                 PosePin.pinned(stored)
                         ? Float.valueOf(
-                                stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                                stored.get(DataComponents.CUSTOM_DATA)
                                         .copyTag()
                                         .getFloat(PosePin.ANGLE))
                         : null;
-        if (pinnedYaw != null && !Float.isFinite(pinnedYaw)) pinnedYaw = null;
+        if (pinnedYaw != null && !Float.isFinite(pinnedYaw)) {
+            pinnedYaw = null;
+        }
     }
 
     // Only send the clocks and optional yaw. Keep the stack on the server.
@@ -236,14 +281,16 @@ public final class PlushEntity extends BlockEntity {
         return tag;
     }
 
-    private net.minecraft.nbt.Tag unresolved;
+    private Tag unresolved;
 
     boolean unreadable() {
         return unresolved != null;
     }
 
     void preserve(ServerLevel level) {
-        if (unreadable()) StoredPlush.archive(level, worldPosition, target(), unresolved);
+        if (unreadable()) {
+            StoredPlush.archive(level, worldPosition, target(), unresolved);
+        }
     }
 
     private ItemStack stored = ItemStack.EMPTY;
@@ -259,12 +306,17 @@ public final class PlushEntity extends BlockEntity {
     }
 
     private void observe() {
-        if (level instanceof ServerLevel server && !stored.isEmpty() && !DollKind.standard(stored))
+        if (level instanceof ServerLevel server
+                && !stored.isEmpty()
+                && !DollKind.standard(stored)) {
             CompanionLedger.get(server).presence.anchored(server, stored, worldPosition, null);
+        }
     }
 
     void store(ItemStack stack) {
-        if (unreadable()) throw new IllegalStateException("Cannot replace unreadable plush");
+        if (unreadable()) {
+            throw new IllegalStateException("Cannot replace unreadable plush");
+        }
         stored = stack.copyWithCount(1);
         observe();
         readPin();
@@ -275,7 +327,9 @@ public final class PlushEntity extends BlockEntity {
     }
 
     ItemStack takeCopy() {
-        if (unreadable()) return ItemStack.EMPTY;
+        if (unreadable()) {
+            return ItemStack.EMPTY;
+        }
         return stored.is(getBlockState().getBlock().asItem())
                 ? stored.copyWithCount(1)
                 : new ItemStack(getBlockState().getBlock());
@@ -288,8 +342,11 @@ public final class PlushEntity extends BlockEntity {
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);
-        if (unreadable()) tag.put("plush", unresolved.copy());
-        else if (!stored.isEmpty()) tag.put("plush", stored.save(registries));
+        if (unreadable()) {
+            tag.put("plush", unresolved.copy());
+        } else if (!stored.isEmpty()) {
+            tag.put("plush", stored.save(registries));
+        }
     }
 
     @Override
@@ -309,7 +366,9 @@ public final class PlushEntity extends BlockEntity {
             var raw = tag.get("plush");
             stored = StoredPlush.decode(registries, raw, getBlockState().getBlock());
             unresolved = stored.isEmpty() ? raw.copy() : null;
-            if (unreadable()) return;
+            if (unreadable()) {
+                return;
+            }
             readPin();
             action = Motions.catalogue().wheel().resolve(target(), Motions.selected(stored)).id();
             actionStart = Long.MIN_VALUE;

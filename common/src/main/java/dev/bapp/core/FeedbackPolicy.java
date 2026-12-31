@@ -13,8 +13,9 @@ public final class FeedbackPolicy {
     public record Candidate(
             String scene, boolean preferred, int priority, int delay, List<String> clips) {
         public Candidate {
-            if (delay < 0 || scene.isBlank())
+            if (delay < 0 || scene.isBlank()) {
                 throw new IllegalArgumentException("Invalid voice candidate");
+            }
             clips = clips.stream().distinct().toList();
         }
 
@@ -28,13 +29,23 @@ public final class FeedbackPolicy {
     public Optional<Choice> choose(long tick, boolean playing, List<Candidate> candidates) {
         Candidate best = null;
         for (var c : candidates) {
-            if (c.clips.isEmpty() || !allow(tick, playing, c.rescue())) continue;
-            if (!c.rescue() && tick < cooldowns.getOrDefault(c.scene, 0L)) continue;
-            if (best == null || PRIORITY.compare(c, best) > 0) best = c;
+            if (c.clips.isEmpty() || !allow(tick, playing, c.rescue())) {
+                continue;
+            }
+            if (!c.rescue() && tick < cooldowns.getOrDefault(c.scene, 0L)) {
+                continue;
+            }
+            if (best == null || PRIORITY.compare(c, best) > 0) {
+                best = c;
+            }
         }
-        if (best == null) return Optional.empty();
+        if (best == null) {
+            return Optional.empty();
+        }
         String clip = take(best.clips);
-        if (best.clips.size() > 1 && clip.equals(lastClip)) clip = take(best.clips);
+        if (best.clips.size() > 1 && clip.equals(lastClip)) {
+            clip = take(best.clips);
+        }
         return Optional.of(new Choice(best, clip));
     }
 
@@ -47,7 +58,9 @@ public final class FeedbackPolicy {
         var c = choice.candidate;
         started(ticks, c.rescue());
         lastClip = choice.clip;
-        if (c.delay > 0) cooldowns.put(c.scene, ticks + c.delay);
+        if (c.delay > 0) {
+            cooldowns.put(c.scene, ticks + c.delay);
+        }
     }
 
     public enum Density {
@@ -63,7 +76,9 @@ public final class FeedbackPolicy {
 
         /** Vanilla interval multiplier: 0 = minimal, 1 = all, 2 = decreased. */
         public int allowance(long tick, int interval, int live, int limit) {
-            if (interval <= 0 || tick % (delay * interval) != 0) return 0;
+            if (interval <= 0 || tick % (delay * interval) != 0) {
+                return 0;
+            }
             return Math.clamp(limit - live, 0, burst);
         }
     }
@@ -82,8 +97,9 @@ public final class FeedbackPolicy {
         if (bag.isEmpty()) {
             var cycle = new ArrayList<>(pool);
             Collections.shuffle(cycle);
-            if (cycle.size() > 1 && cycle.getFirst().equals(previous.get(pool)))
+            if (cycle.size() > 1 && cycle.getFirst().equals(previous.get(pool))) {
                 Collections.swap(cycle, 0, 1);
+            }
             bag.addAll(cycle);
         }
         String clip = bag.removeFirst();

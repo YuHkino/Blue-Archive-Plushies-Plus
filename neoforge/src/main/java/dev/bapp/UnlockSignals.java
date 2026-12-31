@@ -18,22 +18,36 @@ final class UnlockSignals {
     private UnlockSignals() {}
 
     static void register(IEventBus bus) {
-        if (VariantUnlocks.listens("trade")) bus.addListener(UnlockSignals::trade);
-        if (VariantUnlocks.listens("craft")) bus.addListener(UnlockSignals::craft);
-        if (VariantUnlocks.listens("smelt")) bus.addListener(UnlockSignals::smelt);
-        if (VariantUnlocks.listens("travel")) bus.addListener(UnlockSignals::travel);
-        if (VariantUnlocks.listens("eat") || VariantUnlocks.listens("drink"))
+        if (VariantUnlocks.listens("trade")) {
+            bus.addListener(UnlockSignals::trade);
+        }
+        if (VariantUnlocks.listens("craft")) {
+            bus.addListener(UnlockSignals::craft);
+        }
+        if (VariantUnlocks.listens("smelt")) {
+            bus.addListener(UnlockSignals::smelt);
+        }
+        if (VariantUnlocks.listens("travel")) {
+            bus.addListener(UnlockSignals::travel);
+        }
+        if (VariantUnlocks.listens("eat") || VariantUnlocks.listens("drink")) {
             bus.addListener(UnlockSignals::finish);
-        if (VariantUnlocks.listens("fish"))
+        }
+        if (VariantUnlocks.listens("fish")) {
             bus.addListener(EventPriority.LOWEST, UnlockSignals::fish);
-        if (VariantUnlocks.listens("tame"))
+        }
+        if (VariantUnlocks.listens("tame")) {
             bus.addListener(EventPriority.LOWEST, UnlockSignals::tame);
-        if (VariantUnlocks.listens("breed"))
+        }
+        if (VariantUnlocks.listens("breed")) {
             bus.addListener(EventPriority.LOWEST, UnlockSignals::breed);
-        if (VariantUnlocks.listens("kill"))
+        }
+        if (VariantUnlocks.listens("kill")) {
             bus.addListener(EventPriority.LOWEST, UnlockSignals::kill);
-        if (VariantUnlocks.listens("mine"))
+        }
+        if (VariantUnlocks.listens("mine")) {
             bus.addListener(EventPriority.LOWEST, UnlockSignals::mine);
+        }
     }
 
     private static String item(ItemStack stack) {
@@ -61,37 +75,51 @@ final class UnlockSignals {
     }
 
     static void finish(LivingEntityUseItemEvent.Finish e) {
-        if (!(e.getEntity() instanceof Player p)) return;
+        if (!(e.getEntity() instanceof Player p)) {
+            return;
+        }
         var stack = e.getItem();
         UseAnim anim = stack.getUseAnimation();
-        if (anim == UseAnim.EAT) VariantUnlocks.signal(p, "eat", item(stack));
-        if (anim == UseAnim.DRINK) VariantUnlocks.signal(p, "drink", item(stack));
+        if (anim == UseAnim.EAT) {
+            VariantUnlocks.signal(p, "eat", item(stack));
+        }
+        if (anim == UseAnim.DRINK) {
+            VariantUnlocks.signal(p, "drink", item(stack));
+        }
     }
 
     static void fish(ItemFishedEvent e) {
-        if (!e.isCanceled() && e.getDrops().stream().anyMatch(stack -> !stack.isEmpty()))
+        if (!e.isCanceled() && e.getDrops().stream().anyMatch(stack -> !stack.isEmpty())) {
             VariantUnlocks.signal(e.getEntity(), "fish", "");
+        }
     }
 
     static void tame(AnimalTameEvent e) {
-        if (!e.isCanceled()) VariantUnlocks.signal(e.getTamer(), "tame", type(e.getAnimal()));
+        if (!e.isCanceled()) {
+            VariantUnlocks.signal(e.getTamer(), "tame", type(e.getAnimal()));
+        }
     }
 
     static void breed(BabyEntitySpawnEvent e) {
-        if (!e.isCanceled() && e.getChild() != null)
+        if (!e.isCanceled() && e.getChild() != null) {
             VariantUnlocks.signal(e.getCausedByPlayer(), "breed", type(e.getChild()));
+        }
     }
 
     static void kill(LivingDeathEvent e) {
-        if (!e.isCanceled() && e.getSource().getEntity() instanceof Player p && p != e.getEntity())
+        if (!e.isCanceled()
+                && e.getSource().getEntity() instanceof Player p
+                && p != e.getEntity()) {
             VariantUnlocks.signal(p, "kill", type(e.getEntity()));
+        }
     }
 
     static void mine(BlockEvent.BreakEvent e) {
-        if (!e.isCanceled())
+        if (!e.isCanceled()) {
             VariantUnlocks.signal(
                     e.getPlayer(),
                     "mine",
                     BuiltInRegistries.BLOCK.getKey(e.getState().getBlock()).toString());
+        }
     }
 }

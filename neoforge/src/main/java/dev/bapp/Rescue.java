@@ -31,7 +31,9 @@ public final class Rescue {
         if (!DollKind.upgradeable(doll)
                 || !ServiceDesk.permitted(player, doll)
                 || !fuel.is(Items.TOTEM_OF_UNDYING)
-                || charged(doll)) return false;
+                || charged(doll)) {
+            return false;
+        }
         if (!player.level().isClientSide) {
             markCharged(doll);
             Companions.event(player, doll, "charge");
@@ -53,15 +55,21 @@ public final class Rescue {
         if (!(event.getEntity() instanceof Player player)
                 || !(player.level() instanceof ServerLevel level)
                 || event.getSource().is(DamageTypeTags.BYPASSES_INVULNERABILITY)
-                || event.isCanceled()) return;
+                || event.isCanceled()) {
+            return;
+        }
         for (InteractionHand hand : InteractionHand.values()) {
             ItemStack doll = player.getItemInHand(hand);
             if (!DollKind.upgradeable(doll)
                     || !charged(doll)
-                    || !ServiceDesk.permitted(player, doll)) continue;
+                    || !ServiceDesk.permitted(player, doll)) {
+                continue;
+            }
             if (NeoForge.EVENT_BUS
                     .post(new LivingUseTotemEvent(player, event.getSource(), doll, hand))
-                    .isCanceled()) continue;
+                    .isCanceled()) {
+                continue;
+            }
             event.setCanceled(true);
             CustomData.update(DataComponents.CUSTOM_DATA, doll, tag -> tag.remove(KEY));
             player.setHealth(1);

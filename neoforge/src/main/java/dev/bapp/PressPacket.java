@@ -44,18 +44,25 @@ public record PressPacket(BlockPos pos, boolean holding, boolean fresh)
 
     private static void receive(PressPacket packet, IPayloadContext ctx) {
         if (!(ctx.player() instanceof ServerPlayer player)
-                || !player.canInteractWithBlock(packet.pos(), 2.0)) return;
+                || !player.canInteractWithBlock(packet.pos(), 2.0)) {
+            return;
+        }
         ServerLevel world = player.serverLevel();
-        if (!(world.getBlockEntity(packet.pos()) instanceof PlushEntity plush)) return;
+        if (!(world.getBlockEntity(packet.pos()) instanceof PlushEntity plush)) {
+            return;
+        }
         long now = world.getGameTime();
         if (!packet.holding()) {
             plush.stopPress(player, now);
         } else if (packet.fresh()) {
             if (player.isSpectator()
                     || player.isShiftKeyDown()
-                    || !player.getMainHandItem().isEmpty()) return;
-            if (plush.startPress(player, now))
+                    || !player.getMainHandItem().isEmpty()) {
+                return;
+            }
+            if (plush.startPress(player, now)) {
                 Cue.send(player, plush.getBlockState().getBlock().asItem(), "chat");
+            }
         } else {
             plush.keepPress(player, now);
         }

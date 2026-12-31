@@ -3,6 +3,7 @@ package dev.bapp.test;
 import dev.bapp.*;
 import io.netty.buffer.Unpooled;
 import java.util.*;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
@@ -10,9 +11,16 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.crafting.CraftingInput;
+import net.minecraft.world.item.crafting.RecipeType;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.EntityLeaveLevelEvent;
 import net.neoforged.neoforge.event.entity.item.ItemExpireEvent;
+import net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent;
 import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder(Bapp.ID)
@@ -139,21 +147,18 @@ public final class DeskTests {
         var stack = prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
         var level = h.getLevel();
-        var pos = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
-        level.setBlockAndUpdate(
-                pos, net.minecraft.world.level.block.Blocks.HOPPER.defaultBlockState());
-        var hopper =
-                (net.minecraft.world.level.block.entity.HopperBlockEntity)
-                        level.getBlockEntity(pos);
+        var pos = h.absolutePos(new BlockPos(1, 1, 1));
+        level.setBlockAndUpdate(pos, Blocks.HOPPER.defaultBlockState());
+        var hopper = (HopperBlockEntity) level.getBlockEntity(pos);
         var drop =
                 new ItemEntity(level, pos.getX() + 0.5, pos.getY() + 1.1, pos.getZ() + 0.5, stack);
-        drop.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        drop.setDeltaMovement(Vec3.ZERO);
         drop.setNoGravity(true);
         level.addFreshEntity(drop);
         drop.tick();
         h.assertTrue(!desk.snapshot(p).isEmpty(), "drop not tracked");
         h.assertTrue(
-                net.minecraft.world.level.block.entity.HopperBlockEntity.addItem(hopper, drop)
+                HopperBlockEntity.addItem(hopper, drop)
                         && ItemStack.matches(stack, hopper.getItem(0)),
                 "hopper transfer failed");
         h.assertTrue(desk.snapshot(p).isEmpty(), "hopper item recoverable");
@@ -167,7 +172,7 @@ public final class DeskTests {
         var desk = ServiceDesk.of(p);
         var s = prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        var center = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)).getCenter();
+        var center = h.absolutePos(new BlockPos(1, 1, 1)).getCenter();
         var drop = new ItemEntity(level, center.x, center.y, center.z, s);
         drop.tick();
         var event = new ItemExpireEvent(drop);
@@ -203,11 +208,13 @@ public final class DeskTests {
         var desk = ServiceDesk.of(p);
         var original = prepare(p).copy();
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        var center = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)).getCenter();
+        var center = h.absolutePos(new BlockPos(1, 1, 1)).getCenter();
         var drop = new ItemEntity(level, center.x, center.y, center.z, original.copy());
         drop.setNoGravity(true);
         level.addFreshEntity(drop);
-        for (int i = 0; i < 21; i++) drop.tick();
+        for (int i = 0; i < 21; i++) {
+            drop.tick();
+        }
         drop.setItem(ItemStack.EMPTY);
         drop.discard();
         ServiceDesk.leave(new EntityLeaveLevelEvent(drop, level));
@@ -234,12 +241,13 @@ public final class DeskTests {
         var desk = ServiceDesk.of(p);
         var original = prepare(p).copy();
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        var center = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)).getCenter();
+        var center = h.absolutePos(new BlockPos(1, 1, 1)).getCenter();
         var drop = new ItemEntity(level, center.x, center.y, center.z, original.copy());
         h.assertTrue(RecoveryTests.deposit(p, drop.getItem(), center), "deposit");
         String ticket = desk.snapshot(p).getFirst().getString("ticket");
-        for (int i = 0; i < p.getInventory().getContainerSize(); i++)
+        for (int i = 0; i < p.getInventory().getContainerSize(); i++) {
             p.getInventory().setItem(i, new ItemStack(Items.STONE));
+        }
         h.assertTrue(
                 !desk.handle(p, ticket, "claim")
                         && "safe".equals(desk.snapshot(p).getFirst().getString("state")),
@@ -259,7 +267,7 @@ public final class DeskTests {
         var desk = ServiceDesk.of(p);
         var s = prepare(p);
         p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
-        var center = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1)).getCenter();
+        var center = h.absolutePos(new BlockPos(1, 1, 1)).getCenter();
         h.assertTrue(RecoveryTests.deposit(p, s.copy(), center), "deposit");
         var ticket = desk.snapshot(p).getFirst().getString("ticket");
         p.getInventory().setItem(6, s);
@@ -285,13 +293,9 @@ public final class DeskTests {
             bind.set(true);
             auto.set(true);
             var drop = new ItemEntity(level, 0, 0, 0, s.copy());
-            var e =
-                    new net.neoforged.neoforge.event.entity.player.ItemEntityPickupEvent.Pre(
-                            q, drop);
+            var e = new ItemEntityPickupEvent.Pre(q, drop);
             ServiceDesk.pickup(e);
-            h.assertTrue(
-                    e.canPickup() == net.neoforged.neoforge.common.util.TriState.FALSE,
-                    "unbound pickup");
+            h.assertTrue(e.canPickup() == TriState.FALSE, "unbound pickup");
             Companions.acquire(q, s);
             h.assertTrue(Companions.snapshot(q).isEmpty(), "stolen ownership");
             h.assertTrue(desk.send(p, q, "official", 0, serial(s)), "transfer");
@@ -322,7 +326,7 @@ public final class DeskTests {
     public static void giftRecipe(GameTestHelper h) {
         var level = h.getLevel();
         var grid =
-                net.minecraft.world.item.crafting.CraftingInput.of(
+                CraftingInput.of(
                         3,
                         1,
                         List.of(
@@ -331,8 +335,7 @@ public final class DeskTests {
                                 new ItemStack(Items.PAPER)));
         var recipe =
                 level.getRecipeManager()
-                        .getRecipeFor(
-                                net.minecraft.world.item.crafting.RecipeType.CRAFTING, grid, level)
+                        .getRecipeFor(RecipeType.CRAFTING, grid, level)
                         .orElseThrow();
         h.assertTrue(
                 recipe.value().assemble(grid, level.registryAccess()).is(Bapp.GIFT.get()),

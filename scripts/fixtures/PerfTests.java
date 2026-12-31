@@ -52,14 +52,17 @@ public final class PerfTests {
     private static Thread measured;
 
     static void mark(int step) {
-        if (Thread.currentThread() == measured) marks[step] = System.nanoTime();
+        if (Thread.currentThread() == measured) {
+            marks[step] = System.nanoTime();
+        }
     }
 
     static void collect(long[][] stages, int i, long start, long elapsed) {
         long prior = start;
         for (int j = 0; j < marks.length; j++) {
-            if (marks[j] < prior || marks[j] > start + elapsed)
+            if (marks[j] < prior || marks[j] > start + elapsed) {
                 throw new IllegalStateException("Missing journal stage " + j);
+            }
             stages[j][i] = marks[j] - prior;
             prior = marks[j];
         }
@@ -72,7 +75,9 @@ public final class PerfTests {
         var b = h.makeMockPlayer(GameType.SURVIVAL);
         var ledger = CompanionLedger.get(h.getLevel());
         boolean trace = phase.equals("latency");
-        if (trace) measured = Thread.currentThread();
+        if (trace) {
+            measured = Thread.currentThread();
+        }
         for (int n : trace ? new int[] {32, 256, 100} : new int[] {32, 256, 256}) {
             long[][] stages = new long[7][2 * n];
             boolean spaced = trace && n == 100;
@@ -83,18 +88,26 @@ public final class PerfTests {
                 a.setItemInHand(InteractionHand.OFF_HAND, item);
                 a.getInventory().setItem(2, new ItemStack(Bapp.GIFT.get()));
                 var key = ServiceDesk.key(item);
-                if (spaced) Thread.sleep(100);
+                if (spaced) {
+                    Thread.sleep(100);
+                }
                 long t = System.nanoTime();
                 boolean ok = ledger.desk.send(a, b, "perf", 0, key);
                 send[i] = System.nanoTime() - t;
-                if (trace) collect(stages, 2 * i, t, send[i]);
+                if (trace) {
+                    collect(stages, 2 * i, t, send[i]);
+                }
                 h.assertTrue(ok, "send " + i);
                 var ticket = ledger.desk.snapshot(b).getFirst().getString("ticket");
-                if (spaced) Thread.sleep(100);
+                if (spaced) {
+                    Thread.sleep(100);
+                }
                 t = System.nanoTime();
                 ok = ledger.desk.handle(b, ticket, "claim");
                 claim[i] = System.nanoTime() - t;
-                if (trace) collect(stages, 2 * i + 1, t, claim[i]);
+                if (trace) {
+                    collect(stages, 2 * i + 1, t, claim[i]);
+                }
                 h.assertTrue(
                         ok && key.equals(ServiceDesk.key(b.getInventory().getItem(0))),
                         "claim " + i);
@@ -111,11 +124,15 @@ public final class PerfTests {
                     long total = stages[2][k] + stages[6][k];
                     if (total > 50_000_000) {
                         slow++;
-                        if (stages[2][k] * 2 > total) dominated++;
+                        if (stages[2][k] * 2 > total) {
+                            dominated++;
+                        }
                     }
                 }
                 log("spaced=" + spaced + " slow=" + slow + " forceMajority=" + dominated);
-                for (int j = 0; j < names.length; j++) stats(names[j], stages[j]);
+                for (int j = 0; j < names.length; j++) {
+                    stats(names[j], stages[j]);
+                }
             }
             h.assertTrue(ledger.journal.audit() == 0, "journal");
         }
@@ -242,12 +259,18 @@ public final class PerfTests {
                 h.assertTrue(Companions.adopt(player, item), "registration");
                 records.getCompound(ServiceDesk.key(item)).putLong("seen", i);
             }
-            for (int i = 0; i < 10; i++) Companions.page(player, 0);
+            for (int i = 0; i < 10; i++) {
+                Companions.page(player, 0);
+            }
             long live = heap();
             long start = bean.getCurrentThreadAllocatedBytes();
-            for (int i = 0; i < 50; i++) Companions.page(player, 0);
+            for (int i = 0; i < 50; i++) {
+                Companions.page(player, 0);
+            }
             long first = bean.getCurrentThreadAllocatedBytes();
-            for (int i = 0; i < 50; i++) Companions.page(player, 64);
+            for (int i = 0; i < 50; i++) {
+                Companions.page(player, 64);
+            }
             long next = bean.getCurrentThreadAllocatedBytes();
             h.assertTrue(records.size() == size, "profiles");
             log(

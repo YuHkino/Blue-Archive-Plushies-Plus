@@ -5,10 +5,18 @@ import dev.bapp.SewingCosts.*;
 import dev.bapp.TabletItem.Progress;
 import io.netty.buffer.Unpooled;
 import java.io.*;
+import java.lang.reflect.InvocationTargetException;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
+import java.util.function.Function;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
+import net.minecraft.server.packs.resources.Resource;
+import net.minecraft.server.packs.resources.ResourceProvider;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.*;
@@ -24,10 +32,10 @@ public final class ExpansionTests {
 
     @GameTest(template = "empty")
     public static void materialAllocation(GameTestHelper h) {
-        for (int a = 1; a <= 3; a++)
-            for (int b = 1; b <= 3; b++)
-                for (int x = 0; x <= 3; x++)
-                    for (int y = 0; y <= 3; y++)
+        for (int a = 1; a <= 3; a++) {
+            for (int b = 1; b <= 3; b++) {
+                for (int x = 0; x <= 3; x++) {
+                    for (int y = 0; y <= 3; y++) {
                         for (int z = 0; z <= 3; z++) {
                             var cost =
                                     new Cost(
@@ -43,7 +51,9 @@ public final class ExpansionTests {
                                                         new ItemStack(Items.WHITE_WOOL, z),
                                                         new ItemStack(Items.BLUE_WOOL, y),
                                                         new ItemStack(Items.STICK, 7)));
-                                if (reverse) Collections.reverse(slots);
+                                if (reverse) {
+                                    Collections.reverse(slots);
+                                }
                                 h.assertTrue(
                                         cost.pay(slots, false) == possible
                                                 && slots.stream()
@@ -60,6 +70,10 @@ public final class ExpansionTests {
                                         "allocation conservation");
                             }
                         }
+                    }
+                }
+            }
+        }
         h.succeed();
     }
 
@@ -67,30 +81,27 @@ public final class ExpansionTests {
     public static void reloadFallback(GameTestHelper h) throws Exception {
         var field = CostSync.class.getDeclaredField("server");
         field.setAccessible(true);
-        var reload =
-                CostSync.class.getDeclaredMethod(
-                        "reload", net.minecraft.server.packs.resources.ResourceProvider.class);
+        var reload = CostSync.class.getDeclaredMethod("reload", ResourceProvider.class);
         reload.setAccessible(true);
         var saved = field.get(null);
-        java.util.function.Function<String, net.minecraft.server.packs.resources.ResourceProvider>
-                provider =
-                        json ->
-                                key ->
-                                        Optional.of(
-                                                new net.minecraft.server.packs.resources.Resource(
-                                                        null,
-                                                        () ->
-                                                                new ByteArrayInputStream(
-                                                                        json.getBytes(
-                                                                                java.nio.charset
-                                                                                        .StandardCharsets
-                                                                                        .UTF_8))));
+        Function<String, ResourceProvider> provider =
+                json ->
+                        key ->
+                                Optional.of(
+                                        new Resource(
+                                                null,
+                                                () ->
+                                                        new ByteArrayInputStream(
+                                                                json.getBytes(
+                                                                        java.nio.charset
+                                                                                .StandardCharsets
+                                                                                .UTF_8))));
         try {
             field.set(null, null);
             boolean rejected = false;
             try {
                 reload.invoke(null, provider.apply("{}"));
-            } catch (java.lang.reflect.InvocationTargetException e) {
+            } catch (InvocationTargetException e) {
                 rejected = e.getCause() instanceof IllegalStateException;
             }
             h.assertTrue(rejected && field.get(null) == null, "invalid startup accepted");
@@ -101,7 +112,7 @@ public final class ExpansionTests {
                     "valid reload");
             reload.invoke(null, provider.apply("{}"));
             h.assertTrue(field.get(null) == valid, "invalid reload replaced snapshot");
-            reload.invoke(null, net.minecraft.server.packs.resources.ResourceProvider.EMPTY);
+            reload.invoke(null, ResourceProvider.EMPTY);
             var fallback = (CostSync) field.get(null);
             h.assertTrue(
                     fallback.revision() == 2 && fallback.book().equals(CostSync.defaults()),
@@ -208,9 +219,11 @@ public final class ExpansionTests {
                 Progress.snapshot(p, Progress.Reply.PARTNERS, -1).cursor().partner() == 0,
                 "negative partner index");
         var partnerIds = new HashSet<String>();
-        for (int i = 0; i < 1000; i += 64)
-            for (var row : Progress.snapshot(p, Progress.Reply.PARTNERS, i).companions())
+        for (int i = 0; i < 1000; i += 64) {
+            for (var row : Progress.snapshot(p, Progress.Reply.PARTNERS, i).companions()) {
                 h.assertTrue(partnerIds.add(row.getString("serial")), "duplicate partner page");
+            }
+        }
         h.assertTrue(partnerIds.size() == 1000, "incomplete partner pages");
         var stranger = h.makeMockPlayer(GameType.SURVIVAL);
         h.assertTrue(
@@ -233,11 +246,11 @@ public final class ExpansionTests {
                         && serials.isEmpty(),
                 "desk overlap");
         var ticket = page.desk().getFirst().getString("ticket");
-        var saved =
-                CompanionLedger.get(level)
-                        .save(new net.minecraft.nbt.CompoundTag(), level.registryAccess());
+        var saved = CompanionLedger.get(level).save(new CompoundTag(), level.registryAccess());
         var restored = new CompanionLedger(saved).desk;
-        for (int i = 0; i < 36; i++) p.getInventory().setItem(i, new ItemStack(Items.STONE, 64));
+        for (int i = 0; i < 36; i++) {
+            p.getInventory().setItem(i, new ItemStack(Items.STONE, 64));
+        }
         h.assertTrue(!restored.handle(p, ticket, "claim"), "full inventory consumed parcel");
         p.getInventory().setItem(0, ItemStack.EMPTY);
         h.assertTrue(
@@ -249,24 +262,23 @@ public final class ExpansionTests {
     @GameTest(template = "empty")
     public static void customStation(GameTestHelper h) throws Exception {
         var level = h.getLevel();
-        var pos = h.absolutePos(new net.minecraft.core.BlockPos(2, 1, 2));
+        var pos = h.absolutePos(new BlockPos(2, 1, 2));
         level.setBlockAndUpdate(pos, Bapp.STATION.get().defaultBlockState());
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         p.setPos(pos.getX() + .5, pos.getY() + 1, pos.getZ() + .5);
         var inv = p.getInventory();
-        var access = net.minecraft.world.inventory.ContainerLevelAccess.create(level, pos);
+        var access = ContainerLevelAccess.create(level, pos);
         var oldMenu = new SewingMenu(10, inv, access);
         try (var stream =
                 ExpansionTests.class.getResourceAsStream("/data/" + Bapp.ID + "/sewing.json")) {
             if (stream != null) {
                 var bundled =
-                        SewingCosts.read(
-                                new InputStreamReader(
-                                        stream, java.nio.charset.StandardCharsets.UTF_8));
-                for (int i = 0; i < oldMenu.designs.size(); i++)
+                        SewingCosts.read(new InputStreamReader(stream, StandardCharsets.UTF_8));
+                for (int i = 0; i < oldMenu.designs.size(); i++) {
                     h.assertTrue(
                             oldMenu.cost(i).equals(bundled.forId(oldMenu.designs.get(i))),
                             "server did not load bundled costs");
+                }
             }
         }
         int ix = oldMenu.designs.indexOf("hoshino");

@@ -10,16 +10,18 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.neoforged.neoforge.gametest.*;
 import net.neoforged.neoforge.items.ItemStackHandler;
 
 @GameTestHolder(Bapp.ID)
 @PrefixGameTestTemplate(false)
 public final class TransferTests {
-    private static ItemStack toy(net.minecraft.world.entity.player.Player player) {
+    private static ItemStack toy(Player player) {
         var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get());
         Companions.sewn(player, stack);
         return stack;
@@ -135,7 +137,7 @@ public final class TransferTests {
         var item = toy(p);
         var level = h.getLevel();
         var ledger = CompanionLedger.get(level);
-        var target = level.getServer().getLevel(net.minecraft.world.level.Level.NETHER);
+        var target = level.getServer().getLevel(Level.NETHER);
         h.assertTrue(ledger == CompanionLedger.get(target), "separate dimension ledger");
         var source = new ItemEntity(level, 0, 70, 0, item);
         source.remove(Entity.RemovalReason.CHANGED_DIMENSION);

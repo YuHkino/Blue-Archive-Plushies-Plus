@@ -31,14 +31,15 @@ record BondNotice(String role, int value, boolean anniversary) implements Custom
     static void send(Player player, ItemStack item, int value, boolean anniversary) {
         if (player instanceof ServerPlayer p
                 && p.connection != null
-                && ServerPlayNetworking.canSend(p, TYPE))
+                && ServerPlayNetworking.canSend(p, TYPE)) {
             ServerPlayNetworking.send(
                     p, new BondNotice(FabricPartners.role(item), value, anniversary));
-        else
+        } else {
             player.displayClientMessage(
                     anniversary
                             ? PartnerCommands.text("album.anniversary", value)
                             : PartnerCommands.text("album.rank" + value),
                     true);
+        }
     }
 }

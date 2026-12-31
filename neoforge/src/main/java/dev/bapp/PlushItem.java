@@ -1,13 +1,21 @@
 package dev.bapp;
 
+import java.util.List;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.*;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 public final class PlushItem extends BlockItem {
     public PlushItem(PlushBlock block) {
@@ -22,28 +30,36 @@ public final class PlushItem extends BlockItem {
     }
 
     @Override
-    public boolean canBeHurtBy(
-            ItemStack stack, net.minecraft.world.damagesource.DamageSource source) {
-        if (DollKind.standard(stack)) return super.canBeHurtBy(stack, source);
-        return !source.is(net.minecraft.tags.DamageTypeTags.IS_EXPLOSION)
-                && !source.is(net.minecraft.world.damagesource.DamageTypes.CACTUS)
-                && !source.is(net.minecraft.tags.DamageTypeTags.IS_FIRE)
+    public boolean canBeHurtBy(ItemStack stack, DamageSource source) {
+        if (DollKind.standard(stack)) {
+            return super.canBeHurtBy(stack, source);
+        }
+        return !source.is(DamageTypeTags.IS_EXPLOSION)
+                && !source.is(DamageTypes.CACTUS)
+                && !source.is(DamageTypeTags.IS_FIRE)
                 && super.canBeHurtBy(stack, source);
     }
 
     @Override
-    public boolean onEntityItemUpdate(
-            ItemStack stack, net.minecraft.world.entity.item.ItemEntity drop) {
-        if (DollKind.standard(stack)) return false;
-        if (!(drop.level() instanceof net.minecraft.server.level.ServerLevel server)) return false;
+    public boolean onEntityItemUpdate(ItemStack stack, ItemEntity drop) {
+        if (DollKind.standard(stack)) {
+            return false;
+        }
+        if (!(drop.level() instanceof ServerLevel server)) {
+            return false;
+        }
         boolean lost = drop.getY() < server.getMinBuildHeight() - 32;
-        if (!lost && drop.tickCount % 20 != 0) return false;
+        if (!lost && drop.tickCount % 20 != 0) {
+            return false;
+        }
         var ledger = CompanionLedger.get(server);
         var owner = ServiceDesk.owner(drop);
         if (lost && owner != null) {
-            if (ledger.recover(drop, owner, "void")) return true;
+            if (ledger.recover(drop, owner, "void")) {
+                return true;
+            }
             // A held identity or failed journal must not fall through to vanilla void destruction.
-            drop.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+            drop.setDeltaMovement(Vec3.ZERO);
             drop.setPos(drop.getX(), server.getMinBuildHeight() + 1, drop.getZ());
             return true;
         }
@@ -74,7 +90,9 @@ public final class PlushItem extends BlockItem {
             ItemStack stack, Level level, Entity entity, int slot, boolean selected) {
         super.inventoryTick(stack, level, entity, slot, selected);
         if (!level.isClientSide && entity instanceof Player player) {
-            if (DollKind.standard(stack)) return;
+            if (DollKind.standard(stack)) {
+                return;
+            }
             Companions.acquire(player, stack);
         }
     }
@@ -82,9 +100,12 @@ public final class PlushItem extends BlockItem {
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getPlayer() != null
-                && !ServiceDesk.permitted(context.getPlayer(), context.getItemInHand()))
+                && !ServiceDesk.permitted(context.getPlayer(), context.getItemInHand())) {
             return InteractionResult.FAIL;
-        if (context.getClickedFace() != Direction.UP) return InteractionResult.PASS;
+        }
+        if (context.getClickedFace() != Direction.UP) {
+            return InteractionResult.PASS;
+        }
         return super.useOn(context);
     }
 
@@ -92,9 +113,12 @@ public final class PlushItem extends BlockItem {
     public InteractionResultHolder<ItemStack> use(
             Level level, Player player, InteractionHand hand) {
         var stack = player.getItemInHand(hand);
-        if (!RoleLifecycle.interactive(Companions.role(stack)))
+        if (!RoleLifecycle.interactive(Companions.role(stack))) {
             return InteractionResultHolder.fail(stack);
-        if (!ServiceDesk.permitted(player, stack)) return InteractionResultHolder.fail(stack);
+        }
+        if (!ServiceDesk.permitted(player, stack)) {
+            return InteractionResultHolder.fail(stack);
+        }
         var other =
                 player.getItemInHand(
                         hand == InteractionHand.MAIN_HAND
@@ -102,17 +126,19 @@ public final class PlushItem extends BlockItem {
                                 : InteractionHand.MAIN_HAND);
         if (player.isShiftKeyDown() && other.is(Items.TOTEM_OF_UNDYING)) {
             if (!DollKind.upgradeable(stack)) {
-                if (!level.isClientSide)
+                if (!level.isClientSide) {
                     player.displayClientMessage(
                             Component.translatable(Bapp.ID + ".sew.registerFirst"), true);
+                }
                 return InteractionResultHolder.fail(stack);
             }
             boolean chargedNow = Rescue.charge(player, stack, other);
-            if (!level.isClientSide)
+            if (!level.isClientSide) {
                 player.displayClientMessage(
                         Component.translatable(
                                 Bapp.ID + (chargedNow ? ".charged" : ".already_charged")),
                         true);
+            }
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
         player.startUsingItem(hand);
@@ -121,52 +147,49 @@ public final class PlushItem extends BlockItem {
 
     @Override
     public void appendHoverText(
-            ItemStack stack,
-            TooltipContext context,
-            java.util.List<Component> lines,
-            TooltipFlag flags) {
+            ItemStack stack, TooltipContext context, List<Component> lines, TooltipFlag flags) {
         super.appendHoverText(stack, context, lines, flags);
-        if (Companions.id(stack) != null)
+        if (Companions.id(stack) != null) {
             lines.add(
                     Component.translatable(
                                     Bapp.ID + ".album.shortId",
                                     Companions.shortId(Companions.id(stack)))
-                            .withStyle(net.minecraft.ChatFormatting.AQUA));
-        if (PosePin.pinned(stack))
-            lines.add(
-                    Component.translatable(Bapp.ID + ".pin.lock")
-                            .withStyle(net.minecraft.ChatFormatting.AQUA));
+                            .withStyle(ChatFormatting.AQUA));
+        }
+        if (PosePin.pinned(stack)) {
+            lines.add(Component.translatable(Bapp.ID + ".pin.lock").withStyle(ChatFormatting.AQUA));
+        }
         if (DollKind.standard(stack)) {
             lines.add(
                     Component.translatable(Bapp.ID + ".sew.standard")
-                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                            .withStyle(ChatFormatting.GRAY));
             return;
         }
         boolean charged = Rescue.charged(stack);
         lines.add(
                 Component.translatable(Bapp.ID + (charged ? ".charged" : ".charge_hint"))
-                        .withStyle(
-                                charged
-                                        ? net.minecraft.ChatFormatting.AQUA
-                                        : net.minecraft.ChatFormatting.GRAY));
+                        .withStyle(charged ? ChatFormatting.AQUA : ChatFormatting.GRAY));
         HeldBuffs.Buff buff = HeldBuffs.forStack(stack);
-        if (buff != null)
+        if (buff != null) {
             lines.add(
                     Component.translatable(Bapp.ID + ".buff", buff.label())
-                            .withStyle(net.minecraft.ChatFormatting.BLUE));
-        else
+                            .withStyle(ChatFormatting.BLUE));
+        } else {
             lines.add(
                     Component.translatable(
                                     Bapp.ID
                                             + (HeldBuffs.unlocked(stack)
                                                     ? ".sew.off"
                                                     : ".sew.locked"))
-                            .withStyle(net.minecraft.ChatFormatting.GRAY));
+                            .withStyle(ChatFormatting.GRAY));
+        }
     }
 
     @Override
     public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
-        if (getUseDuration(stack, user) - remaining == 12) Cue.send(user, this, "hold");
+        if (getUseDuration(stack, user) - remaining == 12) {
+            Cue.send(user, this, "hold");
+        }
     }
 
     @Override

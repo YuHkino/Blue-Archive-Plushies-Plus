@@ -14,8 +14,9 @@ final class TabletItem extends Item {
     @Override
     public InteractionResultHolder<ItemStack> use(
             Level level, Player player, InteractionHand hand) {
-        if (player instanceof ServerPlayer server && server.connection != null)
+        if (player instanceof ServerPlayer server && server.connection != null) {
             TabletNetwork.open(server);
+        }
         return InteractionResultHolder.sidedSuccess(player.getItemInHand(hand), level.isClientSide);
     }
 }

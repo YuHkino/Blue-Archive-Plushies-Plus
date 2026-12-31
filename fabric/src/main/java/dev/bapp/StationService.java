@@ -43,15 +43,18 @@ record StationService(String effect) {
 
     List<ItemStack> outputs() {
         var results = inputs();
-        for (var stack : results)
+        for (var stack : results) {
             stack.set(
                     DataComponents.CUSTOM_NAME,
                     stack.getHoverName().copy().append(" · ").append(label()));
+        }
         return results;
     }
 
     List<ItemStack> materials() {
-        if (charge()) return List.of(new ItemStack(Items.TOTEM_OF_UNDYING));
+        if (charge()) {
+            return List.of(new ItemStack(Items.TOTEM_OF_UNDYING));
+        }
         return PartnerBuffs.COST.needs().stream()
                 .map(need -> need.sample(0).copyWithCount(need.count()))
                 .toList();
@@ -60,14 +63,20 @@ record StationService(String effect) {
     record Plan(int slot, String error) {}
 
     Plan plan(SewingMenu menu, Player player) {
-        if (!menu.getCarried().isEmpty()) return new Plan(-1, "viewer.cursor");
+        if (!menu.getCarried().isEmpty()) {
+            return new Plan(-1, "viewer.cursor");
+        }
         var stack = menu.doll();
         int move = -1;
         if (stack.isEmpty()) {
             for (int i = 1; i < menu.slots.size(); i++) {
                 var candidate = menu.getSlot(i).getItem();
-                if (!menu.eligible(candidate)) continue;
-                if (move >= 0) return new Plan(-1, "viewer.choose");
+                if (!menu.eligible(candidate)) {
+                    continue;
+                }
+                if (move >= 0) {
+                    return new Plan(-1, "viewer.choose");
+                }
                 move = i;
                 stack = candidate;
             }
@@ -76,11 +85,18 @@ record StationService(String effect) {
     }
 
     String error(Player p, ItemStack stack) {
-        if (!FabricPartners.numbered(stack)) return "viewer.insert";
-        if (!p.getUUID().equals(CompanionIdentity.read(stack, CompanionIdentity.HOLDER)))
+        if (!FabricPartners.numbered(stack)) {
+            return "viewer.insert";
+        }
+        if (!p.getUUID().equals(CompanionIdentity.read(stack, CompanionIdentity.HOLDER))) {
             return "fabric.owner";
-        if (charge()) return PartnerRescue.charged(stack) ? "viewer.charged" : null;
-        if (!PartnerBuffs.choices.containsKey(effect)) return "fabric.preview";
+        }
+        if (charge()) {
+            return PartnerRescue.charged(stack) ? "viewer.charged" : null;
+        }
+        if (!PartnerBuffs.choices.containsKey(effect)) {
+            return "fabric.preview";
+        }
         return PartnerBuffs.choice(stack).equals(effect) ? "viewer.active" : null;
     }
 }

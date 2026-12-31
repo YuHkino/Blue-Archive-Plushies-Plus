@@ -1,6 +1,7 @@
 package dev.bapp;
 
 import net.minecraft.core.component.DataComponents;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.CustomData;
 
@@ -20,25 +21,37 @@ public enum DollKind {
         if (!data.contains(P + "ability")
                 && !data.contains(ID)
                 && !data.contains(P + "charged")
-                && !hasPerson(data))
+                && !hasPerson(data)) {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.putBoolean(PLAIN, true));
+        }
         HeldBuffs.initialize(stack);
-        if (!standard(stack)) protect(stack);
+        if (!standard(stack)) {
+            protect(stack);
+        }
     }
 
-    private static boolean hasPerson(net.minecraft.nbt.CompoundTag tag) {
-        for (String key : PEOPLE) if (tag.contains(key)) return true;
+    private static boolean hasPerson(CompoundTag tag) {
+        for (String key : PEOPLE) {
+            if (tag.contains(key)) {
+                return true;
+            }
+        }
         return false;
     }
 
     public static DollKind of(ItemStack stack) {
         var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
-        if (tag.contains(ID))
+        if (tag.contains(ID)) {
             return CompanionIdentity.numbered(tag, stack.getCount()) ? NUMBERED : UNRESOLVED;
-        if (hasPerson(tag)) return UNRESOLVED;
+        }
+        if (hasPerson(tag)) {
+            return UNRESOLVED;
+        }
         if (tag.getBoolean(PLAIN)
                 && !tag.contains(P + "charged")
-                && "locked".equals(tag.getString(P + "ability"))) return STANDARD;
+                && "locked".equals(tag.getString(P + "ability"))) {
+            return STANDARD;
+        }
         return UNRESOLVED;
     }
 
@@ -47,8 +60,10 @@ public enum DollKind {
     }
 
     public static boolean upgradeable(ItemStack stack) {
-        if (!(stack.getItem() instanceof PlushItem) || RoleLifecycle.legacy(Companions.role(stack)))
+        if (!(stack.getItem() instanceof PlushItem)
+                || RoleLifecycle.legacy(Companions.role(stack))) {
             return false;
+        }
         var kind = of(stack);
         return kind == NUMBERED;
     }

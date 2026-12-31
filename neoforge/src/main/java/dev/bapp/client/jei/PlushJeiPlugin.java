@@ -2,6 +2,7 @@ package dev.bapp.client.jei;
 
 import dev.bapp.Bapp;
 import dev.bapp.CostSync;
+import dev.bapp.RoleLifecycle;
 import dev.bapp.SewingRecipes.*;
 import dev.bapp.client.SewingScreen;
 import java.util.*;
@@ -21,8 +22,9 @@ public final class PlushJeiPlugin implements IModPlugin {
     private final Set<Entry> indexed = new HashSet<>();
 
     public PlushJeiPlugin() {
-        for (var kind : Kind.values())
+        for (var kind : Kind.values()) {
             types.put(kind, RecipeType.create(Bapp.ID, kind.id, Entry.class));
+        }
     }
 
     @Override
@@ -32,7 +34,9 @@ public final class PlushJeiPlugin implements IModPlugin {
 
     @Override
     public void registerCategories(IRecipeCategoryRegistration registration) {
-        if (!JeiFeatures.SUPPORTED) return;
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
         var gui = registration.getJeiHelpers().getGuiHelper();
         types.forEach(
                 (kind, type) -> {
@@ -54,7 +58,9 @@ public final class PlushJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipes(IRecipeRegistration registration) {
-        if (!JeiFeatures.SUPPORTED) return;
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
         registered = Kind.SEW.entries();
         indexed.clear();
         indexed.addAll(registered);
@@ -67,22 +73,27 @@ public final class PlushJeiPlugin implements IModPlugin {
 
     @Override
     public void onRuntimeAvailable(mezz.jei.api.runtime.IJeiRuntime runtime) {
-        if (!JeiFeatures.SUPPORTED) return;
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
         var archived =
                 Bapp.PLUSHIES.entrySet().stream()
-                        .filter(e -> !dev.bapp.RoleLifecycle.active(e.getKey()))
+                        .filter(e -> !RoleLifecycle.active(e.getKey()))
                         .map(e -> new ItemStack(e.getValue().get()))
                         .toList();
-        if (!archived.isEmpty())
+        if (!archived.isEmpty()) {
             runtime.getIngredientManager()
                     .removeIngredientsAtRuntime(
                             mezz.jei.api.constants.VanillaTypes.ITEM_STACK, archived);
+        }
         CostSync.refreshViewer =
                 () -> {
                     var manager = runtime.getRecipeManager();
                     var type = types.get(Kind.SEW);
                     var next = Kind.SEW.entries();
-                    if (next.equals(registered)) return;
+                    if (next.equals(registered)) {
+                        return;
+                    }
                     var old = new HashSet<>(registered);
                     var changed = next.stream().filter(entry -> !old.contains(entry)).toList();
                     old.removeAll(next);
@@ -90,7 +101,9 @@ public final class PlushJeiPlugin implements IModPlugin {
                     manager.unhideRecipes(
                             type, changed.stream().filter(indexed::contains).toList());
                     var fresh = changed.stream().filter(indexed::add).toList();
-                    if (!fresh.isEmpty()) manager.addRecipes(type, fresh);
+                    if (!fresh.isEmpty()) {
+                        manager.addRecipes(type, fresh);
+                    }
                     registered = next;
                 };
         CostSync.refreshViewer.run();
@@ -104,23 +117,30 @@ public final class PlushJeiPlugin implements IModPlugin {
 
     @Override
     public void registerRecipeCatalysts(IRecipeCatalystRegistration registration) {
-        if (!JeiFeatures.SUPPORTED) return;
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
         registration.addRecipeCatalyst(
                 Bapp.MACHINE.get(), types.values().toArray(RecipeType<?>[]::new));
     }
 
     @Override
     public void registerGuiHandlers(IGuiHandlerRegistration registration) {
-        if (!JeiFeatures.SUPPORTED) return;
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
         registration.addRecipeClickArea(
                 SewingScreen.class, 6, 1, 262, 18, types.values().toArray(RecipeType<?>[]::new));
     }
 
     @Override
     public void registerRecipeTransferHandlers(IRecipeTransferRegistration registration) {
-        if (!JeiFeatures.SUPPORTED) return;
-        for (var type : types.values())
+        if (!JeiFeatures.SUPPORTED) {
+            return;
+        }
+        for (var type : types.values()) {
             registration.addRecipeTransferHandler(
                     new SewingTransfer(type, registration.getTransferHelper()), type);
+        }
     }
 }

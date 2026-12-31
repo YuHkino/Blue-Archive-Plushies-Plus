@@ -39,7 +39,9 @@ public final class TabletRequests {
         public boolean accepts(Management response) {
             if (sent.request == 0
                     || response.request != sent.request
-                    || !sent.serial.equals(response.serial)) return false;
+                    || !sent.serial.equals(response.serial)) {
+                return false;
+            }
             return switch (sent.action) {
                 case "prepare" ->
                         response.action.equals("ticket") || response.action.equals("failed");
@@ -57,7 +59,9 @@ public final class TabletRequests {
     public record Mail(
             String action, String ticket, String target, String message, int color, int request) {
         public boolean expects(Reply type, int sequence) {
-            if (request == 0 || sequence != request) return false;
+            if (request == 0 || sequence != request) {
+                return false;
+            }
             return switch (action) {
                 case "mail", "letters", "sentLetters" -> type == Reply.MAIL;
                 case "refresh" -> type == Reply.REFRESH;

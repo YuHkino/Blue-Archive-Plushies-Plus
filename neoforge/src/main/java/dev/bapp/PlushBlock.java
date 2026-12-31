@@ -2,6 +2,7 @@ package dev.bapp;
 
 import java.util.List;
 import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
@@ -11,6 +12,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BlockEntityTicker;
+import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.state.*;
 import net.minecraft.world.level.block.state.properties.*;
 import net.minecraft.world.level.material.PushReaction;
@@ -47,19 +50,22 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public <T extends BlockEntity>
-            net.minecraft.world.level.block.entity.BlockEntityTicker<T> getTicker(
-                    Level level,
-                    BlockState state,
-                    net.minecraft.world.level.block.entity.BlockEntityType<T> type) {
-        if (level.isClientSide || type != Bapp.TYPE.get()) return null;
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(
+            Level level, BlockState state, BlockEntityType<T> type) {
+        if (level.isClientSide || type != Bapp.TYPE.get()) {
+            return null;
+        }
         return (world, pos, block, entity) -> {
-            if (!(entity instanceof PlushEntity plush) || plush.unreadable()) return;
+            if (!(entity instanceof PlushEntity plush) || plush.unreadable()) {
+                return;
+            }
             plush.tickHold(world);
-            if (world instanceof net.minecraft.server.level.ServerLevel server
-                    && world.getGameTime() % 20 == 0) plush.companionTick(server);
-            if ((world.getGameTime() & 1) == 0 && RoleLifecycle.interactive(plush.target()))
+            if (world instanceof ServerLevel server && world.getGameTime() % 20 == 0) {
+                plush.companionTick(server);
+            }
+            if ((world.getGameTime() & 1) == 0 && RoleLifecycle.interactive(plush.target())) {
                 plush.updateMusic(world);
+            }
         };
     }
 
@@ -96,7 +102,9 @@ public final class PlushBlock extends Block implements EntityBlock {
             LevelAccessor level,
             BlockPos pos,
             BlockPos other) {
-        if (side != Direction.DOWN) return state;
+        if (side != Direction.DOWN) {
+            return state;
+        }
         return canSurvive(state, level, pos)
                 ? state.setValue(LOWERED, bottomSlab(adjacent))
                 : Blocks.AIR.defaultBlockState();
@@ -113,20 +121,26 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (placer instanceof Player p
                 && !level.isClientSide
-                && level.getBlockEntity(pos) instanceof PlushEntity placed)
+                && level.getBlockEntity(pos) instanceof PlushEntity placed) {
             VariantUnlocks.signalBase(p, placed.target(), "place", "");
+        }
         if (DollKind.standard(stack)) {
-            if (level.getBlockEntity(pos) instanceof PlushEntity entity) entity.store(stack);
+            if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
+                entity.store(stack);
+            }
             return;
         }
-        if (placer instanceof Player p && !Companions.dormant(p, stack))
+        if (placer instanceof Player p && !Companions.dormant(p, stack)) {
             Companions.acquire(p, stack);
+        }
         if (level.getBlockEntity(pos) instanceof PlushEntity entity) {
-            if (!level.isClientSide && placer instanceof Player p)
+            if (!level.isClientSide && placer instanceof Player p) {
                 ServiceDesk.of(p).acquired(stack);
+            }
             entity.store(stack);
-            if (placer instanceof Player p && p.isCreative() && !level.isClientSide)
+            if (placer instanceof Player p && p.isCreative() && !level.isClientSide) {
                 Companions.separate(p, stack);
+            }
         }
     }
 
@@ -134,11 +148,13 @@ public final class PlushBlock extends Block implements EntityBlock {
     protected void onRemove(
             BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
         if (!state.is(next.getBlock())
-                && level instanceof net.minecraft.server.level.ServerLevel server
+                && level instanceof ServerLevel server
                 && level.getBlockEntity(pos) instanceof PlushEntity doll) {
-            if (doll.unreadable()) doll.preserve(server);
-            else if (doll.serial() != null)
+            if (doll.unreadable()) {
+                doll.preserve(server);
+            } else if (doll.serial() != null) {
                 CompanionLedger.get(server).presence.forget(doll.serial().toString());
+            }
         }
         super.onRemove(state, level, pos, next, moving);
     }
@@ -146,15 +162,18 @@ public final class PlushBlock extends Block implements EntityBlock {
     @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY)
-                instanceof PlushEntity entity)
+                instanceof PlushEntity entity) {
             return entity.unreadable() ? List.of() : List.of(entity.takeCopy());
+        }
         return List.of();
     }
 
     @Override
     protected InteractionResult useWithoutItem(
             BlockState state, Level level, BlockPos pos, Player player, BlockHitResult hit) {
-        if (!player.getMainHandItem().isEmpty()) return InteractionResult.PASS;
+        if (!player.getMainHandItem().isEmpty()) {
+            return InteractionResult.PASS;
+        }
         if (!player.isShiftKeyDown()) {
             if (!level.isClientSide
                     && level.getBlockEntity(pos) instanceof PlushEntity plush
@@ -163,9 +182,13 @@ public final class PlushBlock extends Block implements EntityBlock {
             }
             return InteractionResult.sidedSuccess(level.isClientSide);
         }
-        if (!player.mayBuild() || !level.mayInteract(player, pos)) return InteractionResult.PASS;
+        if (!player.mayBuild() || !level.mayInteract(player, pos)) {
+            return InteractionResult.PASS;
+        }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity entity) {
-            if (!entity.allowed(player)) return InteractionResult.FAIL;
+            if (!entity.allowed(player)) {
+                return InteractionResult.FAIL;
+            }
             ItemStack stack = entity.takeCopy();
             if (level.removeBlock(pos, false)) {
                 Companions.reactivate(player, stack);

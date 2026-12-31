@@ -13,6 +13,8 @@ abstract class MealMixin {
     @Inject(method = "completeUsingItem", at = @At("HEAD"))
     private void bappMeal(CallbackInfo ci) {
         if ((Object) this instanceof LocalPlayer p
-                && p.getUseItem().getUseAnimation() == UseAnim.EAT) Feedback.meal(p);
+                && p.getUseItem().getUseAnimation() == UseAnim.EAT) {
+            Feedback.meal(p);
+        }
     }
 }

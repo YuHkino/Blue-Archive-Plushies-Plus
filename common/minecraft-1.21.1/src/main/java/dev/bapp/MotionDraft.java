@@ -2,16 +2,19 @@ package dev.bapp;
 
 import com.google.gson.*;
 import com.google.gson.stream.*;
+import dev.bapp.core.MotionClip;
 import dev.bapp.core.MusicWheel;
 import java.io.IOException;
 import java.io.Reader;
 import java.util.*;
+import java.util.ArrayList;
 
 /** Versioned linear motion export, shared by validation and the classpath catalogue. */
 public record MotionDraft(int version, MusicWheel.Action action) {
     public MotionDraft {
-        if (version != 1 || action == null || action.clip() == null)
+        if (version != 1 || action == null || action.clip() == null) {
             throw new IllegalArgumentException("Expected a version 1 motion");
+        }
     }
 
     public static MusicWheel.Action read(Reader input, Map<String, Integer> modelSizes) {
@@ -45,7 +48,9 @@ public record MotionDraft(int version, MusicWheel.Action action) {
             case BEGIN_ARRAY -> {
                 in.beginArray();
                 var array = new JsonArray();
-                while (in.hasNext()) array.add(element(in, depth + 1));
+                while (in.hasNext()) {
+                    array.add(element(in, depth + 1));
+                }
                 in.endArray();
                 yield array;
             }
@@ -61,7 +66,9 @@ public record MotionDraft(int version, MusicWheel.Action action) {
     }
 
     private static void require(boolean ok, String message) {
-        if (!ok) throw new IllegalArgumentException(message);
+        if (!ok) {
+            throw new IllegalArgumentException(message);
+        }
     }
 
     static int integer(JsonElement value) {
@@ -92,18 +99,20 @@ public record MotionDraft(int version, MusicWheel.Action action) {
 
     private static void vector(JsonObject value) {
         require(value.keySet().equals(Set.of("x", "y", "z")), "Expected x/y/z vector");
-        for (String axis : List.of("x", "y", "z"))
+        for (String axis : List.of("x", "y", "z")) {
             require(Math.abs(number(value.get(axis))) <= 4096, "Vector too large");
+        }
     }
 
     private static void track(JsonObject value) {
         vector(value.getAsJsonObject("pivot"));
-        for (String channel : List.of("position", "rotation", "scale"))
+        for (String channel : List.of("position", "rotation", "scale")) {
             for (var frame : value.getAsJsonArray(channel)) {
                 var key = frame.getAsJsonObject();
                 number(key.get("time"));
                 vector(key.getAsJsonObject("value"));
             }
+        }
     }
 
     static int capacity(JsonObject index) {
@@ -132,13 +141,15 @@ public record MotionDraft(int version, MusicWheel.Action action) {
             require(integer(document.get("version")) == 1, "Invalid motion version");
             var action = document.getAsJsonObject("action");
             string(action.get("id"));
-            if (action.has("playback"))
+            if (action.has("playback")) {
                 require(
                         Set.of("ONCE", "MUSIC_LOOP").contains(string(action.get("playback"))),
                         "Invalid playback");
+            }
             var targets = new HashSet<String>();
-            for (var target : action.getAsJsonArray("targets"))
+            for (var target : action.getAsJsonArray("targets")) {
                 require(targets.add(string(target)), "Duplicate motion target");
+            }
             var clip = action.getAsJsonObject("clip");
             number(clip.get("seconds"));
             track(clip.getAsJsonObject("root"));
@@ -153,12 +164,15 @@ public record MotionDraft(int version, MusicWheel.Action action) {
             // Gson wraps record constructor failures, including unsupported versions.
             throw new IllegalArgumentException("Invalid motion draft", e);
         }
-        if (draft == null) throw new IllegalArgumentException("Empty motion");
+        if (draft == null) {
+            throw new IllegalArgumentException("Empty motion");
+        }
         var action = draft.action;
         var clip = action.clip();
-        if (clip.seconds() > 120 || clip.parts().size() > 1024)
+        if (clip.seconds() > 120 || clip.parts().size() > 1024) {
             throw new IllegalArgumentException("Motion limits exceeded");
-        var tracks = new java.util.ArrayList<dev.bapp.core.MotionClip.Track>();
+        }
+        var tracks = new ArrayList<MotionClip.Track>();
         tracks.add(clip.root());
         clip.parts().forEach(p -> tracks.add(p.track()));
         int keys = 0;
@@ -169,16 +183,23 @@ public record MotionDraft(int version, MusicWheel.Action action) {
                 for (var key : channel) {
                     var v = key.value();
                     if (Math.max(Math.abs(v.x()), Math.max(Math.abs(v.y()), Math.abs(v.z())))
-                            > 4096) throw new IllegalArgumentException("Motion vector too large");
+                            > 4096) {
+                        throw new IllegalArgumentException("Motion vector too large");
+                    }
                 }
             }
         }
-        if (keys > 10000) throw new IllegalArgumentException("Too many motion keys");
+        if (keys > 10000) {
+            throw new IllegalArgumentException("Too many motion keys");
+        }
         for (String target : action.targets()) {
-            if (target.equals("*")) continue;
+            if (target.equals("*")) {
+                continue;
+            }
             Integer size = modelSizes.get(target);
-            if (size == null || action.clip().parts().stream().anyMatch(p -> p.end() > size))
+            if (size == null || action.clip().parts().stream().anyMatch(p -> p.end() > size)) {
                 throw new IllegalArgumentException("Incompatible target: " + target);
+            }
         }
         return action;
     }

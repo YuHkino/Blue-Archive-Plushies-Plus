@@ -24,15 +24,21 @@ record RescueBurst(int entity, int rgb) implements CustomPacketPayload {
     }
 
     static void send(Player player, int color) {
-        if (!(player instanceof ServerPlayer owner) || owner.connection == null) return;
+        if (!(player instanceof ServerPlayer owner) || owner.connection == null) {
+            return;
+        }
         var event = new RescueBurst(owner.getId(), color);
         event.notifyPlayer(owner);
-        for (var viewer : PlayerLookup.tracking(owner))
-            if (viewer != owner && viewer.distanceToSqr(owner) <= 32 * 32)
+        for (var viewer : PlayerLookup.tracking(owner)) {
+            if (viewer != owner && viewer.distanceToSqr(owner) <= 32 * 32) {
                 event.notifyPlayer(viewer);
+            }
+        }
     }
 
     private void notifyPlayer(ServerPlayer viewer) {
-        if (ServerPlayNetworking.canSend(viewer, TYPE)) ServerPlayNetworking.send(viewer, this);
+        if (ServerPlayNetworking.canSend(viewer, TYPE)) {
+            ServerPlayNetworking.send(viewer, this);
+        }
     }
 }

@@ -1,5 +1,8 @@
 package dev.bapp;
 
+import java.util.Collections;
+import java.util.Set;
+import java.util.UUID;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
 
@@ -35,12 +38,12 @@ public final class TabletAccess {
         return FabricPartners.standard(stack);
     }
 
-    public static java.util.UUID id(ItemStack stack) {
+    public static UUID id(ItemStack stack) {
         return stack.getItem() instanceof PlushItem ? FabricPartners.id(stack) : null;
     }
 
-    public static java.util.Set<String> roles() {
-        return java.util.Collections.unmodifiableSet(Bapp.PLUSHIES.keySet());
+    public static Set<String> roles() {
+        return Collections.unmodifiableSet(Bapp.PLUSHIES.keySet());
     }
 
     public static Iterable<String> searchRoles() {

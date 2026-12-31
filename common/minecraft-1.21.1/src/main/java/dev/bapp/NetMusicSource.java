@@ -42,26 +42,37 @@ final class NetMusicSource implements ExternalMusic.Provider {
             boolean refresh)
             throws ReflectiveOperationException {
         int x = pos.getX() >> 4, z = pos.getZ() >> 4;
-        for (int cx = x - 1; cx <= x + 1; cx++)
+        for (int cx = x - 1; cx <= x + 1; cx++) {
             for (int cz = z - 1; cz <= z + 1; cz++) {
-                if (!checked.add(ChunkPos.asLong(cx, cz))) continue;
+                if (!checked.add(ChunkPos.asLong(cx, cz))) {
+                    continue;
+                }
                 var chunk = world.getChunkSource().getChunkNow(cx, cz);
-                if (chunk == null) continue;
+                if (chunk == null) {
+                    continue;
+                }
                 for (var device : chunk.getBlockEntities().values()) {
-                    if (device.isRemoved()) continue;
+                    if (device.isRemoved()) {
+                        continue;
+                    }
                     int radius;
                     if (player.isInstance(device)) {
                         if (!Boolean.TRUE.equals(playing.invoke(device))
-                                || (int) remaining.invoke(device) <= 0) continue;
+                                || (int) remaining.invoke(device) <= 0) {
+                            continue;
+                        }
                         radius = MusicSources.RANGE;
                     } else if (broadcasting != null
                             && broadcasting.getDeclaringClass().isInstance(device)
                             && Boolean.TRUE.equals(broadcasting.invoke(device))) {
                         radius = (int) range.invoke(device);
-                    } else continue;
+                    } else {
+                        continue;
+                    }
                     var at = device.getBlockPos();
                     sources.playing(device, at.getX() + .5, at.getY() + .5, at.getZ() + .5, radius);
                 }
             }
+        }
     }
 }

@@ -1,0 +1,24 @@
+// Standalone tooling project. Neither loader resolves these dependencies during packaging.
+buildscript {
+    repositories { mavenCentral() }
+    dependencies { classpath 'com.diffplug.spotless:spotless-plugin-gradle:8.1.0' }
+}
+apply plugin: 'com.diffplug.spotless'
+
+repositories { mavenCentral() }
+layout.buildDirectory.set(layout.projectDirectory.dir('.local/format/build'))
+
+spotless {
+    java {
+        def roots = ['common/src', 'common/minecraft-1.21.1/src', 'neoforge/src',
+                     'fabric/src', 'scripts/fixtures', 'scripts/loader-probe']
+        target project.files(roots.collect { dir ->
+            project.fileTree(dir) {
+                include '**/*.java'
+                exclude '**/build/**', '**/.gradle/**', '**/run/**'
+            }
+        })
+        googleJavaFormat('1.28.0').aosp().reflowLongStrings(false)
+        endWithNewline()
+    }
+}

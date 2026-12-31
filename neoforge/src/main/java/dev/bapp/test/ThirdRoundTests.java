@@ -2,6 +2,7 @@ package dev.bapp;
 
 import java.nio.file.*;
 import java.util.*;
+import java.util.concurrent.TimeUnit;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.InteractionHand;
@@ -38,21 +39,28 @@ public final class ThirdRoundTests {
             h.assertTrue(
                     !ledger.journal.begin(other.toString(), "send", p.getUUID()),
                     "shard collision");
-            write.work().get(10, java.util.concurrent.TimeUnit.SECONDS);
+            write.work().get(10, TimeUnit.SECONDS);
             h.assertTrue(
                     original.equals(new JournalStore(dir).read(id))
                             && ledger.returns.count() == 1
                             && p.getInventory().isEmpty(),
                     "premature publish");
-            if (phase == 0) ledger.journal.finish();
-            if (phase == 1) ledger.returns.advance(uuid -> null);
+            if (phase == 0) {
+                ledger.journal.finish();
+            }
+            if (phase == 1) {
+                ledger.returns.advance(uuid -> null);
+            }
             if (phase == 2) {
-                for (int i = 0; i < 36; i++)
+                for (int i = 0; i < 36; i++) {
                     p.getInventory().setItem(i, new ItemStack(Items.STONE));
+                }
                 ledger.returns.advance(uuid -> p);
                 p.getInventory().clearContent();
             }
-            if (phase == 3) ledger.returns.advance(uuid -> p);
+            if (phase == 3) {
+                ledger.returns.advance(uuid -> p);
+            }
         }
         h.assertTrue(
                 ledger.returns.count() == 0
@@ -81,7 +89,9 @@ public final class ThirdRoundTests {
         }
         var recovered =
                 new CompanionLedger(ledger.save(new CompoundTag(), h.getLevel().registryAccess()));
-        for (var p : List.of(a, b, c)) recovered.journal.login(p);
+        for (var p : List.of(a, b, c)) {
+            recovered.journal.login(p);
+        }
         h.assertTrue(!recovered.safety.blocked(id), "false rollback");
         Patterns.data(a).getCompound("custodyReceipts").remove(id);
         recovered.journal.login(a);

@@ -35,7 +35,9 @@ abstract class FishingRodHookedSignal {
             FishingHook hook,
             Collection<ItemStack> loot,
             CallbackInfo ci) {
-        if (!loot.isEmpty()) Patterns.signalHands(p, "fish", "");
+        if (!loot.isEmpty()) {
+            Patterns.signalHands(p, "fish", "");
+        }
     }
 }
 
@@ -53,9 +55,10 @@ abstract class BredAnimalsSignal {
     @Inject(method = "trigger", at = @At("HEAD"))
     private void bappSignal(
             ServerPlayer p, Animal first, Animal second, AgeableMob child, CallbackInfo ci) {
-        if (child != null)
+        if (child != null) {
             Patterns.signalHands(
                     p, "breed", BuiltInRegistries.ENTITY_TYPE.getKey(child.getType()).toString());
+        }
     }
 }
 
@@ -64,11 +67,12 @@ abstract class ConsumeItemSignal {
     @Inject(method = "trigger", at = @At("HEAD"))
     private void bappSignal(ServerPlayer p, ItemStack stack, CallbackInfo ci) {
         var anim = stack.getUseAnimation();
-        if (anim == UseAnim.EAT || anim == UseAnim.DRINK)
+        if (anim == UseAnim.EAT || anim == UseAnim.DRINK) {
             Patterns.signalHands(
                     p,
                     anim == UseAnim.EAT ? "eat" : "drink",
                     BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        }
     }
 }
 
@@ -79,9 +83,10 @@ abstract class ResultSlotSignal {
 
     @Inject(method = "checkTakeAchievements", at = @At("HEAD"))
     private void bappSignal(ItemStack stack, CallbackInfo ci) {
-        if (removeCount > 0 && player instanceof ServerPlayer)
+        if (removeCount > 0 && player instanceof ServerPlayer) {
             Patterns.signalHands(
                     player, "craft", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        }
     }
 }
 
@@ -92,8 +97,9 @@ abstract class FurnaceResultSlotSignal {
 
     @Inject(method = "checkTakeAchievements", at = @At("HEAD"))
     private void bappSignal(ItemStack stack, CallbackInfo ci) {
-        if (removeCount > 0 && player instanceof ServerPlayer)
+        if (removeCount > 0 && player instanceof ServerPlayer) {
             Patterns.signalHands(
                     player, "smelt", BuiltInRegistries.ITEM.getKey(stack.getItem()).toString());
+        }
     }
 }

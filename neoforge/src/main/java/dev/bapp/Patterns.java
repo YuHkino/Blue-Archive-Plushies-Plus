@@ -12,10 +12,13 @@ public final class Patterns {
 
     static CompoundTag data(Player player) {
         var root = player.getPersistentData();
-        if (!root.contains(Player.PERSISTED_NBT_TAG))
+        if (!root.contains(Player.PERSISTED_NBT_TAG)) {
             root.put(Player.PERSISTED_NBT_TAG, new CompoundTag());
+        }
         var kept = root.getCompound(Player.PERSISTED_NBT_TAG);
-        if (!kept.contains(KEY)) kept.put(KEY, new CompoundTag());
+        if (!kept.contains(KEY)) {
+            kept.put(KEY, new CompoundTag());
+        }
         return kept.getCompound(KEY);
     }
 
@@ -28,10 +31,14 @@ public final class Patterns {
     }
 
     static void collect(Player player, String id) {
-        if (player.level().isClientSide || player.isSpectator()) return;
+        if (player.level().isClientSide || player.isSpectator()) {
+            return;
+        }
         var tag = data(player);
         String key = "collected/" + id;
-        if (!tag.getBoolean(key)) tag.putBoolean(key, true);
+        if (!tag.getBoolean(key)) {
+            tag.putBoolean(key, true);
+        }
     }
 
     static void learn(Player player, String id) {
@@ -44,7 +51,9 @@ public final class Patterns {
                 || player.isSpectator()
                 || !RoleLifecycle.active(variant)
                 || !VariantUnlocks.special(variant)
-                || known(player, variant)) return;
+                || known(player, variant)) {
+            return;
+        }
         learn(player, variant);
         player.displayClientMessage(
                 Component.translatable(

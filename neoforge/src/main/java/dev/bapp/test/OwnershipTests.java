@@ -1,11 +1,13 @@
 package dev.bapp;
 
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
 import net.neoforged.neoforge.gametest.*;
 
@@ -119,8 +121,8 @@ public final class OwnershipTests {
         p.getInventory().setItem(1, item);
         h.assertTrue(!Companions.release(p, id), "aliased item transferred");
         p.getInventory().removeItemNoUpdate(1);
-        net.minecraft.world.item.component.CustomData.update(
-                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
                 item,
                 t -> t.putString(Bapp.ID + ":ability", "unrecognized"));
         h.assertTrue(

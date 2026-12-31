@@ -3,9 +3,14 @@ package dev.bapp;
 import dev.bapp.core.Dance;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.phys.Vec3;
 
 /** Server-thread only. No block scans, chunk loads or per-note broadcasts. */
 public final class Music {
@@ -31,24 +36,27 @@ public final class Music {
 
         void pulse(long now) {
             long gap = now - last;
-            if (gap < 2) return; // chords count once
+            if (gap < 2) {
+                return;
+            } // chords count once
             last = now;
             if (++pulses == 3) {
                 int period = (int) gap;
-                while (period < 8) period *= 2;
+                while (period < 8) {
+                    period *= 2;
+                }
                 clock = new Dance(now, period, -1);
             }
         }
     }
 
-    public static void event(
-            Level level,
-            net.minecraft.core.Holder<GameEvent> kind,
-            net.minecraft.world.phys.Vec3 location) {
+    public static void event(Level level, Holder<GameEvent> kind, Vec3 location) {
         if (level.isClientSide
                 || !(kind.equals(GameEvent.NOTE_BLOCK_PLAY)
                         || kind.equals(GameEvent.JUKEBOX_PLAY)
-                        || kind.equals(GameEvent.JUKEBOX_STOP_PLAY))) return;
+                        || kind.equals(GameEvent.JUKEBOX_STOP_PLAY))) {
+            return;
+        }
         var music = LEVELS.computeIfAbsent(level, ignored -> new Music());
         var pos = BlockPos.containing(location);
         long now = level.getGameTime();
@@ -59,8 +67,9 @@ public final class Music {
                     && level.getBlockEntity(pos) instanceof JukeboxBlockEntity box) {
                 var player = box.getSongPlayer();
                 var song = player.getSong();
-                if (song == null || player.getTicksSinceSongStarted() >= song.lengthInTicks())
+                if (song == null || player.getTicksSinceSongStarted() >= song.lengthInTicks()) {
                     return;
+                }
                 var source = music.records.computeIfAbsent(pos, key -> new Source(key, now));
                 source.last = now;
                 source.clock = new Dance(now - player.getTicksSinceSongStarted(), 12, -1);
@@ -77,9 +86,13 @@ public final class Music {
     }
 
     public static void tick(Level level) {
-        if (level.isClientSide) return;
+        if (level.isClientSide) {
+            return;
+        }
         var music = LEVELS.get(level);
-        if (music == null) return;
+        if (music == null) {
+            return;
+        }
         long now = level.getGameTime();
         music.notes.removeIf(source -> now - source.last > MAX_GAP);
         music.records
@@ -89,41 +102,49 @@ public final class Music {
                             if (now - source.last > 22
                                     || !level.hasChunkAt(source.pos)
                                     || !(level.getBlockEntity(source.pos)
-                                            instanceof JukeboxBlockEntity box)) return true;
+                                            instanceof JukeboxBlockEntity box)) {
+                                return true;
+                            }
                             var player = box.getSongPlayer();
                             var song = player.getSong();
                             return song == null
                                     || player.getTicksSinceSongStarted() >= song.lengthInTicks();
                         });
-        if (music.notes.isEmpty() && music.records.isEmpty()) LEVELS.remove(level);
+        if (music.notes.isEmpty() && music.records.isEmpty()) {
+            LEVELS.remove(level);
+        }
     }
 
     static boolean disc(Level level, BlockPos pos, String id) {
         var music = LEVELS.get(level);
-        if (music != null)
-            for (Source source : music.records.values())
+        if (music != null) {
+            for (Source source : music.records.values()) {
                 if (source.near(pos)) {
                     return level.hasChunkAt(source.pos)
                             && level.getBlockEntity(source.pos) instanceof JukeboxBlockEntity box
                             && box.getSongPlayer().getSong() != null
                             && box.getTheItem()
-                                    .is(
-                                            net.minecraft.core.registries.BuiltInRegistries.ITEM
-                                                    .get(
-                                                            net.minecraft.resources.ResourceLocation
-                                                                    .parse(id)));
+                                    .is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(id)));
                 }
+            }
+        }
         return false;
     }
 
     public static Dance at(Level level, BlockPos pos) {
         var music = LEVELS.get(level);
         if (music != null) {
-            for (Source s : music.records.values()) if (s.near(pos)) return s.clock;
-            for (Source s : music.notes) if (s.clock.beat() > 0 && s.near(pos)) return s.clock;
+            for (Source s : music.records.values()) {
+                if (s.near(pos)) {
+                    return s.clock;
+                }
+            }
+            for (Source s : music.notes) {
+                if (s.clock.beat() > 0 && s.near(pos)) {
+                    return s.clock;
+                }
+            }
         }
-        return level instanceof net.minecraft.server.level.ServerLevel server
-                ? ExternalMusic.at(server, pos)
-                : Dance.IDLE;
+        return level instanceof ServerLevel server ? ExternalMusic.at(server, pos) : Dance.IDLE;
     }
 }

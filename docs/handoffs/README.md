@@ -1,6 +1,6 @@
 # 交接索引
 
-1.2 [Beta.2.7 统一构建](beta2-7.md) · [Beta.2.6 缝纫与邮件](beta2-6.md) · [Beta.2.5 语音字幕](beta2-5.md) · [Beta.2.4 双端公共平板](beta2-4.md) · [Beta.2.2 Fabric 体验对齐](beta2-2.md) · [Beta.2.1 双端对齐与差异清单](beta2-1.md) · [Beta.2 完整测试与 JEI 兼容](beta2-acceptance.md) · [Fabric 第八批功能收敛](fabric-batch8.md) · [Fabric 第七批语音与音乐](fabric-batch7.md) · [Fabric 第六批渲染与动作](fabric-batch6.md) · [Fabric 第五批夏莱平板](fabric-batch5.md) · [Fabric 第四批伙伴与交接](fabric-batch4.md) · [Fabric 前三批](fabric-development.md) · [Fabric 3375bf7 进度与后续适配评估](fabric-3375bf7.md)。
+1.2 [Beta.2.9 Java 可读性](beta2-9.md) · [Beta.2.7 统一构建](beta2-7.md) · [Beta.2.6 缝纫与邮件](beta2-6.md) · [Beta.2.5 语音字幕](beta2-5.md) · [Beta.2.4 双端公共平板](beta2-4.md) · [Beta.2.2 Fabric 体验对齐](beta2-2.md) · [Beta.2.1 双端对齐与差异清单](beta2-1.md) · [Beta.2 完整测试与 JEI 兼容](beta2-acceptance.md) · [Fabric 第八批功能收敛](fabric-batch8.md) · [Fabric 第七批语音与音乐](fabric-batch7.md) · [Fabric 第六批渲染与动作](fabric-batch6.md) · [Fabric 第五批夏莱平板](fabric-batch5.md) · [Fabric 第四批伙伴与交接](fabric-batch4.md) · [Fabric 前三批](fabric-development.md) · [Fabric 3375bf7 进度与后续适配评估](fabric-3375bf7.md)。
 
 1.1 [可选音乐联动与隔离测试](music-1.1.md)。
 

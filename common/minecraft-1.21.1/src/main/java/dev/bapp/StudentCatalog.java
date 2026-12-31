@@ -1,6 +1,10 @@
 package dev.bapp;
 
 import com.google.gson.*;
+import java.io.IOException;
+import java.io.InputStream;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.util.*;
 import java.util.function.Function;
 
@@ -27,32 +31,37 @@ public final class StudentCatalog {
                 || !value.isJsonPrimitive()
                 || !value.getAsJsonPrimitive().isString()
                 || value.getAsString().isBlank()
-                || value.getAsString().length() > max)
+                || value.getAsString().length() > max) {
             throw new IllegalArgumentException("Invalid " + key);
+        }
         return value.getAsString();
     }
 
     private static String key(JsonObject row, String name) {
         String value = string(row, name, 160);
-        if (!value.matches("[a-z0-9_.-]+")) throw new IllegalArgumentException("Invalid " + name);
+        if (!value.matches("[a-z0-9_.-]+")) {
+            throw new IllegalArgumentException("Invalid " + name);
+        }
         return value;
     }
 
-    public static JsonObject read(java.io.InputStream input) throws java.io.IOException {
+    public static JsonObject read(InputStream input) throws IOException {
         int limit = 128 * 1024;
         byte[] bytes = input.readNBytes(limit + 1);
-        if (bytes.length > limit) throw new java.io.IOException("Oversized student manifest");
-        var text =
-                java.nio.charset.StandardCharsets.UTF_8
-                        .newDecoder()
-                        .decode(java.nio.ByteBuffer.wrap(bytes));
+        if (bytes.length > limit) {
+            throw new IOException("Oversized student manifest");
+        }
+        var text = StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes));
         return JsonParser.parseString(text.toString()).getAsJsonObject();
     }
 
     private static boolean flag(JsonObject row, String name) {
-        if (!row.has(name)) return false;
-        if (!(row.get(name) instanceof JsonPrimitive value) || !value.isBoolean())
+        if (!row.has(name)) {
+            return false;
+        }
+        if (!(row.get(name) instanceof JsonPrimitive value) || !value.isBoolean()) {
             throw new IllegalArgumentException("Expected boolean " + name);
+        }
         return value.getAsBoolean();
     }
 
@@ -62,7 +71,9 @@ public final class StudentCatalog {
             if (path.length() <= 192
                     && !path.contains("..")
                     && !("/" + path + "/").contains("/./")
-                    && path.matches("[a-z0-9_.-]+(/[a-z0-9_.-]+)*")) return path;
+                    && path.matches("[a-z0-9_.-]+(/[a-z0-9_.-]+)*")) {
+                return path;
+            }
         }
         throw new IllegalArgumentException("Invalid sound");
     }
@@ -70,18 +81,24 @@ public final class StudentCatalog {
     public static Map<String, List<String>> pools(JsonObject data) {
         var result = new HashMap<String, List<String>>();
         for (String action : data.keySet()) {
-            if (!ACTIONS.contains(action))
+            if (!ACTIONS.contains(action)) {
                 throw new IllegalArgumentException("Unknown voice pool " + action);
+            }
             var clips = new ArrayList<String>();
-            for (var value : data.getAsJsonArray(action)) clips.add(sound(value));
-            if (!clips.isEmpty()) result.put(action, List.copyOf(clips));
+            for (var value : data.getAsJsonArray(action)) {
+                clips.add(sound(value));
+            }
+            if (!clips.isEmpty()) {
+                result.put(action, List.copyOf(clips));
+            }
         }
         return Map.copyOf(result);
     }
 
     private static boolean extendsBase(JsonObject data) {
-        if (!data.has("version") || !"1".equals(data.get("version").toString()))
+        if (!data.has("version") || !"1".equals(data.get("version").toString())) {
             throw new IllegalArgumentException("Unsupported student resource");
+        }
         return switch (data.has("mode") ? key(data, "mode") : "replace") {
             case "replace" -> false;
             case "extend" -> true;
@@ -91,7 +108,9 @@ public final class StudentCatalog {
 
     private static JsonArray rows(JsonObject data, String name, int max) {
         var values = data.has(name) ? data.getAsJsonArray(name) : new JsonArray();
-        if (values.size() > max) throw new IllegalArgumentException("Too many " + name);
+        if (values.size() > max) {
+            throw new IllegalArgumentException("Too many " + name);
+        }
         return values;
     }
 
@@ -103,23 +122,36 @@ public final class StudentCatalog {
             Function<JsonObject, T> parse,
             int max) {
         var result = new LinkedHashMap<String, T>();
-        if (extendsBase(data)) for (var value : base) result.put(id.apply(value), value);
+        if (extendsBase(data)) {
+            for (var value : base) {
+                result.put(id.apply(value), value);
+            }
+        }
         var seen = new HashSet<String>();
         for (var element : rows(data, name, max)) {
             var row = element.getAsJsonObject();
             var k = key(row, "id");
-            if (!seen.add(k)) throw new IllegalArgumentException("Duplicate entry " + k);
+            if (!seen.add(k)) {
+                throw new IllegalArgumentException("Duplicate entry " + k);
+            }
             if (flag(row, "remove")) {
-                if (result.remove(k) == null)
+                if (result.remove(k) == null) {
                     throw new IllegalArgumentException("Unknown inherited entry " + k);
-            } else result.put(k, parse.apply(row));
+                }
+            } else {
+                result.put(k, parse.apply(row));
+            }
         }
-        if (result.size() > max) throw new IllegalArgumentException("Too many inherited " + name);
+        if (result.size() > max) {
+            throw new IllegalArgumentException("Too many inherited " + name);
+        }
         return List.copyOf(result.values());
     }
 
     public static Profile profile(JsonObject data, Profile base) {
-        if (data == null) return base;
+        if (data == null) {
+            return base;
+        }
         Function<JsonObject, Field> field =
                 row -> new Field(key(row, "id"), key(row, "label"), key(row, "value"));
         return new Profile(
@@ -132,8 +164,11 @@ public final class StudentCatalog {
         var captions = new HashMap<String, String>();
         if (row.has("captions")) {
             var values = row.getAsJsonObject("captions");
-            for (String locale : List.of("zh_cn", "en_us", "ja_jp", "ko_kr"))
-                if (values.has(locale)) captions.put(locale, string(values, locale, 240));
+            for (String locale : List.of("zh_cn", "en_us", "ja_jp", "ko_kr")) {
+                if (values.has(locale)) {
+                    captions.put(locale, string(values, locale, 240));
+                }
+            }
         }
         return new Line(
                 key(row, "id"),
@@ -144,12 +179,17 @@ public final class StudentCatalog {
     }
 
     public static List<Line> library(JsonObject data, List<Line> base) {
-        if (data == null) return base;
+        if (data == null) {
+            return base;
+        }
         flag(data, "syncPools");
         var result = merge(data, "entries", base, Line::id, StudentCatalog::line, LIMIT);
         var sounds = new HashSet<String>();
-        for (var line : result)
-            if (!sounds.add(line.sound())) throw new IllegalArgumentException("Repeated sound");
+        for (var line : result) {
+            if (!sounds.add(line.sound())) {
+                throw new IllegalArgumentException("Repeated sound");
+            }
+        }
         return result;
     }
 
@@ -163,12 +203,16 @@ public final class StudentCatalog {
         for (int i = 0; i < 256 && found.size() < LIMIT; i++) {
             boolean any = false;
             for (int j = 0; j < ACTIONS.size() && found.size() < LIMIT; j++) {
-                if (i >= sources.get(j).size()) continue;
+                if (i >= sources.get(j).size()) {
+                    continue;
+                }
                 any = true;
                 String sound = sources.get(j).get(i);
                 found.putIfAbsent(sound, new Line(sound, ACTIONS.get(j), sound, "", Map.of()));
             }
-            if (!any) break;
+            if (!any) {
+                break;
+            }
         }
         return List.copyOf(found.values());
     }

@@ -50,12 +50,16 @@ public final class BondTesterTests {
                     use(p, plus, false)
                             && Bond.level(Companions.snapshot(p).getFirst().getInt("bond")) == 2,
                     "level 2");
-            for (int i = 0; i < 21; i++) use(p, plus, true);
+            for (int i = 0; i < 21; i++) {
+                use(p, plus, true);
+            }
             var max = Companions.snapshot(p).getFirst();
             h.assertTrue(
                     max.getInt("bond") == Bond.MAX && max.getCompound("memories").contains("close"),
                     "upper bound");
-            for (int i = 0; i < 21; i++) use(p, minus, true);
+            for (int i = 0; i < 21; i++) {
+                use(p, minus, true);
+            }
             var low = Companions.snapshot(p).getFirst();
             h.assertTrue(
                     low.getInt("bond") == 0
@@ -133,8 +137,9 @@ public final class BondTesterTests {
                                                         .equals(row.getString("fullSerial")))
                                 .findFirst()
                                 .orElseThrow();
-                for (String key : new String[] {"managed", "canRetire", "carried"})
+                for (String key : new String[] {"managed", "canRetire", "carried"}) {
                     former.putBoolean(key, false);
+                }
                 h.assertTrue(
                         use(q, plus, true)
                                 && Companions.snapshot(q).getFirst().getInt("bond")
@@ -205,10 +210,11 @@ public final class BondTesterTests {
                                                     ? ":bond_test_plus"
                                                     : ":bond_test_minus")),
                     "item id");
-            for (var entry : h.getLevel().getRecipeManager().getRecipes())
+            for (var entry : h.getLevel().getRecipeManager().getRecipes()) {
                 h.assertTrue(
                         !entry.value().getResultItem(h.getLevel().registryAccess()).is(item),
                         "unexpected recipe " + entry.id());
+            }
         }
         var controller = Bapp.ACTION_CONTROLLER.get();
         h.assertTrue(
@@ -219,9 +225,11 @@ public final class BondTesterTests {
                         && controller.getDefaultMaxStackSize() == 1,
                 "controller preview registration");
         boolean controllerRecipe = false;
-        for (var entry : h.getLevel().getRecipeManager().getRecipes())
-            if (entry.value().getResultItem(h.getLevel().registryAccess()).is(controller))
+        for (var entry : h.getLevel().getRecipeManager().getRecipes()) {
+            if (entry.value().getResultItem(h.getLevel().registryAccess()).is(controller)) {
                 controllerRecipe = true;
+            }
+        }
         h.assertTrue(controllerRecipe, "controller recipe missing");
         h.succeed();
     }

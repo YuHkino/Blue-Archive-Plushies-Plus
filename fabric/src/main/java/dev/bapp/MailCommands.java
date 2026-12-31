@@ -8,8 +8,10 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import java.util.*;
 import net.minecraft.commands.CommandSourceStack;
+import net.minecraft.commands.SharedSuggestionProvider;
 import net.minecraft.commands.arguments.UuidArgument;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.DyeColor;
 
@@ -23,9 +25,9 @@ final class MailCommands {
                 argument("player", StringArgumentType.word())
                         .suggests(
                                 (ctx, builder) ->
-                                        net.minecraft.commands.SharedSuggestionProvider.suggest(
+                                        SharedSuggestionProvider.suggest(
                                                 ctx.getSource().getOnlinePlayerNames(), builder));
-        for (var color : DyeColor.values())
+        for (var color : DyeColor.values()) {
             name.then(
                     literal(color.getName())
                             .executes(ctx -> prepare(ctx, color, ""))
@@ -38,6 +40,7 @@ final class MailCommands {
                                                                     color,
                                                                     StringArgumentType.getString(
                                                                             ctx, "note")))));
+        }
         root.then(literal("gift").then(name));
         root.then(
                 literal("confirm")
@@ -59,7 +62,7 @@ final class MailCommands {
                                                             d.color,
                                                             d.note));
                                 }));
-        for (String action : List.of("claim", "return", "recall"))
+        for (String action : List.of("claim", "return", "recall")) {
             root.then(
                     literal(action)
                             .then(
@@ -80,6 +83,7 @@ final class MailCommands {
                                                                                 action.equals(
                                                                                         "recall")));
                                                     })));
+        }
         root.then(
                 literal("locate")
                         .then(
@@ -114,7 +118,9 @@ final class MailCommands {
                 || to == p
                 || to.isSpectator()
                 || note.length() > 80
-                || !PartnerLife.owned(p, p.getOffhandItem())) return result(p, false);
+                || !PartnerLife.owned(p, p.getOffhandItem())) {
+            return result(p, false);
+        }
         drafts.put(
                 p,
                 new Draft(
@@ -138,7 +144,9 @@ final class MailCommands {
     }
 
     private static String details(CompoundTag m) {
-        if (!m.contains("sender")) return "";
+        if (!m.contains("sender")) {
+            return "";
+        }
         return " · "
                 + m.getString("sender")
                 + " → "
@@ -155,16 +163,16 @@ final class MailCommands {
         if (history) {
             for (var tag : ledger.history.getList(p.getUUID().toString(), 10)) {
                 var m = (CompoundTag) tag;
-                p.sendSystemMessage(
-                        net.minecraft.network.chat.Component.literal(
-                                m.getUUID("serial") + details(m)));
+                p.sendSystemMessage(Component.literal(m.getUUID("serial") + details(m)));
                 count++;
             }
-        } else
+        } else {
             for (String key : ledger.parcels.getAllKeys()) {
                 var m = ledger.parcels.getCompound(key);
                 boolean incoming = p.getUUID().equals(m.getUUID("to"));
-                if (!incoming && !p.getUUID().equals(m.getUUID("from"))) continue;
+                if (!incoming && !p.getUUID().equals(m.getUUID("from"))) {
+                    continue;
+                }
                 String status =
                         m.hasUUID("ticket")
                                 ? "transit"
@@ -177,7 +185,10 @@ final class MailCommands {
                         text("album.status." + status).append(" · " + key + details(m)));
                 count++;
             }
-        if (count == 0) p.sendSystemMessage(text("album.empty"));
+        }
+        if (count == 0) {
+            p.sendSystemMessage(text("album.empty"));
+        }
         return count;
     }
 }

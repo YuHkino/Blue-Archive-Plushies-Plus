@@ -33,7 +33,9 @@ final class StudentDetails {
             y += Math.max(1, lines.size()) * LINE + 4;
         }
         for (var section : profile.sections()) {
-            if (y > 0) y += 6;
+            if (y > 0) {
+                y += 6;
+            }
             var lines = font.split(Component.translatable(section.value()), 198);
             blocks.add(new Block(y, false, Component.translatable(section.label()), lines));
             y += 16 + lines.size() * LINE;
@@ -61,7 +63,9 @@ final class StudentDetails {
             var font = Minecraft.getInstance().font;
             for (var block : blocks) {
                 int y = TOP + block.y() - (int) Math.round(offset);
-                if (y >= TOP + HEIGHT) break;
+                if (y >= TOP + HEIGHT) {
+                    break;
+                }
                 if (block.field()) {
                     g.fill(150, y, 215, y + 14, 0xffe5f4fd);
                     ui.label(g, block.label(), 152, y + 2, 61, BLUE);
@@ -72,7 +76,7 @@ final class StudentDetails {
                     y += 16;
                 }
                 int start = Math.max(0, (TOP - y) / LINE);
-                for (int i = start; i < block.lines().size() && y + i * LINE < TOP + HEIGHT; i++)
+                for (int i = start; i < block.lines().size() && y + i * LINE < TOP + HEIGHT; i++) {
                     g.drawString(
                             font,
                             block.lines().get(i),
@@ -80,6 +84,7 @@ final class StudentDetails {
                             y + i * LINE,
                             INK,
                             false);
+                }
             }
         } finally {
             g.disableScissor();
@@ -116,14 +121,20 @@ final class StudentDetails {
     }
 
     void click(TabletScreen ui) {
-        if (limit == 0 || !ui.hit(350, TOP, 12, HEIGHT)) return;
+        if (limit == 0 || !ui.hit(350, TOP, 12, HEIGHT)) {
+            return;
+        }
         int within = ui.my - thumbTop();
         grab = within >= 0 && within < thumb() ? within : thumb() / 2;
-        if (grab != within) drag(ui.my);
+        if (grab != within) {
+            drag(ui.my);
+        }
     }
 
     boolean drag(int y) {
-        if (grab < 0) return false;
+        if (grab < 0) {
+            return false;
+        }
         offset = Math.clamp((double) (y - TOP - grab) * limit / (HEIGHT - thumb()), 0, limit);
         return true;
     }

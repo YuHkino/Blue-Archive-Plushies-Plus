@@ -1,6 +1,15 @@
 package dev.bapp;
 
+import com.google.gson.JsonParser;
+import java.io.IOException;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.ItemStack;
 
@@ -25,8 +34,8 @@ public final class TabletRoster {
     private Filter filter = Filter.ALL;
     private List<String> visible = all;
     private int index;
-    private java.util.function.Predicate<String> search = id -> true;
-    private java.util.Set<String> favorites = java.util.Set.of();
+    private Predicate<String> search = id -> true;
+    private Set<String> favorites = Set.of();
 
     public enum School {
         ANY,
@@ -43,17 +52,18 @@ public final class TabletRoster {
         return school;
     }
 
-    private static final java.util.Map<String, School> SCHOOLS = loadSchools();
+    private static final Map<String, School> SCHOOLS = loadSchools();
 
     /**
      * Historical records can outlive a catalogue entry. Keep their IDs visible without inventing a
      * replacement.
      */
     public static Component name(String id, ItemStack stack) {
-        if (stack == null || stack.isEmpty())
+        if (stack == null || stack.isEmpty()) {
             return id == null || id.isBlank()
                     ? Component.translatable(Bapp.ID + ".album.unknownPartner")
                     : Component.literal(id);
+        }
         String full = stack.getHoverName().getString();
         String suffix = Component.translatable(Bapp.ID + ".album.suffix").getString();
         return Component.literal(
@@ -62,15 +72,15 @@ public final class TabletRoster {
                         : full);
     }
 
-    private static java.util.Map<String, School> loadSchools() {
+    private static Map<String, School> loadSchools() {
         try (var input = TabletRoster.class.getResourceAsStream("/bapp/schools.json")) {
-            if (input == null) return null;
+            if (input == null) {
+                return null;
+            }
             var data =
-                    com.google.gson.JsonParser.parseReader(
-                                    new java.io.InputStreamReader(
-                                            input, java.nio.charset.StandardCharsets.UTF_8))
+                    JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
                             .getAsJsonObject();
-            var map = new java.util.HashMap<String, School>();
+            var map = new HashMap<String, School>();
             data.entrySet()
                     .forEach(
                             e -> {
@@ -78,22 +88,25 @@ public final class TabletRoster {
                                         School.valueOf(
                                                 e.getValue()
                                                         .getAsString()
-                                                        .toUpperCase(java.util.Locale.ROOT));
+                                                        .toUpperCase(Locale.ROOT));
                                 if (school == School.ANY
                                         || !Bapp.PLUSHIES.containsKey(e.getKey())
-                                        || !TabletAccess.base(e.getKey()).equals(e.getKey()))
+                                        || !TabletAccess.base(e.getKey()).equals(e.getKey())) {
                                     throw new IllegalArgumentException(
                                             "Invalid school assignment: " + e);
+                                }
                                 map.put(e.getKey(), school);
                             });
-            return java.util.Map.copyOf(map);
-        } catch (java.io.IOException e) {
+            return Map.copyOf(map);
+        } catch (IOException e) {
             throw new IllegalStateException(e);
         }
     }
 
     public School academy(String id) {
-        if (SCHOOLS != null) return SCHOOLS.getOrDefault(base(id), School.OTHER);
+        if (SCHOOLS != null) {
+            return SCHOOLS.getOrDefault(base(id), School.OTHER);
+        }
         return switch (base(id)) {
             case "shiroko", "hoshino", "serika", "nonomi", "ayane" -> School.ABYDOS;
             case "hina", "mutsuki", "haruka", "kayoko", "aru", "ako", "chinatsu", "iori" ->
@@ -105,13 +118,10 @@ public final class TabletRoster {
         };
     }
 
-    public void refine(
-            School school,
-            java.util.function.Predicate<String> query,
-            java.util.Set<String> favorites) {
+    public void refine(School school, Predicate<String> query, Set<String> favorites) {
         this.school = school;
         this.search = query;
-        this.favorites = java.util.Set.copyOf(favorites);
+        this.favorites = Set.copyOf(favorites);
         filter(filter);
     }
 
@@ -128,7 +138,9 @@ public final class TabletRoster {
     }
 
     public void step(int delta) {
-        if (!visible.isEmpty()) index = Math.floorMod(index + delta, visible.size());
+        if (!visible.isEmpty()) {
+            index = Math.floorMod(index + delta, visible.size());
+        }
     }
 
     public int total() {
@@ -180,7 +192,9 @@ public final class TabletRoster {
     }
 
     public void select(int cell) {
-        if (cell >= 0 && cell < cards().size()) index = page() * PAGE + cell;
+        if (cell >= 0 && cell < cards().size()) {
+            index = page() * PAGE + cell;
+        }
     }
 
     public String base(String id) {
@@ -189,14 +203,18 @@ public final class TabletRoster {
 
     public List<String> related() {
         String current = selected();
-        if (current == null) return List.of();
+        if (current == null) {
+            return List.of();
+        }
         return all.stream()
                 .filter(id -> !id.equals(current) && base(id).equals(base(current)))
                 .toList();
     }
 
     public void jump(String id) {
-        if (!all.contains(id)) return;
+        if (!all.contains(id)) {
+            return;
+        }
         school = School.ANY;
         search = id2 -> true;
         filter(Filter.ALL);

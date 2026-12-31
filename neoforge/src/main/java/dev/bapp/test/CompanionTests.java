@@ -4,13 +4,23 @@ import dev.bapp.*;
 import dev.bapp.core.Bond;
 import dev.bapp.core.Memories;
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.boss.wither.WitherBoss;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.*;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.GameType;
+import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDropsEvent;
+import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 import net.neoforged.neoforge.gametest.*;
 
 @GameTestHolder(Bapp.ID)
@@ -50,7 +60,7 @@ public final class CompanionTests {
                         && a.getItem() == original.getItem()
                         && a.getCount() == original.getCount()
                         && Companions.id(a).equals(Companions.id(original))
-                        && a.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                        && a.get(DataComponents.CUSTOM_DATA)
                                 .copyTag()
                                 .getUUID("blue_archive_plushies_plus:erased_for")
                                 .equals(p.getUUID()),
@@ -105,18 +115,16 @@ public final class CompanionTests {
         UUID id = Companions.id(s);
         h.assertTrue(!Companions.release(p, id), "remote release");
         p.getInventory().removeItemNoUpdate(0);
-        s.set(
-                net.minecraft.core.component.DataComponents.CUSTOM_NAME,
-                net.minecraft.network.chat.Component.literal("Named"));
+        s.set(DataComponents.CUSTOM_NAME, Component.literal("Named"));
         var copy = s.copy();
-        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, s);
+        p.setItemInHand(InteractionHand.OFF_HAND, s);
         h.assertTrue(Companions.release(p, id), "release failed");
         var plain = p.getOffhandItem();
         h.assertTrue(
                 DollKind.standard(plain)
                         && plain.getMaxStackSize() == 16
                         && plain.getHoverName().getString().equals("Named")
-                        && !plain.has(net.minecraft.core.component.DataComponents.FIRE_RESISTANT)
+                        && !plain.has(DataComponents.FIRE_RESISTANT)
                         && Companions.snapshot(p).isEmpty(),
                 "plain result");
         Companions.acquire(p, copy);
@@ -135,16 +143,14 @@ public final class CompanionTests {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var s = doll();
         Companions.adopt(p, s);
-        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, s);
+        p.setItemInHand(InteractionHand.OFF_HAND, s);
         var id = Companions.id(s);
         var clean = s.copy();
         HeldBuffs.select(s, null);
         h.assertTrue(!Companions.release(p, id), "paid upgrade lost");
-        net.minecraft.world.item.component.CustomData.update(
-                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-                clean,
-                t -> t.putBoolean(Bapp.ID + ":charged", true));
-        p.setItemInHand(net.minecraft.world.InteractionHand.OFF_HAND, clean);
+        CustomData.update(
+                DataComponents.CUSTOM_DATA, clean, t -> t.putBoolean(Bapp.ID + ":charged", true));
+        p.setItemInHand(InteractionHand.OFF_HAND, clean);
         h.assertTrue(!Companions.release(p, id), "charge lost");
         h.succeed();
     }
@@ -169,12 +175,8 @@ public final class CompanionTests {
         Companions.adopt(p, s);
         p.getInventory().setItem(0, s);
         var before = Companions.snapshot(p).getFirst();
-        var boss =
-                new net.minecraft.world.entity.boss.wither.WitherBoss(
-                        net.minecraft.world.entity.EntityType.WITHER, h.getLevel());
-        var event =
-                new net.neoforged.neoforge.event.entity.living.LivingDeathEvent(
-                        boss, p.damageSources().playerAttack(p));
+        var boss = new WitherBoss(EntityType.WITHER, h.getLevel());
+        var event = new LivingDeathEvent(boss, p.damageSources().playerAttack(p));
         event.setCanceled(true);
         CompanionEvents.boss(event);
         h.assertTrue(!Companions.snapshot(p).getFirst().contains("adventures"), "canceled boss");
@@ -202,10 +204,12 @@ public final class CompanionTests {
         var special = doll();
         Companions.adopt(p, special);
         Companions.second(p, special, Bond.Mode.HELD, 1);
-        for (int i = 0; i < 70; i++) Companions.adopt(p, doll());
+        for (int i = 0; i < 70; i++) {
+            Companions.adopt(p, doll());
+        }
         p.getInventory().setItem(10, special);
-        var name = net.minecraft.core.component.DataComponents.CUSTOM_NAME;
-        special.set(name, net.minecraft.network.chat.Component.literal("Hina 夜"));
+        var name = DataComponents.CUSTOM_NAME;
+        special.set(name, Component.literal("Hina 夜"));
         String id = Companions.id(special).toString();
         var filter =
                 new Companions.Query(" HINA 夜 ", Set.of(), Companions.Order.RECENT, true, false);
@@ -280,10 +284,11 @@ public final class CompanionTests {
                         && Bond.distance(Double.NaN) == 0
                         && Bond.add(Bond.MAX, 1) == Bond.MAX,
                 "bounds");
-        for (int i = 0; i < 5; i++)
+        for (int i = 0; i < 5; i++) {
             h.assertTrue(
                     Bond.level(new int[] {0, 100, 350, 900, 2000}[i] * Bond.UNIT) == i + 1,
                     "level");
+        }
         h.succeed();
     }
 
@@ -312,7 +317,9 @@ public final class CompanionTests {
         var saved = data.save(new CompoundTag(), level.registryAccess());
         var reloaded = new CompanionLedger(saved);
         var inv = p.getInventory();
-        for (int i = 0; i < 36; i++) inv.setItem(i, new ItemStack(Items.DIRT));
+        for (int i = 0; i < 36; i++) {
+            inv.setItem(i, new ItemStack(Items.DIRT));
+        }
         String ticket = reloaded.desk.snapshot(p).getFirst().getString("ticket");
         h.assertTrue(!reloaded.desk.handle(p, ticket, "claim"), "full inventory accepted");
         h.assertTrue(!inv.contains(copy), "full inventory overwritten");
@@ -341,7 +348,9 @@ public final class CompanionTests {
                 drop.isRemoved() && p.getMainHandItem().getItem() instanceof PlushItem,
                 "void loss");
         var saved = p.getMainHandItem();
-        for (int i = 0; i < 40; i++) Companions.event(p, saved, "rescue");
+        for (int i = 0; i < 40; i++) {
+            Companions.event(p, saved, "rescue");
+        }
         var r = Companions.snapshot(p).getFirst();
         h.assertTrue(
                 r.getInt("bond") == Bond.MAX
@@ -372,12 +381,12 @@ public final class CompanionTests {
         inv.setItem(1, doll());
         Companions.adopt(p, inv.getItem(1));
         inv.setItem(9, doll());
-        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.HEAD, doll());
-        p.setItemSlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND, doll());
+        p.setItemSlot(EquipmentSlot.HEAD, doll());
+        p.setItemSlot(EquipmentSlot.OFFHAND, doll());
         Companions.adopt(p, inv.getItem(9));
-        Companions.adopt(p, p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.HEAD));
-        Companions.adopt(p, p.getItemBySlot(net.minecraft.world.entity.EquipmentSlot.OFFHAND));
-        CompanionEvents.tick(new net.neoforged.neoforge.event.tick.PlayerTickEvent.Post(p));
+        Companions.adopt(p, p.getItemBySlot(EquipmentSlot.HEAD));
+        Companions.adopt(p, p.getItemBySlot(EquipmentSlot.OFFHAND));
+        CompanionEvents.tick(new PlayerTickEvent.Post(p));
         var rows = Companions.snapshot(p);
         h.assertTrue(
                 rows.size() == 5 && !Companions.id(main).equals(Companions.id(inv.getItem(1))),
@@ -395,10 +404,14 @@ public final class CompanionTests {
         var p = h.makeMockPlayer(GameType.SURVIVAL);
         var stack = doll();
         Companions.adopt(p, stack);
-        for (int i = 0; i < 30; i++) Companions.event(p, stack, "music");
+        for (int i = 0; i < 30; i++) {
+            Companions.event(p, stack, "music");
+        }
         var r = Companions.snapshot(p).getFirst();
         h.assertTrue(r.getLong("music") == 1 && r.getInt("bond") == 8 * Bond.UNIT, "music spam");
-        for (int i = 0; i < 68; i++) Companions.adopt(p, doll());
+        for (int i = 0; i < 68; i++) {
+            Companions.adopt(p, doll());
+        }
         p.getInventory().setItem(3, stack);
         var snapshot = TabletItem.Progress.snapshot(p).companions();
         h.assertTrue(
@@ -412,7 +425,7 @@ public final class CompanionTests {
         var level = h.getLevel();
         var p = h.makeMockServerPlayerInLevel();
         try {
-            var pos = h.absolutePos(new net.minecraft.core.BlockPos(1, 1, 1));
+            var pos = h.absolutePos(new BlockPos(1, 1, 1));
             p.setPos(pos.getCenter());
             var model =
                     new PlushEntity(
@@ -433,7 +446,9 @@ public final class CompanionTests {
                     "passive proximity or dancing restored erased record");
             var first = doll();
             Companions.adopt(p, first);
-            for (int i = 0; i < 5; i++) CompanionEvents.nearby(level, model, first);
+            for (int i = 0; i < 5; i++) {
+                CompanionEvents.nearby(level, model, first);
+            }
             var party =
                     level.getServer()
                             .getAdvancements()

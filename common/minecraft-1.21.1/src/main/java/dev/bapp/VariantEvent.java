@@ -4,6 +4,7 @@ import com.google.gson.*;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -35,7 +36,9 @@ record VariantEvent(
     }
 
     private static void check(boolean ok, String key) {
-        if (!ok) throw new IllegalArgumentException("Invalid variant event: " + key);
+        if (!ok) {
+            throw new IllegalArgumentException("Invalid variant event: " + key);
+        }
     }
 
     private static String parameter(JsonObject field, JsonElement raw, String key) {
@@ -128,7 +131,9 @@ record VariantEvent(
     }
 
     private boolean riding(Entity vehicle) {
-        if (vehicle == null) return false;
+        if (vehicle == null) {
+            return false;
+        }
         return switch (value) {
             case "any" -> true;
             case "minecart" -> vehicle instanceof AbstractMinecart;
@@ -252,8 +257,8 @@ record VariantEvent(
                                 p.getVehicle() != null && p.getVehicle().getPassengers().size() > 1;
                         case "neighbor" -> {
                             boolean found = false;
-                            if (doll != null)
-                                for (var dir : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                            if (doll != null) {
+                                for (var dir : Direction.Plane.HORIZONTAL) {
                                     var at = doll.getBlockPos().relative(dir);
                                     if (world.hasChunkAt(at)
                                             && world.getBlockEntity(at) instanceof PlushEntity other
@@ -262,6 +267,7 @@ record VariantEvent(
                                         break;
                                     }
                                 }
+                            }
                             yield found;
                         }
                         case "pinned" -> doll != null && Bapp.pinned(doll);
@@ -273,7 +279,9 @@ record VariantEvent(
                                         .is(BuiltInRegistries.ITEM.get(ResourceLocation.parse(v)));
                         default -> throw new IllegalStateException(entry.getKey());
                     };
-            if (pass != all) return !all;
+            if (pass != all) {
+                return !all;
+            }
         }
         return all;
     }
@@ -283,7 +291,9 @@ record VariantEvent(
     }
 
     private static Object display(JsonObject field, String value) {
-        if (field == null) return "";
+        if (field == null) {
+            return "";
+        }
         return switch (field.get("type").getAsString()) {
             case "enum" -> label("option." + value);
             case "item" ->
@@ -303,14 +313,17 @@ record VariantEvent(
     Component hint(Component base) {
         var spec = SPEC.getAsJsonObject("actions").getAsJsonObject(action);
         var result = base.copy().append(" · ");
-        if (spec.get("source").getAsString().equals("held") && !action.equals("hold"))
+        if (spec.get("source").getAsString().equals("held") && !action.equals("hold")) {
             result.append(label("held")).append(" · ");
+        }
         result.append(label("action." + action, display(spec.getAsJsonObject("value"), value)));
         if (!conditions.isEmpty()) {
             result.append(" · ").append(label(all ? "all" : "any"));
             boolean first = true;
             for (var entry : conditions.entrySet()) {
-                if (!first) result.append(all ? " + " : " / ");
+                if (!first) {
+                    result.append(all ? " + " : " / ");
+                }
                 var field = SPEC.getAsJsonObject("filters").getAsJsonObject(entry.getKey());
                 result.append(label("filter." + entry.getKey(), display(field, entry.getValue())));
                 first = false;

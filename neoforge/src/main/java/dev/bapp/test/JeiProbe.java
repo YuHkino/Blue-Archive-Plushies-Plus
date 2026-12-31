@@ -1,7 +1,9 @@
 package dev.bapp.test;
 
+import dev.bapp.Bapp;
 import dev.bapp.SewingRecipes.Entry;
 import dev.bapp.client.jei.BondTesterGuide;
+import dev.bapp.client.jei.JeiFeatures;
 import dev.bapp.client.jei.PlushJeiPlugin;
 import java.lang.reflect.Proxy;
 import java.util.*;
@@ -20,47 +22,46 @@ final class JeiProbe {
                                 api.getClassLoader(),
                                 new Class<?>[] {api},
                                 (proxy, method, args) -> {
-                                    if (!method.getName().equals("addRecipes"))
+                                    if (!method.getName().equals("addRecipes")) {
                                         throw new AssertionError(method);
+                                    }
                                     var type = (RecipeType<?>) args[0];
                                     var key = type.getUid();
-                                    if (!key.getNamespace().equals(dev.bapp.Bapp.ID))
+                                    if (!key.getNamespace().equals(Bapp.ID)) {
                                         throw new AssertionError(key);
+                                    }
                                     var entries =
                                             actual.computeIfAbsent(
                                                     key.getPath(), k -> new ArrayList<>());
                                     for (var value : (List<?>) args[1]) {
-                                        if (value instanceof Entry entry)
+                                        if (value instanceof Entry entry) {
                                             entries.add(entry.id().toString());
-                                        else if (value instanceof BondTesterGuide guide) {
+                                        } else if (value instanceof BondTesterGuide guide) {
                                             boolean plus =
                                                     guide.id().getPath().equals("bond_test/plus");
                                             h.assertTrue(
                                                     guide.item()
                                                             .is(
                                                                     plus
-                                                                            ? dev.bapp.Bapp
-                                                                                    .BOND_PLUS
-                                                                                    .get()
-                                                                            : dev.bapp.Bapp
-                                                                                    .BOND_MINUS
+                                                                            ? Bapp.BOND_PLUS.get()
+                                                                            : Bapp.BOND_MINUS
                                                                                     .get()),
                                                     "bond tester info item " + guide.id());
                                             h.assertTrue(
                                                     guide.increase() == plus,
                                                     "bond tester info direction " + guide.id());
                                             entries.add(guide.id().toString());
-                                        } else
+                                        } else {
                                             throw new AssertionError(
                                                     "unknown JEI entry type " + value.getClass());
+                                        }
                                     }
                                     return null;
                                 });
         new PlushJeiPlugin().registerRecipes(registration);
         if (Boolean.getBoolean("bapp.testLegacyJei")) {
             h.assertTrue(
-                    !dev.bapp.client.jei.JeiFeatures.SUPPORTED && actual.isEmpty(),
-                    "legacy JEI must skip all recipes");
+                    !JeiFeatures.SUPPORTED && actual.isEmpty(), "legacy JEI must skip all recipes");
             System.out.println("BAPP JEI legacy fallback verified");
             return;
         }

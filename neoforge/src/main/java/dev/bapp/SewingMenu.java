@@ -3,6 +3,7 @@ package dev.bapp;
 import dev.bapp.SewingRecipes.Kind;
 import java.util.*;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.*;
 import net.minecraft.tags.ItemTags;
 import net.minecraft.world.*;
@@ -21,7 +22,9 @@ public final class SewingMenu extends AbstractContainerMenu {
                 || design >= Bapp.MAX_DESIGNS
                 || copies < 1
                 || copies > 16
-                || partner && copies != 1) return -1;
+                || partner && copies != 1) {
+            return -1;
+        }
         return (partner ? PARTNER : copies == 1 ? MAKE : BATCH + (copies - 2) * Bapp.MAX_DESIGNS)
                 + design;
     }
@@ -84,12 +87,18 @@ public final class SewingMenu extends AbstractContainerMenu {
                         return 16;
                     }
                 });
-        for (int row = 0; row < 3; row++)
-            for (int col = 0; col < 9; col++)
+        for (int row = 0; row < 3; row++) {
+            for (int col = 0; col < 9; col++) {
                 addSlot(new Slot(inv, 9 + row * 9 + col, INV_X + 18 * col, INV_Y + 18 * row));
-        for (int col = 0; col < 9; col++) addSlot(new Slot(inv, col, INV_X + 18 * col, INV_Y + 58));
+            }
+        }
+        for (int col = 0; col < 9; col++) {
+            addSlot(new Slot(inv, col, INV_X + 18 * col, INV_Y + 58));
+        }
         addDataSlots(flags);
-        if (!owner.level().isClientSide) syncPatterns();
+        if (!owner.level().isClientSide) {
+            syncPatterns();
+        }
     }
 
     public ItemStack doll() {
@@ -105,8 +114,9 @@ public final class SewingMenu extends AbstractContainerMenu {
     }
 
     private void syncPatterns() {
-        for (int i = 0; i < designs.size(); i++)
+        for (int i = 0; i < designs.size(); i++) {
             flags.set(i, owner.isCreative() || Patterns.known(owner, designs.get(i)) ? 1 : 0);
+        }
     }
 
     @Override
@@ -116,17 +126,27 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     @Override
     public ItemStack quickMoveStack(Player player, int index) {
-        if (index < 0 || index >= slots.size() || !stillValid(player)) return ItemStack.EMPTY;
-        var slot = slots.get(index);
-        if (!slot.hasItem()) return ItemStack.EMPTY;
-        ItemStack stack = slot.getItem(), original = stack.copy();
-        if (index != 0 && (!doll().isEmpty() || !DollKind.upgradeable(stack)))
+        if (index < 0 || index >= slots.size() || !stillValid(player)) {
             return ItemStack.EMPTY;
+        }
+        var slot = slots.get(index);
+        if (!slot.hasItem()) {
+            return ItemStack.EMPTY;
+        }
+        ItemStack stack = slot.getItem(), original = stack.copy();
+        if (index != 0 && (!doll().isEmpty() || !DollKind.upgradeable(stack))) {
+            return ItemStack.EMPTY;
+        }
         if (index == 0
                 ? !moveItemStackTo(stack, 1, 37, true)
-                : !moveItemStackTo(stack, 0, 1, false)) return ItemStack.EMPTY;
-        if (stack.isEmpty()) slot.setByPlayer(ItemStack.EMPTY);
-        else slot.setChanged();
+                : !moveItemStackTo(stack, 0, 1, false)) {
+            return ItemStack.EMPTY;
+        }
+        if (stack.isEmpty()) {
+            slot.setByPlayer(ItemStack.EMPTY);
+        } else {
+            slot.setChanged();
+        }
         slot.onTake(player, stack);
         return original;
     }
@@ -137,10 +157,11 @@ public final class SewingMenu extends AbstractContainerMenu {
         if (!player.level().isClientSide && !doll().isEmpty()) {
             var stack = work.removeItemNoUpdate(0);
             if (player.isAlive()
-                    && !(player instanceof net.minecraft.server.level.ServerPlayer server
-                            && server.hasDisconnected()))
+                    && !(player instanceof ServerPlayer server && server.hasDisconnected())) {
                 player.getInventory().placeItemBackInInventory(stack);
-            else player.drop(stack, false);
+            } else {
+                player.drop(stack, false);
+            }
         }
     }
 
@@ -152,8 +173,12 @@ public final class SewingMenu extends AbstractContainerMenu {
                 || !stillValid(player)
                 || !player.isAlive()
                 || player.isSpectator()
-                || !getCarried().isEmpty()) return false;
-        if (!perform(action)) return false;
+                || !getCarried().isEmpty()) {
+            return false;
+        }
+        if (!perform(action)) {
+            return false;
+        }
         owner.getInventory().setChanged();
         work.setChanged();
         syncPatterns();
@@ -172,23 +197,30 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     private boolean produce(int action, boolean consume) {
         boolean partner = action >= PARTNER && action < BATCH;
-        if (partner && !CompanionEvents.registrationAllowed()) return false;
+        if (partner && !CompanionEvents.registrationAllowed()) {
+            return false;
+        }
         int copies = action >= BATCH ? 2 + (action - BATCH) / Bapp.MAX_DESIGNS : 1;
         int index =
                 action >= BATCH
                         ? (action - BATCH) % Bapp.MAX_DESIGNS
                         : action - (partner ? PARTNER : MAKE);
-        if (index < 0 || index >= designs.size() || copies > 16 || !doll().isEmpty()) return false;
-        String id = designs.get(index);
-        if (!owner.isCreative() && !(consume ? Patterns.known(owner, id) : known(index)))
+        if (index < 0 || index >= designs.size() || copies > 16 || !doll().isEmpty()) {
             return false;
-        if (!owner.isCreative() && !cost(index).pay(owner.getInventory().items, consume, copies))
+        }
+        String id = designs.get(index);
+        if (!owner.isCreative() && !(consume ? Patterns.known(owner, id) : known(index))) {
+            return false;
+        }
+        if (!owner.isCreative() && !cost(index).pay(owner.getInventory().items, consume, copies)) {
             return consume && missing();
+        }
         if (consume) {
             var result = new ItemStack(Bapp.PLUSHIES.get(id).get(), copies);
             work.setItem(0, result);
-            if (partner) Companions.sewn(owner, result);
-            else {
+            if (partner) {
+                Companions.sewn(owner, result);
+            } else {
                 Companions.collected(owner, id);
                 Companions.award(owner, "sewn");
             }
@@ -198,36 +230,59 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     private boolean perform(int action) {
         var stack = doll();
-        if (!ServiceDesk.permitted(owner, stack)) return false;
+        if (!ServiceDesk.permitted(owner, stack)) {
+            return false;
+        }
         if (stack.isEmpty()) {
-            if (action >= MAKE) return produce(action, true);
+            if (action >= MAKE) {
+                return produce(action, true);
+            }
             int index = action - LEARN;
-            if (action < LEARN || index >= designs.size() || special(index) || owner.isCreative())
+            if (action < LEARN || index >= designs.size() || special(index) || owner.isCreative()) {
                 return false;
+            }
             String id = designs.get(index);
-            if (Patterns.known(owner, id) || !pay(0, Bapp.PATTERN.get(), 1)) return false;
+            if (Patterns.known(owner, id) || !pay(0, Bapp.PATTERN.get(), 1)) {
+                return false;
+            }
             Patterns.learn(owner, id);
             return true;
         }
-        if (!DollKind.upgradeable(stack) || stack.getCount() != 1) return false;
+        if (!DollKind.upgradeable(stack) || stack.getCount() != 1) {
+            return false;
+        }
         if (action == CHARGE) {
-            if (Rescue.charged(stack)) return false;
-            if (owner.isCreative())
+            if (Rescue.charged(stack)) {
+                return false;
+            }
+            if (owner.isCreative()) {
                 return Rescue.charge(owner, stack, new ItemStack(Items.TOTEM_OF_UNDYING));
-            for (var fuel : owner.getInventory().items)
-                if (fuel.is(Items.TOTEM_OF_UNDYING)) return Rescue.charge(owner, stack, fuel);
+            }
+            for (var fuel : owner.getInventory().items) {
+                if (fuel.is(Items.TOTEM_OF_UNDYING)) {
+                    return Rescue.charge(owner, stack, fuel);
+                }
+            }
             return missing();
         }
         if (action == DISABLE) {
-            if (HeldBuffs.forStack(stack) == null) return false;
+            if (HeldBuffs.forStack(stack) == null) {
+                return false;
+            }
             HeldBuffs.select(stack, null);
             return true;
         }
         int index = action - INSTALL;
-        if (index < 0 || index >= effects.size()) return false;
+        if (index < 0 || index >= effects.size()) {
+            return false;
+        }
         var effect = effects.get(index);
-        if (effect.equals(HeldBuffs.forStack(stack))) return false;
-        if (!HeldBuffs.unlocked(stack) && !materials(Kind.UPGRADE, true)) return false;
+        if (effect.equals(HeldBuffs.forStack(stack))) {
+            return false;
+        }
+        if (!HeldBuffs.unlocked(stack) && !materials(Kind.UPGRADE, true)) {
+            return false;
+        }
         HeldBuffs.select(stack, effect);
         Companions.event(owner, stack, "buff");
         return true;
@@ -245,14 +300,24 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     public int materialCount(Item item) {
         int count = 0;
-        for (var stack : owner.getInventory().items) if (stack.is(item)) count += stack.getCount();
+        for (var stack : owner.getInventory().items) {
+            if (stack.is(item)) {
+                count += stack.getCount();
+            }
+        }
         return count;
     }
 
     public boolean canPay(int action) {
-        if (action == CHARGE) return materials(Kind.CHARGE, false);
-        if (action >= PARTNER || action >= MAKE && action < INSTALL) return produce(action, false);
-        if (action >= INSTALL) return HeldBuffs.unlocked(doll()) || materials(Kind.UPGRADE, false);
+        if (action == CHARGE) {
+            return materials(Kind.CHARGE, false);
+        }
+        if (action >= PARTNER || action >= MAKE && action < INSTALL) {
+            return produce(action, false);
+        }
+        if (action >= INSTALL) {
+            return HeldBuffs.unlocked(doll()) || materials(Kind.UPGRADE, false);
+        }
         return materials(0, Bapp.PATTERN.get(), 1, false);
     }
 
@@ -262,7 +327,9 @@ public final class SewingMenu extends AbstractContainerMenu {
     }
 
     private boolean materials(int string, Item material, int count, boolean consume) {
-        if (owner.isCreative()) return true;
+        if (owner.isCreative()) {
+            return true;
+        }
         var items = owner.getInventory().items;
         int[] cost = new int[items.size()];
         for (int i = 0; i < cost.length; i++) {
@@ -275,9 +342,16 @@ public final class SewingMenu extends AbstractContainerMenu {
                 count -= cost[i];
             }
         }
-        if (string + count > 0) return false;
-        if (consume)
-            for (int i = 0; i < cost.length; i++) if (cost[i] > 0) items.get(i).shrink(cost[i]);
+        if (string + count > 0) {
+            return false;
+        }
+        if (consume) {
+            for (int i = 0; i < cost.length; i++) {
+                if (cost[i] > 0) {
+                    items.get(i).shrink(cost[i]);
+                }
+            }
+        }
         return true;
     }
 }

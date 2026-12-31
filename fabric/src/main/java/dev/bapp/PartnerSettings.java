@@ -12,12 +12,13 @@ public final class PartnerSettings {
 
     static void load() {
         var file = FabricLoader.getInstance().getConfigDir().resolve("bapp.properties");
-        if (Files.exists(file))
+        if (Files.exists(file)) {
             try (var reader = Files.newBufferedReader(file)) {
                 config.load(reader);
             } catch (IOException e) {
                 throw new IllegalStateException("Cannot read bapp.properties", e);
             }
+        }
     }
 
     static boolean enabled(String key, boolean fallback) {

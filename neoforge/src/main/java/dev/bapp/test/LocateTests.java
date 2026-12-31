@@ -1,15 +1,21 @@
 package dev.bapp;
 
+import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.decoration.ItemFrame;
 import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
 import net.neoforged.neoforge.gametest.GameTestHolder;
 import net.neoforged.neoforge.gametest.PrefixGameTestTemplate;
 
@@ -19,7 +25,7 @@ public final class LocateTests {
     @GameTest(template = "empty")
     public static void networkBoundaries(GameTestHelper h) {
         var buf =
-                new net.minecraft.network.RegistryFriendlyByteBuf(
+                new RegistryFriendlyByteBuf(
                         io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
         try {
             for (int length : new int[] {32, 33, 128}) {
@@ -30,7 +36,7 @@ public final class LocateTests {
                                 UUID.randomUUID().toString(),
                                 "placed",
                                 "test:" + "d".repeat(256),
-                                java.util.List.of(marker));
+                                List.of(marker));
                 CompanionLocate.CODEC.encode(buf, packet);
                 h.assertTrue(
                         packet.equals(CompanionLocate.CODEC.decode(buf)) && !buf.isReadable(),
@@ -46,9 +52,7 @@ public final class LocateTests {
                             && !mail.expects(TabletItem.Progress.Reply.MAIL, 17),
                     "stale mail reply");
             var page =
-                    TabletItem.Progress.snapshot(
-                                    h.makeMockPlayer(net.minecraft.world.level.GameType.SURVIVAL),
-                                    reply)
+                    TabletItem.Progress.snapshot(h.makeMockPlayer(GameType.SURVIVAL), reply)
                             .correlated(17);
             TabletItem.Progress.CODEC.encode(buf, page);
             h.assertTrue(
@@ -196,9 +200,7 @@ public final class LocateTests {
         var level = h.getLevel();
         var player = h.makeMockServerPlayerInLevel();
         var pos = h.absolutePos(new BlockPos(1, 1, 1));
-        var frame =
-                new net.minecraft.world.entity.decoration.ItemFrame(
-                        level, pos, net.minecraft.core.Direction.NORTH);
+        var frame = new ItemFrame(level, pos, Direction.NORTH);
         boolean previous = CompanionEvents.registrationAllowed();
         try {
             player.setPos(pos.getCenter());
@@ -225,8 +227,8 @@ public final class LocateTests {
             player.setItemInHand(InteractionHand.OFF_HAND, frameToy);
             level.addFreshEntity(frame);
             FramePlacement.interact(
-                    new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
-                            .EntityInteract(player, InteractionHand.OFF_HAND, frame));
+                    new PlayerInteractEvent.EntityInteract(
+                            player, InteractionHand.OFF_HAND, frame));
             h.assertTrue(
                     frameId.equals(Companions.id(frame.getItem()))
                             && registry.matches(frame.getItem())
@@ -251,9 +253,7 @@ public final class LocateTests {
         var level = h.getLevel();
         var player = h.makeMockServerPlayerInLevel();
         var pos = h.absolutePos(new BlockPos(1, 1, 1));
-        var frame =
-                new net.minecraft.world.entity.decoration.ItemFrame(
-                        level, pos, net.minecraft.core.Direction.NORTH);
+        var frame = new ItemFrame(level, pos, Direction.NORTH);
         try {
             player.setPos(pos.getCenter());
             var toy = new ItemStack(Bapp.PLUSHIES.get("hina").get());
@@ -268,8 +268,8 @@ public final class LocateTests {
             player.setItemInHand(InteractionHand.OFF_HAND, toy);
             level.addFreshEntity(frame);
             FramePlacement.interact(
-                    new net.neoforged.neoforge.event.entity.player.PlayerInteractEvent
-                            .EntityInteract(player, InteractionHand.OFF_HAND, frame));
+                    new PlayerInteractEvent.EntityInteract(
+                            player, InteractionHand.OFF_HAND, frame));
             h.assertTrue(
                     session.serial.equals(Companions.id(frame.getItem()))
                             && !session.serial.equals(Companions.id(toy))

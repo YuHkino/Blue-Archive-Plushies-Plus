@@ -43,12 +43,14 @@ public final class BondTester extends Item {
     public InteractionResultHolder<ItemStack> use(
             Level level, Player player, InteractionHand hand) {
         var tool = player.getItemInHand(hand);
-        if (hand != InteractionHand.MAIN_HAND || player.isSpectator())
+        if (hand != InteractionHand.MAIN_HAND || player.isSpectator()) {
             return InteractionResultHolder.fail(tool);
+        }
         var target = player.getOffhandItem();
         if (!(target.getItem() instanceof PlushItem) || target.getCount() != 1) {
-            if (!level.isClientSide)
+            if (!level.isClientSide) {
                 player.displayClientMessage(Component.translatable(KEY + "target"), true);
+            }
             return InteractionResultHolder.fail(tool);
         }
         if (!level.isClientSide) {

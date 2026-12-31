@@ -5,6 +5,7 @@ import dev.bapp.core.MusicWheel;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.*;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -50,8 +51,11 @@ public final class Motions {
                 DataComponents.CUSTOM_DATA,
                 stack,
                 tag -> {
-                    if (id.equals(MusicWheel.DEFAULT)) tag.remove(SELECTED);
-                    else tag.putString(SELECTED, id);
+                    if (id.equals(MusicWheel.DEFAULT)) {
+                        tag.remove(SELECTED);
+                    } else {
+                        tag.putString(SELECTED, id);
+                    }
                 });
     }
 
@@ -62,7 +66,7 @@ public final class Motions {
                         .getBytes(StandardCharsets.UTF_8);
         try {
             return HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(bytes));
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }
@@ -104,7 +108,9 @@ public final class Motions {
             var sizes = new HashMap<String, Integer>();
             var hashes = new HashMap<String, String>();
             for (String id : Bapp.PLUSHIES.keySet()) {
-                if (RoleLifecycle.legacy(id)) continue;
+                if (RoleLifecycle.legacy(id)) {
+                    continue;
+                }
                 var bytes = resource("assets/" + Bapp.ID + "/models/block/" + id + ".json");
                 sizes.put(
                         id,
@@ -117,27 +123,35 @@ public final class Motions {
             var entries = new LinkedHashMap<String, Entry>();
             for (var file : index.getAsJsonArray("files")) {
                 String name = file.getAsString();
-                if (!name.matches("[a-z0-9_-]+") || entries.size() >= 256)
+                if (!name.matches("[a-z0-9_-]+") || entries.size() >= 256) {
                     throw new IllegalArgumentException("Invalid motion file " + name);
+                }
                 var raw = resource(prefix + "motions/" + name + ".json");
                 String json = new String(raw, StandardCharsets.UTF_8);
-                if (raw.length > 262144) throw new IllegalArgumentException("Motion too large");
+                if (raw.length > 262144) {
+                    throw new IllegalArgumentException("Motion too large");
+                }
                 var document = MotionDraft.parse(new StringReader(json));
                 var action = MotionDraft.read(document, sizes);
                 var models = new HashMap<String, String>();
                 var bindings = document.getAsJsonObject("models");
-                if (bindings != null)
+                if (bindings != null) {
                     bindings.entrySet()
                             .forEach(e -> models.put(e.getKey(), e.getValue().getAsString()));
-                if (action.clip().hasParts())
-                    for (String target : action.targets())
+                }
+                if (action.clip().hasParts()) {
+                    for (String target : action.targets()) {
                         if (materials.has(target) && materials.getAsJsonObject(target).size() != 0
-                                || !Objects.equals(hashes.get(target), models.get(target)))
+                                || !Objects.equals(hashes.get(target), models.get(target))) {
                             throw new IllegalArgumentException(
                                     "Motion model binding mismatch " + target);
+                        }
+                    }
+                }
                 if (!name.equals(action.id())
-                        || entries.putIfAbsent(name, new Entry(action, models)) != null)
+                        || entries.putIfAbsent(name, new Entry(action, models)) != null) {
                     throw new IllegalArgumentException("Duplicate or mismatched motion " + name);
+                }
             }
             var wheel = new MusicWheel(entries.values().stream().map(Entry::action).toList());
             return new Catalogue(wheel, capacity, entries);

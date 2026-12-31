@@ -2,6 +2,7 @@ package dev.bapp;
 
 import java.util.List;
 import java.util.function.Consumer;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.RegistryFriendlyByteBuf;
 import net.minecraft.network.codec.*;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
@@ -33,7 +34,7 @@ public final class TabletItem extends Item {
         return Math.clamp(requested, 0, Math.max(0, size - 1));
     }
 
-    public record Page(List<net.minecraft.nbt.CompoundTag> rows, int index, int total) {}
+    public record Page(List<CompoundTag> rows, int index, int total) {}
 
     public record Cursor(
             Progress.Reply reply,
@@ -82,8 +83,8 @@ public final class TabletItem extends Item {
     public record Progress(
             List<String> collected,
             List<String> learned,
-            List<net.minecraft.nbt.CompoundTag> companions,
-            List<net.minecraft.nbt.CompoundTag> desk,
+            List<CompoundTag> companions,
+            List<CompoundTag> desk,
             String offhand,
             Cursor cursor)
             implements CustomPacketPayload, TabletRoster.CollectionData {
@@ -168,9 +169,11 @@ public final class TabletItem extends Item {
 
         public static Progress snapshot(
                 Player player, Reply reply, int requested, Companions.Query query) {
-            if (reply == Reply.PARTNERS) return partners(player, requested, query, 0);
+            if (reply == Reply.PARTNERS) {
+                return partners(player, requested, query, 0);
+            }
             var desk = ServiceDesk.of(player).page(player, reply == Reply.MAIL ? requested : 0);
-            if (reply == Reply.MAIL)
+            if (reply == Reply.MAIL) {
                 return new Progress(
                         List.of(),
                         List.of(),
@@ -178,6 +181,7 @@ public final class TabletItem extends Item {
                         desk.rows(),
                         "",
                         new Cursor(reply, 0, 0, desk.index(), desk.total(), 0));
+            }
             var ids = RoleLifecycle.designs();
             var companions = Companions.page(player, 0);
             return new Progress(
@@ -259,7 +263,9 @@ public final class TabletItem extends Item {
         }
 
         public Progress mergePage(Progress old) {
-            if (reply() != Reply.MAIL && reply() != Reply.PARTNERS) return this;
+            if (reply() != Reply.MAIL && reply() != Reply.PARTNERS) {
+                return this;
+            }
             var merged = view().mergePage(old.view());
             var c = merged.cursor();
             return new Progress(

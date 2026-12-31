@@ -36,16 +36,20 @@ record SewingTransfer(RecipeType<Entry> type, IRecipeTransferHandlerHelper helpe
             Player player,
             boolean maxTransfer,
             boolean doTransfer) {
-        if (player.containerMenu != menu || player.isSpectator())
+        if (player.containerMenu != menu || player.isSpectator()) {
             return helper.createInternalError();
+        }
         var plan = recipe.plan(menu);
-        if (plan.error() != null)
+        if (plan.error() != null) {
             return helper.createUserErrorWithTooltip(
                     Component.translatable(Bapp.ID + ".viewer." + plan.error()));
+        }
         if (doTransfer) {
             if (plan.moveSlot() >= 0) {
                 var mode = Minecraft.getInstance().gameMode;
-                if (mode == null) return helper.createInternalError();
+                if (mode == null) {
+                    return helper.createInternalError();
+                }
                 mode.handleInventoryMouseClick(
                         menu.containerId, plan.moveSlot(), 0, ClickType.QUICK_MOVE, player);
             }

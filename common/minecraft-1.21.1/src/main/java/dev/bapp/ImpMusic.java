@@ -38,14 +38,19 @@ final class ImpMusic implements ExternalMusic.Provider {
             Set<Long> checked,
             boolean refresh)
             throws ReflectiveOperationException {
-        if (!refresh) return;
+        if (!refresh) {
+            return;
+        }
         for (Object ringer : (Collection<?>) ringers.invoke(instance.invoke(null))) {
             if (ringer == null
                     || level.invoke(ringer) != world
-                    || !Boolean.TRUE.equals(playing.invoke(ringer))) continue;
+                    || !Boolean.TRUE.equals(playing.invoke(ringer))) {
+                continue;
+            }
             if (position.invoke(ringer) instanceof Vec3 at
-                    && world.hasChunkAt(BlockPos.containing(at)))
+                    && world.hasChunkAt(BlockPos.containing(at))) {
                 sources.playing(ringer, at.x, at.y, at.z, MusicSources.RANGE);
+            }
         }
     }
 }

@@ -3,7 +3,9 @@ package dev.bapp;
 import java.io.IOException;
 import java.nio.file.*;
 import net.minecraft.nbt.*;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.level.storage.LevelResource;
+import net.neoforged.fml.ModList;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
 /**
@@ -15,7 +17,7 @@ final class SaveFormat {
     private SaveFormat() {}
 
     private static String writer() {
-        return net.neoforged.fml.ModList.get()
+        return ModList.get()
                 .getModContainerById(Bapp.ID)
                 .orElseThrow()
                 .getModInfo()
@@ -30,17 +32,19 @@ final class SaveFormat {
                         .resolve("data")
                         .resolve(Bapp.ID + "_companions.dat");
         if (!Files.notExists(path.resolveSibling(CompanionIdentity.FABRIC_FILE + ".dat"))
-                || !Files.notExists(path.resolveSibling(CompanionIdentity.FABRIC_FILE + ".id")))
+                || !Files.notExists(path.resolveSibling(CompanionIdentity.FABRIC_FILE + ".id"))) {
             throw new IllegalStateException(
                     "Fabric companion world detected. Restore a matching NeoForge backup.");
+        }
         if (Files.notExists(path)) {
             requireFresh(path);
             return;
         }
         try {
             var file = NbtIo.readCompressed(path, NbtAccounter.create(512L * 1024 * 1024));
-            if (!file.contains("data", Tag.TAG_COMPOUND))
+            if (!file.contains("data", Tag.TAG_COMPOUND)) {
                 throw new IOException("Missing SavedData");
+            }
             var root = file.getCompound("data");
             check(root);
             com.mojang.logging.LogUtils.getLogger()
@@ -57,7 +61,7 @@ final class SaveFormat {
         }
     }
 
-    static CompanionLedger fresh(net.minecraft.server.MinecraftServer server) {
+    static CompanionLedger fresh(MinecraftServer server) {
         var path =
                 server.getWorldPath(LevelResource.ROOT)
                         .resolve("data")
@@ -68,13 +72,18 @@ final class SaveFormat {
 
     static void requireFresh(Path path) {
         var dir = path.resolveSibling(Bapp.ID + "_journal");
-        if (Files.notExists(path) && Files.notExists(dir)) return;
-        if (Files.notExists(path))
+        if (Files.notExists(path) && Files.notExists(dir)) {
+            return;
+        }
+        if (Files.notExists(path)) {
             try (var files = Files.newDirectoryStream(dir)) {
-                if (!files.iterator().hasNext()) return;
+                if (!files.iterator().hasNext()) {
+                    return;
+                }
             } catch (IOException error) {
                 throw new IllegalStateException("Cannot inspect BAPP journal", error);
             }
+        }
         throw new IllegalStateException(
                 "Refusing an empty replacement ledger. Restore the complete BAPP world: " + path);
     }
@@ -87,20 +96,25 @@ final class SaveFormat {
                 || root.getInt("minimum_reader") != CURRENT
                 || root.getString("last_writer").isBlank()
                 || !"complete".equals(root.getString("migration_state"))
-                || !root.contains("roles", Tag.TAG_COMPOUND))
+                || !root.contains("roles", Tag.TAG_COMPOUND)) {
             throw new IllegalStateException("Unsupported or incomplete BAPP migration");
-        if (root.getCompound("roles").isEmpty())
+        }
+        if (root.getCompound("roles").isEmpty()) {
             throw new IllegalStateException("Empty BAPP catalogue history");
+        }
         RoleLifecycle.validateHistory(root.getCompound("roles"));
         var pending = root.getCompound("pending");
         for (String key : pending.getAllKeys()) {
             if (!JournalFiles.canonical(key)
                     || !(pending.get(key) instanceof ListTag list)
-                    || !list.isEmpty() && list.getElementType() != Tag.TAG_COMPOUND)
+                    || !list.isEmpty() && list.getElementType() != Tag.TAG_COMPOUND) {
                 throw new IllegalStateException("Unreadable BAPP return queue: " + key);
-            for (int i = 0; i < list.size(); i++)
-                if (!list.getCompound(i).contains("item", Tag.TAG_COMPOUND))
+            }
+            for (int i = 0; i < list.size(); i++) {
+                if (!list.getCompound(i).contains("item", Tag.TAG_COMPOUND)) {
                     throw new IllegalStateException("Missing BAPP return item: " + key);
+                }
+            }
         }
         for (String name :
                 new String[] {
@@ -113,9 +127,12 @@ final class SaveFormat {
                     "pending",
                     "quarantine"
                 }) {
-            if (!root.contains(name, Tag.TAG_COMPOUND))
+            if (!root.contains(name, Tag.TAG_COMPOUND)) {
                 throw new IllegalStateException("Invalid ledger field " + name);
-            if (name.equals("pending")) continue;
+            }
+            if (name.equals("pending")) {
+                continue;
+            }
             int type =
                     switch (name) {
                         case "holds" -> Tag.TAG_STRING;
@@ -123,15 +140,17 @@ final class SaveFormat {
                     };
             var entries = root.getCompound(name);
             for (String key : entries.getAllKeys()) {
-                if (!entries.contains(key, type))
+                if (!entries.contains(key, type)) {
                     throw new IllegalStateException("Invalid ledger value " + name + "/" + key);
+                }
                 if (name.equals("identities")) {
                     var entry = entries.getCompound(key);
                     if (!JournalFiles.canonical(key)
                             || !entry.hasUUID("owner")
                             || !root.getCompound("roles")
-                                    .contains(entry.getString("role"), Tag.TAG_COMPOUND))
+                                    .contains(entry.getString("role"), Tag.TAG_COMPOUND)) {
                         throw new IllegalStateException("Invalid BAPP identity " + key);
+                    }
                 }
             }
         }

@@ -3,17 +3,22 @@ package dev.bapp;
 import static net.minecraft.commands.Commands.*;
 
 import dev.bapp.core.Bond;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.TreeSet;
 import net.fabricmc.fabric.api.command.v2.CommandRegistrationCallback;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 final class PartnerCommands {
     private PartnerCommands() {}
 
-    static net.minecraft.network.chat.MutableComponent text(String key, Object... args) {
+    static MutableComponent text(String key, Object... args) {
         return Component.translatable(Bapp.ID + "." + key, args);
     }
 
-    private static int storage(net.minecraft.commands.CommandSourceStack source, String action) {
+    private static int storage(CommandSourceStack source, String action) {
         var ledger = FabricLedger.get(source.getLevel());
         String detail =
                 switch (action) {
@@ -22,9 +27,10 @@ final class PartnerCommands {
                             " stale=" + ledger.cleanup(action.equals("confirm"));
                     default -> "";
                 };
-        if (action.equals("confirm"))
+        if (action.equals("confirm")) {
             com.mojang.logging.LogUtils.getLogger()
                     .info("BAPP queue cleanup by {}{}", source.getTextName(), detail);
+        }
         source.sendSuccess(() -> Component.literal(ledger.summary() + detail), false);
         return 1;
     }
@@ -71,18 +77,18 @@ final class PartnerCommands {
                                                                                 + " m"));
                                                 var memories = r.getCompound("memories");
                                                 for (String key :
-                                                        new java.util.TreeSet<>(
-                                                                memories.getAllKeys()))
+                                                        new TreeSet<>(memories.getAllKeys())) {
                                                     p.sendSystemMessage(
                                                             text("album.day", memories.getLong(key))
                                                                     .append(" · ")
                                                                     .append(text("memory." + key)));
+                                                }
                                                 return 1;
                                             }));
                     var buffs = literal("buff");
-                    var keys = new java.util.ArrayList<>(PartnerBuffs.choices.keySet());
+                    var keys = new ArrayList<>(PartnerBuffs.choices.keySet());
                     keys.add("off");
-                    for (String key : keys)
+                    for (String key : keys) {
                         buffs.then(
                                 literal(key)
                                         .executes(
@@ -112,6 +118,7 @@ final class PartnerCommands {
                                                                             .getDisplayName());
                                                     return 1;
                                                 }));
+                    }
                     root.then(buffs);
                     root.then(
                             literal("inspect")
@@ -144,13 +151,15 @@ final class PartnerCommands {
                                                                 return 1;
                                                             })));
                     var storage = literal("storage").requires(s -> s.hasPermission(3));
-                    for (String action : java.util.List.of("status", "audit"))
+                    for (String action : List.of("status", "audit")) {
                         storage.then(
                                 literal(action).executes(ctx -> storage(ctx.getSource(), action)));
+                    }
                     var cleanup = literal("cleanup");
-                    for (String action : java.util.List.of("preview", "confirm"))
+                    for (String action : List.of("preview", "confirm")) {
                         cleanup.then(
                                 literal(action).executes(ctx -> storage(ctx.getSource(), action)));
+                    }
                     root.then(storage.then(cleanup));
                     root.then(
                             literal("reconcile")
@@ -246,7 +255,7 @@ final class PartnerCommands {
                                                                                                                         .getUUID(),
                                                                                                                 id,
                                                                                                                 ok);
-                                                                                                if (ok)
+                                                                                                if (ok) {
                                                                                                     ctx.getSource()
                                                                                                             .sendSuccess(
                                                                                                                     () ->
@@ -254,12 +263,13 @@ final class PartnerCommands {
                                                                                                                                     "fabric.reconciled",
                                                                                                                                     id),
                                                                                                                     true);
-                                                                                                else
+                                                                                                } else {
                                                                                                     ctx.getSource()
                                                                                                             .sendFailure(
                                                                                                                     text(
                                                                                                                             "fabric.reconcileFailed",
                                                                                                                             id));
+                                                                                                }
                                                                                                 return ok
                                                                                                         ? 1
                                                                                                         : 0;

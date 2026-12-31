@@ -1,10 +1,17 @@
 package dev.bapp;
 
 import dev.bapp.core.*;
+import java.util.UUID;
 import net.minecraft.core.*;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -33,7 +40,9 @@ final class PlushEntity extends BlockEntity {
     }
 
     boolean togglePin(long tick) {
-        if (!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        if (!validPlacement() || !RoleLifecycle.interactive(target())) {
+            return false;
+        }
         pinStart = tick;
         var pose = clock.sample(tick, 0);
         float degrees = pose.degrees();
@@ -50,15 +59,17 @@ final class PlushEntity extends BlockEntity {
                 pinHeight = 1;
             }
         }
-        pinnedYaw =
-                pinned() ? null : Float.valueOf(net.minecraft.util.Mth.wrapDegrees(yaw(degrees)));
+        pinnedYaw = pinned() ? null : Float.valueOf(Mth.wrapDegrees(yaw(degrees)));
         actionStart = Long.MIN_VALUE;
-        net.minecraft.world.item.component.CustomData.update(
-                net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
                 stored,
                 tag -> {
-                    if (pinned()) tag.putFloat(PosePin.ANGLE, pinnedYaw);
-                    else tag.remove(PosePin.ANGLE);
+                    if (pinned()) {
+                        tag.putFloat(PosePin.ANGLE, pinnedYaw);
+                    } else {
+                        tag.remove(PosePin.ANGLE);
+                    }
                 });
         setChanged();
         sync();
@@ -69,11 +80,13 @@ final class PlushEntity extends BlockEntity {
         pinnedYaw =
                 PosePin.pinned(stored)
                         ? Float.valueOf(
-                                stored.get(net.minecraft.core.component.DataComponents.CUSTOM_DATA)
+                                stored.get(DataComponents.CUSTOM_DATA)
                                         .copyTag()
                                         .getFloat(PosePin.ANGLE))
                         : null;
-        if (pinnedYaw != null && !Float.isFinite(pinnedYaw)) pinnedYaw = null;
+        if (pinnedYaw != null && !Float.isFinite(pinnedYaw)) {
+            pinnedYaw = null;
+        }
     }
 
     Press press = Press.IDLE;
@@ -93,9 +106,13 @@ final class PlushEntity extends BlockEntity {
     }
 
     boolean selectAction(String id, long tick) {
-        if (!validPlacement() || !RoleLifecycle.interactive(target())) return false;
+        if (!validPlacement() || !RoleLifecycle.interactive(target())) {
+            return false;
+        }
         var next = Motions.catalogue().wheel().resolve(target(), id);
-        if (!next.id().equals(id)) return false;
+        if (!next.id().equals(id)) {
+            return false;
+        }
         Motions.select(stored, id);
         action = id;
         actionStart = next.oneShot() && !pinned() ? tick : Long.MIN_VALUE;
@@ -111,17 +128,16 @@ final class PlushEntity extends BlockEntity {
     }
 
     String target() {
-        return net.minecraft.core.registries.BuiltInRegistries.BLOCK
-                .getKey(getBlockState().getBlock())
-                .getPath();
+        return BuiltInRegistries.BLOCK.getKey(getBlockState().getBlock()).getPath();
     }
 
     void store(ItemStack stack) {
         unreadable = null;
         stored = stack.copyWithCount(1);
         restoreAction();
-        if (level instanceof net.minecraft.server.level.ServerLevel world && !standard())
+        if (level instanceof ServerLevel world && !standard()) {
             FabricLedger.get(world).place(stored, world, worldPosition);
+        }
         setChanged();
     }
 
@@ -138,31 +154,44 @@ final class PlushEntity extends BlockEntity {
     }
 
     boolean validPlacement() {
-        if (!readable()) return false;
-        if (!(level instanceof net.minecraft.server.level.ServerLevel world)) return false;
+        if (!readable()) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel world)) {
+            return false;
+        }
         var ledger = FabricLedger.get(world);
-        if (standard()) return ledger.occupant(world, worldPosition) == null;
+        if (standard()) {
+            return ledger.occupant(world, worldPosition) == null;
+        }
         return ledger.matches(stored) && ledger.at(FabricPartners.id(stored), world, worldPosition);
     }
 
-    void removed(net.minecraft.server.level.ServerLevel world) {
-        if (standard()) return;
+    void removed(ServerLevel world) {
+        if (standard()) {
+            return;
+        }
         var ledger = FabricLedger.get(world);
-        if (validPlacement()) ledger.remove(FabricPartners.id(stored), world, worldPosition);
-        else if (unreadable != null || !stored.isEmpty())
+        if (validPlacement()) {
+            ledger.remove(FabricPartners.id(stored), world, worldPosition);
+        } else if (unreadable != null || !stored.isEmpty()) {
             ledger.preserve(
                     unreadable != null
                             ? unreadable
                             : (CompoundTag) stored.save(world.registryAccess()),
                     world,
                     worldPosition);
+        }
     }
 
     @Override
     protected void saveAdditional(CompoundTag tag, HolderLookup.Provider lookup) {
         super.saveAdditional(tag, lookup);
-        if (unreadable != null) tag.put("stack", unreadable.get("payload").copy());
-        else if (!stored.isEmpty()) tag.put("stack", stored.save(lookup));
+        if (unreadable != null) {
+            tag.put("stack", unreadable.get("payload").copy());
+        } else if (!stored.isEmpty()) {
+            tag.put("stack", stored.save(lookup));
+        }
     }
 
     @Override
@@ -188,22 +217,27 @@ final class PlushEntity extends BlockEntity {
             action = tag.getString("action");
             actionStart = tag.getLong("actionStart");
         }
-        if (tag.contains("press")) press = new Press(tag.getLong("press"), tag.getLong("release"));
-        if (tag.contains("beat"))
+        if (tag.contains("press")) {
+            press = new Press(tag.getLong("press"), tag.getLong("release"));
+        }
+        if (tag.contains("beat")) {
             clock = new Dance(tag.getLong("start"), tag.getInt("beat"), tag.getLong("stop"));
+        }
     }
 
-    private java.util.UUID holder;
+    private UUID holder;
     private long heartbeat;
 
     private void sync() {
         level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }
 
-    boolean begin(net.minecraft.world.entity.player.Player p) {
+    boolean begin(Player p) {
         long now = level.getGameTime();
         expire(now);
-        if (holder != null) return holder.equals(p.getUUID());
+        if (holder != null) {
+            return holder.equals(p.getUUID());
+        }
         holder = p.getUUID();
         PartnerLife.event(p, stored, "hug");
         VoiceCue.send(p, stored, "chat");
@@ -213,10 +247,13 @@ final class PlushEntity extends BlockEntity {
         return true;
     }
 
-    void refresh(java.util.UUID player, boolean hold, long now) {
-        if (!player.equals(holder)) return;
-        if (hold) heartbeat = now;
-        else {
+    void refresh(UUID player, boolean hold, long now) {
+        if (!player.equals(holder)) {
+            return;
+        }
+        if (hold) {
+            heartbeat = now;
+        } else {
             holder = null;
             press = press.stopping(now);
             sync();
@@ -224,21 +261,29 @@ final class PlushEntity extends BlockEntity {
     }
 
     void expire(long now) {
-        if (holder != null && now - heartbeat > 8) refresh(holder, false, now);
+        if (holder != null && now - heartbeat > 8) {
+            refresh(holder, false, now);
+        }
     }
 
     void music(Level world) {
         expire(world.getGameTime());
         if (world.getGameTime() % 20 == 0
-                && world instanceof net.minecraft.server.level.ServerLevel server
+                && world instanceof ServerLevel server
                 && FabricPartners.numbered(stored)
-                && validPlacement()) PartnerLife.nearby(server, this, stored);
+                && validPlacement()) {
+            PartnerLife.nearby(server, this, stored);
+        }
         var next = Music.at(world, worldPosition);
         if (next.beat() == 0 && clock.beat() > 0) {
-            if (clock.stop() >= 0) return;
+            if (clock.stop() >= 0) {
+                return;
+            }
             next = clock.stopping(world.getGameTime());
         }
-        if (next.equals(clock)) return;
+        if (next.equals(clock)) {
+            return;
+        }
         clock = next;
         world.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), 2);
     }

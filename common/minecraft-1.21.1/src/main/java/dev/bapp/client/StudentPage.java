@@ -49,8 +49,12 @@ final class StudentPage {
     }
 
     void draw(GuiGraphics g) {
-        if (revision != StudentResources.revision || !id.equals(ui.roster.selected())) select();
-        if (!open) return;
+        if (revision != StudentResources.revision || !id.equals(ui.roster.selected())) {
+            select();
+        }
+        if (!open) {
+            return;
+        }
         g.fill(0, 0, W, H, INK);
         g.fill(0, 26, W, 230, 0xffe5f4fd);
         ui.cardButton(g, 8, 5, 79, tr("file.back"), false);
@@ -59,11 +63,12 @@ final class StudentPage {
         ui.cardButton(g, 272, 5, 92, tr("file.voice"), listening);
         g.fill(8, 34, 132, 222, WHITE);
         g.fill(8, 34, 132, 148, 0xffcceefe);
-        for (int i = 0; i < 3; i++)
+        for (int i = 0; i < 3; i++) {
             for (int j = 0; j < 40; j++) {
                 int x = 8 + i * 9 + j / 2;
                 g.fill(x, 34 + j, x + 5, 35 + j, 0xffeffbff);
             }
+        }
         g.fill(32, 134, 108, 136, 0xff99d9eb);
         ui.clippedDoll(g, id, 8, 34, 132, 148, 100);
         g.fill(8, 148, 132, 151, 0xff5ee5ea);
@@ -77,8 +82,11 @@ final class StudentPage {
         g.fill(38, 200, 102, 215, owned ? 0xffc9f9f5 : 0xffe2edf5);
         ui.label(g, tr(owned ? "owned" : "missing"), 39, 203, 62, owned ? 0xff137574 : BLUE);
         g.fill(140, 34, 364, 222, WHITE);
-        if (listening) voices.draw(g);
-        else details.draw(ui, g);
+        if (listening) {
+            voices.draw(g);
+        } else {
+            details.draw(ui, g);
+        }
         ui.cardButton(g, 8, 235, 80, tr("file.prev"), false);
         ui.cardButton(g, 284, 235, 80, tr("file.next"), false);
         ui.label(
@@ -96,13 +104,20 @@ final class StudentPage {
     }
 
     void scroll(double delta) {
-        if (delta == 0) return;
-        if (listening) voices.turn(delta > 0 ? -1 : 1);
-        else details.scroll(-delta * 24);
+        if (delta == 0) {
+            return;
+        }
+        if (listening) {
+            voices.turn(delta > 0 ? -1 : 1);
+        } else {
+            details.scroll(-delta * 24);
+        }
     }
 
     boolean key(int key) {
-        if (!listening && details.key(key)) return true;
+        if (!listening && details.key(key)) {
+            return true;
+        }
         switch (key) {
             case GLFW.GLFW_KEY_ESCAPE -> close();
             case GLFW.GLFW_KEY_LEFT -> step(-1);
@@ -110,7 +125,9 @@ final class StudentPage {
             case GLFW.GLFW_KEY_PAGE_UP -> scroll(1);
             case GLFW.GLFW_KEY_PAGE_DOWN -> scroll(-1);
             case GLFW.GLFW_KEY_SPACE -> {
-                if (listening) voices.toggle();
+                if (listening) {
+                    voices.toggle();
+                }
             }
             default -> {
                 return false;
@@ -120,21 +137,35 @@ final class StudentPage {
     }
 
     boolean click(int button) {
-        if (button == 0) details.release();
-        if (ui.hit(8, 34, 124, 114)) {
-            if (button == 0) ui.dragging = true;
-            else if (button == 1) ui.yaw = 0;
+        if (button == 0) {
+            details.release();
         }
-        if (button != 0) return true;
-        if (ui.hit(8, 5, 79, 17)) close();
-        else if (ui.hit(176, 5, 92, 17)) {
+        if (ui.hit(8, 34, 124, 114)) {
+            if (button == 0) {
+                ui.dragging = true;
+            } else if (button == 1) {
+                ui.yaw = 0;
+            }
+        }
+        if (button != 0) {
+            return true;
+        }
+        if (ui.hit(8, 5, 79, 17)) {
+            close();
+        } else if (ui.hit(176, 5, 92, 17)) {
             listening = false;
             Feedback.stopPreview();
-        } else if (ui.hit(272, 5, 92, 17)) listening = true;
-        else if (ui.hit(8, 235, 80, 17)) step(-1);
-        else if (ui.hit(284, 235, 80, 17)) step(1);
-        else if (listening) voices.click();
-        else details.click(ui);
+        } else if (ui.hit(272, 5, 92, 17)) {
+            listening = true;
+        } else if (ui.hit(8, 235, 80, 17)) {
+            step(-1);
+        } else if (ui.hit(284, 235, 80, 17)) {
+            step(1);
+        } else if (listening) {
+            voices.click();
+        } else {
+            details.click(ui);
+        }
         return true;
     }
 }

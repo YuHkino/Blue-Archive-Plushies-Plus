@@ -85,7 +85,7 @@ final class CustodyCommands {
                                                                                                             .getUUID(),
                                                                                                     serial,
                                                                                                     ok);
-                                                                                    if (ok)
+                                                                                    if (ok) {
                                                                                         c.getSource()
                                                                                                 .sendSuccess(
                                                                                                         () ->
@@ -94,13 +94,14 @@ final class CustodyCommands {
                                                                                                                                 "BAPP + "
                                                                                                                                         + serial),
                                                                                                         true);
-                                                                                    else
+                                                                                    } else {
                                                                                         c.getSource()
                                                                                                 .sendFailure(
                                                                                                         Component
                                                                                                                 .literal(
                                                                                                                         "BAPP × "
                                                                                                                                 + serial));
+                                                                                    }
                                                                                     return ok
                                                                                             ? 1
                                                                                             : 0;

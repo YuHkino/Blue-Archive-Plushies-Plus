@@ -15,8 +15,9 @@ final class FramePlacement {
         if (event.getEntity() instanceof ItemFrame frame
                 && event.getLevel() instanceof ServerLevel level
                 && frame.getRemovalReason() != null
-                && frame.getRemovalReason().shouldDestroy())
+                && frame.getRemovalReason().shouldDestroy()) {
             CompanionLedger.get(level).presence.removed(frame);
+        }
     }
 
     static void attack(net.neoforged.neoforge.event.entity.player.AttackEntityEvent event) {
@@ -24,30 +25,39 @@ final class FramePlacement {
                 && frame.level() instanceof ServerLevel level
                 && frame.getItem().getItem() instanceof PlushItem
                 && !DollKind.standard(frame.getItem())) {
-            if (!ServiceDesk.permitted(event.getEntity(), frame.getItem())) event.setCanceled(true);
-            else CompanionLedger.get(level).transit.checkAnchor(Companions.id(frame.getItem()));
+            if (!ServiceDesk.permitted(event.getEntity(), frame.getItem())) {
+                event.setCanceled(true);
+            } else {
+                CompanionLedger.get(level).transit.checkAnchor(Companions.id(frame.getItem()));
+            }
         }
     }
 
     static void joined(EntityJoinLevelEvent event) {
         if (event.getEntity() instanceof ItemFrame frame
-                && frame.level() instanceof ServerLevel level) observe(frame, level);
+                && frame.level() instanceof ServerLevel level) {
+            observe(frame, level);
+        }
     }
 
     private static void observe(ItemFrame frame, ServerLevel level) {
-        if (frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem()))
+        if (frame.getItem().getItem() instanceof PlushItem && !DollKind.standard(frame.getItem())) {
             CompanionLedger.get(level)
                     .presence
                     .anchored(level, frame.getItem(), frame.blockPosition(), frame);
+        }
     }
 
     static void interact(PlayerInteractEvent.EntityInteract event) {
-        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof ItemFrame frame))
+        if (event.getLevel().isClientSide() || !(event.getTarget() instanceof ItemFrame frame)) {
             return;
+        }
         var level = (ServerLevel) event.getEntity().level();
         var player = event.getEntity();
         var held = event.getItemStack();
-        if (!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) return;
+        if (!frame.getItem().isEmpty() || !(held.getItem() instanceof PlushItem)) {
+            return;
+        }
         boolean plain = DollKind.standard(held);
         if (!plain && !ServiceDesk.permitted(player, held)) {
             event.setCancellationResult(InteractionResult.FAIL);
@@ -56,25 +66,32 @@ final class FramePlacement {
         }
         var result = frame.interact(player, event.getHand());
         if (result != InteractionResult.CONSUME
-                || !(frame.getItem().getItem() instanceof PlushItem)) return;
+                || !(frame.getItem().getItem() instanceof PlushItem)) {
+            return;
+        }
         if (!plain) {
             observe(frame, level);
             ServiceDesk.of(player).acquired(frame.getItem());
         }
-        if (!plain && player.isCreative()) Companions.separate(player, held);
-        if (!frame.getDirection().getAxis().isHorizontal())
+        if (!plain && player.isCreative()) {
+            Companions.separate(player, held);
+        }
+        if (!frame.getDirection().getAxis().isHorizontal()) {
             frame.setRotation(
                     rotationFor(
                             frame.getDirection(),
                             player.getX() - frame.getX(),
                             player.getZ() - frame.getZ(),
                             player.getYRot()));
+        }
         event.setCancellationResult(result);
         event.setCanceled(true);
     }
 
     static int rotationFor(Direction direction, double dx, double dz, float playerYaw) {
-        if (direction.getAxis().isHorizontal()) return 0;
+        if (direction.getAxis().isHorizontal()) {
+            return 0;
+        }
         if (dx * dx + dz * dz < 1.0e-8) {
             double yaw = Math.toRadians(playerYaw);
             dx = Math.sin(yaw);

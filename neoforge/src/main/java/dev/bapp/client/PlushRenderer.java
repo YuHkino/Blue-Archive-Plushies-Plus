@@ -32,7 +32,9 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
      * outward. Render in that basis without the item's extra FIXED yaw.
      */
     static void inFrame(net.neoforged.neoforge.client.event.RenderItemInFrameEvent event) {
-        if (!(event.getItemStack().getItem() instanceof PlushItem item)) return;
+        if (!(event.getItemStack().getItem() instanceof PlushItem item)) {
+            return;
+        }
         var frame = event.getItemFrameEntity();
         var poses = event.getPoseStack();
         int light =
@@ -62,8 +64,9 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             poses.translate(-.5, -6.5 / 16, -.5 - .32);
         } else {
             poses.mulPose(Axis.XP.rotationDegrees(-90));
-            if (direction == net.minecraft.core.Direction.DOWN)
+            if (direction == net.minecraft.core.Direction.DOWN) {
                 poses.mulPose(Axis.YP.rotationDegrees(180));
+            }
             poses.translate(-.5, 0, -.5);
         }
     }
@@ -76,7 +79,9 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
             MultiBufferSource buffers,
             int light,
             int overlay) {
-        if (!(stack.getItem() instanceof PlushItem item)) return;
+        if (!(stack.getItem() instanceof PlushItem item)) {
+            return;
+        }
         Squeeze.Pose motion =
                 switch (context) {
                     case FIRST_PERSON_LEFT_HAND,
@@ -114,7 +119,9 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         BlockState state = entity.getBlockState();
         boolean animate = Feedback.DANCE.get();
         boolean free = animate && !entity.pinned();
-        if (free) Feedback.observe(entity);
+        if (free) {
+            Feedback.observe(entity);
+        }
         poses.pushPose();
         poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
         long tick = entity.getLevel().getGameTime();
@@ -128,12 +135,14 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
                                 && (!action.oneShot() || entity.actionStart() != Long.MIN_VALUE)
                         ? action.time(entity.clock(), entity.actionStart(), tick, partial)
                         : java.util.OptionalDouble.empty();
-        if (time.isPresent() && !MotionModels.compatible(entity.target(), action))
+        if (time.isPresent() && !MotionModels.compatible(entity.target(), action)) {
             time = java.util.OptionalDouble.empty();
+        }
         Dance.Pose pose = Dance.REST;
         if (animate && time.isEmpty()) {
-            if (entity.pinned()) pose = entity.dancePose(tick, partial);
-            else if (entity.clock().beat() > 0) {
+            if (entity.pinned()) {
+                pose = entity.dancePose(tick, partial);
+            } else if (entity.clock().beat() > 0) {
                 int range = Feedback.FULL_DISTANCE.get();
                 boolean distant =
                         range < Feedback.RANGE.get()
@@ -153,14 +162,18 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         }
         var press = entity.press().squash(tick, partial);
         float yaw = entity.yaw(Feedback.SPIN.get() ? pose.degrees() : 0);
-        if (yaw != 0) poses.mulPose(Axis.YP.rotationDegrees(yaw));
+        if (yaw != 0) {
+            poses.mulPose(Axis.YP.rotationDegrees(yaw));
+        }
         float width = pose.width() * press.width(), height = pose.height() * press.height();
-        if (width != 1 || height != 1) poses.scale(width, height, width);
+        if (width != 1 || height != 1) {
+            poses.scale(width, height, width);
+        }
         poses.translate(-.5, 0, -.5);
         if (time.isPresent()) {
             MotionModels.transform(
                     poses, MotionModels.sample(action.clip().root(), time.getAsDouble()));
-            if (action.clip().hasParts())
+            if (action.clip().hasParts()) {
                 MotionModels.draw(
                         entity.target(),
                         action,
@@ -170,7 +183,9 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
                                 RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS)),
                         light,
                         overlay);
-            else draw(state, poses, buffers, light, overlay, 0, null);
+            } else {
+                draw(state, poses, buffers, light, overlay, 0, null);
+            }
         } else {
             boolean idle =
                     !entity.pinned()
@@ -207,19 +222,25 @@ public final class PlushRenderer extends BlockEntityWithoutLevelRenderer {
         if (idle
                 && STANDARD_RENDERER
                 && model.getClass() == SimpleBakedModel.class
-                && base.getClass() == BufferBuilder.class)
+                && base.getClass() == BufferBuilder.class) {
             IdleQuads.draw(
                     (SimpleBakedModel) model, poses.last(), (BufferBuilder) base, light, overlay);
-        else drawLayer(mc, model, poses, base, light, overlay, angle);
+        } else {
+            drawLayer(mc, model, poses, base, light, overlay, angle);
+        }
         var id = BuiltInRegistries.BLOCK.getKey(state.getBlock());
         for (var layer : PlushMaterials.layers(id)) {
             var extra = mc.getModelManager().getModel(layer.model());
-            if (extra == mc.getModelManager().getMissingModel()) continue;
+            if (extra == mc.getModelManager().getMissingModel()) {
+                continue;
+            }
             VertexConsumer buffer =
                     switch (layer.pass()) {
                         case TRANSLUCENT -> WorldTranslucency.buffer(buffers, context);
                     };
-            if (buffer != null) drawLayer(mc, extra, poses, buffer, light, overlay, angle);
+            if (buffer != null) {
+                drawLayer(mc, extra, poses, buffer, light, overlay, angle);
+            }
         }
     }
 

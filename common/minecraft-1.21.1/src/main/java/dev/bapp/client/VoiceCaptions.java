@@ -26,7 +26,9 @@ final class VoiceCaptions {
 
     static void start(String role, String clip, SoundInstance instance) {
         clear();
-        if (!Feedback.captionsEnabled()) return;
+        if (!Feedback.captionsEnabled()) {
+            return;
+        }
         for (var candidate : StudentResources.lines(role, TabletAccess.base(role), true)) {
             if (candidate.sound().equals(clip) && !candidate.captions().isEmpty()) {
                 line = candidate;
@@ -40,18 +42,24 @@ final class VoiceCaptions {
         if (sound != null
                 && (!Feedback.captionsEnabled()
                         || !Feedback.audible()
-                        || !mc.getSoundManager().isActive(sound))) clear();
+                        || !mc.getSoundManager().isActive(sound))) {
+            clear();
+        }
     }
 
     static void render(GuiGraphics g) {
-        if (sound == null) return;
+        if (sound == null) {
+            return;
+        }
         var mc = Minecraft.getInstance();
         if (mc.player == null
                 || mc.options.hideGui
                 || mc.screen != null
                 || !Feedback.captionsEnabled()
                 || !Feedback.audible()
-                || !mc.getSoundManager().isActive(sound)) return;
+                || !mc.getSoundManager().isActive(sound)) {
+            return;
+        }
         String locale = mc.getLanguageManager().getSelected();
         int available = Math.clamp(g.guiWidth() - 24, 1, 340);
         if (width != available || !locale.equals(language)) {

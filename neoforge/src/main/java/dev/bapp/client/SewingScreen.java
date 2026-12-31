@@ -85,8 +85,12 @@ public final class SewingScreen extends SewingPanel<SewingMenu> {
     protected void preview() {
         var selection = menu.takePreview();
         if (selection != null) {
-            if (!editing && selection.design() >= 0) design = selection.design();
-            if (editing && selection.effect() >= 0) effect = selection.effect();
+            if (!editing && selection.design() >= 0) {
+                design = selection.design();
+            }
+            if (editing && selection.effect() >= 0) {
+                effect = selection.effect();
+            }
         }
     }
 }
