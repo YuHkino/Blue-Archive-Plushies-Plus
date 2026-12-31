@@ -48,15 +48,15 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 
 ## 三加载器同步更新评估
 
-按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.20.1。Fabric 从 [3375bf7](handoffs/fabric-3375bf7.md) 继续[本地适配](handoffs/fabric-development.md)。下文同 MC 版本的可行性及 Beta.5 探针仅作历史参考，Forge 1.21.1 探针结果不代表 1.20.1 已通过。
+按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.21.1。Fabric 从 [3375bf7](handoffs/fabric-3375bf7.md) 继续[本地适配](handoffs/fabric-development.md)。[Forge 当前范围](handoffs/beta3-dev1.md)仅为同版本开发验证。1.20.1 暂缓。下文 Beta.5 探针为历史记录。
 
-结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；现在只交付 NeoForge。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
+结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；现有完整构建为 NeoForge 和 Fabric，Forge 仅有独立开发骨架。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
 
 [Beta.5 样例](handoffs/beta5.md)：Fabric 在开发环境完成单款服务端流程；Forge 仅通过 API 签名编译，正式工具链尚未打通。根构建仍仅 NeoForge，尚无可交付的 Forge 或 Fabric 版。
 
 | 阶段 | 范围 | 通过条件 |
 |---|---|---|
-| 1.1 音乐联动后，按[路线图](ROADMAP.md)扩展样例 | 冻结 MC 与 Java，沿用数据目录、档案、模型、动作、四语及 ID。先验证 Fabric 1.21.1 的注册、事件与网络边界，再验证 Forge 1.20.1 的跨版本适配。 | 三端各自启动专服和客户端，完成同一款娃娃缝制、登记、摆放、交接、重启、找回。样例失败先修边界，不批量搬文件。 |
+| 1.1 音乐联动后，按[路线图](ROADMAP.md)扩展样例 | 冻结 MC 与 Java，沿用数据目录、档案、模型、动作、四语及 ID。先验证 Fabric 1.21.1 的注册、事件与网络边界，再验证 Forge 1.21.1 的平台接入。 | 三端各自启动专服和客户端，完成同一款娃娃缝制、登记、摆放、交接、重启、找回。样例失败先修边界，不批量搬文件。 |
 | 分离平台接入 | 共用规则、物品身份、版本校验与测试样例。各端单独接入配置、存档挂载、只读容器、网络和菜单、输入渲染、JEI。逐个核对旧物品读取、手持和世界渲染注入点。 | 不能确认的存储继续阻断补发；验证身份与日志重启、断线、异常物品不丢不复制、升级与完整备份回退。 |
 | 试行同步 | 同一提交生成三个带加载器后缀的包，锁定各自依赖。每端跑无 JEI / 带对应 JEI 的六组组合及各端客户端与专服联机；单独核对光影、模型、平板、语言、音频回退。 | 连续两个候选版本过关再承诺同步；一端失败则暂停整组常规发布。平台独有修复可单独发补丁，记录版本差异。 |
 

@@ -1,0 +1,107 @@
+import java.time.Duration
+
+plugins {
+    id 'java'
+    id 'net.minecraftforge.gradle' version '6.0.54'
+}
+version = '1.2.0-beta.3-dev.1'
+group = 'dev.bapp'
+base.archivesName = 'bapp-forge-1.21.1-skeleton'
+java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+minecraft {
+    mappings channel: 'official', version: '1.21.1'
+    runs {
+        gameTestServer {
+            workingDirectory project.file('build/gametest')
+            property 'forge.enabledGameTestNamespaces', 'blue_archive_plushies_plus'
+            mods { blue_archive_plushies_plus { source sourceSets.main } }
+        }
+    }
+}
+repositories { mavenCentral() }
+dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.22' }
+
+sourceSets.main.java {
+    srcDir '../common/src/main/java'
+    srcDir '../common/minecraft-1.21.1/src/main/java'
+    include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/StudentCatalog.java',
+            'dev/bapp/CompanionIdentity.java'
+}
+if (providers.gradleProperty('forgeGameTests').isPresent()) {
+    // Forge scans the directory containing mods.toml for @Mod and @GameTestHolder.
+    def testOutput = layout.buildDirectory.dir('forgeTestMod')
+    sourceSets.main.java.destinationDirectory.set(testOutput)
+    sourceSets.main.output.resourcesDir = testOutput.get().asFile
+    // The headless test server does not need the client asset set.
+    tasks.matching { it.name == 'downloadAssets' }.configureEach { enabled = false }
+    sourceSets.main.java.srcDir 'src/gametest/java'
+    sourceSets.main.java.include 'dev/bapp/ForgeSmokeTests.java'
+    processResources.from('../src/main/resources') {
+        include 'data/blue_archive_plushies_plus/structure/empty.nbt'
+    }
+}
+
+processResources {
+    inputs.property 'modVersion', project.version
+    filesMatching('META-INF/mods.toml') { expand version: project.version }
+    from('../src/main/resources/assets/blue_archive_plushies_plus') {
+        into 'assets/blue_archive_plushies_plus'
+        include 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
+                'blockstates/hina.json', 'models/block/hina.json',
+                'textures/block/plush/sorasaki_hina.png', 'profiles/hina.json', 'lang/*.json'
+    }
+}
+tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
+
+// Never ship the test-only class or empty test structure.
+if (providers.gradleProperty('forgeGameTests').isPresent()) {
+    tasks.named('jar') { enabled = false }
+    // Some bootstrap failures exit with code zero. Require a fresh successful server log.
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        timeout = Duration.ofMinutes(5)
+        def started = 0L
+        def logFile = layout.buildDirectory.file('gametest/logs/latest.log')
+        doFirst { started = System.currentTimeMillis() }
+        doLast {
+            def log = logFile.get().asFile
+            if (!log.isFile() || log.lastModified() < started ||
+                    !log.getText('UTF-8').contains('All 4 required tests passed')) {
+                throw new GradleException('Forge did not report four passing smoke tests')
+            }
+        }
+    }
+} else {
+    tasks.matching { it.name == 'runGameTestServer' }.configureEach {
+        doFirst { throw new GradleException('Use -PforgeGameTests runGameTestServer') }
+    }
+    def skeleton = tasks.named('jar', Jar).flatMap { it.archiveFile }
+    tasks.register('verifySkeleton') {
+        dependsOn tasks.named('jar')
+        inputs.file(skeleton)
+        doLast {
+            def assets = 'assets/blue_archive_plushies_plus/'
+            def required = [
+                'META-INF/mods.toml', 'pack.mcmeta', 'dev/bapp/Bapp.class',
+                'dev/bapp/StudentCatalog.class', 'dev/bapp/CompanionIdentity.class',
+                'dev/bapp/core/Press.class', 'dev/bapp/core/Bond.class',
+                assets + 'profiles/hina.json', assets + 'blockstates/hina.json',
+                assets + 'models/block/hina.json', assets + 'models/item/hina.json',
+                assets + 'textures/block/plush/sorasaki_hina.png',
+                assets + 'models/item/schale_tablet.json', assets + 'textures/item/schale_tablet.png'
+            ]
+            ['en_us', 'zh_cn', 'ja_jp', 'ko_kr'].each { required.add(assets + "lang/${it}.json".toString()) }
+            new java.util.zip.ZipFile(skeleton.get().asFile).withCloseable { archive ->
+                required.each { path ->
+                    if (archive.getEntry(path) == null) throw new GradleException("Missing ${path}")
+                }
+                def forbidden = archive.entries().find { entry ->
+                    entry.name in ['fabric.mod.json', 'META-INF/neoforge.mods.toml',
+                                   'dev/bapp/ForgeSmokeTests.class'] ||
+                    entry.name.endsWith('.ogg') || entry.name.endsWith('/empty.nbt')
+                }
+                if (forbidden) throw new GradleException("Unexpected ${forbidden.name}")
+            }
+        }
+    }
+    tasks.named('check') { dependsOn 'verifySkeleton' }
+}

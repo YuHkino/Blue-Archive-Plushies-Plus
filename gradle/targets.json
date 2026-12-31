@@ -10,5 +10,5 @@
   },
   "forge-1.20.1": {"scope": "planned", "status": "planned", "java": 17},
   "fabric-1.21.1-hina-probe": {"scope": "hina-probe-only", "status": "sample", "java": 21},
-  "forge-1.21.1": {"scope": "blocked", "status": "blocked"}
+  "forge-1.21.1": {"scope": "skeleton", "status": "development", "java": 21, "loaderVersion": "52.1.22"}
 }

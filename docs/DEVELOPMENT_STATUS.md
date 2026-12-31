@@ -5,7 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
-- `1.2.0-beta.2.10` [公共逻辑收敛与维护](handoffs/beta2-10.md)，共用平板设置定义，补齐 Fabric 角色语音开关。
+- `1.2.0-beta.3-dev.1` [Forge 1.21.1 骨架](handoffs/beta3-dev1.md)。只做独立验证，现有双端保持 2.10。
+- `1.2.0-beta.2.10` 已封存于 3c4de68，[远端验证通过](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/actions/runs/52908341159)。[公共逻辑收敛与维护](handoffs/beta2-10.md)，共用平板设置定义，补齐 Fabric 角色语音开关。
 - `1.2.0-beta.2.9` 在 develop 封存于 1827fe6，[远端构建通过](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/actions/runs/52905926753)。统一 [Java 可读性规范](JAVA_STYLE.md)，[专项验证](handoffs/beta2-9.md)与 2.8 客户端验收分开记录。
 - `1.2.0-beta.2.7` 本地[多加载器构建](BUILD_TARGETS.md)和[Studio 接口](STUDIO_BUILD.md)。[验收记录](handoffs/beta2-7.md)。Forge 1.20.1 仍在规划。
 - `1.2.0-beta.2.6` 热修已封存于 develop 的 6888036。双端共用缝纫面板，优化邮箱空页与记录导航。见[实施记录和实机检查](handoffs/beta2-6.md)。

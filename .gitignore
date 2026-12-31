@@ -32,6 +32,10 @@
 /models/sewing_station_noise.png
 /models/*.bak
 /models/*.bbmodel.backup
+!/forge/
+/forge/.gradle/
+/forge/build/
+/forge/run/
 !/fabric/
 /fabric/.gradle/
 /fabric/build/

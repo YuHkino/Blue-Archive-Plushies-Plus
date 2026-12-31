@@ -1,0 +1,21 @@
+modLoader="javafml"
+loaderVersion="[52,53)"
+license="All Rights Reserved. See CREDITS.md for third-party assets."
+[[mods]]
+modId="blue_archive_plushies_plus"
+version="${version}"
+displayName="Blue Archive Plushies Plus (Forge development skeleton)"
+authors="YuHkino"
+description="Isolated registration test for Minecraft 1.21.1. Do not load player worlds."
+[[dependencies.blue_archive_plushies_plus]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.21.1]"
+ordering="NONE"
+side="BOTH"
+[[dependencies.blue_archive_plushies_plus]]
+modId="forge"
+mandatory=true
+versionRange="[52.1.22,53)"
+ordering="NONE"
+side="BOTH"

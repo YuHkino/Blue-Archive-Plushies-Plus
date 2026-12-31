@@ -14,6 +14,9 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual({k for k,v in info.items() if v['buildable']},{NEO,FABRIC})
         self.assertEqual(info[FABRIC]['storageSchema'],2)
         self.assertEqual(info[NEO]['storageSchema'],3)
+        self.assertEqual(info['forge-1.21.1']['scope'], 'skeleton')
+        self.assertEqual(info['forge-1.21.1']['java'], 21)
+        self.assertFalse(info['forge-1.21.1']['buildable'])
         for k in ('forge-1.20.1','forge-1.21.1',SAMPLE_ID):
             with self.assertRaises(ValueError):
                 build.run([k],'never')

@@ -11,7 +11,7 @@ layout.buildDirectory.set(layout.projectDirectory.dir('.local/format/build'))
 spotless {
     java {
         def roots = ['common/src', 'common/minecraft-1.21.1/src', 'neoforge/src',
-                     'fabric/src', 'scripts/fixtures', 'scripts/loader-probe']
+                     'fabric/src', 'forge/src', 'scripts/fixtures', 'scripts/loader-probe']
         target project.files(roots.collect { dir ->
             project.fileTree(dir) {
                 include '**/*.java'
