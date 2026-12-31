@@ -15,6 +15,8 @@ final class FabricInput {
 
     private static final Map<ItemStack, Grip> active = new IdentityHashMap<>();
     private static ClientLevel level;
+    private static final int PRESS_REFRESH_TICKS = 3;
+    private static final int GRIP_RETENTION_TICKS = 31;
     private static BlockPos pressed;
     private static long tick;
 
@@ -28,7 +30,7 @@ final class FabricInput {
             return;
         }
         tick++;
-        active.values().removeIf(grip -> tick - grip.last > 31);
+        active.values().removeIf(grip -> tick - grip.last > GRIP_RETENTION_TICKS);
         for (var p : level.players()) {
             var stack = p.getUseItem();
             if (!p.isUsingItem() || !(stack.getItem() instanceof PlushItem)) {
@@ -48,30 +50,36 @@ final class FabricInput {
                 active.put(stack, new Grip(old.kind, old.start, tick));
             }
         }
-        var p = mc.player;
-        BlockPos target = null;
-        if (mc.screen == null
-                && mc.options.keyUse.isDown()
-                && mc.mouseHandler.isMouseGrabbed()
-                && !p.isUsingItem()
-                && !p.isSpectator()
-                && !p.isShiftKeyDown()
-                && p.getMainHandItem().isEmpty()
-                && mc.hitResult instanceof BlockHitResult hit
-                && hit.getType() == HitResult.Type.BLOCK
-                && level.getBlockState(hit.getBlockPos()).getBlock() instanceof PlushBlock) {
-            target = hit.getBlockPos();
-        }
+        BlockPos target = pressTarget(mc);
         if (!ClientPlayNetworking.canSend(PressIntent.TYPE)) {
             return;
         }
         if (pressed != null && !pressed.equals(target)) {
             ClientPlayNetworking.send(new PressIntent(pressed, false));
         }
-        if (target != null && tick % 3 == 0) {
+        if (target != null && tick % PRESS_REFRESH_TICKS == 0) {
             ClientPlayNetworking.send(new PressIntent(target, true));
         }
         pressed = target;
+    }
+
+    private static BlockPos pressTarget(Minecraft mc) {
+        var player = mc.player;
+        if (mc.screen != null || !mc.options.keyUse.isDown() || !mc.mouseHandler.isMouseGrabbed()) {
+            return null;
+        }
+        if (player.isUsingItem()
+                || player.isSpectator()
+                || player.isShiftKeyDown()
+                || !player.getMainHandItem().isEmpty()) {
+            return null;
+        }
+        if (mc.hitResult instanceof BlockHitResult hit
+                && hit.getType() == HitResult.Type.BLOCK
+                && level.getBlockState(hit.getBlockPos()).getBlock() instanceof PlushBlock) {
+            return hit.getBlockPos();
+        }
+        return null;
     }
 
     static Squeeze.Pose pose(ItemStack stack) {

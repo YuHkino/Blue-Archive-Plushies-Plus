@@ -16,6 +16,8 @@ import net.minecraft.world.entity.player.Player;
 final class CompanionProfiles {
     private CompanionProfiles() {}
 
+    private static final int ORDER_CACHE_TICKS = 100;
+
     // Cache sort keys and home summary only, never permissions or inventory data.
     private record PageOrder(
             Query query,
@@ -26,7 +28,23 @@ final class CompanionProfiles {
             long tick,
             List<String> ids,
             int total,
-            String featured) {}
+            String featured) {
+        boolean matches(
+                Query requestedQuery,
+                Set<String> equipped,
+                CompoundTag all,
+                CompanionLedger ledger,
+                boolean showHistory,
+                long now) {
+            if (!query.equals(requestedQuery) || !held.equals(equipped) || size != all.size()) {
+                return false;
+            }
+            if (revision != ledger.registry.revision() || history != showHistory) {
+                return false;
+            }
+            return now >= tick && now - tick < ORDER_CACHE_TICKS;
+        }
+    }
 
     private record Key(String id, boolean unstarred, boolean away, long score) {}
 
@@ -50,15 +68,7 @@ final class CompanionProfiles {
         var last = orders.get(p);
         long now = p.level().getGameTime();
         boolean history = CompanionEvents.history();
-        if (requested > 0
-                && last != null
-                && last.query.equals(query)
-                && last.held.equals(held)
-                && last.size == all.size()
-                && last.revision == ledger.registry.revision()
-                && last.history == history
-                && now >= last.tick
-                && now - last.tick < 100) {
+        if (requested > 0 && last != null && last.matches(query, held, all, ledger, history, now)) {
             return last.ids;
         }
         var keys = new ArrayList<Key>();

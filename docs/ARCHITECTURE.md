@@ -35,6 +35,7 @@
 
 [TabletScreen](../common/minecraft-1.21.1/src/main/java/dev/bapp/client/TabletScreen.java) 管理页面、控件焦点和坐标换算。[TabletRoster](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletRoster.java) 处理筛选。[TabletView](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletView.java) 合并只读快照，[TabletRequests](../common/minecraft-1.21.1/src/main/java/dev/bapp/TabletRequests.java) 描述查询、管理与邮件意图，检查回复序号。学校、图标、学生资料和四语文本来自公共资源。
 
+- [平板设置定义](../common/minecraft-1.21.1/src/main/java/dev/bapp/client/TabletSettingsDefinition.java)统一 23 项控件和取值范围。[NeoForge 绑定](../neoforge/src/main/java/dev/bapp/client/TabletSettingsAdapter.java)使用原生配置，[Fabric 绑定](../fabric/src/main/java/dev/bapp/TabletSettingsAdapter.java)写入本地偏好。添加公共设置时同步两个绑定与四语文案。平台专属入口通过 `addPlatformSettings` 追加，不进入公共清单。
 - 每个加载器提供一个不依赖客户端的 `TabletAccess`，对接注册表、款式及身份读取。搜索提示的索引顺序须与该端服务端一致。
 - [NeoForge](../neoforge/src/main/java/dev/bapp/client/TabletPlatform.java) 和 [Fabric](../fabric/src/main/java/dev/bapp/TabletPlatform.java) 分别接入设置、试听、配方、定位及网络。NeoForge 用原生数据包，伙伴和邮件分别每页 64、128 条。Fabric 均为 32 条，客户端将绝对位置换算为服务端页号。
 - Fabric [TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 校验持有、会话、权限和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 只投影玩家可见的记录。每次回复换发一次性凭据，客户端最多保留一个在途请求和一次待执行查询。注销另核对挑战、UUID、副手原物品与 200 tick 有效期。详见[试用说明](../fabric/README.md#夏莱平板)。

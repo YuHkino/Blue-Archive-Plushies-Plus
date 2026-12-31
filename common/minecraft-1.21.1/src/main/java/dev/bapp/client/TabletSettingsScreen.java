@@ -1,6 +1,7 @@
 package dev.bapp.client;
 
 import dev.bapp.*;
+import dev.bapp.client.TabletSettingsDefinition.Binding;
 import java.util.*;
 import java.util.function.*;
 import net.minecraft.client.gui.GuiGraphics;
@@ -19,7 +20,7 @@ public final class TabletSettingsScreen extends Screen {
     TabletSettingsScreen(Screen parent) {
         super(TabletScreen.tr("preferences"));
         this.parent = parent;
-        TabletPlatform.settings(this);
+        TabletSettingsDefinition.register(this);
     }
 
     public void add(Supplier<Component> label, Runnable change) {
@@ -30,7 +31,9 @@ public final class TabletSettingsScreen extends Screen {
         return Component.translatable(Bapp.ID + "." + key);
     }
 
-    public void toggle(String key, BooleanSupplier get, Consumer<Boolean> set) {
+    public void toggle(String key, Binding<Boolean> binding) {
+        var get = binding.get();
+        var set = binding.set();
         add(
                 () ->
                         label(key)
@@ -38,22 +41,25 @@ public final class TabletSettingsScreen extends Screen {
                                 .append(" · ")
                                 .append(
                                         Component.translatable(
-                                                get.getAsBoolean() ? "options.on" : "options.off")),
-                () -> set.accept(!get.getAsBoolean()));
+                                                get.get() ? "options.on" : "options.off")),
+                () -> set.accept(!get.get()));
     }
 
     public void number(
-            String key, IntSupplier get, IntConsumer set, int min, int max, int step, String unit) {
+            String key, Binding<Integer> binding, int min, int max, int step, String unit) {
+        var get = binding.get();
+        var set = binding.set();
         add(
-                () -> label("configuration." + key).copy().append(" · " + get.getAsInt() + unit),
+                () -> label("configuration." + key).copy().append(" · " + get.get() + unit),
                 () -> {
-                    int value = get.getAsInt();
+                    int value = get.get();
                     set.accept(value >= max ? min : Math.min(max, (value / step + 1) * step));
                 });
     }
 
-    public <T extends Enum<T>> void cycle(
-            String key, String prefix, Supplier<T> get, Consumer<T> set) {
+    public <T extends Enum<T>> void cycle(String key, String prefix, Binding<T> binding) {
+        var get = binding.get();
+        var set = binding.set();
         add(
                 () ->
                         label("configuration." + key)

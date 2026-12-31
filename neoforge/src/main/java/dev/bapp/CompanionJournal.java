@@ -319,7 +319,8 @@ final class CompanionJournal {
                     return record;
                 }
             }
-        } catch (IOException | RuntimeException ignored) {
+        } catch (IOException | RuntimeException error) {
+            LogUtils.getLogger().warn("BAPP could not read custody evidence for {}", id, error);
         }
         return new CompoundTag();
     }

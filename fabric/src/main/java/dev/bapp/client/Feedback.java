@@ -51,12 +51,12 @@ public final class Feedback {
     }
 
     static boolean audible() {
-        return volume > 0;
+        return voices && volume > 0;
     }
 
     public static boolean audition(StudentCatalog.Line line) {
         stopPreview();
-        if (volume <= 0 || !available(line.sound())) {
+        if (!audible() || !available(line.sound())) {
             return false;
         }
         stop();
@@ -70,7 +70,7 @@ public final class Feedback {
     private static long ticks;
     private static LocalPlayer listener;
     public static float volume = .85f;
-    public static boolean events = true, captions = true;
+    public static boolean voices = true, events = true, captions = true;
 
     static boolean captionsEnabled() {
         return captions;
@@ -155,7 +155,7 @@ public final class Feedback {
             mc.gameRenderer.displayItemActivation(
                     new ItemStack(BuiltInRegistries.ITEM.get(id(role))));
         }
-        if (volume <= 0 || previewing()) {
+        if (!audible() || previewing()) {
             return;
         }
         var sounds = mc.getSoundManager();
@@ -193,7 +193,7 @@ public final class Feedback {
 
     private static boolean ready(Minecraft mc) {
         return !pools.isEmpty()
-                && volume > 0
+                && audible()
                 && mc.screen == null
                 && mc.player != null
                 && mc.player.isAlive()

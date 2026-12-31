@@ -445,6 +445,7 @@ public final class Companions {
                     shortMatch =
                             shortId(UUID.fromString(id)).toLowerCase(Locale.ROOT).contains(text);
                 } catch (IllegalArgumentException ignored) {
+                    // A malformed UUID can still match the raw identifier or role below.
                 }
             }
             return text.isEmpty()

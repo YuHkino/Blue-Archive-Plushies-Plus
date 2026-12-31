@@ -51,6 +51,7 @@ final class TabletPreferences {
             full = number(props, "fullDanceDistance", 8, 128, 128);
             duration = number(props, "noticeDurationPercent", 50, 300, 100);
             order = number(props, "partnerSort", 0, 4, 1);
+            Feedback.voices = Boolean.parseBoolean(props.getProperty("voices", "true"));
             Feedback.events = Boolean.parseBoolean(props.getProperty("events", "true"));
             Feedback.captions = Boolean.parseBoolean(props.getProperty("captions", "true"));
             String rate = props.getProperty("rate", "NORMAL");
@@ -101,6 +102,7 @@ final class TabletPreferences {
         props.setProperty("volume", Integer.toString(Math.round(100 * Feedback.volume)));
         props.setProperty("rate", Feedback.rate.name());
         props.setProperty("captions", Boolean.toString(Feedback.captions));
+        props.setProperty("voices", Boolean.toString(Feedback.voices));
         props.setProperty("events", Boolean.toString(Feedback.events));
         props.setProperty("favorites", String.join(",", favorites));
         try (var writer = Files.newBufferedWriter(FILE)) {

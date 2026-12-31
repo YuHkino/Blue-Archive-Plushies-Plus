@@ -225,6 +225,24 @@ public abstract class SewingPanel<M extends AbstractContainerMenu>
         int mx = mouseX - leftPos, my = mouseY - topPos;
         g.pose().pushPose();
         g.pose().translate(leftPos, topPos, 0);
+        renderFrame(g);
+        var doll = doll();
+        int active = editing ? selected(doll) : -1;
+        renderWorkArea(g, doll, active, mx, my);
+        renderChoiceGrid(g, active, mx, my);
+        renderCostAndAction(g, doll, mx, my);
+        extras(g, mx, my);
+        for (var slot : menu.slots) {
+            if (slot.index == 0) {
+                continue;
+            }
+            g.fill(slot.x - 1, slot.y - 1, slot.x + 16, slot.y + 16, 0xffb7cfe2);
+            g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, PAPER);
+        }
+        g.pose().popPose();
+    }
+
+    private void renderFrame(GuiGraphics g) {
         g.fill(-2, -2, 276, 224, 0xb010253e);
         g.fill(0, 0, 274, 222, 0xffe3f0fa);
         g.fill(0, 0, 274, 20, INK);
@@ -242,8 +260,9 @@ public abstract class SewingPanel<M extends AbstractContainerMenu>
         text(g, tr("slot"), 8, 29, 60, INK);
         g.fill(25, 42, 49, 66, 0xff45bdd8);
         g.fill(26, 43, 48, 65, 0xffc3e5f5);
-        var doll = doll();
-        int active = editing ? selected(doll) : -1;
+    }
+
+    private void renderWorkArea(GuiGraphics g, ItemStack doll, int active, int mx, int my) {
         if (editing) {
             boolean charged = charged(doll);
             text(g, tr(charged ? "ready" : "empty"), 8, 74, 58, charged ? BLUE : INK);
@@ -293,6 +312,9 @@ public abstract class SewingPanel<M extends AbstractContainerMenu>
                     136,
                     INK);
         }
+    }
+
+    private void renderChoiceGrid(GuiGraphics g, int active, int mx, int my) {
         int hot = gridIndex(mx, my), cols = editing ? 7 : 9, step = editing ? 26 : 20;
         int start = editing ? 0 : design / PAGE * PAGE;
         for (int cell = 0; cell < cols * 2; cell++) {
@@ -337,6 +359,9 @@ public abstract class SewingPanel<M extends AbstractContainerMenu>
                 g.fill(x + 2, y + 18, x + step - 3, y + 20, 0xff13bd9b);
             }
         }
+    }
+
+    private void renderCostAndAction(GuiGraphics g, ItemStack doll, int mx, int my) {
         Component label =
                 editing ? effects.get(effect).label() : previews.get(design).getHoverName();
         text(g, label, 80, 92, 182, INK);
@@ -399,15 +424,6 @@ public abstract class SewingPanel<M extends AbstractContainerMenu>
                 canApply() && paid,
                 mx,
                 my);
-        extras(g, mx, my);
-        for (var slot : menu.slots) {
-            if (slot.index == 0) {
-                continue;
-            }
-            g.fill(slot.x - 1, slot.y - 1, slot.x + 16, slot.y + 16, 0xffb7cfe2);
-            g.fill(slot.x, slot.y, slot.x + 16, slot.y + 16, PAPER);
-        }
-        g.pose().popPose();
     }
 
     @Override

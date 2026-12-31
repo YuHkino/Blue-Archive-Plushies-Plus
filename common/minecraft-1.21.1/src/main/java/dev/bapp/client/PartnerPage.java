@@ -441,6 +441,7 @@ public final class PartnerPage {
                         UUID.fromString(rows.get(ui.partnerIndex).getString("fullSerial")));
                 Minecraft.getInstance().setScreen(null);
             } catch (IllegalArgumentException ignored) {
+                // Keep the tablet open if the supplied serial cannot be located.
             }
             return true;
         }

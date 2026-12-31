@@ -126,11 +126,15 @@ final class PartnerMail {
         var m = ledger.parcels.getCompound(id.toString());
         if (!id.equals(FabricPartners.id(stack))
                 || !ledger.authentic(stack)
-                || (ledger.placed(id) || ledger.framed(id))
-                || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))
-                || !Set.of("auto", "lost").contains(m.getString("kind"))
-                || m.contains("ticket")
-                || !ItemStack.matches(
+                || ledger.placed(id)
+                || ledger.framed(id)
+                || !p.getUUID().equals(ledger.identity(id).getUUID("owner"))) {
+            return false;
+        }
+        if (!Set.of("auto", "lost").contains(m.getString("kind")) || m.contains("ticket")) {
+            return false;
+        }
+        if (!ItemStack.matches(
                         stack,
                         ItemStack.parse(world.registryAccess(), m.getCompound("stack"))
                                 .orElse(ItemStack.EMPTY))
