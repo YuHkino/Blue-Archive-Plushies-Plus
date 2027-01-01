@@ -4,7 +4,7 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.5'
+version = '1.2.0-beta.3-dev.6'
 group = 'dev.bapp'
 base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -29,7 +29,11 @@ sourceSets.main.java {
             'dev/bapp/Tablet*.java', 'dev/bapp/client/Tablet*.java',
             'dev/bapp/client/Student*.java', 'dev/bapp/client/Feedback.java',
             'dev/bapp/client/PartnerPage.java', 'dev/bapp/client/MailPage.java', 'dev/bapp/client/VoicePage.java'
-    include 'dev/bapp/TabletMarker.java', 'dev/bapp/Partner*.java', 'dev/bapp/MailCommands.java'
+    include 'dev/bapp/Motions.java', 'dev/bapp/MotionDraft.java', 'dev/bapp/Action*.java',
+            'dev/bapp/PosePin.java', 'dev/bapp/client/ActionWheelScreen.java',
+            'dev/bapp/client/PlushMaterials.java', 'dev/bapp/client/Motion*.java',
+            'dev/bapp/client/IdleQuads.java', 'dev/bapp/client/AccentParticle.java'
+    include 'dev/bapp/Partner*.java', 'dev/bapp/MailCommands.java'
     include 'dev/bapp/Sewing*.java', 'dev/bapp/StorageProbe.java', 'dev/bapp/Patterns.java',
             'dev/bapp/Variant*.java', 'dev/bapp/UnlockSignals.java', 'dev/bapp/Music.java'
     include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/Plush*.java', 'dev/bapp/StudentCatalog.java',
@@ -53,13 +57,19 @@ def catalogue = file('../src/main/resources/bapp/plushies.json')
 def designs = new groovy.json.JsonSlurper().parse(catalogue).keySet().toList()
 processResources {
     inputs.file(catalogue)
-    from('../src/main/resources') {
+    from('../src/main/resources') { spec ->
+        include 'bapp/motions.json', 'bapp/motions/*.json', 'bapp/materials.json'
         include 'bapp/colors.json', 'data/blue_archive_plushies_plus/tags/item/plushies.json',
                 'bapp/schools.json', 'data/blue_archive_plushies_plus/recipe/schale_tablet.json',
                 'data/blue_archive_plushies_plus/advancement/recipes/misc/schale_tablet.json'
         include 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/buffs.json',
                 'bapp/variant_unlocks.json', 'bapp/unlock_events.json', 'bapp/effects.json'
-        exclude 'data/blue_archive_plushies_plus/advancement/companions/pin.json'
+        ['pose_pin', 'action_controller'].each { tool ->
+            spec.include "data/blue_archive_plushies_plus/recipe/${tool}.json",
+                    "data/blue_archive_plushies_plus/advancement/recipes/misc/${tool}.json",
+                    "assets/blue_archive_plushies_plus/models/item/${tool}.json",
+                    "assets/blue_archive_plushies_plus/textures/item/${tool}.png"
+        }
         include 'data/blue_archive_plushies_plus/recipe/gift_box.json',
                 'data/blue_archive_plushies_plus/advancement/recipes/misc/gift_box.json',
                 'data/blue_archive_plushies_plus/advancement/companions/**'
@@ -78,20 +88,11 @@ processResources {
         include 'models/item/blank_pattern.json', 'textures/item/blank_pattern.png',
                 'blockstates/sewing_station.json', 'models/block/sewing_station*.json',
                 'textures/block/sewing_station*.png', 'models/item/sewing_station.json'
-        include 'textures/gui/**', 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
+        include 'particles/*.json', 'textures/particle/**', 'models/block/layers/**', 'textures/gui/**', 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
                 'textures/block/plush/**', 'profiles/*.json', 'lang/*.json'
         designs.each { id ->
             // Unqualified include inside each would filter the root task and discard mods.toml.
             assetsSpec.include "blockstates/${id}.json", "models/block/${id}.json", "models/item/${id}.json"
-        }
-        // Keep the canonical display transforms; this port uses ordinary baked items.
-        eachFile { entry ->
-            if (entry.name.endsWith('.json') && entry.relativePath.pathString.contains('models/item/')) {
-                def id = entry.name - '.json'
-                if (designs.contains(id)) {
-                    entry.filter { line -> line.replace('minecraft:builtin/entity', "blue_archive_plushies_plus:block/${id}") }
-                }
-            }
         }
     }
 }
@@ -115,8 +116,8 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 42 required tests passed')) {
-                throw new GradleException('Forge did not report 42 passing smoke tests')
+                    !log.getText('UTF-8').contains('All 48 required tests passed')) {
+                throw new GradleException('Forge did not report 48 passing smoke tests')
             }
         }
     }
@@ -143,6 +144,11 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 'dev/bapp/SewingScreen.class', 'dev/bapp/client/SewingPanel.class', 'dev/bapp/SewingMenu.class', 'dev/bapp/SewingStation.class', 'dev/bapp/VariantRules.class',
                 'bapp/variant_unlocks.json', 'data/blue_archive_plushies_plus/sewing.json',
                 assets + 'models/item/blank_pattern.json', assets + 'models/item/sewing_station.json',
+                'bapp/motions.json', 'bapp/materials.json', 'dev/bapp/Motions.class',
+                'dev/bapp/client/MotionModels.class', 'dev/bapp/client/IdleQuads.class',
+                'dev/bapp/client/ActionWheelScreen.class', 'dev/bapp/client/AccentParticle.class',
+                'dev/bapp/PlushClient.class', 'dev/bapp/ActionController.class', 'dev/bapp/PosePin.class',
+                'data/blue_archive_plushies_plus/advancement/companions/pin.json',
                 'dev/bapp/TabletNetwork.class', 'dev/bapp/TabletPlatform.class', 'dev/bapp/TabletPages.class',
                 'dev/bapp/client/TabletScreen.class', 'dev/bapp/client/TabletSettingsScreen.class',
                 'dev/bapp/client/DirectoryPage.class', 'dev/bapp/client/PartnerPage.class',
@@ -156,6 +162,15 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 assets + 'textures/block/plush/sorasaki_hina.png',
                 assets + 'models/item/schale_tablet.json', assets + 'textures/item/schale_tablet.png'
             ]
+            ['note', 'star'].each { key ->
+                required.add(assets + "particles/${key}.json".toString())
+                required.add(assets + "textures/particle/${key}.png".toString())
+            }
+            ['action_controller', 'pose_pin'].each { key ->
+                required.add(assets + "models/item/${key}.json".toString())
+                required.add(assets + "textures/item/${key}.png".toString())
+                required.add("data/blue_archive_plushies_plus/recipe/${key}.json".toString())
+            }
             ['roster', 'partners', 'office', 'compose', 'preferences', 'goals'].each { key ->
                 required.add(assets + "textures/gui/apps/${key}.png".toString())
             }
@@ -177,7 +192,7 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                     archive.getInputStream(archive.getEntry(path)).withCloseable { new groovy.json.JsonSlurper().parse(it) }
                 }
                 designs.each { id ->
-                    if (json(assets + 'models/item/' + id + '.json').parent != 'blue_archive_plushies_plus:block/' + id) {
+                    if (json(assets + 'models/item/' + id + '.json').parent != 'minecraft:builtin/entity') {
                         throw new GradleException("Invalid item parent for " + id)
                     }
                     json(assets + 'models/block/' + id + '.json').textures.values().each { ref ->

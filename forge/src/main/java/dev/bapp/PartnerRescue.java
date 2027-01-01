@@ -1,7 +1,6 @@
 package dev.bapp;
 
 import net.minecraft.core.component.DataComponents;
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
@@ -66,16 +65,7 @@ final class PartnerRescue {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.remove(KEY));
             p.getInventory().setChanged();
             p.setHealth(1);
-            world.sendParticles(
-                    ParticleTypes.TOTEM_OF_UNDYING,
-                    p.getX(),
-                    p.getY() + 1,
-                    p.getZ(),
-                    30,
-                    0.4,
-                    0.5,
-                    0.4,
-                    0.1);
+            PlushBurst.send(p, Bapp.COLORS.getOrDefault(Partners.role(stack), 0xffcd50));
             PartnerLife.event(p, stack, "rescue");
             VariantUnlocks.signalBase(p, Partners.role(stack), "rescue", "");
             p.removeAllEffects();

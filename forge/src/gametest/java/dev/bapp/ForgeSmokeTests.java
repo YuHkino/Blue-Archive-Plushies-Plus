@@ -4,8 +4,13 @@ import com.google.gson.JsonParser;
 import com.mojang.authlib.GameProfile;
 import com.mojang.logging.LogUtils;
 import dev.bapp.core.Bond;
+import dev.bapp.core.Dance;
+import dev.bapp.core.FeedbackPolicy;
+import dev.bapp.core.MotionClip;
 import dev.bapp.core.Press;
 import io.netty.buffer.Unpooled;
+import java.io.InputStreamReader;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -570,6 +575,16 @@ public final class ForgeSmokeTests {
                     note.run();
                     h.useBlock(pos, player);
                     h.assertTrue(Patterns.known(player, "hoshino-classic"), "note event to press");
+                });
+        h.runAfterDelay(
+                15,
+                () ->
+                        h.assertTrue(
+                                doll.clock.beat() > 0 && doll.clock.stop() < 0, "clock started"));
+        h.runAfterDelay(
+                42,
+                () -> {
+                    h.assertTrue(doll.clock.stop() >= 0, "clock stopped");
                     h.succeed();
                 });
     }
@@ -1729,6 +1744,203 @@ public final class ForgeSmokeTests {
             TabletMarker.CODEC.encode(buf, marker);
             h.assertTrue(
                     marker.equals(TabletMarker.CODEC.decode(buf)) && !buf.isReadable(), "marker");
+        } finally {
+            buf.release();
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void particleResources(GameTestHelper h) throws Exception {
+        for (var name : List.of("note", "star")) {
+            var type = name.equals("star") ? Bapp.STAR.get() : Bapp.NOTE.get();
+            h.assertTrue(
+                    Bapp.id(name)
+                            .equals(
+                                    net.minecraft.core.registries.BuiltInRegistries.PARTICLE_TYPE
+                                            .getKey(type)),
+                    name);
+            try (var json =
+                            Bapp.class.getResourceAsStream(
+                                    "/assets/" + Bapp.ID + "/particles/" + name + ".json");
+                    var png =
+                            Bapp.class.getResourceAsStream(
+                                    "/assets/" + Bapp.ID + "/textures/particle/" + name + ".png")) {
+                h.assertTrue(
+                        json != null
+                                && JsonParser.parseString(
+                                                new String(
+                                                        json.readAllBytes(),
+                                                        StandardCharsets.UTF_8))
+                                        .getAsJsonObject()
+                                        .getAsJsonArray("textures")
+                                        .get(0)
+                                        .getAsString()
+                                        .equals(Bapp.id(name).toString())
+                                && png != null
+                                && png.read() == 137,
+                        "sprite " + name);
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void actionWheel(GameTestHelper h) {
+        var world = h.getLevel();
+        var player =
+                new ServerPlayer(
+                        world.getServer(),
+                        world,
+                        new com.mojang.authlib.GameProfile(UUID.randomUUID(), "Wheel"),
+                        ClientInformation.createDefault());
+        player.setItemInHand(
+                InteractionHand.MAIN_HAND, new ItemStack(Bapp.ACTION_CONTROLLER.get()));
+        var stack = new ItemStack(Bapp.PLUSHIES.get("rio").get());
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var offer = ActionWheel.offer(player, null);
+        player.setItemInHand(InteractionHand.OFF_HAND, stack.copy());
+        h.assertTrue(!ActionWheel.choose(player, offer.token(), "sakurono_rio"), "swapped stack");
+        player.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var next = ActionWheel.offer(player, null);
+        h.assertTrue(
+                ActionWheel.choose(player, next.token(), "sakurono_rio")
+                        && !ActionWheel.choose(player, next.token(), "default")
+                        && Partners.standard(stack),
+                "single-use token");
+        var pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos, Bapp.PLUSHIES.get("rio").get().getBlock());
+        var doll = (PlushEntity) world.getBlockEntity(h.absolutePos(pos));
+        doll.store(stack);
+        h.assertTrue(
+                doll.action().equals("sakurono_rio")
+                        && doll.actionStart == Long.MIN_VALUE
+                        && !doll.selectAction("sakurono_haruka", 12)
+                        && doll.selectAction("sakurono_rio", 13),
+                "role and replay");
+        var view = doll.getUpdateTag(world.registryAccess());
+        h.assertTrue(view.getLong("actionStart") == 13 && !view.contains("stack"), "viewer sync");
+        var saved = doll.saveWithoutMetadata(world.registryAccess());
+        doll.loadWithComponents(saved, world.registryAccess());
+        h.assertTrue(
+                doll.actionStart == Long.MIN_VALUE
+                        && doll.action().equals("sakurono_rio")
+                        && !saved.contains("actionStart"),
+                "persist selection only");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void layersAndEquipment(GameTestHelper h) throws Exception {
+        var wearer = h.makeMockPlayer(GameType.SURVIVAL);
+        for (String id : RoleLifecycle.designs()) {
+            var stack = new ItemStack(Bapp.PLUSHIES.get(id).get());
+            h.assertTrue(wearer.getEquipmentSlotForItem(stack) == EquipmentSlot.HEAD, "head " + id);
+            try (var in =
+                    Bapp.class.getResourceAsStream(
+                            "/assets/" + Bapp.ID + "/models/item/" + id + ".json")) {
+                var model =
+                        JsonParser.parseReader(new InputStreamReader(in, StandardCharsets.UTF_8))
+                                .getAsJsonObject();
+                h.assertTrue(
+                        "minecraft:builtin/entity".equals(model.get("parent").getAsString())
+                                && model.getAsJsonObject("display").has("head"),
+                        "head transform " + id);
+            }
+        }
+        h.assertTrue(
+                Bapp.class.getResource(
+                                "/assets/"
+                                        + Bapp.ID
+                                        + "/models/block/layers/koyuki-ice/translucent.json")
+                        != null,
+                "ice overlay");
+        var policy = FeedbackPolicy.Density.STANDARD;
+        h.assertTrue(
+                policy.allowance(6, 0, 0, 4) == 0
+                        && policy.allowance(6, 1, 4, 4) == 0
+                        && policy.allowance(6, 1, 0, 4) == 1,
+                "particle cap");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void poseParity(GameTestHelper h) {
+        var samples = new dev.bapp.core.Dance.Samples();
+        for (int frame = 0; frame < 120; frame++) {
+            for (int i = 0; i < 128; i++) {
+                var d = new dev.bapp.core.Dance(i % 8, 10, frame < 64 ? -1 : 64);
+                float partial = (frame % 3) / 3f;
+                h.assertTrue(
+                        samples.get(d, frame, partial).equals(d.sample(frame, partial)),
+                        "shared clock differs");
+            }
+        }
+        var slides = new MotionClip.Samples();
+        for (var entry : Motions.catalogue().entries().values()) {
+            var track = entry.action().clip().root();
+            for (int i = 0; i < 100; i++) {
+                double t = i / 10.;
+                h.assertTrue(
+                        slides.get(track, t).equals(track.sample(t))
+                                && slides.get(track, t) == slides.get(track, t),
+                        "motion cache mismatch");
+            }
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void pinRoundTrip(GameTestHelper h) {
+        var world = h.getLevel();
+        var pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos.below(), Blocks.STONE);
+        h.setBlock(pos, Bapp.PLUSHIES.get("hina").get().getBlock());
+        var doll = (PlushEntity) world.getBlockEntity(h.absolutePos(pos));
+        doll.store(TabletAccess.preview("hina"));
+        doll.clock = new Dance(0, 12, -1);
+        h.assertTrue(doll.togglePin(31) && Bapp.pinned(doll), "pin during dance");
+        float yaw = doll.yaw(0);
+        var view = doll.getUpdateTag(world.registryAccess());
+        h.assertTrue(
+                view.getFloat("pin") == yaw && !view.contains("stack") && view.getInt("beat") == 12,
+                "public pose");
+        var saved = doll.saveWithoutMetadata(world.registryAccess());
+        var copy = new PlushEntity(doll.getBlockPos(), doll.getBlockState());
+        copy.loadWithComponents(saved, world.registryAccess());
+        h.assertTrue(
+                copy.pinned()
+                        && copy.standard()
+                        && PosePin.pinned(copy.copy())
+                        && copy.yaw(180) == yaw,
+                "persistent pin");
+        h.assertTrue(!doll.togglePin(38) && !PosePin.pinned(doll.copy()), "clear pin");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void actionTools(GameTestHelper h) {
+        var world = h.getLevel();
+        for (var name : List.of("pose_pin", "action_controller")) {
+            var key = Bapp.id(name);
+            h.assertTrue(
+                    world.getRecipeManager().byKey(key).isPresent()
+                            && world.getServer()
+                                            .getAdvancements()
+                                            .get(Bapp.id("recipes/misc/" + name))
+                                    != null,
+                    "tool " + name);
+        }
+        var buf = new FriendlyByteBuf(Unpooled.buffer());
+        try {
+            var offer = new ActionWheel(UUID.randomUUID(), "rio", "default", true);
+            ActionWheel.CODEC.encode(buf, offer);
+            h.assertTrue(offer.equals(ActionWheel.CODEC.decode(buf)) && !buf.isReadable(), "offer");
+            var selection = new ActionWheel.Choice(offer.token(), "sakurono_rio");
+            ActionWheel.Choice.CODEC.encode(buf, selection);
+            h.assertTrue(
+                    selection.equals(ActionWheel.Choice.CODEC.decode(buf)) && !buf.isReadable(),
+                    "choice");
         } finally {
             buf.release();
         }

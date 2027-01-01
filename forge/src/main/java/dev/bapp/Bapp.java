@@ -4,6 +4,8 @@ import java.io.IOException;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import net.minecraft.core.particles.ParticleType;
+import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
@@ -44,6 +46,19 @@ public final class Bapp {
             MENUS.register("sewing_station", () -> IForgeMenuType.create(SewingMenu::client));
     static final RegistryObject<SewingStation> STATION =
             BLOCKS.register("sewing_station", SewingWorkbench::new);
+    private static final DeferredRegister<ParticleType<?>> PARTICLES =
+            DeferredRegister.create(Registries.PARTICLE_TYPE, ID);
+    static final RegistryObject<SimpleParticleType> NOTE =
+            PARTICLES.register("note", () -> new SimpleParticleType(false) {});
+    static final RegistryObject<SimpleParticleType> STAR =
+            PARTICLES.register("star", () -> new SimpleParticleType(false) {});
+
+    // Append new tools after the dev.5 catalogue to preserve its registry order.
+    private static final DeferredRegister<Item> TOOLS =
+            DeferredRegister.create(ForgeRegistries.ITEMS, ID);
+    static final RegistryObject<ActionController> ACTION_CONTROLLER =
+            TOOLS.register("action_controller", ActionController::new);
+    static final RegistryObject<PosePin> PIN = TOOLS.register("pose_pin", PosePin::new);
     static final RegistryObject<TabletItem> TABLET =
             ITEMS.register("schale_tablet", TabletItem::new);
     static final RegistryObject<Item> GIFT =
@@ -88,9 +103,8 @@ public final class Bapp {
         return ResourceLocation.fromNamespaceAndPath(ID, path);
     }
 
-    // Pinned poses arrive with the animation port.
     static boolean pinned(PlushEntity doll) {
-        return false;
+        return doll != null && doll.pinned();
     }
 
     static boolean bondAtLeast(Player player, ItemStack stack, int threshold) {
@@ -100,6 +114,7 @@ public final class Bapp {
     private static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(
                 () -> {
+                    Motions.catalogue();
                     PartnerBuffs.init();
                     VariantUnlocks.load();
                     var bus = MinecraftForge.EVENT_BUS;
@@ -141,6 +156,8 @@ public final class Bapp {
                                             output.accept(PATTERN.get());
                                             output.accept(GIFT.get());
                                             output.accept(TABLET.get());
+                                            output.accept(ACTION_CONTROLLER.get());
+                                            output.accept(PIN.get());
                                             for (String id : RoleLifecycle.designs()) {
                                                 output.accept(DESIGNS.get(id).get());
                                             }
@@ -150,8 +167,11 @@ public final class Bapp {
         var bus = context.getModEventBus();
         BLOCKS.register(bus);
         ITEMS.register(bus);
+        TOOLS.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
+        PARTICLES.register(bus);
+        PlushBurst.register();
         PartnerSettings.load();
         PartnerEvents.register();
         SewingMenu.register();
@@ -159,6 +179,7 @@ public final class Bapp {
         tab.register(bus);
         PlushPress.register();
         TabletNetwork.init();
+        ActionWheel.register();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             PlushClient.register(bus);
             TabletPlatform.register(bus);

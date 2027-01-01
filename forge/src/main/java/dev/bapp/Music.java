@@ -15,10 +15,24 @@ import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraftforge.event.TickEvent.LevelTickEvent;
 import net.minecraftforge.event.VanillaGameEvent;
 
-/** Server-thread only. Tracks nearby vanilla music for pattern discovery. */
+/** Server-thread only. Tracks nearby vanilla music for discovery and synchronized dancing. */
 public final class Music {
     private static final int RANGE = 16, MAX_GAP = 24;
     private static final Map<Level, Music> LEVELS = new WeakHashMap<>();
+    // Weak members keep a loaded chunk from retaining its world across a server restart.
+    private static final Map<Level, Map<PlushEntity, Boolean>> LOADED = new WeakHashMap<>();
+    private boolean changed;
+
+    static void track(PlushEntity doll, boolean loaded) {
+        var level = doll.getLevel();
+        if (loaded) {
+            LOADED.computeIfAbsent(level, key -> new WeakHashMap<>()).put(doll, true);
+            doll.clock = at(level, doll.getBlockPos());
+        } else if (LOADED.containsKey(level)) {
+            LOADED.get(level).remove(doll);
+        }
+    }
+
     private final Map<BlockPos, Source> records = new LinkedHashMap<>();
     private final List<Source> notes = new ArrayList<>();
 
@@ -67,7 +81,7 @@ public final class Music {
         var pos = BlockPos.containing(e.getEventPosition());
         long now = level.getGameTime();
         if (kind == GameEvent.JUKEBOX_STOP_PLAY.value()) {
-            music.records.remove(pos);
+            music.changed |= music.records.remove(pos) != null;
         } else if (kind == GameEvent.JUKEBOX_PLAY.value()) {
             if (level.hasChunkAt(pos)
                     && level.getBlockEntity(pos) instanceof JukeboxBlockEntity box) {
@@ -78,12 +92,16 @@ public final class Music {
                 }
                 var source = music.records.computeIfAbsent(pos, key -> new Source(key, now));
                 source.last = now;
-                source.clock = new Dance(now - player.getTicksSinceSongStarted(), 12, -1);
+                var clock = new Dance(now - player.getTicksSinceSongStarted(), 12, -1);
+                music.changed |= !source.clock.equals(clock);
+                source.clock = clock;
             }
         } else {
             for (Source group : music.notes) {
                 if (group.near(pos) && now - group.last <= MAX_GAP) {
+                    var before = group.clock;
                     group.pulse(now);
+                    music.changed |= !before.equals(group.clock);
                     return;
                 }
             }
@@ -101,22 +119,36 @@ public final class Music {
             return;
         }
         long now = level.getGameTime();
-        music.notes.removeIf(source -> now - source.last > MAX_GAP);
-        music.records
-                .values()
-                .removeIf(
-                        source -> {
-                            if (now - source.last > 22
-                                    || !level.hasChunkAt(source.pos)
-                                    || !(level.getBlockEntity(source.pos)
-                                            instanceof JukeboxBlockEntity box)) {
-                                return true;
-                            }
-                            var player = box.getSongPlayer();
-                            var song = player.getSong();
-                            return song == null
-                                    || player.getTicksSinceSongStarted() >= song.lengthInTicks();
-                        });
+        music.changed |= music.notes.removeIf(source -> now - source.last > MAX_GAP);
+        music.changed |=
+                music.records
+                        .values()
+                        .removeIf(
+                                source -> {
+                                    if (now - source.last > 22
+                                            || !level.hasChunkAt(source.pos)
+                                            || !(level.getBlockEntity(source.pos)
+                                                    instanceof JukeboxBlockEntity box)) {
+                                        return true;
+                                    }
+                                    var player = box.getSongPlayer();
+                                    var song = player.getSong();
+                                    return song == null
+                                            || player.getTicksSinceSongStarted()
+                                                    >= song.lengthInTicks();
+                                });
+        // Coalesce starts and stops in this tick. Idle worlds never poll individual dolls.
+        if (music.changed) {
+            music.changed = false;
+            var dolls = LOADED.get(level);
+            if (dolls != null) {
+                for (var doll : dolls.keySet()) {
+                    if (!doll.isRemoved() && level.hasChunkAt(doll.getBlockPos())) {
+                        doll.followMusic(level);
+                    }
+                }
+            }
+        }
         if (music.notes.isEmpty() && music.records.isEmpty()) {
             LEVELS.remove(level);
         }

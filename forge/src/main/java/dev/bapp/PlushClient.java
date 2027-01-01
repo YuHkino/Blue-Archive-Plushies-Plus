@@ -1,22 +1,31 @@
 package dev.bapp;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.math.Axis;
-import dev.bapp.core.Press;
+import dev.bapp.client.MotionClient;
+import dev.bapp.core.Dance;
+import dev.bapp.core.MusicWheel;
 import dev.bapp.core.Squeeze;
+import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.MenuScreens;
-import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
-import net.minecraft.client.renderer.Sheets;
-import net.minecraft.core.BlockPos;
-import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
+import net.minecraft.client.renderer.texture.OverlayTexture;
+import net.minecraft.client.renderer.texture.TextureAtlas;
+import net.minecraft.client.resources.model.BakedModel;
+import net.minecraft.core.Direction;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.item.ItemDisplayContext;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.client.event.EntityRenderersEvent;
+import net.minecraftforge.client.event.RenderItemInFrameEvent;
 import net.minecraftforge.client.extensions.common.IClientItemExtensions;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
@@ -24,11 +33,8 @@ import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 
 final class PlushClient {
-    private static final int REFRESH_TICKS = 3;
-    private static ClientLevel world;
-    private static BlockPos pressed;
-    private static int countdown;
-    private static Grip grip;
+    private static final Dance.Samples SAMPLES = new Dance.Samples(), DISTANT = new Dance.Samples();
+    private static final TabletPreferences PREFERENCES = TabletPlatform.PREFERENCES;
 
     static void register(IEventBus bus) {
         bus.addListener(PlushClient::renderers);
@@ -36,134 +42,330 @@ final class PlushClient {
                 (FMLClientSetupEvent event) ->
                         event.enqueueWork(
                                 () -> MenuScreens.register(Bapp.MENU.get(), SewingScreen::new)));
-        MinecraftForge.EVENT_BUS.addListener(PlushClient::tick);
+        MotionClient.init(bus);
+        PlushParticles.init(bus);
+        MinecraftForge.EVENT_BUS.addListener(
+                (TickEvent.ClientTickEvent.Post event) -> PlushInput.tick(Minecraft.getInstance()));
+        MinecraftForge.EVENT_BUS.addListener(PlushClient::frame);
     }
 
     private static void renderers(EntityRenderersEvent.RegisterRenderers event) {
-        event.registerBlockEntityRenderer(Bapp.PLUSH.get(), ctx -> PlushClient::render);
-    }
+        event.registerBlockEntityRenderer(
+                Bapp.PLUSH.get(),
+                context ->
+                        new BlockEntityRenderer<PlushEntity>() {
+                            @Override
+                            public int getViewDistance() {
+                                return PREFERENCES.range;
+                            }
 
-    private static void render(
-            PlushEntity doll,
-            float partial,
-            PoseStack poses,
-            MultiBufferSource buffers,
-            int light,
-            int overlay) {
-        var state = doll.getBlockState();
-        if (doll.getLevel() == null || !(state.getBlock() instanceof PlushBlock)) {
-            return;
-        }
-        var shape = doll.press().squash(doll.getLevel().getGameTime(), partial);
-        poses.pushPose();
-        poses.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
-        poses.mulPose(Axis.YP.rotationDegrees(-22.5f * state.getValue(PlushBlock.ROTATION)));
-        poses.scale(shape.width(), shape.height(), shape.width());
-        poses.translate(-.5, 0, -.5);
-        var dispatcher = Minecraft.getInstance().getBlockRenderer();
-        dispatcher
-                .getModelRenderer()
-                .renderModel(
-                        poses.last(),
-                        buffers.getBuffer(Sheets.cutoutBlockSheet()),
-                        state,
-                        dispatcher.getBlockModel(state),
-                        1,
-                        1,
-                        1,
-                        light,
-                        overlay);
-        poses.popPose();
-    }
-
-    private static void tick(TickEvent.ClientTickEvent.Post event) {
-        var mc = Minecraft.getInstance();
-        var player = mc.player;
-        if (world != mc.level || player == null) {
-            world = mc.level;
-            grip = null;
-            pressed = null;
-        }
-        if (world == null || player == null || mc.isPaused()) {
-            return;
-        }
-        updateGrip(player);
-        BlockPos target = null;
-        if (mc.screen == null
-                && mc.mouseHandler.isMouseGrabbed()
-                && mc.options.keyUse.isDown()
-                && !player.isShiftKeyDown()
-                && player.getMainHandItem().isEmpty()
-                && !player.isUsingItem()
-                && mc.hitResult instanceof BlockHitResult hit
-                && hit.getType() == HitResult.Type.BLOCK
-                && world.getBlockState(hit.getBlockPos()).getBlock() instanceof PlushBlock) {
-            target = hit.getBlockPos();
-        }
-        if (pressed != null && !pressed.equals(target)) {
-            new PlushPress(pressed, false).send();
-            pressed = null;
-        }
-        if (target != null && (pressed == null || --countdown <= 0)) {
-            pressed = target;
-            countdown = REFRESH_TICKS;
-            new PlushPress(target, true).send();
-        }
-    }
-
-    private record Grip(
-            InteractionHand hand, ItemStack stack, Squeeze.Kind kind, int start, int stop) {}
-
-    private static void updateGrip(LocalPlayer player) {
-        int now = player.tickCount;
-        if (grip != null
-                && (grip.stack != player.getItemInHand(grip.hand)
-                        || now < grip.start
-                        || (grip.stop >= 0 && now - grip.stop >= Press.RELEASE_TICKS))) {
-            grip = null;
-        }
-        if (PlushItem.squeezing(player, player.getUsedItemHand())) {
-            var hand = player.getUsedItemHand();
-            if (grip == null || grip.hand != hand || grip.stop >= 0) {
-                grip =
-                        new Grip(
-                                hand,
-                                player.getItemInHand(hand),
-                                Squeeze.choose(player.getRandom().nextInt(4)),
-                                now,
-                                -1);
-            }
-        } else if (grip != null && grip.stop < 0) {
-            grip = new Grip(grip.hand, grip.stack, grip.kind, grip.start, now);
-        }
+                            @Override
+                            public void render(
+                                    PlushEntity doll,
+                                    float partial,
+                                    PoseStack pose,
+                                    MultiBufferSource buffers,
+                                    int light,
+                                    int overlay) {
+                                placed(doll, partial, pose, buffers, light, overlay);
+                            }
+                        });
     }
 
     static final class Hand implements IClientItemExtensions {
         @Override
-        public boolean applyForgeHandTransform(
-                PoseStack poses,
-                LocalPlayer player,
-                HumanoidArm arm,
+        public BlockEntityWithoutLevelRenderer getCustomRenderer() {
+            return Renderer.INSTANCE;
+        }
+    }
+
+    // Lazy singleton, initialized only after Minecraft has created both dispatchers.
+    private static final class Renderer extends BlockEntityWithoutLevelRenderer {
+        private static final Renderer INSTANCE = new Renderer();
+
+        private Renderer() {
+            super(
+                    Minecraft.getInstance().getBlockEntityRenderDispatcher(),
+                    Minecraft.getInstance().getEntityModels());
+        }
+
+        @Override
+        public void renderByItem(
                 ItemStack stack,
-                float partial,
-                float equip,
-                float swing) {
-            var hand =
-                    player.getMainArm() == arm
-                            ? InteractionHand.MAIN_HAND
-                            : InteractionHand.OFF_HAND;
-            if (grip == null || grip.hand != hand || !grip.stack.is(stack.getItem())) {
-                return false;
+                ItemDisplayContext context,
+                PoseStack pose,
+                MultiBufferSource buffers,
+                int light,
+                int overlay) {
+            held(stack, context, pose, buffers, light, overlay);
+        }
+    }
+
+    private static void frame(RenderItemInFrameEvent event) {
+        if (!(event.getItemStack().getItem() instanceof PlushItem item)) {
+            return;
+        }
+        var frame = event.getItemFrameEntity();
+        var pose = event.getPoseStack();
+        pose.pushPose();
+        try {
+            pose.scale(.5f, .5f, .5f);
+            int light =
+                    frame.getType() == EntityType.GLOW_ITEM_FRAME
+                            ? LightTexture.FULL_BRIGHT
+                            : event.getPackedLight();
+            framePose(pose, frame.getDirection());
+            draw(
+                    item.getBlock().defaultBlockState(),
+                    pose,
+                    event.getMultiBufferSource(),
+                    light,
+                    OverlayTexture.NO_OVERLAY,
+                    0,
+                    1,
+                    1,
+                    0,
+                    null,
+                    null,
+                    0);
+            event.setCanceled(true);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private static void framePose(PoseStack poses, Direction direction) {
+        if (direction.getAxis().isHorizontal()) {
+            poses.translate(-.5, -6.5 / 16, -.5 - .32);
+        } else {
+            poses.mulPose(Axis.XP.rotationDegrees(-90));
+            if (direction == Direction.DOWN) {
+                poses.mulPose(Axis.YP.rotationDegrees(180));
             }
-            double now = player.tickCount + partial;
-            double held = (grip.stop < 0 ? now : grip.stop) - grip.start;
-            var pose =
-                    Squeeze.sample(
-                            grip.kind, held / 20, grip.stop < 0 ? -1 : (now - grip.stop) / 20);
-            float width = (float) (1 / Math.sqrt(pose.height()));
-            poses.mulPose(Axis.ZP.rotation(pose.radians()));
-            poses.scale(width, pose.height(), width);
-            return false;
+            poses.translate(-.5, 0, -.5);
+        }
+    }
+
+    private static void held(
+            ItemStack stack,
+            ItemDisplayContext context,
+            PoseStack pose,
+            MultiBufferSource buffers,
+            int light,
+            int overlay) {
+        var poseValue =
+                switch (context) {
+                    case FIRST_PERSON_LEFT_HAND,
+                            FIRST_PERSON_RIGHT_HAND,
+                            THIRD_PERSON_LEFT_HAND,
+                            THIRD_PERSON_RIGHT_HAND ->
+                            PlushInput.pose(stack);
+                    default -> Squeeze.REST;
+                };
+        float height = poseValue.height();
+        draw(
+                ((PlushItem) stack.getItem()).getBlock().defaultBlockState(),
+                pose,
+                buffers,
+                light,
+                overlay,
+                0,
+                (float) (1 / Math.sqrt(height)),
+                height,
+                poseValue.radians(),
+                null,
+                null,
+                0);
+    }
+
+    private static void placed(
+            PlushEntity doll,
+            float partial,
+            PoseStack pose,
+            MultiBufferSource buffers,
+            int light,
+            int overlay) {
+        if (doll.getLevel() == null || !(doll.getBlockState().getBlock() instanceof PlushBlock))
+            return;
+        long tick = doll.getLevel().getGameTime();
+        PlushParticles.observe(doll);
+        var action =
+                !PREFERENCES.dance || doll.pinned() || MusicWheel.DEFAULT.equals(doll.action)
+                        ? null
+                        : Motions.catalogue().wheel().resolve(doll.target(), doll.action);
+        var time =
+                action != null
+                                && action.clip() != null
+                                && (!action.oneShot() || doll.actionStart != Long.MIN_VALUE)
+                        ? action.time(doll.clock, doll.actionStart, tick, partial)
+                        : OptionalDouble.empty();
+        if (time.isPresent() && !MotionClient.compatible(doll.target(), action)) {
+            time = OptionalDouble.empty();
+        }
+        var dance = Dance.REST;
+        if (PREFERENCES.dance && time.isEmpty()) {
+            if (doll.pinned()) {
+                dance = doll.dancePose(tick, partial);
+            } else if (doll.clock.beat() > 0) {
+                boolean distant =
+                        PREFERENCES.full < PREFERENCES.range
+                                && doll.clock.stop() < 0
+                                && !doll.getBlockPos()
+                                        .closerToCenterThan(
+                                                Minecraft.getInstance()
+                                                        .gameRenderer
+                                                        .getMainCamera()
+                                                        .getPosition(),
+                                                PREFERENCES.full);
+                dance =
+                        distant
+                                ? DISTANT.get(doll.clock, tick, 0)
+                                : SAMPLES.get(doll.clock, tick, partial);
+            }
+        }
+        var press = doll.press().squash(tick, partial);
+        var state = doll.getBlockState();
+        draw(
+                state,
+                pose,
+                buffers,
+                light,
+                overlay,
+                doll.yaw(PREFERENCES.spin ? dance.degrees() : 0),
+                dance.width() * press.width(),
+                dance.height() * press.height(),
+                0,
+                doll,
+                time.isPresent() ? action : null,
+                time.orElse(0));
+    }
+
+    private static void draw(
+            BlockState state,
+            PoseStack pose,
+            MultiBufferSource buffers,
+            int light,
+            int overlay,
+            float yaw,
+            float width,
+            float height,
+            float angle,
+            PlushEntity doll,
+            MusicWheel.Action action,
+            double time) {
+        var mc = Minecraft.getInstance();
+        pose.pushPose();
+        try {
+            pose.translate(.5, state.getValue(PlushBlock.LOWERED) ? -.5 : 0, .5);
+            if (yaw != 0) {
+                pose.mulPose(Axis.YP.rotationDegrees(yaw));
+            }
+            if (width != 1 || height != 1) {
+                pose.scale(width, height, width);
+            }
+            pose.translate(-.5, 0, -.5);
+            var model = mc.getBlockRenderer().getBlockModel(state);
+            var buffer =
+                    buffers.getBuffer(RenderType.entityCutoutNoCull(TextureAtlas.LOCATION_BLOCKS));
+            if (action != null
+                    && MotionClient.animate(
+                            doll.target(), action, time, pose, buffer, light, overlay)) {
+                return;
+            }
+            if (doll == null
+                    || !MusicWheel.DEFAULT.equals(doll.action)
+                    || !MotionClient.idle(
+                            doll.clock,
+                            doll.press(),
+                            doll.getLevel().getGameTime(),
+                            model,
+                            pose,
+                            buffer,
+                            light,
+                            overlay)) {
+                drawLayer(mc, model, pose, buffer, light, overlay, angle);
+            }
+            MotionClient.layers(
+                    BuiltInRegistries.BLOCK.getKey(state.getBlock()),
+                    pose,
+                    buffers,
+                    light,
+                    overlay,
+                    angle,
+                    PlushClient::drawLayer);
+        } finally {
+            pose.popPose();
+        }
+    }
+
+    private static void drawLayer(
+            Minecraft mc,
+            BakedModel model,
+            PoseStack poses,
+            VertexConsumer buffer,
+            int light,
+            int overlay,
+            float angle) {
+        if (angle == 0) {
+            mc.getBlockRenderer()
+                    .getModelRenderer()
+                    .renderModel(poses.last(), buffer, null, model, 1, 1, 1, light, overlay);
+        } else {
+            // Feed local coordinates to the bend before applying hand, camera and player
+            // transforms.
+            mc.getBlockRenderer()
+                    .getModelRenderer()
+                    .renderModel(
+                            new PoseStack().last(),
+                            new SoftVertices(buffer, poses.last(), Squeeze.Bend.of(angle)),
+                            null,
+                            model,
+                            1,
+                            1,
+                            1,
+                            light,
+                            overlay);
+        }
+    }
+
+    private record SoftVertices(VertexConsumer out, PoseStack.Pose pose, Squeeze.Bend bend)
+            implements VertexConsumer {
+        @Override
+        public VertexConsumer addVertex(float x, float y, float z) {
+            float mid = x - .5f;
+            out.addVertex(pose, .5f + bend.x(mid, y), bend.y(mid, y), z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setNormal(float x, float y, float z) {
+            out.setNormal(
+                    pose, bend.cos() * x - bend.sin() * y, bend.sin() * x + bend.cos() * y, z);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setColor(int r, int g, int b, int a) {
+            out.setColor(r, g, b, a);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv(float u, float v) {
+            out.setUv(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv1(int u, int v) {
+            out.setUv1(u, v);
+            return this;
+        }
+
+        @Override
+        public VertexConsumer setUv2(int u, int v) {
+            out.setUv2(u, v);
+            return this;
         }
     }
 }

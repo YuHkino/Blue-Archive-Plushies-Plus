@@ -46,6 +46,20 @@ final class Partners {
         var tag = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY).getUnsafe();
         for (String key : tag.getAllKeys()) {
             if (key.startsWith(PREFIX)) {
+                if (key.equals(PosePin.ANGLE)
+                        && tag.contains(key, 5)
+                        && Float.isFinite(tag.getFloat(key))) {
+                    continue;
+                }
+                if (key.equals(Motions.SELECTED)
+                        && tag.contains(key, 8)
+                        && Motions.catalogue()
+                                .wheel()
+                                .resolve(role(stack), tag.getString(key))
+                                .id()
+                                .equals(tag.getString(key))) {
+                    continue;
+                }
                 if (key.equals(PREFIX + "plain") && tag.getBoolean(key)) {
                     continue;
                 }
