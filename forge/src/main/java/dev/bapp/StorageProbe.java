@@ -5,7 +5,7 @@ import net.minecraft.core.component.DataComponents;
 import net.minecraft.world.item.ItemStack;
 import net.minecraftforge.common.capabilities.ForgeCapabilities;
 
-/** Sewing inspects only direct children. Any content or unreadable slot vetoes payment. */
+/** Read one level without extraction. Callers decide whether to recurse or veto payment. */
 final class StorageProbe {
     private static final int MAX_SLOTS = 2048;
     private final Predicate<ItemStack> match;

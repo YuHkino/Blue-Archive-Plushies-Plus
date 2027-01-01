@@ -156,6 +156,11 @@ public final class VariantUnlocks {
         }
     }
 
+    static String student(String role) {
+        var rule = rules.get(role);
+        return rule == null ? role : rule.base();
+    }
+
     public static boolean special(String id) {
         var rule = rules.get(id);
         return rule != null && !rule.trigger().equals("paper");

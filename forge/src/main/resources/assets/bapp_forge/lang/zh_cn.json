@@ -7,5 +7,9 @@
   "blue_archive_plushies_plus.forge.eligible": "%s 符合核对条件，尚未更改。",
   "blue_archive_plushies_plus.forge.reconciled": "已核销伙伴 %s 的待返还记录，保留副手原件。",
   "blue_archive_plushies_plus.forge.done": "操作完成",
-  "blue_archive_plushies_plus.forge.upgrade": "请面向缝纫台，副手持自己的伙伴。首次安装需紫水晶碎片 ×1 和线 ×2。"
+  "blue_archive_plushies_plus.forge.upgrade": "请面向缝纫台，副手持自己的伙伴。首次安装需紫水晶碎片 ×1 和线 ×2。",
+  "blue_archive_plushies_plus.forge.gifts": "获赠次数 %s",
+  "blue_archive_plushies_plus.forge.wither": "击败凋灵",
+  "blue_archive_plushies_plus.forge.end_city": "末地城",
+  "blue_archive_plushies_plus.forge.save_error": "无法保存客户端设置"
 }

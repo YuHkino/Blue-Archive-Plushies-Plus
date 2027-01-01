@@ -44,6 +44,8 @@ public final class Bapp {
             MENUS.register("sewing_station", () -> IForgeMenuType.create(SewingMenu::client));
     static final RegistryObject<SewingStation> STATION =
             BLOCKS.register("sewing_station", SewingWorkbench::new);
+    static final RegistryObject<TabletItem> TABLET =
+            ITEMS.register("schale_tablet", TabletItem::new);
     static final RegistryObject<Item> GIFT =
             ITEMS.register("gift_box", () -> new Item(new Item.Properties()));
     static final RegistryObject<Item> PATTERN =
@@ -66,9 +68,17 @@ public final class Bapp {
                                                     .toArray(Block[]::new))
                                     .build(null));
 
+    public static final Map<String, Integer> COLORS = new LinkedHashMap<>();
+
     private static Set<String> catalogue() {
-        try (var input = Bapp.class.getResourceAsStream("/bapp/plushies.json")) {
-            return RoleLifecycle.load(StudentCatalog.read(input).keySet());
+        try (var input = Bapp.class.getResourceAsStream("/bapp/plushies.json");
+                var colors = Bapp.class.getResourceAsStream("/bapp/colors.json")) {
+            var catalogue = RoleLifecycle.load(StudentCatalog.read(input).keySet());
+            var palette = StudentCatalog.read(colors);
+            for (var role : catalogue) {
+                COLORS.put(role, Integer.parseInt(palette.get(role).getAsString(), 16));
+            }
+            return catalogue;
         } catch (IOException error) {
             throw new IllegalStateException("Cannot read BAPP catalogue", error);
         }
@@ -130,13 +140,13 @@ public final class Bapp {
                                             output.accept(STATION.get());
                                             output.accept(PATTERN.get());
                                             output.accept(GIFT.get());
+                                            output.accept(TABLET.get());
                                             for (String id : RoleLifecycle.designs()) {
                                                 output.accept(DESIGNS.get(id).get());
                                             }
                                         })
                                 .build());
         ITEMS.register("sewing_station", () -> new BlockItem(STATION.get(), new Item.Properties()));
-        ITEMS.register("schale_tablet", () -> new Item(new Item.Properties().stacksTo(1)));
         var bus = context.getModEventBus();
         BLOCKS.register(bus);
         ITEMS.register(bus);
@@ -148,8 +158,10 @@ public final class Bapp {
         bus.addListener(Bapp::commonSetup);
         tab.register(bus);
         PlushPress.register();
+        TabletNetwork.init();
         if (FMLEnvironment.dist == Dist.CLIENT) {
             PlushClient.register(bus);
+            TabletPlatform.register(bus);
         }
     }
 }

@@ -5,7 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
-- `1.2.0-beta.3-dev.4` [Forge 伙伴与交接](handoffs/forge-beta3-dev4.md) 本地专服 32/32，开发包构建通过。仅使用新建测试世界。
+- `1.2.0-beta.3-dev.5` [Forge 夏莱平板](handoffs/forge-beta3-dev5.md) 本地专服 42/42。客户端及多人待实测，仅使用新建测试世界。
+- `1.2.0-beta.3-dev.4` [Forge 伙伴与交接](handoffs/forge-beta3-dev4.md) 在 develop 封存（8c2773d）。
 - `1.2.0-beta.3-dev.3` [Forge 缝纫与解锁](handoffs/forge-beta3-dev3.md) 在 develop 封存。完整构建目标仍限 NeoForge、Fabric。
 - `1.2.0-beta.3-dev.2` [Forge 普通娃娃](handoffs/forge-beta3-dev2.md) 在 develop 封存（ce39bf7）。34 款创意获取、摆放、原件回收、揉捏及按压。未开放完整构建目标。
 - `1.2.0-beta.3-dev.1` [Forge 1.21.1 骨架](handoffs/beta3-dev1.md)。只做独立验证，现有双端保持 2.10。

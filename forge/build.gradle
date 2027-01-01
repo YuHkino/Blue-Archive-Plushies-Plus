@@ -4,7 +4,7 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.4'
+version = '1.2.0-beta.3-dev.5'
 group = 'dev.bapp'
 base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
@@ -23,14 +23,13 @@ repositories { mavenCentral() }
 dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.22' }
 
 sourceSets.main.java {
-    // The complete directory screen is part of the later tablet port.
-    def tabletDirectory = file('../common/minecraft-1.21.1/src/main/java/dev/bapp/client/DirectoryPage.java')
-    exclude { entry -> entry.file == tabletDirectory }
     srcDir '../common/src/main/java'
     srcDir '../common/minecraft-1.21.1/src/main/java'
     include 'dev/bapp/client/SewingPanel.java', 'dev/bapp/client/DirectoryPage.java',
-            'dev/bapp/TabletAccess.java', 'dev/bapp/TabletPlatform.java'
-    include 'dev/bapp/Partner*.java', 'dev/bapp/MailCommands.java'
+            'dev/bapp/Tablet*.java', 'dev/bapp/client/Tablet*.java',
+            'dev/bapp/client/Student*.java', 'dev/bapp/client/Feedback.java',
+            'dev/bapp/client/PartnerPage.java', 'dev/bapp/client/MailPage.java', 'dev/bapp/client/VoicePage.java'
+    include 'dev/bapp/TabletMarker.java', 'dev/bapp/Partner*.java', 'dev/bapp/MailCommands.java'
     include 'dev/bapp/Sewing*.java', 'dev/bapp/StorageProbe.java', 'dev/bapp/Patterns.java',
             'dev/bapp/Variant*.java', 'dev/bapp/UnlockSignals.java', 'dev/bapp/Music.java'
     include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/Plush*.java', 'dev/bapp/StudentCatalog.java',
@@ -55,6 +54,9 @@ def designs = new groovy.json.JsonSlurper().parse(catalogue).keySet().toList()
 processResources {
     inputs.file(catalogue)
     from('../src/main/resources') {
+        include 'bapp/colors.json', 'data/blue_archive_plushies_plus/tags/item/plushies.json',
+                'bapp/schools.json', 'data/blue_archive_plushies_plus/recipe/schale_tablet.json',
+                'data/blue_archive_plushies_plus/advancement/recipes/misc/schale_tablet.json'
         include 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/buffs.json',
                 'bapp/variant_unlocks.json', 'bapp/unlock_events.json', 'bapp/effects.json'
         exclude 'data/blue_archive_plushies_plus/advancement/companions/pin.json'
@@ -76,7 +78,7 @@ processResources {
         include 'models/item/blank_pattern.json', 'textures/item/blank_pattern.png',
                 'blockstates/sewing_station.json', 'models/block/sewing_station*.json',
                 'textures/block/sewing_station*.png', 'models/item/sewing_station.json'
-        include 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
+        include 'textures/gui/**', 'models/item/schale_tablet.json', 'textures/item/schale_tablet.png',
                 'textures/block/plush/**', 'profiles/*.json', 'lang/*.json'
         designs.each { id ->
             // Unqualified include inside each would filter the root task and discard mods.toml.
@@ -113,8 +115,8 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 32 required tests passed')) {
-                throw new GradleException('Forge did not report 32 passing smoke tests')
+                    !log.getText('UTF-8').contains('All 42 required tests passed')) {
+                throw new GradleException('Forge did not report 42 passing smoke tests')
             }
         }
     }
@@ -141,6 +143,12 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 'dev/bapp/SewingScreen.class', 'dev/bapp/client/SewingPanel.class', 'dev/bapp/SewingMenu.class', 'dev/bapp/SewingStation.class', 'dev/bapp/VariantRules.class',
                 'bapp/variant_unlocks.json', 'data/blue_archive_plushies_plus/sewing.json',
                 assets + 'models/item/blank_pattern.json', assets + 'models/item/sewing_station.json',
+                'dev/bapp/TabletNetwork.class', 'dev/bapp/TabletPlatform.class', 'dev/bapp/TabletPages.class',
+                'dev/bapp/client/TabletScreen.class', 'dev/bapp/client/TabletSettingsScreen.class',
+                'dev/bapp/client/DirectoryPage.class', 'dev/bapp/client/PartnerPage.class',
+                'dev/bapp/client/StudentPage.class', 'dev/bapp/client/MailPage.class',
+                'bapp/schools.json', 'bapp/colors.json', assets + 'textures/gui/schale_tablet.png',
+                'data/blue_archive_plushies_plus/recipe/schale_tablet.json',
                 'dev/bapp/StudentCatalog.class', 'dev/bapp/CompanionIdentity.class',
                 'dev/bapp/core/Press.class', 'dev/bapp/core/Bond.class',
                 assets + 'profiles/hina.json', assets + 'blockstates/hina.json',
@@ -148,6 +156,9 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 assets + 'textures/block/plush/sorasaki_hina.png',
                 assets + 'models/item/schale_tablet.json', assets + 'textures/item/schale_tablet.png'
             ]
+            ['roster', 'partners', 'office', 'compose', 'preferences', 'goals'].each { key ->
+                required.add(assets + "textures/gui/apps/${key}.png".toString())
+            }
             required.addAll(['bapp/plushies.json', 'bapp/lifecycle.json', 'dev/bapp/RoleLifecycle.class'])
             designs.each { id ->
                 ['blockstates/', 'models/block/', 'models/item/'].each { prefix ->

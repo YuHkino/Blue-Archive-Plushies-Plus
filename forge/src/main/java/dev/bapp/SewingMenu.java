@@ -106,7 +106,16 @@ public final class SewingMenu extends AbstractContainerMenu {
     }
 
     static SewingMenu client(int id, Inventory inventory, FriendlyByteBuf data) {
-        var buffer = new RegistryFriendlyByteBuf(data, inventory.player.registryAccess());
+        return new SewingMenu(
+                id,
+                inventory,
+                ContainerLevelAccess.NULL,
+                readPrices(data, inventory.player.registryAccess()));
+    }
+
+    static SewingCosts.Book readPrices(
+            FriendlyByteBuf data, net.minecraft.core.RegistryAccess registries) {
+        var buffer = new RegistryFriendlyByteBuf(data, registries);
         if (!RoleLifecycle.protocol().equals(buffer.readUtf(64))) {
             throw new IllegalArgumentException("Sewing catalogue mismatch");
         }
@@ -114,7 +123,7 @@ public final class SewingMenu extends AbstractContainerMenu {
         if (buffer.isReadable()) {
             throw new IllegalArgumentException("Trailing sewing data");
         }
-        return new SewingMenu(id, inventory, ContainerLevelAccess.NULL, book);
+        return book;
     }
 
     SewingMenu(int id, Inventory inventory, ContainerLevelAccess access) {

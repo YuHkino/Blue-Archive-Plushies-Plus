@@ -14,7 +14,7 @@
 | 公共资源源目录 | [src/main/resources](../src/main/resources) | `bapp/` 放角色和规则，`assets/` 放模型、贴图与语言，`data/` 放配方等数据。各端按已支持功能选取内容。 |
 | NeoForge 1.21.1 | [Java](../neoforge/src/main/java) · [资源](../neoforge/src/main/resources) · [构建](../build.gradle) | 平台注册、存档、网络、渲染、JEI 和音乐联动。当前由此端打包 `META-INF/neoforge.mods.toml`、`bapp.mixins.json` 和 `pack.mcmeta`。 |
 | Fabric 1.21.1 | [Java](../fabric/src/main/java) · [资源](../fabric/src/main/resources) · [构建](../fabric/build.gradle) | Fabric 入口、事件、独立台账、命令、Mixin、`fabric.mod.json` 和专属提示。公共资源的选取规则见 `processResources`。 |
-| Forge 1.21.1 伙伴与交接 | [独立工程](../forge/README.md) | 复用公共 core、档案、生命周期、身份组件、缝纫界面、材料与变体规则。复用 Bond 与 Memories。Forge 独立管理台账、签收、注册、方块实体、通信、渲染与 GameTest，不参与完整目标。1.20.1 暂缓。 |
+| Forge 1.21.1 夏莱平板 | [独立工程](../forge/README.md) | 复用公共 core、档案、生命周期、身份组件、缝纫界面、材料与变体规则。复用 Bond 与 Memories。Forge 独立管理台账、签收、注册、方块实体、通信、渲染与 GameTest，不参与完整目标。1.20.1 暂缓。 |
 
 **示例**　修改羁绊等级阈值只改共享的 `Bond`。修改物品上的 UUID 读写约定要核对 1.21.1 的 `CompanionIdentity`，并验证两端的存档。死亡事件、交接落盘和界面注册分别在各加载器下接入。不同加载器之间不直接引用对方的源码目录。
 
@@ -39,7 +39,7 @@
 - 每个加载器提供一个不依赖客户端的 `TabletAccess`，对接注册表、款式及身份读取。搜索提示的索引顺序须与该端服务端一致。
 - [NeoForge](../neoforge/src/main/java/dev/bapp/client/TabletPlatform.java) 和 [Fabric](../fabric/src/main/java/dev/bapp/TabletPlatform.java) 分别接入设置、试听、配方、定位及网络。NeoForge 用原生数据包，伙伴和邮件分别每页 64、128 条。Fabric 均为 32 条，客户端将绝对位置换算为服务端页号。
 - Fabric [TabletNetwork](../fabric/src/main/java/dev/bapp/TabletNetwork.java) 校验持有、会话、权限和动作。[TabletPages](../fabric/src/main/java/dev/bapp/TabletPages.java) 只投影玩家可见的记录。每次回复换发一次性凭据，客户端最多保留一个在途请求和一次待执行查询。注销另核对挑战、UUID、副手原物品与 200 tick 有效期。详见[试用说明](../fabric/README.md#夏莱平板)。
-- 后续 Forge 1.21.1 可编译同一份页面，实现这两个接入类和本端 `Feedback`，绑定客户端入口、资源重载和服务端鉴权。先验收专服类加载、不同分页边界、无语音与无 JEI，再测界面。跨 MC 版本先检查 GUI、输入与物品渲染 API。此处未引入 Forge 构建目标。
+- Forge 1.21.1 独立工程直接编译这些公共页面。TabletAccess 解析注册对象，TabletPlatform 绑定客户端偏好、页面回调和网络，TabletNetwork 在主线程验证一次性会话，TabletPages 只发送当前玩家可见的摘要。参见[验证范围](handoffs/forge-beta3-dev5.md)。
 
 ## NeoForge 主工程
 

@@ -7,5 +7,9 @@
   "blue_archive_plushies_plus.forge.eligible": "%s eligible for reconciliation. No change made.",
   "blue_archive_plushies_plus.forge.reconciled": "Cleared the pending return for %s. The original stays in the offhand.",
   "blue_archive_plushies_plus.forge.done": "Done",
-  "blue_archive_plushies_plus.forge.upgrade": "Face a sewing station with your partner in your offhand. First installation costs 1 amethyst shard and 2 string."
+  "blue_archive_plushies_plus.forge.upgrade": "Face a sewing station with your partner in your offhand. First installation costs 1 amethyst shard and 2 string.",
+  "blue_archive_plushies_plus.forge.gifts": "Gifts received %s",
+  "blue_archive_plushies_plus.forge.wither": "Wither defeated",
+  "blue_archive_plushies_plus.forge.end_city": "End city",
+  "blue_archive_plushies_plus.forge.save_error": "Could not save client settings"
 }
