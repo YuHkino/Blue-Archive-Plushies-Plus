@@ -11,5 +11,6 @@
   "blue_archive_plushies_plus.forge.gifts": "Gifts received %s",
   "blue_archive_plushies_plus.forge.wither": "Wither defeated",
   "blue_archive_plushies_plus.forge.end_city": "End city",
-  "blue_archive_plushies_plus.forge.save_error": "Could not save client settings"
+  "blue_archive_plushies_plus.forge.save_error": "Could not save client settings",
+  "blue_archive_plushies_plus.forge.preview": "Learn the pattern or reopen the station after a reload"
 }

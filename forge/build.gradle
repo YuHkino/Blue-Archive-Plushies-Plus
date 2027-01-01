@@ -4,27 +4,48 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.6'
+version = '1.2.0-beta.3-dev.7'
 group = 'dev.bapp'
 base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
+def jeiFixture = providers.gradleProperty('forgeJeiTestJar')
+def configFixture = providers.gradleProperty('forgeJeiConfigJar')
+def testDir = !jeiFixture.isPresent() ? 'gametest' :
+        (configFixture.isPresent() ? 'gametest-jei-config' : 'gametest-jei')
 minecraft {
     accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     mappings channel: 'official', version: '1.21.1'
     runs {
         gameTestServer {
-            workingDirectory project.file('build/gametest')
+            workingDirectory project.file("build/${testDir}")
+            property 'bapp.expectJei', jeiFixture.isPresent().toString()
             property 'forge.enabledGameTestNamespaces', 'blue_archive_plushies_plus'
             mods { blue_archive_plushies_plus { source sourceSets.main } }
         }
     }
 }
-repositories { mavenCentral() }
-dependencies { minecraft 'net.minecraftforge:forge:1.21.1-52.1.22' }
+repositories {
+    mavenCentral()
+    maven {
+        url = 'https://maven.blamejared.com'
+        content { includeGroup 'mezz.jei' }
+    }
+}
+dependencies {
+    minecraft 'net.minecraftforge:forge:1.21.1-52.1.22'
+    if (providers.gradleProperty('jeiApiJar').isPresent()) {
+        compileOnly files(providers.gradleProperty('jeiApiJar').get())
+    } else {
+        compileOnly('mezz.jei:jei-1.21.1-common-api:19.76.1.484') { transitive = false }
+    }
+}
 
 sourceSets.main.java {
     srcDir '../common/src/main/java'
     srcDir '../common/minecraft-1.21.1/src/main/java'
+    include 'dev/bapp/ForgeJei.java', 'dev/bapp/StationService.java', 'dev/bapp/client/jei/JeiFeatures.java'
+    include 'dev/bapp/ExternalMusic.java', 'dev/bapp/ImpMusic.java', 'dev/bapp/NetMusicSource.java'
+    include 'dev/bapp/VoiceCue.java', 'dev/bapp/client/VoiceCaptions.java'
     include 'dev/bapp/client/SewingPanel.java', 'dev/bapp/client/DirectoryPage.java',
             'dev/bapp/Tablet*.java', 'dev/bapp/client/Tablet*.java',
             'dev/bapp/client/Student*.java', 'dev/bapp/client/Feedback.java',
@@ -59,7 +80,12 @@ processResources {
     inputs.file(catalogue)
     from('../src/main/resources') { spec ->
         include 'bapp/motions.json', 'bapp/motions/*.json', 'bapp/materials.json'
-        include 'bapp/colors.json', 'data/blue_archive_plushies_plus/tags/item/plushies.json',
+        include 'bapp/speakers.json', 'bapp/colors.json', 'data/blue_archive_plushies_plus/tags/item/plushies.json',
+                'dev/bapp/VoiceCue.class', 'dev/bapp/client/VoiceCaptions.class',
+                'dev/bapp/client/Feedback.class', 'dev/bapp/ExternalMusic.class',
+                'dev/bapp/NetMusicSource.class', 'dev/bapp/ImpMusic.class',
+                'dev/bapp/ForgeJei.class', 'dev/bapp/StationService.class',
+                'dev/bapp/client/jei/JeiFeatures.class', 'bapp/speakers.json',
                 'bapp/schools.json', 'data/blue_archive_plushies_plus/recipe/schale_tablet.json',
                 'data/blue_archive_plushies_plus/advancement/recipes/misc/schale_tablet.json'
         include 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/buffs.json',
@@ -101,11 +127,21 @@ tasks.withType(JavaCompile).configureEach { options.encoding = 'UTF-8' }
 // Never ship the test-only class or empty test structure.
 if (providers.gradleProperty('forgeGameTests').isPresent()) {
     tasks.named('jar') { enabled = false }
+    if (jeiFixture.isPresent()) {
+        tasks.register('installForgeJeiFixture', Copy) {
+            from(file(jeiFixture.get())) { rename { 'jei-test.jar' } }
+            if (configFixture.isPresent()) {
+                from(file(configFixture.get())) { rename { 'mezz-config-test.jar' } }
+            }
+            into layout.buildDirectory.dir("${testDir}/mods")
+        }
+    }
     // Some bootstrap failures exit with code zero. Require a fresh successful server log.
     tasks.matching { it.name == 'runGameTestServer' }.configureEach {
         timeout = Duration.ofMinutes(5)
         def started = 0L
-        def logFile = layout.buildDirectory.file('gametest/logs/latest.log')
+        def logFile = layout.buildDirectory.file("${testDir}/logs/latest.log")
+        if (jeiFixture.isPresent()) dependsOn 'installForgeJeiFixture'
         doFirst {
             def output = layout.buildDirectory.dir('forgeTestMod').get().asFile
             ['META-INF/mods.toml', 'dev/bapp/ForgeSmokeTests.class', 'pack.mcmeta'].each { path ->
@@ -116,8 +152,8 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 48 required tests passed')) {
-                throw new GradleException('Forge did not report 48 passing smoke tests')
+                    !log.getText('UTF-8').contains('All 54 required tests passed')) {
+                throw new GradleException('Forge did not report 54 passing smoke tests')
             }
         }
     }
@@ -153,6 +189,11 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 'dev/bapp/client/TabletScreen.class', 'dev/bapp/client/TabletSettingsScreen.class',
                 'dev/bapp/client/DirectoryPage.class', 'dev/bapp/client/PartnerPage.class',
                 'dev/bapp/client/StudentPage.class', 'dev/bapp/client/MailPage.class',
+                'dev/bapp/VoiceCue.class', 'dev/bapp/client/VoiceCaptions.class',
+                'dev/bapp/client/Feedback.class', 'dev/bapp/ExternalMusic.class',
+                'dev/bapp/NetMusicSource.class', 'dev/bapp/ImpMusic.class',
+                'dev/bapp/ForgeJei.class', 'dev/bapp/StationService.class',
+                'dev/bapp/client/jei/JeiFeatures.class', 'bapp/speakers.json',
                 'bapp/schools.json', 'bapp/colors.json', assets + 'textures/gui/schale_tablet.png',
                 'data/blue_archive_plushies_plus/recipe/schale_tablet.json',
                 'dev/bapp/StudentCatalog.class', 'dev/bapp/CompanionIdentity.class',
@@ -205,6 +246,7 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
                 def forbidden = archive.entries().find { entry ->
                     entry.name in ['fabric.mod.json', 'META-INF/neoforge.mods.toml',
                                    'dev/bapp/ForgeSmokeTests.class'] ||
+                    entry.name.startsWith('mezz/') || entry.name.endsWith('/sounds.json') ||
                     entry.name.endsWith('.ogg') || entry.name.endsWith('/empty.nbt')
                 }
                 if (forbidden) throw new GradleException("Unexpected ${forbidden.name}")

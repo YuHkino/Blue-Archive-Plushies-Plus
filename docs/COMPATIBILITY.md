@@ -48,7 +48,7 @@ Beta.3 起以同版新世界的存取、交接与重启为验收门槛，仅本�
 
 ## 三加载器同步更新评估
 
-按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.21.1。Fabric 从 [3375bf7](handoffs/fabric-3375bf7.md) 继续[本地适配](handoffs/fabric-development.md)。[Forge 当前范围](handoffs/beta3-dev1.md)仅为同版本开发验证。1.20.1 暂缓。下文 Beta.5 探针为历史记录。
+按[统一开发方案](DECISIONS.md#12-多加载器开发与分支管理)，首批目标为 NeoForge 1.21.1、Fabric 1.21.1 与 Forge 1.21.1。Fabric 从 [3375bf7](handoffs/fabric-3375bf7.md) 继续[本地适配](handoffs/fabric-development.md)。[Forge 当前范围](handoffs/forge-beta3-dev7.md)为同版本开发验证。1.20.1 见[移植计划](ROADMAP.md#forge-1201)。下文 Beta.5 探针为历史记录。
 
 结论：Minecraft Java 1.21.1 可考虑同一仓库、同一版本号、三个独立 JAR；现有完整构建为 NeoForge 和 Fabric，Forge 仅有独立开发骨架。官方已有 [Forge 1.21.1 / 52.x](https://files.minecraftforge.net/net/minecraftforge/forge/index_1.21.1.html) 和 [Fabric 1.21.1](https://fabricmc.net/2024/05/31/121.html) 开发目标，不能据此推断本 Mod 已兼容。暂不承诺跨加载器客户端互连、世界直接互换或固定同日更新。
 

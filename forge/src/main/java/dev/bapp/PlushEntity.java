@@ -143,6 +143,9 @@ final class PlushEntity extends BlockEntity {
             return holder.equals(player);
         }
         holder = player;
+        if (level instanceof ServerLevel server) {
+            VoiceCue.send(server.getPlayerByUUID(player), stored, "chat");
+        }
         press = new Press(now, -1);
         expires = now + LEASE_TICKS;
         level.scheduleTick(worldPosition, getBlockState().getBlock(), LEASE_TICKS);

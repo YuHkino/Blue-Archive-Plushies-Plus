@@ -12,7 +12,7 @@
 | 1.0.0 | 首个稳定版 | 阻塞项关闭、验证公开素材范围、封存可复现的存档和内容基线，另行确认正式发布 |
 | 1.0.x | 修复缺陷、性能和兼容问题 | 保持 ID、纸样、伙伴身份及已有存档，按需发布补丁 |
 | 1.1.0 | 音乐联动。beta.1 统一音源状态，beta.2 接入 [IamMusicPlayer_FIX](https://github.com/Mod-Sauce/IamMusicPlayer_FIX)，beta.3 接入 [NetMusic](https://github.com/TartaricAcid/NetMusic) | rc.1 覆盖可选依赖缺席、启停、音源冲突、多人同步与性能。复用 music 条件，保留 disc 语义，不获取音频或分析 BPM |
-| 1.2.0 | 多加载器。beta.1 分离通用逻辑，beta.2 验证 Fabric 1.21.1，[beta.2.1 对齐双端功能](handoffs/beta2-1.md)，[beta.2.2 对齐 Fabric 操作体验](handoffs/beta2-2.md)，[beta.2.7 统一构建](BUILD_TARGETS.md)，beta.2.8 双端实机验收，随后 beta.2.10 共用设置、[beta.3 Forge 1.21.1 骨架](handoffs/beta3-dev1.md)、[dev.2 普通娃娃](handoffs/forge-beta3-dev2.md)、[dev.3 缝纫与解锁](handoffs/forge-beta3-dev3.md)、[dev.4 伙伴与交接](handoffs/forge-beta3-dev4.md)、[dev.5 夏莱平板](handoffs/forge-beta3-dev5.md)、[dev.6 渲染与动作](handoffs/forge-beta3-dev6.md)和 [beta.4 三端对齐](LOADER_PARITY.md) | rc.1 对照 NeoForge 1.21.1 验收。优先同版三端，1.20.1 暂缓。分别验收物品数据及存档。按目标实际可用性提供第三方联动 |
+| 1.2.0 | 多加载器。beta.1 分离通用逻辑，beta.2 验证 Fabric 1.21.1，[beta.2.1 对齐双端功能](handoffs/beta2-1.md)，[beta.2.2 对齐 Fabric 操作体验](handoffs/beta2-2.md)，[beta.2.7 统一构建](BUILD_TARGETS.md)，beta.2.8 双端实机验收，随后 beta.2.10 共用设置、[beta.3 Forge 1.21.1 骨架](handoffs/beta3-dev1.md)、[dev.2 普通娃娃](handoffs/forge-beta3-dev2.md)、[dev.3 缝纫与解锁](handoffs/forge-beta3-dev3.md)、[dev.4 伙伴与交接](handoffs/forge-beta3-dev4.md)、[dev.5 夏莱平板](handoffs/forge-beta3-dev5.md)、[dev.6 渲染与动作](handoffs/forge-beta3-dev6.md)、[dev.7 语音与联动](handoffs/forge-beta3-dev7.md)、dev.8 收敛、[beta.4 回移与 beta.5 对齐](#forge-1201) | rc.1 对照 NeoForge 1.21.1 验收。保留 Forge 1.21.1，新增 Forge 1.20.1 规划。分别验收物品数据及存档。按目标实际可用性提供第三方联动 |
 | 1.2.x | 各平台兼容修复 | 平台独有缺陷可单独递增修订号，下一次共同更新再对齐 |
 | 1.3.0 | 新学生、变体和玩法扩展 | 逐项核对内容来源、家族、纸样、四语、角色历史和玩家指南，独立评估新玩法 |
 
@@ -84,3 +84,22 @@ dev.32 已在每款 voices 清单中加入可选自动池，支持随行闲聊�
 ## 长期方向
 
 稳定维护当前版本，未来按需适配更高/更低 Minecraft 版本、Fabric 和 Forge。规则见 [兼容性](COMPATIBILITY.md)。学园偶像大师可作为独立主题，届时再验证不同造型、命名空间隔离、两 Mod 共存及语音/增益协调；是否提取 Plushies Core 取决于第二主题真实复用需求。当前不创建新仓库、不开发学偶、不拆前置。
+
+## Forge 1.20.1
+
+1.2.0-beta.3-dev.8 先对照 NeoForge 和 Fabric 收敛 Forge 1.21.1 功能差异，记录已测、待实机与上游不可用项，保留可复现的基线。下一阶段独立验证 Forge 47.x 和 Java 17。优先支持 NeoForge 与 Fabric 1.21.1、Forge 1.20.1，Forge 1.21.1 保留为次级维护目标。Fabric 1.20.1 视需求另议。
+
+| 1.2.0 阶段 | 交付与进入下一阶段的条件 |
+| --- | --- |
+| beta.4-dev.1 | 在同一 develop 分支新增独立 forge-1.20.1 工程，先验证启动、注册和专服。纯 Java 核心通过 Java 17 编译与行为回归，现有 1.21.1 工程保持 Java 21。 |
+| dev.2 | 普通娃娃、摆放、收回。复用模型、贴图、四语与档案，按目标转换资源目录、格式、标签和配方。 |
+| dev.3 | 缝纫、材料、变体事件。对目标不存在的物品与条件给出明确的构建诊断，禁止静默解锁。 |
+| dev.4 | 用 NBT 适配 UUID、所有权、羁绊、增益、充能和托管。重启、断线、交接与恢复后核查唯一性。 |
+| dev.5 | 夏莱平板、菜单及通信，复用页面行为，校验旧版网络边界。 |
+| dev.6 | 渲染、动作、粒子与设置，核对模型精度和交互时序。 |
+| dev.7 | 语音、字幕及 JEI、Net Music、IamMusicPlayer 联动。分别验证缺装与真实兼容版本。 |
+| dev.8 | 对照 1.21.1 行为验收，接入[统一构建门禁](BUILD_TARGETS.md)，校验普通包与独立语音产物。 |
+| beta.5 | [多目标差异收敛](LOADER_PARITY.md)，按平台能力标注例外，完成干净源码构建及专服回归。 |
+| rc.1 → 1.2.0 | 冻结功能，分目标完成单人、多人、重启和客户端实测。只发布验收通过且另获发布授权的目标。 |
+
+Studio 继续维护一份内容源，目标转换由本体构建完成。只抽取经过验证的公共逻辑。各版本独立世界、独立存档验证，不承诺跨版本降级读档或跨版本联机。规划不自动启用构建目标。

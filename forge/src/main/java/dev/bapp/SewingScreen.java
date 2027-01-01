@@ -101,7 +101,24 @@ final class SewingScreen extends SewingPanel<SewingMenu> {
     }
 
     @Override
-    protected void preview() {}
+    protected void preview() {
+        if (menu.servicePreview != null && editing) {
+            var service = menu.servicePreview;
+            menu.servicePreview = null;
+            focusCharge = service.charge();
+            int i = keys.indexOf(service.effect());
+            if (i >= 0) {
+                effect = i;
+            }
+        } else if (menu.preview >= 0) {
+            if (!editing) {
+                design = menu.preview;
+                copies = 1;
+                partner = false;
+            }
+            menu.preview = -1;
+        }
+    }
 
     @Override
     protected void extras(GuiGraphics g, int mx, int my) {

@@ -11,5 +11,6 @@
   "blue_archive_plushies_plus.forge.gifts": "贈られた回数 %s",
   "blue_archive_plushies_plus.forge.wither": "ウィザー討伐",
   "blue_archive_plushies_plus.forge.end_city": "エンドシティ",
-  "blue_archive_plushies_plus.forge.save_error": "設定を保存できません"
+  "blue_archive_plushies_plus.forge.save_error": "設定を保存できません",
+  "blue_archive_plushies_plus.forge.preview": "型紙を習得するか、再読み込み後に作業台を開き直してください"
 }

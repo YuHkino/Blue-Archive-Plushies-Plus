@@ -6,7 +6,7 @@ modId="blue_archive_plushies_plus"
 version="${version}"
 displayName="Blue Archive Plushies Plus (Forge development preview)"
 authors="YuHkino"
-description="Plush rendering and motion test for Minecraft 1.21.1. Do not load player worlds."
+description="Voice, captions and optional integrations test for Minecraft 1.21.1. Do not load player worlds."
 [[dependencies.blue_archive_plushies_plus]]
 modId="minecraft"
 mandatory=true

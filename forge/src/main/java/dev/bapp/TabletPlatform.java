@@ -39,7 +39,23 @@ public final class TabletPlatform {
     public static final int PARTNERS = TabletPages.SIZE, MAIL = TabletPages.SIZE;
 
     static final TabletPreferences PREFERENCES = new TabletPreferences();
-    private static SewingCosts.Book prices;
+    static SewingCosts.Book prices;
+    static Runnable refreshViewer = () -> {};
+
+    private static void readPrices(byte[] snapshot) {
+        var connection = Minecraft.getInstance().getConnection();
+        if (connection == null) return;
+        var buffer = new FriendlyByteBuf(Unpooled.wrappedBuffer(snapshot));
+        try {
+            var next = SewingMenu.readPrices(buffer, connection.registryAccess());
+            if (!next.equals(prices)) {
+                prices = next;
+                refreshViewer.run();
+            }
+        } finally {
+            buffer.release();
+        }
+    }
 
     private static TabletPreferences prefs() {
         return PREFERENCES;
@@ -116,6 +132,7 @@ public final class TabletPlatform {
     private static Runnable nextRead;
 
     static void register(IEventBus bus) {
+        Feedback.init(bus);
         bus.addListener(
                 (RegisterClientReloadListenersEvent event) ->
                         event.registerReloadListener(
@@ -127,6 +144,7 @@ public final class TabletPlatform {
                     TabletHint.clear();
                     Feedback.stop();
                 });
+        TabletNetwork.updatePrices = TabletPlatform::readPrices;
         TabletNetwork.receive = TabletPlatform::receive;
         TabletNetwork.marker = TabletHint::accept;
         MinecraftForge.EVENT_BUS.addListener(TabletHint::render);
@@ -140,18 +158,7 @@ public final class TabletPlatform {
         token = view.token();
         var data = view.data();
         if (view.open()) {
-            prices = null;
-            if (data.contains("prices")) {
-                var buffer =
-                        new FriendlyByteBuf(Unpooled.wrappedBuffer(data.getByteArray("prices")));
-                try {
-                    prices =
-                            SewingMenu.readPrices(
-                                    buffer, Minecraft.getInstance().player.registryAccess());
-                } finally {
-                    buffer.release();
-                }
-            }
+            if (data.contains("prices")) readPrices(data.getByteArray("prices"));
             show(data, Reply.OPEN, 0, 0);
         } else if (handler != null) {
             handler.accept(data);

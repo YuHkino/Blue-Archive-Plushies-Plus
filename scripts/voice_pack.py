@@ -14,6 +14,7 @@ ns = 'blue_archive_plushies_plus'
 assets = 'assets/'+ns+'/'
 variant = {'beena':'hina'}
 jar_prefix = REGISTRY[NEO]['archive']+'-'
+forge_prefix = 'bapp-forge-1.21.1-development-'
 fabric_prefix = REGISTRY[FABRIC]['archive']+'-'
 fabric_suffix = REGISTRY[FABRIC]['suffix']
 
@@ -33,6 +34,13 @@ def resolve(name, pools, speakers, parents):
 
 def test_build_dir(base):
     version = base.stem[len(jar_prefix):] if base.stem.startswith(jar_prefix) else ''
+    if base.name.startswith(forge_prefix) and base.suffix == '.jar':
+        import tomllib
+        version = base.stem[len(forge_prefix):]
+        with zipfile.ZipFile(base) as jar:
+            mods = tomllib.loads(jar.read('META-INF/mods.toml').decode('utf-8')).get('mods', [])
+            if not any(mod.get('modId') == ns and mod.get('version') == version for mod in mods):
+                raise ValueError('Forge seed metadata mismatch')
     if base.name.startswith(fabric_prefix) and base.name.endswith(fabric_suffix+'.jar'):
         version = base.stem[len(fabric_prefix):-len(fabric_suffix)]
         with zipfile.ZipFile(base) as jar:
@@ -40,7 +48,7 @@ def test_build_dir(base):
             if meta.get('id') != ns or meta.get('version') != version+fabric_suffix:
                 raise ValueError('Fabric seed metadata mismatch')
     if not re.fullmatch(r'[0-9A-Za-z][0-9A-Za-z.-]*', version):
-        raise SystemExit('Unexpected NeoForge or Fabric base JAR name: '+base.name)
+        raise SystemExit('Unexpected NeoForge, Forge or Fabric base JAR name: '+base.name)
     return root/'test-builds'/version
 
 def prepare(selection, catalogue, speakers, families, *, check_only=False):

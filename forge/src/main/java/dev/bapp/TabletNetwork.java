@@ -125,9 +125,12 @@ final class TabletNetwork {
     private static final Map<Player, Session> sessions = new WeakHashMap<>();
 
     private static final SimpleChannel CHANNEL =
-            ChannelBuilder.named(Bapp.id("tablet")).networkProtocolVersion(1).simpleChannel();
+            ChannelBuilder.named(Bapp.id("tablet")).networkProtocolVersion(2).simpleChannel();
 
     // Client listeners are installed only on a physical client.
+    record PriceUpdate(byte[] bytes) {}
+
+    static Consumer<byte[]> updatePrices;
     static Consumer<View> receive;
     static Consumer<TabletMarker> marker;
 
@@ -142,6 +145,11 @@ final class TabletNetwork {
                             var reply = handle(p, request);
                             if (reply != null) send(p, reply);
                         })
+                .add();
+        CHANNEL.messageBuilder(PriceUpdate.class, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((msg, buf) -> buf.writeByteArray(msg.bytes()))
+                .decoder(buf -> new PriceUpdate(buf.readByteArray(SewingMenu.MAX_SNAPSHOT_BYTES)))
+                .consumerMainThread((msg, ctx) -> updatePrices.accept(msg.bytes()))
                 .add();
         CHANNEL.messageBuilder(View.class, NetworkDirection.PLAY_TO_CLIENT)
                 .encoder((msg, buf) -> View.CODEC.encode(buf, msg))

@@ -7,6 +7,7 @@ import dev.bapp.core.Bond;
 import dev.bapp.core.Dance;
 import dev.bapp.core.FeedbackPolicy;
 import dev.bapp.core.MotionClip;
+import dev.bapp.core.MusicSources;
 import dev.bapp.core.Press;
 import io.netty.buffer.Unpooled;
 import java.io.InputStreamReader;
@@ -1944,6 +1945,205 @@ public final class ForgeSmokeTests {
         } finally {
             buf.release();
         }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void voiceCue(GameTestHelper h) {
+        var b =
+                new RegistryFriendlyByteBuf(
+                        io.netty.buffer.Unpooled.buffer(), h.getLevel().registryAccess());
+        try {
+            for (String action : StudentCatalog.ACTIONS) {
+                var packet = new VoiceCue("hina", action);
+                VoiceCue.CODEC.encode(b, packet);
+                h.assertTrue(
+                        b.readableBytes() < 32 && packet.equals(VoiceCue.CODEC.decode(b)),
+                        "bounded cue");
+            }
+        } finally {
+            b.release();
+        }
+        var policy = new FeedbackPolicy();
+        var empty = new FeedbackPolicy.Candidate("chat", false, 0, 0, List.of());
+        h.assertTrue(policy.choose(0, false, List.of(empty)).isEmpty(), "silent pack");
+        policy.started(1, false);
+        h.assertTrue(
+                !policy.allow(2, false, false) && policy.allow(2, true, true), "rescue priority");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void captions(GameTestHelper h) {
+        var data =
+                JsonParser.parseString(
+                                """
+            {"version":1,"entries":[{"id":"a","category":"chat","sound":"voice/hina/a",
+             "captions":{"en_us":"test","zh_cn":"test","ja_jp":"test","ko_kr":"test"}}]}
+            """)
+                        .getAsJsonObject();
+        var lines = StudentCatalog.library(data, List.of());
+        var inherit =
+                JsonParser.parseString("{\"version\":1,\"mode\":\"extend\"}").getAsJsonObject();
+        h.assertTrue(
+                StudentCatalog.library(inherit, lines).getFirst().captions().size() == 4
+                        && VariantUnlocks.student("beena").equals("hina"),
+                "four captions and inheritance");
+        h.assertTrue(
+                StudentCatalog.legacy(key -> List.of("voice/hina/a"))
+                        .getFirst()
+                        .captions()
+                        .isEmpty(),
+                "do not invent captions for legacy sound events");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void voiceLibrary(GameTestHelper h) {
+        var lines = StudentCatalog.legacy(k -> List.of("voice/shared", "voice/" + k));
+        h.assertTrue(
+                lines.size() == StudentCatalog.ACTIONS.size() + 1, "legacy event deduplication");
+        var clear = JsonParser.parseString("{\"version\":1,\"entries\":[]}").getAsJsonObject();
+        h.assertTrue(
+                StudentCatalog.library(clear, lines).isEmpty()
+                        && StudentCatalog.library(null, lines).equals(lines),
+                "explicit empty versus missing library");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void snapshot(GameTestHelper h) throws ReflectiveOperationException {
+        verifyOptionalSource(h);
+        var sources = new MusicSources();
+        Object moving = new Object(), other = new Object();
+        h.assertTrue(sources.refresh(32), "first poll");
+        sources.playing(moving, -.5, 0, .5, 100);
+        var first = sources.at(15.5, 0, .5);
+        h.assertTrue(
+                first.beat() == 12 && first.start() == 32 && first.equals(sources.at(-16.5, 0, .5)),
+                "shared clock");
+        h.assertTrue(
+                sources.at(15.5, 1, .5) == Dance.IDLE && !sources.refresh(38), "range and cache");
+        h.assertTrue(sources.refresh(40), "next poll");
+        sources.playing(moving, 17, 0, .5, 16);
+        sources.playing(other, 18, 0, .5, 2);
+        h.assertTrue(
+                sources.at(0, 0, .5) == Dance.IDLE && sources.at(17, 0, .5).equals(first),
+                "motion");
+        h.assertTrue(
+                sources.at(18, 0, .5).start() == 40 && sources.at(17.5, 0, .5).equals(first),
+                "nearest and tie");
+        sources.refresh(48);
+        sources.playing(other, 18, 0, .5, 2);
+        h.assertTrue(sources.at(21, 0, .5) == Dance.IDLE, "speaker range");
+        sources.refresh(56);
+        sources.playing(moving, 17, 0, .5, 16);
+        h.assertTrue(sources.at(17, 0, .5).start() == 56, "restart");
+        sources.refresh(64);
+        h.assertTrue(sources.at(17, 0, .5) == Dance.IDLE, "stop");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void serviceRecipes(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var services = StationService.buffs();
+        var charge = StationService.CHARGE;
+        h.assertTrue(
+                services.size() == PartnerBuffs.choices.size()
+                        && !services.isEmpty()
+                        && services.stream().map(StationService::path).distinct().count()
+                                == services.size(),
+                "one recipe per effect");
+        h.assertTrue(
+                charge.error(p, p.getOffhandItem()) != null
+                        && charge.materials().size() == 1
+                        && charge.materials().getFirst().is(Items.TOTEM_OF_UNDYING),
+                "charge needs partner and totem");
+        var stack = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        p.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var original = stack.copy();
+        for (var service : services) {
+            var needs = service.materials();
+            h.assertTrue(
+                    needs.size() == 2
+                            && needs.getFirst().is(Items.AMETHYST_SHARD)
+                            && needs.getFirst().getCount() == 1
+                            && needs.getLast().is(Items.STRING)
+                            && needs.getLast().getCount() == 2,
+                    "upgrade amounts");
+            h.assertTrue(
+                    service.error(p, p.getOffhandItem()) == null
+                            && service.outputs().size() == RoleLifecycle.designs().size()
+                            && service.outputs().stream().noneMatch(Partners::numbered),
+                    "preview without identity");
+        }
+        h.assertTrue(
+                charge.error(p, p.getOffhandItem()) == null && ItemStack.matches(original, stack),
+                "read only preview");
+        var other = h.makeMockPlayer(GameType.SURVIVAL);
+        other.setItemInHand(InteractionHand.OFF_HAND, stack.copy());
+        h.assertTrue(charge.error(other, other.getOffhandItem()) != null, "wrong holder");
+        p.getInventory().setItem(1, new ItemStack(Items.AMETHYST_SHARD));
+        p.getInventory().setItem(2, new ItemStack(Items.STRING, 2));
+        var first = services.getFirst();
+        h.assertTrue(
+                PartnerBuffs.install(p, stack, first.effect())
+                        && "viewer.active".equals(first.error(p, p.getOffhandItem()))
+                        && PartnerRescue.charge(p, stack, new ItemStack(Items.TOTEM_OF_UNDYING))
+                        && "viewer.charged".equals(charge.error(p, p.getOffhandItem()))
+                        && first.effect().equals(PartnerBuffs.choice(stack)),
+                "no double spend");
+        System.out.println(
+                "BAPP service previews: upgrades="
+                        + services.size()
+                        + " charge=1 designs="
+                        + charge.inputs().size());
+        h.succeed();
+    }
+
+    // Keep the fake source confined to this synchronous server tick.
+    @SuppressWarnings("unchecked")
+    private static void verifyOptionalSource(GameTestHelper h) throws ReflectiveOperationException {
+        var field = ExternalMusic.class.getDeclaredField("providers");
+        field.setAccessible(true);
+        var providers = (List<ExternalMusic.Provider>) field.get(null);
+        if (!providers.isEmpty()) return;
+        var world = h.getLevel();
+        var pos = h.absolutePos(new BlockPos(1, 1, 1)).above(64);
+        int[] calls = {0};
+        ExternalMusic.Provider source =
+                (level, at, sources, checked, refresh) -> {
+                    calls[0]++;
+                    sources.playing(calls, at.getX() + .5, at.getY() + .5, at.getZ() + .5, 16);
+                };
+        providers.add(source);
+        try {
+            var beat = Music.at(world, pos);
+            h.assertTrue(
+                    beat.beat() > 0 && beat.equals(Music.at(world, pos)) && calls[0] == 1,
+                    "external source and chunk cache");
+        } finally {
+            providers.remove(source);
+        }
+        h.assertTrue(Music.at(world, pos) == Dance.IDLE, "fallback without integration");
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void optionalViewer(GameTestHelper h) {
+        boolean installed = net.minecraftforge.fml.ModList.get().isLoaded("jei");
+        h.assertTrue(installed == Boolean.getBoolean("bapp.expectJei"), "JEI fixture mismatch");
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var menu = station(h, p);
+        String role = RoleLifecycle.designs().getFirst();
+        var price = menu.prices.forId(role);
+        h.assertTrue(menu.transferIndex(role, price) < 0, "unknown pattern");
+        Patterns.learn(p, role);
+        menu.broadcastChanges();
+        h.assertTrue(
+                menu.transferIndex(role, price) == 0 && menu.transferIndex(role, null) < 0,
+                "known pattern and stale price");
+        LogUtils.getLogger().info("BAPP Forge JEI fixture loaded={}", installed);
         h.succeed();
     }
 }

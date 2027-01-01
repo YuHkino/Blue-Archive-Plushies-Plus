@@ -11,5 +11,6 @@
   "blue_archive_plushies_plus.forge.gifts": "获赠次数 %s",
   "blue_archive_plushies_plus.forge.wither": "击败凋灵",
   "blue_archive_plushies_plus.forge.end_city": "末地城",
-  "blue_archive_plushies_plus.forge.save_error": "无法保存客户端设置"
+  "blue_archive_plushies_plus.forge.save_error": "无法保存客户端设置",
+  "blue_archive_plushies_plus.forge.preview": "请先学习纸样，数据重载后请重新打开缝纫台"
 }

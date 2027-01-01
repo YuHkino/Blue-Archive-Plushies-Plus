@@ -1,6 +1,7 @@
 package dev.bapp;
 
 import dev.bapp.core.Dance;
+import dev.bapp.core.MusicSources;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -9,11 +10,13 @@ import java.util.WeakHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.JukeboxBlockEntity;
 import net.minecraft.world.level.gameevent.GameEvent;
 import net.minecraftforge.event.TickEvent.LevelTickEvent;
 import net.minecraftforge.event.VanillaGameEvent;
+import net.minecraftforge.fml.ModList;
 
 /** Server-thread only. Tracks nearby vanilla music for discovery and synchronized dancing. */
 public final class Music {
@@ -22,6 +25,23 @@ public final class Music {
     // Weak members keep a loaded chunk from retaining its world across a server restart.
     private static final Map<Level, Map<PlushEntity, Boolean>> LOADED = new WeakHashMap<>();
     private boolean changed;
+    private static boolean external;
+
+    static void registerOptional() {
+        var mods = ModList.get();
+        external = mods.isLoaded("netmusic") || mods.isLoaded("iammusicplayer");
+        ExternalMusic.register(mods::isLoaded);
+    }
+
+    private static void updateListeners(Level level) {
+        var dolls = LOADED.get(level);
+        if (dolls == null) return;
+        for (var doll : dolls.keySet()) {
+            if (!doll.isRemoved() && level.hasChunkAt(doll.getBlockPos())) {
+                doll.followMusic(level);
+            }
+        }
+    }
 
     static void track(PlushEntity doll, boolean loaded) {
         var level = doll.getLevel();
@@ -114,11 +134,13 @@ public final class Music {
         if (level.isClientSide) {
             return;
         }
+        long now = level.getGameTime();
+        boolean sample = external && now % MusicSources.INTERVAL == 0;
         var music = LEVELS.get(level);
         if (music == null) {
+            if (sample) updateListeners(level);
             return;
         }
-        long now = level.getGameTime();
         music.changed |= music.notes.removeIf(source -> now - source.last > MAX_GAP);
         music.changed |=
                 music.records
@@ -138,16 +160,9 @@ public final class Music {
                                                     >= song.lengthInTicks();
                                 });
         // Coalesce starts and stops in this tick. Idle worlds never poll individual dolls.
-        if (music.changed) {
+        if (music.changed || sample) {
             music.changed = false;
-            var dolls = LOADED.get(level);
-            if (dolls != null) {
-                for (var doll : dolls.keySet()) {
-                    if (!doll.isRemoved() && level.hasChunkAt(doll.getBlockPos())) {
-                        doll.followMusic(level);
-                    }
-                }
-            }
+            updateListeners(level);
         }
         if (music.notes.isEmpty() && music.records.isEmpty()) {
             LEVELS.remove(level);
@@ -184,6 +199,6 @@ public final class Music {
                 }
             }
         }
-        return Dance.IDLE;
+        return level instanceof ServerLevel server ? ExternalMusic.at(server, pos) : Dance.IDLE;
     }
 }

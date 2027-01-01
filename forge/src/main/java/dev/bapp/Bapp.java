@@ -115,6 +115,7 @@ public final class Bapp {
         event.enqueueWork(
                 () -> {
                     Motions.catalogue();
+                    Music.registerOptional();
                     PartnerBuffs.init();
                     VariantUnlocks.load();
                     var bus = MinecraftForge.EVENT_BUS;
@@ -172,6 +173,7 @@ public final class Bapp {
         MENUS.register(bus);
         PARTICLES.register(bus);
         PlushBurst.register();
+        VoiceCue.register();
         PartnerSettings.load();
         PartnerEvents.register();
         SewingMenu.register();

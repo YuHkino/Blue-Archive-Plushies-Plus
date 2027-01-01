@@ -44,6 +44,24 @@ public final class PlushItem extends BlockItem implements Equipable {
         return MAX_USE_TICKS;
     }
 
+    private static final int HOLD_CUE_TICKS = 12;
+    private static final int TAP_TICKS = 4;
+
+    @Override
+    public void onUseTick(Level level, LivingEntity user, ItemStack stack, int remaining) {
+        if (!level.isClientSide && getUseDuration(stack, user) - remaining == HOLD_CUE_TICKS) {
+            VoiceCue.send(user, stack, "hold");
+        }
+    }
+
+    @Override
+    public void releaseUsing(ItemStack stack, Level level, LivingEntity user, int remaining) {
+        if (!level.isClientSide) {
+            int ticks = getUseDuration(stack, user) - remaining;
+            VoiceCue.send(user, stack, ticks < TAP_TICKS ? "chat" : "release");
+        }
+    }
+
     @Override
     public InteractionResult useOn(UseOnContext context) {
         if (context.getClickedFace() != Direction.UP) {

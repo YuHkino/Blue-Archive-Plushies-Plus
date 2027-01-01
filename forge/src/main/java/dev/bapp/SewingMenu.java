@@ -27,7 +27,7 @@ import net.minecraftforge.event.server.ServerStartedEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 
 public final class SewingMenu extends AbstractContainerMenu {
-    private static final int MAX_SNAPSHOT_BYTES = 32600;
+    static final int MAX_SNAPSHOT_BYTES = 32600;
     static final int MAX_COPIES = 16;
 
     private record Prices(SewingCosts.Book book, byte[] bytes) {}
@@ -64,18 +64,37 @@ public final class SewingMenu extends AbstractContainerMenu {
 
     private final ContainerLevelAccess access;
     final SewingCosts.Book prices;
+    int preview = -1;
+    StationService servicePreview;
+
+    int transferIndex(String role, SewingCosts.Cost cost) {
+        int index = RoleLifecycle.designs().indexOf(role);
+        return index >= 0 && known(index) && prices.forId(role).equals(cost) ? index : -1;
+    }
+
     private final ContainerData learned = new SimpleContainerData(RoleLifecycle.designs().size());
 
     static void register() {
         var events = MinecraftForge.EVENT_BUS;
+        events.addListener(
+                (net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event) -> {
+                    if (event.getEntity() instanceof ServerPlayer p) syncPrices(p);
+                });
         events.addListener((ServerStartedEvent event) -> reload(event.getServer()));
         events.addListener((ServerStoppedEvent event) -> current = null);
         events.addListener(
                 (OnDatapackSyncEvent event) -> {
                     if (event.getPlayer() == null) {
                         reload(event.getPlayerList().getServer());
+                        event.getPlayerList().getPlayers().forEach(SewingMenu::syncPrices);
                     }
                 });
+    }
+
+    private static void syncPrices(ServerPlayer p) {
+        if (current != null && p.connection != null) {
+            TabletNetwork.send(p, new TabletNetwork.PriceUpdate(current.bytes()));
+        }
     }
 
     static byte[] snapshot() {

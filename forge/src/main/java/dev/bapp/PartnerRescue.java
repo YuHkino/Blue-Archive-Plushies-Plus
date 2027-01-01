@@ -65,6 +65,7 @@ final class PartnerRescue {
             CustomData.update(DataComponents.CUSTOM_DATA, stack, t -> t.remove(KEY));
             p.getInventory().setChanged();
             p.setHealth(1);
+            VoiceCue.send(p, stack, "rescue");
             PlushBurst.send(p, Bapp.COLORS.getOrDefault(Partners.role(stack), 0xffcd50));
             PartnerLife.event(p, stack, "rescue");
             VariantUnlocks.signalBase(p, Partners.role(stack), "rescue", "");

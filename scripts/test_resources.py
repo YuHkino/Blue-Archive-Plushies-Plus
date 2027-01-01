@@ -266,6 +266,16 @@ class Rules(unittest.TestCase):
                 renamed.write_bytes(fabric.read_bytes())
                 with self.assertRaises(ValueError):
                     voice_pack.test_build_dir(renamed)
+                forge = root/(voice_pack.forge_prefix+'test.jar')
+                forge.write_bytes(seed)
+                with zipfile.ZipFile(forge,'a') as z:
+                    z.writestr('META-INF/mods.toml', f'[[mods]]\nmodId="{voice_pack.ns}"\nversion="test"')
+                portable = voice_pack.build(forge,spec,'forge',pack_only=True)
+                self.assertEqual(portable.parent,root/'test-builds'/'test'/'forge')
+                wrong = root/(voice_pack.forge_prefix+'wrong.jar')
+                wrong.write_bytes(forge.read_bytes())
+                with self.assertRaises(ValueError):
+                    voice_pack.test_build_dir(wrong)
                 pack=voice_pack.build(base,spec,'standalone',pack_only=True)
                 self.assertEqual(list(pack.parent.iterdir()),[pack])
                 self.assertEqual(base.read_bytes(),seed)
