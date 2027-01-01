@@ -1,3 +1,11 @@
 {
-  "blue_archive_plushies_plus.sew.space": "请先为成品腾出背包空间。"
+  "blue_archive_plushies_plus.sew.space": "请先为成品腾出背包空间。",
+  "blue_archive_plushies_plus.forge.owner": "请在副手持有自己登记的伙伴。普通娃娃可在缝纫台收录。",
+  "blue_archive_plushies_plus.forge.arrival": "收到 %s 的礼物，输入 /bapp mail 查看。",
+  "blue_archive_plushies_plus.forge.reconcileFailed": "无法核销 %s。请检查登记人、副手原件、重复物品和返还状态。",
+  "blue_archive_plushies_plus.forge.confirm": "在 30 秒内输入 /bapp confirm 确认寄出并消耗一个礼盒。",
+  "blue_archive_plushies_plus.forge.eligible": "%s 符合核对条件，尚未更改。",
+  "blue_archive_plushies_plus.forge.reconciled": "已核销伙伴 %s 的待返还记录，保留副手原件。",
+  "blue_archive_plushies_plus.forge.done": "操作完成",
+  "blue_archive_plushies_plus.forge.upgrade": "请面向缝纫台，副手持自己的伙伴。首次安装需紫水晶碎片 ×1 和线 ×2。"
 }

@@ -1,9 +1,13 @@
 package dev.bapp;
 
 import com.google.gson.JsonParser;
+import com.mojang.authlib.GameProfile;
+import com.mojang.logging.LogUtils;
 import dev.bapp.core.Bond;
 import dev.bapp.core.Press;
 import io.netty.buffer.Unpooled;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
@@ -13,26 +17,42 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTest;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.NbtAccounter;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.network.Connection;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.server.network.ServerGamePacketListenerImpl;
+import net.minecraft.util.datafix.DataFixers;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ContainerLevelAccess;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
 import net.minecraft.world.item.component.ItemContainerContents;
 import net.minecraft.world.item.context.UseOnContext;
 import net.minecraft.world.level.GameType;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.SlabBlock;
 import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.gametest.GameTestDontPrefix;
 import net.minecraftforge.gametest.GameTestHolder;
 
@@ -546,5 +566,713 @@ public final class ForgeSmokeTests {
                     h.assertTrue(Patterns.known(player, "hoshino-classic"), "note event to press");
                     h.succeed();
                 });
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void partnerSewing(GameTestHelper h) {
+        var world = h.getLevel();
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos.below(), Blocks.STONE);
+        h.setBlock(pos, Bapp.STATION.get());
+        p.setPos(h.absolutePos(pos).getCenter());
+        var inv = p.getInventory();
+        var menu = new SewingMenu(2, inv, ContainerLevelAccess.create(world, h.absolutePos(pos)));
+        var ledger = PartnerLedger.get(world);
+        int before = ledger.size();
+        int button = SewingMenu.PARTNER + RoleLifecycle.designs().indexOf("hina");
+        h.assertTrue(!menu.clickMenuButton(p, button), "no free partner");
+        Patterns.learn(p, "hina");
+        inv.setItem(0, new ItemStack(Blocks.WHITE_WOOL, 2));
+        inv.setItem(1, new ItemStack(Items.STRING, 3));
+        h.assertTrue(
+                !menu.clickMenuButton(p, button)
+                        && inv.getItem(0).getCount() == 2
+                        && ledger.size() == before,
+                "failed sewing atomic");
+        inv.getItem(1).grow(1);
+        h.assertTrue(
+                menu.clickMenuButton(p, button) && !menu.clickMenuButton(p, button), "one payment");
+        var partner = inv.getItem(2);
+        h.assertTrue(
+                ledger.size() == before + 1
+                        && ledger.matches(partner)
+                        && partner.getMaxStackSize() == 1
+                        && partner.has(DataComponents.FIRE_RESISTANT),
+                "numbered and protected");
+        h.assertTrue(
+                p.getUUID().equals(CompanionIdentity.read(partner, CompanionIdentity.HOLDER)),
+                "owner");
+        h.assertTrue(partner.get(DataComponents.CUSTOM_DATA).contains(Bapp.ID + ":maker"), "maker");
+        h.assertTrue(
+                PartnerLedger.get(world.getServer().getLevel(Level.NETHER)) == ledger,
+                "one ledger across dimensions");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void offhandRegistration(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var ledger = PartnerLedger.get(h.getLevel());
+        int before = ledger.size();
+        var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get(), 3);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal("Forge"));
+        p.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var inv = p.getInventory();
+        for (int i = 0; i < 36; i++) {
+            inv.setItem(i, new ItemStack(Items.STONE));
+        }
+        h.assertTrue(
+                !Partners.adopt(p) && stack.getCount() == 3 && ledger.size() == before,
+                "full inventory");
+        inv.setItem(4, ItemStack.EMPTY);
+        h.assertTrue(Partners.adopt(p) && !Partners.adopt(p), "explicit once");
+        var partner = p.getOffhandItem();
+        h.assertTrue(
+                inv.getItem(4).getCount() == 2
+                        && Partners.standard(inv.getItem(4))
+                        && ledger.matches(partner)
+                        && partner.getHoverName().getString().equals("Forge")
+                        && !partner.get(DataComponents.CUSTOM_DATA).contains(Bapp.ID + ":maker"),
+                "split and preserve");
+        var duplicate = partner.copy();
+        inv.setItem(5, duplicate);
+        h.assertTrue(!Partners.canPlace(h.getLevel(), p, partner), "duplicate in inventory");
+        inv.setItem(5, ItemStack.EMPTY);
+        var fake = partner.copy();
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
+                fake,
+                tag -> tag.putUUID(CompanionIdentity.HOLDER, UUID.randomUUID()));
+        h.assertTrue(!ledger.matches(fake) && !Partners.standard(fake), "owner mismatch");
+        var broken = partner.copy();
+        CustomData.update(
+                DataComponents.CUSTOM_DATA, broken, tag -> tag.remove(CompanionIdentity.SERIAL));
+        h.assertTrue(
+                !Partners.canPlace(h.getLevel(), p, broken)
+                        && !Partners.standard(broken)
+                        && ledger.size() == before + 1,
+                "partial identity");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void partnerPlacement(GameTestHelper h) {
+        var world = h.getLevel();
+        var ledger = PartnerLedger.get(world);
+        var pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos.below(), Blocks.STONE);
+        var base = h.absolutePos(pos.below());
+        var hit = new BlockHitResult(base.getCenter().add(0, .5, 0), Direction.UP, base, false);
+        for (var mode : List.of(GameType.SURVIVAL, GameType.CREATIVE)) {
+            var p = h.makeMockPlayer(mode);
+            var partner = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+            var id = Partners.id(partner);
+            var copy = partner.copy();
+            p.setItemInHand(InteractionHand.MAIN_HAND, partner);
+            partner.useOn(new UseOnContext(p, InteractionHand.MAIN_HAND, hit));
+            var doll = (PlushEntity) world.getBlockEntity(h.absolutePos(pos));
+            h.assertTrue(
+                    partner.isEmpty()
+                            && doll != null
+                            && doll.validPlacement()
+                            && id.equals(Partners.id(doll.copy())),
+                    "one placed original " + mode);
+            h.assertTrue(
+                    !Partners.canPlace(world, p, copy)
+                            && !doll.getUpdateTag(world.registryAccess()).contains("stack"),
+                    "placed duplicate and sync privacy");
+            var drops = Block.getDrops(h.getBlockState(pos), world, h.absolutePos(pos), doll);
+            h.assertTrue(drops.size() == 1 && id.equals(Partners.id(drops.getFirst())), "one drop");
+            if (p.getAbilities().instabuild) {
+                h.assertTrue(
+                        Partners.numbered(p.getMainHandItem())
+                                && !id.equals(Partners.id(p.getMainHandItem())),
+                        "creative block copy separated");
+                p.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY);
+            }
+            p.setShiftKeyDown(true);
+            h.useBlock(pos, p);
+            h.assertTrue(
+                    !ledger.placed(id)
+                            && h.getBlockState(pos).isAir()
+                            && p.getInventory().items.stream()
+                                            .filter(stack -> id.equals(Partners.id(stack)))
+                                            .count()
+                                    == 1,
+                    "one retrieved original " + mode);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void partnerRestart(GameTestHelper h) throws Exception {
+        var world = h.getLevel();
+        var ledger = PartnerLedger.get(world);
+        var dir = world.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
+        var probe = dir.resolve("bapp_forge_gametest_probe.dat");
+        if (Files.exists(probe)) {
+            var prior = NbtIo.readCompressed(probe, NbtAccounter.create(65536));
+            var stack = ItemStack.parse(world.registryAccess(), prior).orElseThrow();
+            h.assertTrue(ledger.matches(stack), "previous process UUID, owner and role");
+            LogUtils.getLogger().info("BAPP Forge verified previous process identity");
+        } else {
+            var p = h.makeMockPlayer(GameType.SURVIVAL);
+            var partner = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), true);
+            NbtIo.writeCompressed((CompoundTag) partner.save(world.registryAccess()), probe);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void damagedPlacement(GameTestHelper h) {
+        var world = h.getLevel();
+        var registry = world.registryAccess();
+        var pos = new BlockPos(1, 1, 1);
+        h.setBlock(pos.below(), Blocks.STONE);
+        h.setBlock(pos, Bapp.PLUSHIES.get("hina").get().getBlock());
+        var at = h.absolutePos(pos);
+        var doll = (PlushEntity) world.getBlockEntity(at);
+        var invalid = new CompoundTag();
+        var wrong = new ItemStack(Bapp.PLUSHIES.get("shiroko").get()).save(registry);
+        invalid.put("stack", wrong.copy());
+        doll.loadWithComponents(invalid, registry);
+        h.assertTrue(
+                !doll.validPlacement()
+                        && doll.copy().isEmpty()
+                        && wrong.equals(doll.saveWithoutMetadata(registry).get("stack")),
+                "preserve invalid role");
+        h.assertTrue(
+                Block.getDrops(h.getBlockState(pos), world, at, doll).isEmpty(),
+                "no standard fallback");
+        var ledger = PartnerLedger.get(world);
+        int before = ledger.save(new CompoundTag(), registry).getCompound("quarantine").size();
+        h.setBlock(pos, Blocks.AIR);
+        var after = ledger.save(new CompoundTag(), registry).getCompound("quarantine");
+        h.assertTrue(
+                after.size() == before + 1
+                        && after.getAllKeys().stream()
+                                .anyMatch(
+                                        key ->
+                                                after.getCompound(key).getLong("pos")
+                                                        == at.asLong()),
+                "quarantine on removal");
+        h.succeed();
+    }
+
+    private static void reject(GameTestHelper h, Path dir, String reason) {
+        boolean blocked = false;
+        try {
+            PartnerLedger.preflight(dir);
+        } catch (IllegalStateException ex) {
+            blocked = true;
+        }
+        h.assertTrue(blocked, reason);
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void ledgerSafety(GameTestHelper h) throws Exception {
+        var dir = Files.createTempDirectory(Path.of("."), "ledger-test-");
+        var target = dir.resolve(PartnerLedger.NAME + ".dat");
+        var marker = dir.resolve(PartnerLedger.NAME + ".id");
+        var registry = h.getLevel().registryAccess();
+        var fixer = DataFixers.getDataFixer();
+        var storage = new DimensionDataStorage(dir.toFile(), fixer, registry);
+        var ledger = PartnerLedger.open(storage, dir);
+        var id = UUID.randomUUID();
+        var owner = UUID.randomUUID();
+        ledger.register(id, owner, "hina");
+        var stack = new ItemStack(Bapp.PLUSHIES.get("hina").get());
+        CompanionIdentity.protect(stack);
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
+                stack,
+                tag -> {
+                    tag.putUUID(CompanionIdentity.SERIAL, id);
+                    tag.putUUID(CompanionIdentity.HOLDER, owner);
+                });
+        var position = h.absolutePos(new BlockPos(1, 1, 1));
+        ledger.place(stack, h.getLevel(), position);
+        storage.save();
+        PartnerLedger.preflight(dir);
+        var second = new DimensionDataStorage(dir.toFile(), fixer, registry);
+        var restored = PartnerLedger.open(second, dir);
+        h.assertTrue(
+                restored.matches(stack) && restored.at(id, h.getLevel(), position),
+                "anchor after disk reload");
+        boolean duplicate = false;
+        try {
+            restored.register(id, UUID.randomUUID(), "hina");
+        } catch (IllegalStateException expected) {
+            duplicate = true;
+        }
+        h.assertTrue(duplicate && restored.matches(stack), "cannot overwrite owner");
+        restored.remove(id, h.getLevel(), position.above());
+        h.assertTrue(restored.placed(id), "wrong location cannot clear anchor");
+        restored.remove(id, h.getLevel(), position);
+        second.save();
+        PartnerLedger.preflight(dir);
+        var original = Files.readAllBytes(target);
+        var root = NbtIo.readCompressed(target, NbtAccounter.create(1048576));
+        h.assertTrue(
+                root.getCompound("data").getCompound("anchors").isEmpty(), "persist retrieval");
+        var future = root.copy();
+        future.getCompound("data").putInt("storage_schema", 99);
+        NbtIo.writeCompressed(future, target);
+        reject(h, dir, "future schema");
+        root.getCompound("data")
+                .getCompound("identities")
+                .getCompound(id.toString())
+                .remove("owner");
+        NbtIo.writeCompressed(root, target);
+        reject(h, dir, "missing owner");
+        Files.write(target, new byte[] {1, 2, 3});
+        reject(h, dir, "truncated file");
+        h.assertTrue(Files.size(target) == 3, "never replace invalid file");
+        Files.write(target, original);
+        Files.writeString(marker, UUID.randomUUID().toString());
+        reject(h, dir, "wrong world");
+        Files.delete(target);
+        reject(h, dir, "missing ledger");
+        boolean refused = false;
+        try {
+            PartnerLedger.fresh(target);
+        } catch (IllegalStateException expected) {
+            refused = true;
+        }
+        h.assertTrue(refused, "no empty fallback");
+        Files.delete(marker);
+        Files.delete(dir);
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void profileGrowth(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var partner = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        PartnerLife.second(p, partner, Bond.Mode.HELD, 12);
+        PartnerLife.second(p, partner, Bond.Mode.HOTBAR, 12);
+        var r = PartnerLife.profile(p, partner);
+        h.assertTrue(
+                r.getLong("time") == 1 && r.getDouble("meters") == 12 && r.getInt("bond") == 4,
+                "single sample");
+        PartnerLife.event(p, partner, "hug");
+        int first = r.getInt("bond");
+        PartnerLife.event(p, partner, "hug");
+        h.assertTrue(
+                r.getLong("hug") == 2 && r.getInt("bond") == first && first == 844, "hug cooldown");
+        h.assertTrue(
+                PartnerLife.profile(p, new ItemStack(Bapp.PLUSHIES.get("hina").get())) == null,
+                "plain has no profile");
+        var saved =
+                PartnerLedger.get(h.getLevel())
+                        .save(new CompoundTag(), h.getLevel().registryAccess());
+        var loaded = new PartnerLedger(saved);
+        h.assertTrue(
+                loaded.identity(Partners.id(partner))
+                        .getCompound("profiles")
+                        .getCompound(p.getUUID().toString())
+                        .equals(r),
+                "profile persisted");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void upgrade(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var doll = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var inv = p.getInventory();
+        inv.setItem(2, new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(3, new ItemStack(Items.STRING));
+        h.assertTrue(
+                !PartnerBuffs.install(p, doll, "speed") && inv.countItem(Items.AMETHYST_SHARD) == 1,
+                "partial payment");
+        inv.getItem(3).grow(1);
+        h.assertTrue(
+                PartnerBuffs.install(p, doll, "speed")
+                        && inv.countItem(Items.STRING) == 0
+                        && inv.countItem(Items.AMETHYST_SHARD) == 0
+                        && PartnerBuffs.choices.size() == 14,
+                "install");
+        p.setItemSlot(EquipmentSlot.HEAD, doll);
+        PartnerLife.profile(p, doll).putInt("bond", Bond.MAX);
+        PartnerBuffs.apply(p);
+        h.assertTrue(p.getEffect(MobEffects.MOVEMENT_SPEED).getAmplifier() == 2, "worn speed");
+        h.assertTrue(PartnerBuffs.install(p, doll, "resistance"), "free switch");
+        PartnerBuffs.apply(p);
+        h.assertTrue(
+                !p.hasEffect(MobEffects.MOVEMENT_SPEED)
+                        && p.getEffect(MobEffects.DAMAGE_RESISTANCE).getAmplifier() == 1,
+                "cap");
+        PartnerBuffs.install(p, doll, "off");
+        PartnerBuffs.apply(p);
+        h.assertTrue(!p.hasEffect(MobEffects.DAMAGE_RESISTANCE), "off");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void rescue(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var stack = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var fuel = new ItemStack(Items.TOTEM_OF_UNDYING);
+        var spare = fuel.copy();
+        h.assertTrue(
+                PartnerRescue.charge(p, stack, fuel)
+                        && fuel.isEmpty()
+                        && !PartnerRescue.charge(p, stack, spare)
+                        && !spare.isEmpty(),
+                "one charge");
+        p.setItemInHand(InteractionHand.MAIN_HAND, stack);
+        p.setItemInHand(InteractionHand.OFF_HAND, spare);
+        h.assertTrue(!PartnerRescue.rescue(p, p.damageSources().generic()), "vanilla totem first");
+        p.setItemInHand(InteractionHand.OFF_HAND, ItemStack.EMPTY);
+        h.assertTrue(!PartnerRescue.rescue(p, p.damageSources().fellOutOfWorld()), "void bypass");
+        var deathEvent = new LivingDeathEvent(p, p.damageSources().generic());
+        MinecraftForge.EVENT_BUS.post(deathEvent);
+        boolean death = !deathEvent.isCanceled();
+        h.assertTrue(
+                !death
+                        && p.getHealth() == 1
+                        && !PartnerRescue.charged(stack)
+                        && !PartnerRescue.rescue(p, p.damageSources().generic())
+                        && p.hasEffect(MobEffects.FIRE_RESISTANCE)
+                        && PartnerLife.profile(p, stack).getLong("rescue") == 1,
+                "rescue once");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void parcels(GameTestHelper h) {
+        var a = h.makeMockPlayer(GameType.SURVIVAL);
+        var world = h.getLevel();
+        var b =
+                new ServerPlayer(
+                        world.getServer(),
+                        world,
+                        new GameProfile(UUID.randomUUID(), "BappReceiver"),
+                        ClientInformation.createDefault()) {
+                    @Override
+                    public void sendSystemMessage(Component c) {}
+                };
+        var ledger = PartnerLedger.get(world);
+        var stack = Partners.enroll(a, new ItemStack(Bapp.PLUSHIES.get("hina").get()), true);
+        var id = Partners.id(stack);
+        PartnerRescue.charge(a, stack, new ItemStack(Items.TOTEM_OF_UNDYING));
+        PartnerLife.profile(a, stack).putInt("bond", 12345);
+        a.setItemInHand(InteractionHand.OFF_HAND, stack);
+        var box = new ItemStack(Bapp.GIFT.get(), 3);
+        a.getInventory().setItem(0, box);
+        for (boolean recall : new boolean[] {true, false}) {
+            h.assertTrue(
+                    !PartnerMail.send(a, a, DyeColor.BLUE, "x")
+                            && !PartnerMail.send(a, b, DyeColor.BLUE, "x".repeat(81)),
+                    "bad address or message");
+            h.assertTrue(
+                    PartnerMail.send(a, b, DyeColor.BLUE, "ok")
+                            && !ledger.matches(stack)
+                            && !PartnerMail.claim(a, id)
+                            && !PartnerMail.redirect(recall ? b : a, id, recall)
+                            && PartnerMail.redirect(recall ? a : b, id, recall)
+                            && PartnerMail.claim(a, id),
+                    "redirect");
+            var returned = a.getInventory().removeItemNoUpdate(1);
+            h.assertTrue(!ledger.matches(stack) && ledger.matches(returned), "old receipt invalid");
+            a.setItemInHand(InteractionHand.OFF_HAND, returned);
+            stack = returned;
+        }
+        h.assertTrue(PartnerMail.send(a, b, DyeColor.RED, "test") && box.isEmpty(), "box cost");
+        var copy = new PartnerLedger(ledger.save(new CompoundTag(), world.registryAccess()));
+        h.assertTrue(
+                !copy.matches(stack) && copy.parcels.contains(id.toString()), "persist escrow");
+        h.assertTrue(
+                !PartnerMail.claim(b, id)
+                        && !ledger.parcels.getCompound(id.toString()).contains("ticket"),
+                "no ticket without a connection");
+        b.connection =
+                new ServerGamePacketListenerImpl(
+                        world.getServer(),
+                        new Connection(PacketFlow.SERVERBOUND),
+                        b,
+                        CommonListenerCookie.createInitial(b.getGameProfile(), false));
+        for (int i = 0; i < 36; i++) {
+            b.getInventory().setItem(i, new ItemStack(Items.STONE));
+        }
+        h.assertTrue(!PartnerMail.claim(b, id), "full inventory");
+        b.getInventory().removeItemNoUpdate(3);
+        h.assertTrue(PartnerMail.claim(b, id) && !PartnerMail.claim(b, id), "single delivery");
+        h.assertTrue(
+                !ledger.ownedBy(a.getUUID()).contains(id)
+                        && ledger.ownedBy(b.getUUID()).contains(id)
+                        && ledger.sentBy(a.getUUID()).contains(id),
+                "sender and recipient indexes");
+        var received = b.getInventory().getItem(3);
+        h.assertTrue(
+                id.equals(Partners.id(received))
+                        && PartnerRescue.charged(received)
+                        && PartnerLife.owned(b, received)
+                        && !PartnerLife.owned(a, stack)
+                        && PartnerLife.profile(b, received).getInt("bond") != 12345
+                        && ledger.history.getList(b.getUUID().toString(), 10).size() == 1,
+                "transfer state");
+        b.getInventory().removeItemNoUpdate(3);
+        b.setItemInHand(InteractionHand.OFF_HAND, received);
+        b.getInventory().setItem(0, new ItemStack(Bapp.GIFT.get()));
+        h.assertTrue(
+                PartnerMail.send(b, a, DyeColor.BLUE, "reunion") && PartnerMail.claim(a, id),
+                "gift back");
+        var profile = PartnerLife.profile(a, a.getInventory().getItem(0));
+        h.assertTrue(
+                profile.getInt("bond") >= 12345
+                        && profile.getCompound("memories").contains("reunion"),
+                "reunion");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void recovery(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var world = h.getLevel();
+        var ledger = PartnerLedger.get(world);
+        var stack = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var id = Partners.id(stack);
+        var drop = new ItemEntity(world, 0, 70, 0, stack);
+        h.assertTrue(
+                PartnerRecovery.protectedDrop(drop, p.damageSources().cactus()),
+                "cactus protection");
+        var tag = drop.saveWithoutId(new CompoundTag());
+        tag.putShort("Age", (short) 5999);
+        drop.load(tag);
+        drop.tick();
+        h.assertTrue(
+                drop.isRemoved()
+                        && !ledger.matches(stack)
+                        && !PartnerRecovery.deliver(p)
+                        && PartnerMail.claim(p, id),
+                "expired original");
+        var other = p.getInventory().removeItemNoUpdate(0);
+        var falling = new ItemEntity(world, 0, world.getMinBuildHeight() - 70, 0, other);
+        falling.tick();
+        h.assertTrue(
+                falling.isRemoved() && PartnerRecovery.deliver(p) && !PartnerRecovery.deliver(p),
+                "void returns once");
+        var returned = p.getInventory().getItem(0);
+        PartnerRecovery.death(p);
+        h.assertTrue(!returned.isEmpty() && ledger.matches(returned), "low bond");
+        PartnerLife.profile(p, returned).putInt("bond", Bond.MAX);
+        p.getInventory().setItem(1, returned.copy());
+        PartnerRecovery.death(p);
+        h.assertTrue(ledger.matches(returned), "duplicate must not enter death queue");
+        p.getInventory().removeItemNoUpdate(1);
+        PartnerRecovery.death(p);
+        h.assertTrue(
+                p.getInventory().getItem(0).isEmpty()
+                        && PartnerRecovery.deliver(p)
+                        && !ledger.matches(returned),
+                "max bond death");
+        var stale = new ItemEntity(world, 0, 70, 0, stack);
+        int before =
+                ledger.save(new CompoundTag(), world.registryAccess())
+                        .getCompound("quarantine")
+                        .size();
+        h.assertTrue(
+                PartnerRecovery.expiring(stale, false)
+                        && !PartnerMail.claim(p, id)
+                        && ledger.save(new CompoundTag(), world.registryAccess())
+                                        .getCompound("quarantine")
+                                        .size()
+                                == before + 1,
+                "quarantine stale receipt");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void restartEscrow(GameTestHelper h) throws Exception {
+        var world = h.getLevel();
+        var ledger = PartnerLedger.get(world);
+        var probe =
+                world.getServer()
+                        .getWorldPath(LevelResource.ROOT)
+                        .resolve("data/bapp_forge_mail_probe.dat");
+        if (Files.exists(probe)) {
+            var data = NbtIo.readCompressed(probe, NbtAccounter.create(65536));
+            var id = data.getUUID("serial");
+            var owner = ledger.identity(id).getUUID("owner");
+            var m = ledger.parcels.getCompound(id.toString());
+            var stack =
+                    ItemStack.parse(world.registryAccess(), m.getCompound("stack")).orElseThrow();
+            h.assertTrue(
+                    ledger.automatic.get(owner).contains(id)
+                            && ledger.authentic(stack)
+                            && !ledger.matches(stack),
+                    "persisted escrow");
+            LogUtils.getLogger().info("BAPP Forge verified previous process escrow");
+        } else {
+            var p = h.makeMockPlayer(GameType.SURVIVAL);
+            var stack = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+            h.assertTrue(
+                    PartnerMail.reserve(world, stack, new CompoundTag(), p.getUUID(), "auto"),
+                    "queue");
+            var data = new CompoundTag();
+            data.putUUID("serial", Partners.id(stack));
+            NbtIo.writeCompressed(data, probe);
+        }
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void interruptedClaim(GameTestHelper h) {
+        var p = h.makeMockPlayer(GameType.SURVIVAL);
+        var world = h.getLevel();
+        var ledger = PartnerLedger.get(world);
+        var stack = Partners.enroll(p, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var id = Partners.id(stack);
+        var m = new CompoundTag();
+        h.assertTrue(PartnerMail.reserve(world, stack, m, p.getUUID(), "lost"), "escrow");
+        var token = UUID.randomUUID();
+        m.putUUID("ticket", token);
+        var copy = new PartnerLedger(ledger.save(new CompoundTag(), world.registryAccess()));
+        h.assertTrue(
+                copy.automatic.get(p.getUUID()).contains(id)
+                        && !PartnerMail.claim(p, id)
+                        && p.getInventory().isEmpty(),
+                "missing item must not be minted");
+        p.getInventory().setItem(0, stack);
+        h.assertTrue(!PartnerMail.claim(p, id), "unproven original held");
+        CustomData.update(
+                DataComponents.CUSTOM_DATA,
+                stack,
+                t -> t.putUUID(CompanionIdentity.PREFIX + "receipt", token));
+        h.assertTrue(
+                PartnerMail.claim(p, id)
+                        && ledger.matches(stack)
+                        && !PartnerMail.claim(p, id)
+                        && p.getInventory().getFreeSlot() == 1,
+                "matching ticket consumed once");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void mailFormat(GameTestHelper h) {
+        var provider = h.getLevel().registryAccess();
+        var data = new PartnerLedger().save(new CompoundTag(), provider);
+        data.remove("parcels");
+        try {
+            new PartnerLedger(data);
+            h.fail("partial v2");
+        } catch (IllegalStateException expected) {
+            h.assertTrue(expected.getMessage().contains("mail"), "missing mailbox");
+        }
+        var foreign = new PartnerLedger().save(new CompoundTag(), provider);
+        foreign.putString("loader", "fabric");
+        boolean refused = false;
+        try {
+            new PartnerLedger(foreign);
+        } catch (IllegalStateException invalid) {
+            refused = true;
+        }
+        h.assertTrue(refused, "wrong loader");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void partnerWorkSlot(GameTestHelper h) {
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var menu = station(h, player);
+        player.containerMenu = menu;
+        var inv = player.getInventory();
+        player.setItemInHand(
+                InteractionHand.OFF_HAND, new ItemStack(Bapp.PLUSHIES.get("hina").get()));
+        h.assertTrue(
+                menu.registration() && menu.clickMenuButton(player, SewingMenu.ADOPT), "register");
+        var id = Partners.id(player.getOffhandItem());
+        h.assertTrue(
+                menu.canLoadOffhand()
+                        && !menu.quickMoveStack(player, SewingMenu.OFFHAND).isEmpty()
+                        && player.getOffhandItem().isEmpty()
+                        && id.equals(Partners.id(menu.doll())),
+                "move into work slot");
+        inv.setItem(0, new ItemStack(Items.STRING, 2));
+        inv.setItem(1, new ItemStack(Items.AMETHYST_SHARD));
+        inv.setItem(2, new ItemStack(Items.TOTEM_OF_UNDYING));
+        inv.setItem(3, menu.doll().copy());
+        h.assertTrue(
+                !menu.clickMenuButton(player, SewingMenu.BUFF)
+                        && !menu.clickMenuButton(player, SewingMenu.CHARGE)
+                        && inv.countItem(Items.STRING) == 2,
+                "refuse duplicate without spending");
+        inv.removeItemNoUpdate(3);
+        h.assertTrue(
+                menu.clickMenuButton(player, SewingMenu.BUFF)
+                        && menu.clickMenuButton(player, SewingMenu.CHARGE)
+                        && !menu.clickMenuButton(player, SewingMenu.CHARGE)
+                        && inv.countItem(Items.STRING) == 0
+                        && inv.countItem(Items.AMETHYST_SHARD) == 0
+                        && inv.countItem(Items.TOTEM_OF_UNDYING) == 0,
+                "pay once");
+        menu.removed(player);
+        menu.removed(player);
+        h.assertTrue(
+                menu.doll().isEmpty()
+                        && inv.items.stream()
+                                        .filter(
+                                                item ->
+                                                        id.equals(Partners.id(item))
+                                                                && PartnerRescue.charged(item))
+                                        .count()
+                                == 1,
+                "close returns the original once");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void corruptParcel(GameTestHelper h) {
+        var world = h.getLevel();
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var stack = Partners.enroll(player, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var copy =
+                new PartnerLedger(
+                        PartnerLedger.get(world).save(new CompoundTag(), world.registryAccess()));
+        var row = new CompoundTag();
+        row.putUUID("from", player.getUUID());
+        row.putUUID("to", player.getUUID());
+        row.putString("kind", "lost");
+        row.put("stack", stack.save(world.registryAccess()));
+        copy.parcels.put(Partners.id(stack).toString(), row);
+        copy.verifyParcels(world);
+        row.put("stack", new ItemStack(Items.STONE).save(world.registryAccess()));
+        boolean blocked = false;
+        try {
+            copy.verifyParcels(world);
+        } catch (IllegalStateException expected) {
+            blocked = true;
+        }
+        h.assertTrue(
+                blocked && copy.parcels.contains(Partners.id(stack).toString()),
+                "preserve mismatched escrow");
+        h.succeed();
+    }
+
+    @GameTest(template = "empty", batch = Bapp.ID)
+    public static void destroyedPartner(GameTestHelper h) {
+        var player = h.makeMockPlayer(GameType.SURVIVAL);
+        var world = h.getLevel();
+        var stack = Partners.enroll(player, new ItemStack(Bapp.PLUSHIES.get("hina").get()), false);
+        var id = Partners.id(stack);
+        var drop = new ItemEntity(world, 0, 70, 0, stack);
+        drop.hurt(player.damageSources().cactus(), 10);
+        var ledger = PartnerLedger.get(world);
+        var parcel = ledger.parcels.getCompound(id.toString());
+        h.assertTrue(
+                drop.isRemoved()
+                        && "auto".equals(parcel.getString("kind"))
+                        && !parcel.getBoolean("void")
+                        && !ledger.matches(stack),
+                "destroyed partner reserved, not a void fall");
+        h.assertTrue(
+                PartnerRecovery.deliver(player)
+                        && !PartnerRecovery.deliver(player)
+                        && id.equals(Partners.id(player.getInventory().getItem(0))),
+                "single return");
+        h.succeed();
     }
 }

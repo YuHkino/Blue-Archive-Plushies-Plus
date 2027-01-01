@@ -69,6 +69,10 @@ public final class PlushBlock extends Block implements EntityBlock {
 
     @Override
     public BlockState getStateForPlacement(BlockPlaceContext ctx) {
+        if (ctx.getLevel() instanceof ServerLevel world
+                && PartnerLedger.get(world).occupant(world, ctx.getClickedPos()) != null) {
+            return null;
+        }
         BlockPos base = ctx.getClickedPos().below();
         BlockState support = ctx.getLevel().getBlockState(base);
         int step = Mth.floor(ctx.getRotation() * 16 / 360 + .5) & 15;
@@ -114,6 +118,7 @@ public final class PlushBlock extends Block implements EntityBlock {
             Level level, BlockPos pos, BlockState state, LivingEntity placer, ItemStack stack) {
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
             doll.store(stack);
+
             if (placer instanceof Player player) {
                 VariantUnlocks.signalBase(player, doll.target(), "place", "");
             }
@@ -128,9 +133,20 @@ public final class PlushBlock extends Block implements EntityBlock {
     }
 
     @Override
+    protected void onRemove(
+            BlockState state, Level level, BlockPos pos, BlockState next, boolean moving) {
+        if (!next.is(this)
+                && level instanceof ServerLevel world
+                && level.getBlockEntity(pos) instanceof PlushEntity doll) {
+            doll.removed(world);
+        }
+        super.onRemove(state, level, pos, next, moving);
+    }
+
+    @Override
     protected List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
         if (params.getOptionalParameter(LootContextParams.BLOCK_ENTITY) instanceof PlushEntity doll
-                && doll.readable()) {
+                && doll.mayDrop(params.getLevel())) {
             return List.of(doll.copy());
         }
         return List.of();
@@ -146,11 +162,16 @@ public final class PlushBlock extends Block implements EntityBlock {
             return InteractionResult.FAIL;
         }
         if (!level.isClientSide && level.getBlockEntity(pos) instanceof PlushEntity doll) {
-            if (!doll.readable()) {
+            if (!doll.validPlacement() || !PartnerSettings.allowed(player, doll.copy())) {
                 return InteractionResult.FAIL;
             }
             if (player.isShiftKeyDown()) {
                 var stack = doll.copy();
+                if (Partners.numbered(stack)
+                        && Partners.conflict(
+                                (ServerLevel) level, player, Partners.id(stack), null)) {
+                    return InteractionResult.FAIL;
+                }
                 if (!level.removeBlock(pos, false)) {
                     return InteractionResult.FAIL;
                 }
@@ -159,6 +180,7 @@ public final class PlushBlock extends Block implements EntityBlock {
             } else if (!doll.begin(player.getUUID(), level.getGameTime())) {
                 return InteractionResult.FAIL;
             } else {
+                PartnerLife.event(player, doll.copy(), "hug");
                 var clock = Music.at(level, pos);
                 VariantUnlocks.press(
                         player, doll.target(), clock.beat() > 0 && clock.stop() < 0, doll);

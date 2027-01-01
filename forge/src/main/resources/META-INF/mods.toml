@@ -6,7 +6,7 @@ modId="blue_archive_plushies_plus"
 version="${version}"
 displayName="Blue Archive Plushies Plus (Forge development preview)"
 authors="YuHkino"
-description="Plush sewing and variant discovery test for Minecraft 1.21.1. Do not load player worlds."
+description="Companion ownership and handoff test for Minecraft 1.21.1. Do not load player worlds."
 [[dependencies.blue_archive_plushies_plus]]
 modId="minecraft"
 mandatory=true

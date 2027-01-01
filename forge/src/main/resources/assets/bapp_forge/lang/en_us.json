@@ -1,3 +1,11 @@
 {
-  "blue_archive_plushies_plus.sew.space": "Make room in your inventory for the finished plushies."
+  "blue_archive_plushies_plus.sew.space": "Make room in your inventory for the finished plushies.",
+  "blue_archive_plushies_plus.forge.owner": "Hold your registered partner in your off hand. Register regular plushies at a sewing station.",
+  "blue_archive_plushies_plus.forge.arrival": "Gift from %s. See /bapp mail.",
+  "blue_archive_plushies_plus.forge.reconcileFailed": "Cannot reconcile %s. Check the owner, original in the offhand, duplicates and return status.",
+  "blue_archive_plushies_plus.forge.confirm": "Use /bapp confirm within 30 seconds to send and consume one gift box.",
+  "blue_archive_plushies_plus.forge.eligible": "%s eligible for reconciliation. No change made.",
+  "blue_archive_plushies_plus.forge.reconciled": "Cleared the pending return for %s. The original stays in the offhand.",
+  "blue_archive_plushies_plus.forge.done": "Done",
+  "blue_archive_plushies_plus.forge.upgrade": "Face a sewing station with your partner in your offhand. First installation costs 1 amethyst shard and 2 string."
 }

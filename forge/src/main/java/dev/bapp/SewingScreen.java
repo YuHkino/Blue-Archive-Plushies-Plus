@@ -5,93 +5,145 @@ import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 
 final class SewingScreen extends SewingPanel<SewingMenu> {
-    SewingScreen(SewingMenu menu, Inventory inventory, Component title) {
-        super(menu, inventory, title, List.of(), 0, 0);
+    private final List<String> keys = List.copyOf(PartnerBuffs.choices.keySet());
+
+    SewingScreen(SewingMenu menu, Inventory inv, Component title) {
+        super(
+                menu,
+                inv,
+                title,
+                PartnerBuffs.choices.values().stream()
+                        .map(b -> new Buff(b, b.value().getDisplayName()))
+                        .toList(),
+                PartnerBuffs.COST.first().count(),
+                PartnerBuffs.COST.second().count());
     }
 
     @Override
-    protected boolean known(int index) {
-        return menu.known(index);
+    protected boolean known(int i) {
+        return menu.known(i) || minecraft.player.isCreative();
     }
 
     @Override
-    protected SewingCosts.Cost cost(int index) {
-        return menu.prices.forId(RoleLifecycle.designs().get(index));
+    protected SewingCosts.Cost cost(int i) {
+        return menu.prices.forId(RoleLifecycle.designs().get(i));
     }
 
-    @Override
-    protected int action(Action action) {
-        return switch (action) {
-            case LEARN -> SewingMenu.button(design, 0);
-            case MAKE -> SewingMenu.button(design, copies);
-            default -> -1;
-        };
-    }
-
-    @Override
-    protected boolean canPay(Action action) {
-        var slots = minecraft.player.getInventory().items;
-        return switch (action) {
-            case LEARN ->
-                    !known(design)
-                            && !VariantUnlocks.special(RoleLifecycle.designs().get(design))
-                            && slots.stream().anyMatch(stack -> stack.is(Bapp.PATTERN.get()));
-            case MAKE ->
-                    known(design)
-                            && (minecraft.player.isCreative()
-                                    || cost(design).pay(slots, false, copies));
-            default -> false;
-        };
-    }
-
-    @Override
-    protected void extras(GuiGraphics graphics, int mx, int my) {
-        var stack = TabletAccess.preview(RoleLifecycle.designs().get(design));
-        graphics.renderItem(stack, SewingGrid.WORK_X, SewingGrid.WORK_Y);
-        if (hit(SewingGrid.WORK_X, SewingGrid.WORK_Y, 16, 16, mx, my)) {
-            tooltip = stack.getHoverName();
-        }
-    }
-
-    // Ordinary sewing has no partner or recipe-transfer controls.
     @Override
     protected boolean registration() {
-        return false;
+        return menu.registration();
     }
 
     @Override
     protected boolean eligible(ItemStack stack) {
-        return false;
+        return menu.eligible(stack);
     }
 
     @Override
     protected boolean charged(ItemStack stack) {
-        return false;
+        return PartnerRescue.charged(stack);
     }
 
     @Override
     protected boolean unlocked(ItemStack stack) {
-        return false;
-    }
-
-    @Override
-    protected int preferred(ItemStack stack) {
-        return -1;
+        return !"locked".equals(PartnerBuffs.choice(stack));
     }
 
     @Override
     protected int selected(ItemStack stack) {
-        return -1;
+        return keys.indexOf(PartnerBuffs.choice(stack));
+    }
+
+    @Override
+    protected int preferred(ItemStack stack) {
+        return PartnerBuffs.preferred(stack);
     }
 
     @Override
     protected Component recommended(ItemStack stack) {
-        return Component.empty();
+        var buff = PartnerBuffs.choices.get(PartnerBuffs.recommendation(stack));
+        return buff == null ? null : buff.value().getDisplayName();
+    }
+
+    @Override
+    protected int action(Action intent) {
+        return switch (intent) {
+            case LEARN -> SewingMenu.button(design, 0);
+            case MAKE -> partner ? SewingMenu.PARTNER + design : SewingMenu.button(design, copies);
+            case CHARGE -> SewingMenu.CHARGE;
+            case APPLY -> SewingMenu.BUFF + effect;
+            case DISABLE -> SewingMenu.DISABLE;
+            case ADOPT -> SewingMenu.ADOPT;
+        };
+    }
+
+    @Override
+    protected boolean canPay(Action intent) {
+        if (intent == Action.ADOPT) {
+            return registration() && Partners.standard(menu.getSlot(SewingMenu.OFFHAND).getItem());
+        }
+        if (minecraft.player.isCreative()) {
+            return true;
+        }
+        var slots = minecraft.player.getInventory().items;
+        return switch (intent) {
+            case LEARN -> slots.stream().anyMatch(s -> s.is(Bapp.PATTERN.get()));
+            case MAKE -> cost(design).pay(slots, false, copies);
+            case APPLY -> unlocked(doll()) || PartnerBuffs.COST.pay(slots, false);
+            case CHARGE -> slots.stream().anyMatch(s -> s.is(Items.TOTEM_OF_UNDYING));
+            default -> true;
+        };
     }
 
     @Override
     protected void preview() {}
+
+    @Override
+    protected void extras(GuiGraphics g, int mx, int my) {
+        g.fill(6, 137, 52, 214, 0xfff6fbff);
+        text(g, PartnerCommands.text("locate.offhand"), 7, 139, 44, 0xff203e60);
+        button(
+                g,
+                8,
+                195,
+                42,
+                PartnerCommands.text("sew.loadPartner"),
+                menu.canLoadOffhand(),
+                mx,
+                my);
+        if (hit(8, 195, 42, 17, mx, my) || (doll().isEmpty() && hit(25, 42, 24, 24, mx, my))) {
+            tooltip = PartnerCommands.text("sew.loadHint");
+        }
+        button(g, 8, 175, 42, PartnerCommands.text("sew.adopt"), canPay(Action.ADOPT), mx, my);
+        if (hit(8, 175, 42, 17, mx, my)
+                || hit(21, 151, 16, 16, mx, my) && !menu.getSlot(SewingMenu.OFFHAND).hasItem()) {
+            tooltip =
+                    PartnerCommands.text(registration() ? "album.adoptDetails" : "sew.noRegister");
+        }
+    }
+
+    @Override
+    protected boolean extraClick(int x, int y) {
+        if (hit(8, 195, 42, 17, x, y)) {
+            if (menu.canLoadOffhand()) {
+                minecraft.gameMode.handleInventoryMouseClick(
+                        menu.containerId,
+                        SewingMenu.OFFHAND,
+                        0,
+                        ClickType.QUICK_MOVE,
+                        minecraft.player);
+            }
+            return true;
+        }
+        if (!hit(8, 175, 42, 17, x, y)) {
+            return false;
+        }
+        send(Action.ADOPT);
+        return true;
+    }
 }

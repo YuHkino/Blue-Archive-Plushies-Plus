@@ -14,7 +14,7 @@
 | 公共资源源目录 | [src/main/resources](../src/main/resources) | `bapp/` 放角色和规则，`assets/` 放模型、贴图与语言，`data/` 放配方等数据。各端按已支持功能选取内容。 |
 | NeoForge 1.21.1 | [Java](../neoforge/src/main/java) · [资源](../neoforge/src/main/resources) · [构建](../build.gradle) | 平台注册、存档、网络、渲染、JEI 和音乐联动。当前由此端打包 `META-INF/neoforge.mods.toml`、`bapp.mixins.json` 和 `pack.mcmeta`。 |
 | Fabric 1.21.1 | [Java](../fabric/src/main/java) · [资源](../fabric/src/main/resources) · [构建](../fabric/build.gradle) | Fabric 入口、事件、独立台账、命令、Mixin、`fabric.mod.json` 和专属提示。公共资源的选取规则见 `processResources`。 |
-| Forge 1.21.1 缝纫与解锁 | [独立工程](../forge/README.md) | 复用公共 core、档案、生命周期、身份组件、缝纫界面、材料与变体规则。注册、方块实体、按压通信、渲染与 GameTest 独立，不参与完整目标。1.20.1 暂缓。 |
+| Forge 1.21.1 伙伴与交接 | [独立工程](../forge/README.md) | 复用公共 core、档案、生命周期、身份组件、缝纫界面、材料与变体规则。复用 Bond 与 Memories。Forge 独立管理台账、签收、注册、方块实体、通信、渲染与 GameTest，不参与完整目标。1.20.1 暂缓。 |
 
 **示例**　修改羁绊等级阈值只改共享的 `Bond`。修改物品上的 UUID 读写约定要核对 1.21.1 的 `CompanionIdentity`，并验证两端的存档。死亡事件、交接落盘和界面注册分别在各加载器下接入。不同加载器之间不直接引用对方的源码目录。
 

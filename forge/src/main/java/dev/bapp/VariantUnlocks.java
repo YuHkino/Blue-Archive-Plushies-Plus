@@ -83,6 +83,7 @@ public final class VariantUnlocks {
                             StandardCharsets.UTF_8)) {
                 buffs = JsonParser.parseReader(source).getAsJsonObject();
             }
+            PartnerBuffs.recommendations(buffs);
             var bases = bases(buffs);
             for (String id : Bapp.PLUSHIES.keySet()) {
                 String base = bases.getOrDefault(id, id);

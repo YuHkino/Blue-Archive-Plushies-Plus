@@ -7,6 +7,7 @@ import java.util.Set;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.item.BlockItem;
@@ -27,7 +28,7 @@ import net.minecraftforge.registries.DeferredRegister;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.registries.RegistryObject;
 
-/** Ordinary plushies only. No companion ledger in this build. */
+/** Forge entry point for plushies, sewing and companion services. */
 @Mod(Bapp.ID)
 public final class Bapp {
     public static final String ID = "blue_archive_plushies_plus";
@@ -43,6 +44,8 @@ public final class Bapp {
             MENUS.register("sewing_station", () -> IForgeMenuType.create(SewingMenu::client));
     static final RegistryObject<SewingStation> STATION =
             BLOCKS.register("sewing_station", SewingWorkbench::new);
+    static final RegistryObject<Item> GIFT =
+            ITEMS.register("gift_box", () -> new Item(new Item.Properties()));
     static final RegistryObject<Item> PATTERN =
             ITEMS.register("blank_pattern", () -> new Item(new Item.Properties()));
     static final Map<String, RegistryObject<PlushItem>> PLUSHIES = new LinkedHashMap<>();
@@ -71,18 +74,23 @@ public final class Bapp {
         }
     }
 
-    // Partner progression and pinned poses belong to later Forge batches.
+    static ResourceLocation id(String path) {
+        return ResourceLocation.fromNamespaceAndPath(ID, path);
+    }
+
+    // Pinned poses arrive with the animation port.
     static boolean pinned(PlushEntity doll) {
         return false;
     }
 
     static boolean bondAtLeast(Player player, ItemStack stack, int threshold) {
-        return false;
+        return PartnerLife.owned(player, stack) && PartnerLife.level(player, stack) >= threshold;
     }
 
     private static void commonSetup(FMLCommonSetupEvent event) {
         event.enqueueWork(
                 () -> {
+                    PartnerBuffs.init();
                     VariantUnlocks.load();
                     var bus = MinecraftForge.EVENT_BUS;
                     UnlockSignals.register(bus);
@@ -121,6 +129,7 @@ public final class Bapp {
                                         (parameters, output) -> {
                                             output.accept(STATION.get());
                                             output.accept(PATTERN.get());
+                                            output.accept(GIFT.get());
                                             for (String id : RoleLifecycle.designs()) {
                                                 output.accept(DESIGNS.get(id).get());
                                             }
@@ -133,6 +142,8 @@ public final class Bapp {
         ITEMS.register(bus);
         ENTITIES.register(bus);
         MENUS.register(bus);
+        PartnerSettings.load();
+        PartnerEvents.register();
         SewingMenu.register();
         bus.addListener(Bapp::commonSetup);
         tab.register(bus);

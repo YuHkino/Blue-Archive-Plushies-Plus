@@ -21,7 +21,7 @@ python -B scripts/build.py --all --voices voices/listened32.json --label voiced-
 | fabric-1.21.1 | fabric | 21 | 2 | 完整构建，实验支持，保留 +fabric.experimental |
 | forge-1.20.1 | 暂缓 | 17 规划 | 待定 | 不参与构建 |
 | fabric-1.21.1-hina-probe | 旧样例 | 21 | 无 | 仅底层兼容命令 |
-| forge-1.21.1 | [独立工程](../forge/README.md) | 21 | 无 | 普通娃娃、缝纫与解锁开发验证，不参与完整构建 |
+| forge-1.21.1 | [独立工程](../forge/README.md) | 21 | 无 | 普通娃娃、缝纫、解锁与伙伴交接开发验证，不参与完整构建 |
 
 `--all` 在本机顺序运行可构建目标，避免并行占满内存。每个任务有独立源码、输出与测试世界，复用可信依赖缓存。双端共用角色内容，联机与存档仍按同一加载器和版本隔离。
 

@@ -4,11 +4,12 @@ plugins {
     id 'java'
     id 'net.minecraftforge.gradle' version '6.0.54'
 }
-version = '1.2.0-beta.3-dev.3'
+version = '1.2.0-beta.3-dev.4'
 group = 'dev.bapp'
 base.archivesName = 'bapp-forge-1.21.1-development'
 java.toolchain.languageVersion = JavaLanguageVersion.of(21)
 minecraft {
+    accessTransformer = file('src/main/resources/META-INF/accesstransformer.cfg')
     mappings channel: 'official', version: '1.21.1'
     runs {
         gameTestServer {
@@ -29,6 +30,7 @@ sourceSets.main.java {
     srcDir '../common/minecraft-1.21.1/src/main/java'
     include 'dev/bapp/client/SewingPanel.java', 'dev/bapp/client/DirectoryPage.java',
             'dev/bapp/TabletAccess.java', 'dev/bapp/TabletPlatform.java'
+    include 'dev/bapp/Partner*.java', 'dev/bapp/MailCommands.java'
     include 'dev/bapp/Sewing*.java', 'dev/bapp/StorageProbe.java', 'dev/bapp/Patterns.java',
             'dev/bapp/Variant*.java', 'dev/bapp/UnlockSignals.java', 'dev/bapp/Music.java'
     include 'dev/bapp/core/**', 'dev/bapp/Bapp.java', 'dev/bapp/Plush*.java', 'dev/bapp/StudentCatalog.java',
@@ -54,7 +56,11 @@ processResources {
     inputs.file(catalogue)
     from('../src/main/resources') {
         include 'bapp/plushies.json', 'bapp/lifecycle.json', 'bapp/buffs.json',
-                'bapp/variant_unlocks.json', 'bapp/unlock_events.json'
+                'bapp/variant_unlocks.json', 'bapp/unlock_events.json', 'bapp/effects.json'
+        exclude 'data/blue_archive_plushies_plus/advancement/companions/pin.json'
+        include 'data/blue_archive_plushies_plus/recipe/gift_box.json',
+                'data/blue_archive_plushies_plus/advancement/recipes/misc/gift_box.json',
+                'data/blue_archive_plushies_plus/advancement/companions/**'
         include 'data/blue_archive_plushies_plus/sewing.json',
                 'data/blue_archive_plushies_plus/recipe/sewing_station.json',
                 'data/blue_archive_plushies_plus/recipe/blank_pattern.json',
@@ -66,6 +72,7 @@ processResources {
     filesMatching('META-INF/mods.toml') { expand version: project.version }
     from('../src/main/resources/assets/blue_archive_plushies_plus') { assetsSpec ->
         into 'assets/blue_archive_plushies_plus'
+        include 'models/item/gift_box.json', 'textures/item/gift_box.png'
         include 'models/item/blank_pattern.json', 'textures/item/blank_pattern.png',
                 'blockstates/sewing_station.json', 'models/block/sewing_station*.json',
                 'textures/block/sewing_station*.png', 'models/item/sewing_station.json'
@@ -106,8 +113,8 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
         doLast {
             def log = logFile.get().asFile
             if (!log.isFile() || log.lastModified() < started ||
-                    !log.getText('UTF-8').contains('All 15 required tests passed')) {
-                throw new GradleException('Forge did not report fifteen passing smoke tests')
+                    !log.getText('UTF-8').contains('All 32 required tests passed')) {
+                throw new GradleException('Forge did not report 32 passing smoke tests')
             }
         }
     }
@@ -127,6 +134,10 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
             def assets = 'assets/blue_archive_plushies_plus/'
             def required = [
                 'META-INF/mods.toml', 'pack.mcmeta', 'dev/bapp/Bapp.class',
+                'dev/bapp/PartnerLedger.class', 'dev/bapp/PartnerMail.class', 'dev/bapp/Partners.class',
+                'dev/bapp/PartnerRescue.class', 'dev/bapp/PartnerEvents.class', 'bapp/effects.json',
+                'META-INF/accesstransformer.cfg', 'data/blue_archive_plushies_plus/recipe/gift_box.json',
+                assets + 'models/item/gift_box.json', assets + 'textures/item/gift_box.png',
                 'dev/bapp/SewingScreen.class', 'dev/bapp/client/SewingPanel.class', 'dev/bapp/SewingMenu.class', 'dev/bapp/SewingStation.class', 'dev/bapp/VariantRules.class',
                 'bapp/variant_unlocks.json', 'data/blue_archive_plushies_plus/sewing.json',
                 assets + 'models/item/blank_pattern.json', assets + 'models/item/sewing_station.json',

@@ -7,6 +7,7 @@ import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.protocol.game.ClientboundBlockEntityDataPacket;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -86,8 +87,28 @@ final class PlushEntity extends BlockEntity {
         super(Bapp.PLUSH.get(), pos, state);
     }
 
+    @Override
+    public void onLoad() {
+        super.onLoad();
+        if (level instanceof ServerLevel && Partners.numbered(stored)) {
+            PartnerEvents.track(this, true);
+        }
+    }
+
+    @Override
+    public void setRemoved() {
+        if (level instanceof ServerLevel) {
+            PartnerEvents.track(this, false);
+        }
+        super.setRemoved();
+    }
+
     void store(ItemStack source) {
         stored = source.copyWithCount(1);
+        if (level instanceof ServerLevel world && Partners.numbered(stored)) {
+            PartnerLedger.get(world).place(stored, world, worldPosition);
+            PartnerEvents.track(this, true);
+        }
         unreadable = null;
         setChanged();
     }
@@ -96,7 +117,62 @@ final class PlushEntity extends BlockEntity {
         return !stored.isEmpty()
                 && stored.getCount() == 1
                 && stored.is(getBlockState().getBlock().asItem())
-                && PlushItem.ordinary(stored);
+                && (Partners.standard(stored) || Partners.numbered(stored));
+    }
+
+    boolean standard() {
+        return Partners.standard(stored);
+    }
+
+    boolean validPlacement() {
+        if (!readable()) {
+            return false;
+        }
+        if (!(level instanceof ServerLevel world)) {
+            return false;
+        }
+        var ledger = PartnerLedger.get(world);
+        if (standard()) {
+            return ledger.occupant(world, worldPosition) == null;
+        }
+        return ledger.matches(stored) && ledger.at(Partners.id(stored), world, worldPosition);
+    }
+
+    private boolean released;
+
+    boolean mayDrop(ServerLevel source) {
+        if (standard()) {
+            return readable() && PartnerLedger.get(source).occupant(source, worldPosition) == null;
+        }
+        return validPlacement()
+                || released
+                        && level instanceof ServerLevel world
+                        && PartnerLedger.get(world).matches(stored)
+                        && !PartnerLedger.get(world).placed(Partners.id(stored));
+    }
+
+    void removed(ServerLevel world) {
+        if (standard()) {
+            return;
+        }
+        var ledger = PartnerLedger.get(world);
+        if (validPlacement()) {
+            released = true;
+            ledger.remove(Partners.id(stored), world, worldPosition);
+        } else if (unreadable != null || !stored.isEmpty()) {
+            ledger.preserve(
+                    unreadable != null
+                            ? quarantineTag()
+                            : (CompoundTag) stored.save(world.registryAccess()),
+                    world,
+                    worldPosition);
+        }
+    }
+
+    private CompoundTag quarantineTag() {
+        var tag = new CompoundTag();
+        tag.put("stack", unreadable.copy());
+        return tag;
     }
 
     ItemStack copy() {
