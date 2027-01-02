@@ -58,8 +58,9 @@ def prepare(selection, catalogue, speakers, families, *, check_only=False):
     selected = json.loads(selection.read_text('utf8'), object_pairs_hook=unique)
     counts = Counter()
     sounds, files, pools = {}, {}, {}
+    library_only = set()
     for actor, groups in selected.items():
-        if not isinstance(groups,dict) or not groups or not set(groups)<={'chat','hold','release','rescue'}:
+        if not isinstance(groups,dict) or not groups or not set(groups)<={'chat','hold','release','rescue','library'}:
             raise ValueError('Invalid direct event groups: '+actor)
         if speakers is not None and actor not in catalogue and actor not in speakers.values():
             raise ValueError('Unknown speaker: '+actor)
@@ -87,14 +88,20 @@ def prepare(selection, catalogue, speakers, families, *, check_only=False):
                 if not check_only:
                     files[assets+'sounds/'+key+'.ogg'] = data
                 counts[category] += 1
-            pools[actor][category] = keys
+            if category=='library':
+                library_only.update(keys)
+            else:
+                pools[actor][category] = keys
     parents=family_parents(families)
     if speakers is None:
         assert all(len(g)==4 for g in pools.values()), 'legacy voice selections require four pools'
     library = selection.with_suffix('.library.json')
     if library.is_symlink() or library.resolve().parent != selection.parent.resolve():
         raise ValueError('Expected local voice library')
-    books, overrides=manifests(library, catalogue, parents, sounds)
+    referenced = set()
+    books, overrides = manifests(library, catalogue, parents, sounds, referenced=referenced)
+    if library_only - referenced:
+        raise ValueError('Unreferenced library recording: '+min(library_only-referenced))
     for role, manifest in books.items():
         files[assets+'voice_library/'+role+'.json'] = manifest
     for doll in catalogue:

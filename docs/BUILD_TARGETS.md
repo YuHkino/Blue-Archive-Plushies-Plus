@@ -40,7 +40,7 @@ python -B scripts/build.py --all --voices voices/listened32.json --label voiced-
 
 ## 远端普通版
 
-[工作流](../.github/workflows/build.yml)定义 develop 指定路径变更触发和手动选择。预检任务从可信提交导出快照，按注册表生成矩阵。构建任务各自在同一提交重新导出，核对预检摘要，执行普通包和无 JEI 测试。只上传白名单内的普通 JAR 和报告作为 7 天 Actions 附件，不创建 Release，不上传语音。每个目标独立报告，单端通过不代表整批成功。工作流文件须存在于默认分支才能使用 [GitHub 手动运行入口](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。工作区文件尚未推送时，远端不会执行。
+[工作流](../.github/workflows/build.yml)定义 develop 指定路径变更触发和手动选择。默认从可信提交导出快照；手动运行可按 [Studio 构建说明](STUDIO_BUILD.md) 指定同仓库内容提交及审核摘要。预检任务校验快照，按注册表生成矩阵。构建任务各自在相同来源重新准备快照，核对预检摘要，执行普通包和无 JEI 测试。只上传白名单内的普通 JAR 和报告作为 7 天 Actions 附件，不创建 Release，不上传语音。每个目标独立报告，单端通过不代表整批成功。工作流文件须存在于默认分支才能使用 [GitHub 手动运行入口](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)。工作区文件尚未推送时，远端不会执行。
 
 ## 后续接入 Forge
 

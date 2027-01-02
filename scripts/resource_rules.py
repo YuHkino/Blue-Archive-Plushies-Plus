@@ -65,14 +65,18 @@ def validate_event(row,label):
     require(set(row)==fields,label)
 
 
+FIXED_TRIGGERS = {'dance':None,'paper':None,'snow':None,'minecart':None,
+                  'offhand':'item','explosion':'radius','biomes':'count'}
+PRESS_CONDITIONS = ('music','snow','rain','night','offhand')
+
+
 def validate_unlocks(data,buffs,active):
     require(isinstance(data,dict) and set(data)=={'version','rules'}
             and type(data['version']) is int and data['version'] in (1,2,3)
             and isinstance(data['rules'],dict),'variant_unlocks.version')
     bases={v:k for k,row in buffs.items() for v in row.get('variants',[])}
     bases.update({k:row['student'] for k,row in buffs.items() if 'student' in row})
-    fields={'dance':None,'paper':None,'snow':None,'minecart':None,
-            'offhand':'item','explosion':'radius','biomes':'count'}
+    fields = FIXED_TRIGGERS
     for key,r in data['rules'].items():
         label='variant_unlocks.'+key
         require(key in bases and isinstance(r,dict),label)
@@ -85,7 +89,7 @@ def validate_unlocks(data,buffs,active):
             conditions=r.get('conditions')
             require(data['version']>=2 and r.get('match') in ('all','any')
                     and isinstance(conditions,list) and 1<=len(conditions)<=5
-                    and all(c in ('music','snow','rain','night','offhand') for c in conditions)
+                    and all(c in PRESS_CONDITIONS for c in conditions)
                     and len(set(conditions))==len(conditions),label)
             require(key not in active or bases[key] in active,label)
             required={'trigger','match','conditions'}

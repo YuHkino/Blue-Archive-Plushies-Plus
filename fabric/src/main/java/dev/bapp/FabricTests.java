@@ -140,6 +140,7 @@ public final class FabricTests implements FabricGameTest {
                                         .toList()),
                 "catalogue");
         for (String role : RoleLifecycle.designs()) {
+            com.mojang.logging.LogUtils.getLogger().info("BAPP_CONTENT_ROLE {}", role);
             var item = Bapp.PLUSHIES.get(role);
             h.assertTrue(BuiltInRegistries.ITEM.get(Bapp.id(role)) == item, "item " + role);
             var stack = new ItemStack(item);

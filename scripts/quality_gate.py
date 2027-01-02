@@ -28,6 +28,21 @@ def run(*args):
     subprocess.run(args, cwd=ROOT, check=True)
 
 
+def script_tests(*, private):
+    if not __debug__ or os.environ.get('PYTHONOPTIMIZE'):
+        raise SystemExit('Python assertions must be enabled')
+    suite = unittest.defaultTestLoader.discover(str(ROOT/'scripts'), pattern='test_*.py')
+    result = unittest.TextTestRunner().run(suite)
+    optional = {'test_resources.Rules.'+name for name in (
+        'test_voice_pack_end_to_end','test_mixed_sources','test_all_local_without_archives')}
+    skipped = {test.id() for test,_ in result.skipped}
+    if not result.wasSuccessful() or result.testsRun < 76 or skipped - (set() if private else optional):
+        raise SystemExit('Incomplete Python suite; check failures and optional fixtures')
+
+
+    return result
+
+
 def main():
     if not __debug__ or os.environ.get('PYTHONOPTIMIZE'):
         raise SystemExit('Python assertions must be enabled')
@@ -36,10 +51,7 @@ def main():
     if not os.environ.get('GRADLE_USER_HOME') or not Path(os.environ['GRADLE_USER_HOME']).is_absolute():
         raise SystemExit('Set GRADLE_USER_HOME to an absolute offline cache path')
     version, = re.findall(r'(?m)^mod_version=(\S+)$', (ROOT/'gradle.properties').read_text('utf8'))
-    suite = unittest.defaultTestLoader.discover(str(ROOT/'scripts'), pattern='test_*.py')
-    result = unittest.TextTestRunner().run(suite)
-    if not result.wasSuccessful() or result.skipped or result.testsRun < 76:
-        raise SystemExit('Incomplete Python suite; check failures and optional fixtures')
+    result = script_tests(private=True)
     gradle = ['gradlew.bat'] if os.name=='nt' else ['sh','gradlew']
     gradle += ['--offline','--project-cache-dir',str(PROFILE/'cache'),'--init-script',
                'scripts/validation.init.gradle','-PvalidationProfile=public','build','runGameTestServer']
@@ -60,4 +72,7 @@ def main():
 
 
 if __name__ == '__main__':
-    main()
+    if sys.argv[1:]==['--public-scripts']:
+        script_tests(private=False)
+    else:
+        main()

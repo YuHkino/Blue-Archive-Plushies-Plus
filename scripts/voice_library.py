@@ -101,7 +101,7 @@ def family_parents(families):
     return parents
 
 
-def manifests(path, catalogue, parents, sounds):
+def manifests(path, catalogue, parents, sounds, *, referenced=None):
     if not path.exists():
         return {}, {}
     files = json.loads(path.read_bytes(), object_pairs_hook=unique)
@@ -112,6 +112,8 @@ def manifests(path, catalogue, parents, sounds):
         base = parents.get(role)
         inherited = resolve(files[base], {}, sounds) if base in files else {}
         lines = resolve(data, inherited, sounds)
+        if referenced is not None:
+            referenced.update(line['sound'] for line in lines.values())
         if data.get('syncPools') is True:
             groups = pools[role] = {}
             for line in lines.values():

@@ -1,5 +1,7 @@
 # 资源接口变更记录
 
+1.2.0-beta.3-dev.10 · [Studio 查询、审核与构建](STUDIO_BUILD.md)新增结构化校验、PNG 尺寸限制和公共翻译键保护。[语音选择](STUDIO_CONTENT.md)增加 library 分组。Content 1.x 及运行时存档不变。
+
 1.2.0-beta.2.3-dev.2 · Fabric 注册 `note` 与 `star` 并打包两个粒子定义。两端共用 PNG、主题色与粒子渲染类。详见[双端差异](BETA_2_3_PARITY.md)。
 
 <a id="tablet-audit"></a>

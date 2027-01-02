@@ -5,13 +5,22 @@ from pathlib import Path
 import sys
 
 from build_targets import ROOT, FULL, VERSION, REGISTRY, artifact
-from content import digest, load, require
+from content import check_ready, convert, digest, export, load, require, write_new
 from local_bundle import sha
 
 
 def plan(selected):
     require(selected=='all' or selected in FULL,'Unknown CI target')
     return [dict(target=k,java=REGISTRY[k]['java']) for k in FULL if selected in ('all',k)]
+
+
+def prepare(folder, source=None, expected=None):
+    files = load(source) if source else export()
+    if source:
+        require(expected and digest(files)==expected, 'Content approval digest mismatch')
+    convert(files,release=True)
+    check_ready(files)
+    write_new(folder,files)
 
 
 def verify(target,expected,folder):
@@ -31,7 +40,11 @@ def verify(target,expected,folder):
 
 
 if __name__=='__main__':
-    if sys.argv[1]=='--verify':
+    if sys.argv[1]=='--prepare':
+        external = os.getenv('CONTENT_COMMIT')
+        prepare(ROOT/'.local/snapshot',ROOT/'.local/incoming/content' if external else None,
+                os.getenv('CONTENT_SHA256'))
+    elif sys.argv[1]=='--verify':
         verify(os.environ['TARGET'],os.environ['EXPECTED'],ROOT/'test-builds'/VERSION/'ci')
     else:
         matrix = plan(os.environ['SELECTED'])

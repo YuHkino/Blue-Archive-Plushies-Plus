@@ -589,6 +589,7 @@ public final class SewingTests {
     public static void missingComponents(GameTestHelper h) {
         var regs = h.getLevel().registryAccess();
         for (var entry : Bapp.PLUSHIES.entrySet()) {
+            com.mojang.logging.LogUtils.getLogger().info("BAPP_CONTENT_ROLE {}", entry.getKey());
             var fresh = new ItemStack(entry.getValue().get());
             CompoundTag saved = (CompoundTag) fresh.save(regs);
             h.assertTrue(

@@ -7,6 +7,7 @@ import re
 import tempfile
 
 import role_history
+from texture_check import MAX_TEXTURE, check_png
 from motion_resources import validate_motions
 from voice_library import KEY, LIMIT, family_parents
 from resource_rules import NS, decode, require, validate
@@ -20,6 +21,29 @@ TABLES = 'plushies buffs lifecycle colors materials schools speakers variant_unl
 MANIFEST = decode((ROOT/'scripts/compat/content-v1.json').read_bytes())
 MODULES = MANIFEST['requires']
 TAG = D+'tags/item/plushies.json'
+
+UI_KEYS = {NS+'.album.file.'+key for key in ('play','playing','locked')}
+
+
+def supported_modules():
+    return {k: [1,2,3] if k=='variant_unlocks' else [v] for k,v in MODULES.items()}
+
+
+def capabilities():
+    from resource_rules import BASELINE, EVENTS, FIXED_TRIGGERS, PRESS_CONDITIONS, RESERVED, SCHOOLS
+    from build import describe
+    history = decode(role_history.BASE.read_bytes())
+    return dict(describe(), protocol=MANIFEST['protocol'], major=MANIFEST['major'],
+                locales=LOCALES, schools=sorted(SCHOOLS), reservedIds=sorted(RESERVED),
+                effects=decode(BASELINE.read_bytes())['effects'], requiredUI=sorted(UI_KEYS),
+                maxTextureSide=MAX_TEXTURE, history=history, historySha256=history_hash(history),
+                unlocks=dict(v1=dict(fields=FIXED_TRIGGERS, integerRange=[1,32],
+                                     itemPattern='minecraft:[a-z0-9_.-]+', excluded=['minecraft:air']),
+                             v2=dict(press=PRESS_CONDITIONS, match=['all','any']), v3=EVENTS))
+
+
+def history_hash(history):
+    return hashlib.sha256(encode(dict(sorted(history.items())))).hexdigest()
 
 
 def encode(value):
@@ -161,6 +185,19 @@ def check_profiles(files, ids, keys):
     return profiles
 
 
+def missing_profiles(files):
+    roles = decode(files['catalog/lifecycle.json'])['roles']
+    parents = family_parents(decode(files['catalog/buffs.json']))
+    active = {parents.get(k,k) for k,row in roles.items() if row['state']=='active'}
+    profiles = check_profiles(files,decode(files['catalog/plushies.json']),set())
+    return sorted(k for k in active if not profiles.get(k,{}).get('fields'))
+
+
+def check_ready(files):
+    missing = missing_profiles(files)
+    require(not missing, 'Missing base profile fields: '+', '.join(missing))
+
+
 def inspect_content(files):
     """Non-authoritative view for integration checks, never written back into the source."""
     def table(name):
@@ -187,6 +224,21 @@ def candidate(out):
     return {k:dict(state=v['state'],revision=v['revision'],
                    visual=role_history.visual(out.get,k) if v['state']!='legacy' else None)
             for k,v in roles.items()}
+
+
+def review(files, resources):
+    before = decode(role_history.BASE.read_bytes())
+    after = candidate(resources)
+    changes = []
+    for key,row in sorted(after.items()):
+        previous = before.get(key)
+        if previous != row:
+            changes.append(dict(role=key, before=previous, after=row,
+                                fields=[k for k in row if not previous or previous.get(k)!=row[k]]))
+    report = dict(version=1,contentSha256=digest(files),historySha256=history_hash(before),
+                  candidateSha256=history_hash(after),changes=changes)
+    report['reviewSha256'] = hashlib.sha256(encode(report)).hexdigest()
+    return report
 
 
 def convert(files, *, release=False):
@@ -233,7 +285,8 @@ def convert(files, *, release=False):
         for ref in refs:
             require(re.fullmatch(NS+r':block/plush/[a-z0-9_-]+', ref), key+': texture '+ref)
             name = 'textures/'+ref.split('/')[-1]+'.png'
-            require(files[name].startswith(b'\x89PNG\r\n\x1a\n'), name)
+            if name not in paths:
+                check_png(files[name], name)
             paths[name] = A+'textures/block/plush/'+name.split('/')[-1]
     out = {path:files[name] for name,path in paths.items()}
     out[TAG] = encode(dict(replace=False, values=[NS+':'+key for key in table('lifecycle')['roles']]))
@@ -241,7 +294,7 @@ def convert(files, *, release=False):
         path = 'bapp/'+name+'.json'
         out[path] = (RES/path).read_bytes()
     validate(out.get)
-    keys = strings(ids,motions)
+    keys = strings(ids,motions) | UI_KEYS
     check_profiles(files, ids, keys)
     old = strings(decode((RES/'bapp/plushies.json').read_bytes()),
                   decode((RES/'bapp/motions.json').read_bytes())['files'])
@@ -275,18 +328,39 @@ def convert(files, *, release=False):
 
 if __name__ == '__main__':
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument('action',choices=['export','check','render','review','inspect'])
-    cli.add_argument('folder',type=Path)
+    cli.add_argument('action',choices=['export','check','render','review','inspect','capabilities','approve'])
+    cli.add_argument('folder',type=Path,nargs='?')
     cli.add_argument('--out',type=Path)
+    cli.add_argument('--review-sha256')
+    cli.add_argument('--json',action='store_true')
+    cli.add_argument('--ready',action='store_true',help='require GameTest-ready base profiles')
     cli.add_argument('--locked',action='store_true')
     cli.add_argument('--voice-selection',type=Path,help='check private selection and optional .library.json only')
     args = cli.parse_args()
+    if args.ready and args.action!='check':
+        cli.error('--ready only applies to check')
+    if args.json:
+        if args.action!='check' or not args.folder or args.out:
+            cli.error('use check FOLDER --json')
+        from content_feedback import check
+        report = check(args.folder,args.locked,args.voice_selection,args.ready)
+        print(json.dumps(report))
+        raise SystemExit(0 if report['ok'] else 1)
+    if args.action=='capabilities':
+        print(json.dumps(capabilities()))
+        raise SystemExit(0)
+    if not args.folder:
+        cli.error('folder required')
     if args.voice_selection and args.action!='check':
         cli.error('--voice-selection only applies to check')
-    if (args.action in ('render','review')) != bool(args.out):
-        cli.error('render and review require --out NEW_DIRECTORY')
+    if (args.action=='approve') != bool(args.review_sha256):
+        cli.error('approve requires --review-sha256')
+    if (args.action in ('render','review','approve')) != bool(args.out):
+        cli.error('render, review and approve require --out NEW_DIRECTORY')
     data = export() if args.action=='export' else load(args.folder)
     resources = convert(data,release=args.locked)
+    if args.ready:
+        check_ready(data)
     if args.voice_selection:
         from voice_pack import check_selection
         check_selection(args.voice_selection, resources)
@@ -296,7 +370,12 @@ if __name__ == '__main__':
     if args.action=='export':
         write_new(args.folder,data)
     elif args.action=='review':
-        write_new(args.out,{'roles.candidate.json':encode(candidate(resources))})
+        write_new(args.out,{'roles.candidate.json':encode(candidate(resources)),
+                            'review.json':encode(review(data,resources))})
+    elif args.action=='approve':
+        report = review(data,resources)
+        require(report['reviewSha256']==args.review_sha256, 'Stale review or snapshot')
+        write_new(args.out,{'roles.json':encode(candidate(resources)), 'approval.json':encode(report)})
     elif args.out:
         write_new(args.out,resources)
     print('content-v1',digest(data),len(resources),'resources')

@@ -50,7 +50,7 @@ python -B scripts/content_build.py .local/content-v1 fabric-1.21.1 .local/out-fa
 1. Studio 先检查协议及工作区基线摘要；编辑草稿，在新目录写出完整目录并检查差异。内容只作为数据，切勿运行其中脚本。程序退出码非零即失败，保留上次成功快照，输出错误字段，不用默认值覆盖。无损保存不了则只读。
 2. 普通 check 允许待审新增。render 只生成资源覆盖层，不是完整 Mod；不要直接覆盖源码。新增或调整 revision 后由维护者核对生命周期、来源、模型/动作，按[历史锁](../scripts/role_history.py)审查候选并同步核心兼容锁，不能由内容包替换 trusted lock。锁未同步前 --locked 和两个构建均拒绝。
 3. JDK 21，离线需提前准备依赖。NeoForge 和 Fabric 1.21.1 均支持完整工程。推荐使用[统一构建接口](STUDIO_BUILD.md)一次读取快照，核对同一 contentSha256 与各自产物校验值。旧 hina-probe 仅用于样例回归，Forge 尚未开放。
-4. Studio 首次联调应在隔离副本做无修改往返、改名改色、增加普通款/变体、验证继承和未知字段、缺能力只读、冲突拒写和回退。再设计远端触发：内容提交固定 SHA，可信核心固定提交和转换器，每目标独立执行上述命令并汇总结果；仅产出待审核附件，禁止自动发布。当前没有建立远端内容仓库、触发器或全平台流水线。
+4. Studio 首次联调应在隔离副本做无修改往返、改名改色、增加普通款/变体、验证继承和未知字段、缺能力只读、冲突拒写和回退。远端手动构建见 [Studio 构建接口](STUDIO_BUILD.md)。使用固定本体版本和同仓库内容提交，分别核对每个完整目标的附件，禁止自动发布。
 
 ## 维护者接收清单
 
@@ -87,6 +87,7 @@ python -B scripts/content.py check .local/content-v1 --voice-selection .local/pr
 {"hina":{"version":1,"entries":[{"id":"greeting","category":"chat","sound":"voice/hina/greeting","captions":{"zh_cn":"你好","en_us":"Hello","ja_jp":"こんにちは","ko_kr":"안녕하세요"}}]}}
 ```
 
+- dev.10 可在 selection.json 使用 `{"hina":{"library":["hina/one.ogg"]}}`。相邻 selection.library.json 必须有有效条目引用 voice/hina/one 且提供四语字幕。library 不向 chat 注入录音。仅试听用 category=preview，自动触发可选 category=idle 或 eat 并启用 syncPools。syncPools 会覆盖该款原有池，须保留仍需触发的条目。不要重复列出同一声音。
 - 直接池支持 chat、hold、release、rescue。文件相对于选择清单，直接父目录名等于说话人；事件名为 voice/说话人/文件名去扩展名，只用小写字母、数字、下划线和分隔斜杠。单声道 24 kHz Vorbis，0.3 秒 < 时长 < 12 秒。检查封装字段，不代替实际听审。
 - 鉴赏行 ID 稳定，四语字幕各 1–240 个 UTF-16 单元，输入及合并后最多 30 行。可选 triggers 为 idle、encounter、eat、eat_moving。仅明确需要覆盖自动池时启用 syncPools；空池语义和实际打包见[资源协议](RESOURCE_CONTRACT.md)与[开发指南](development.md)。预检不会把语音写入 render 或 content_build 产物。
 

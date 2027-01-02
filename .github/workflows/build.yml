@@ -15,11 +15,22 @@ name: BAPP verified builds
       - '.github/workflows/build.yml'
   workflow_dispatch:
     inputs:
+      content_commit:
+        description: Optional same-repository commit SHA with a content/ snapshot
+        type: string
+        required: false
+      content_sha256:
+        description: Required approved content digest for an external snapshot
+        type: string
+        required: false
       target:
         description: Loader target
         type: choice
         default: all
         options: [all, neoforge-1.21.1, fabric-1.21.1]
+env:
+  CONTENT_COMMIT: ${{ inputs.content_commit }}
+  CONTENT_SHA256: ${{ inputs.content_sha256 }}
 permissions:
   contents: read
 jobs:
@@ -60,10 +71,23 @@ jobs:
           }
           fixture org.joml joml 1.10.5 cac9f22f83a7aa33eebda73c16ff5261e3cb4911b6bafcf4c79ea486099d0c9a
           fixture com.google.code.gson gson 2.10.1 4241c14a7727c34feea6507ec801318a3d4a90f070e4525681079fb94ee4c593
+      - name: Validate content reference
+        shell: bash
+        run: |
+          if [[ -n "$CONTENT_COMMIT" || -n "$CONTENT_SHA256" ]]; then
+            [[ "$CONTENT_COMMIT" =~ ^[0-9a-f]{40}$ && "$CONTENT_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          fi
+      - uses: actions/checkout@v4
+        if: env.CONTENT_COMMIT != ''
+        with:
+          ref: ${{ env.CONTENT_COMMIT }}
+          path: .local/incoming
+          sparse-checkout: content
+          persist-credentials: false
       - name: Check scripts and snapshot
         run: |
-          python -B -m unittest discover -s scripts
-          python -B scripts/content.py export .local/snapshot --locked
+          python -B scripts/quality_gate.py --public-scripts
+          python -B scripts/ci_plan.py --prepare
       - id: plan
         env:
           SELECTED: ${{ inputs.target || 'all' }}
@@ -87,12 +111,25 @@ jobs:
         with:
           distribution: temurin
           java-version: ${{ matrix.java }}
+      - name: Validate content reference
+        shell: bash
+        run: |
+          if [[ -n "$CONTENT_COMMIT" || -n "$CONTENT_SHA256" ]]; then
+            [[ "$CONTENT_COMMIT" =~ ^[0-9a-f]{40}$ && "$CONTENT_SHA256" =~ ^[0-9a-f]{64}$ ]] || exit 1
+          fi
+      - uses: actions/checkout@v4
+        if: env.CONTENT_COMMIT != ''
+        with:
+          ref: ${{ env.CONTENT_COMMIT }}
+          path: .local/incoming
+          sparse-checkout: content
+          persist-credentials: false
       - name: Build regular JAR and run GameTests without JEI
         env:
           TARGET: ${{ matrix.target }}
           EXPECTED: ${{ needs.content.outputs.digest }}
         run: |
-          python -B scripts/content.py export .local/snapshot --locked
+          python -B scripts/ci_plan.py --prepare
           python -B scripts/build.py --source .local/snapshot --target "$TARGET" --label ci --online --gate plain
           python -B scripts/ci_plan.py --verify
       - uses: actions/upload-artifact@v4

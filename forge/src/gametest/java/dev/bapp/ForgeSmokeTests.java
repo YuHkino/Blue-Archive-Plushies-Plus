@@ -199,6 +199,7 @@ public final class ForgeSmokeTests {
             var catalogue = StudentCatalog.read(input);
             h.assertTrue(!RoleLifecycle.designs().isEmpty(), "empty creative catalogue");
             for (String role : catalogue.keySet()) {
+                com.mojang.logging.LogUtils.getLogger().info("BAPP_CONTENT_ROLE {}", role);
                 var block = BuiltInRegistries.BLOCK.get(id(role));
                 var item = BuiltInRegistries.ITEM.get(id(role));
                 h.assertTrue(

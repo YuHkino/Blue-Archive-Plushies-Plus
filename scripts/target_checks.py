@@ -4,7 +4,7 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
+from build_evidence import execute
 
 from build_targets import FABRIC, NEO, REGISTRY, VERSION
 from quality_gate import check_log
@@ -81,8 +81,13 @@ def run_tests(target, job, project, command, env, gate):
                 require(jar.name.lower().startswith(('jei','mezz_config')), 'Unexpected fixture '+jar.name)
                 shutil.copyfile(jar,mods/jar.name)
             opts = ['-PtestWithJei' if neo else '-PbappJeiFixture']
-        subprocess.run([*command,*opts,'runGameTestServer' if neo else 'runGametest'],
-                       cwd=job,check=True,env=env)
-        counts['jei' if jei else 'plain'] = test_count(log.read_text('utf8',errors='replace'),target,jei)
+        execute([*command,*opts,'runGameTestServer' if neo else 'runGametest'],job,env)
+        text = log.read_text('utf8',errors='replace')
+        counts['jei' if jei else 'plain'] = test_count(text,target,jei)
+        roles = json.loads((job/'src/main/resources/bapp/lifecycle.json').read_bytes())['roles']
+        expected = {key for key,row in roles.items() if row['state']=='active'}
+        seen = set(re.findall(r'BAPP_CONTENT_ROLE ([a-z0-9_-]+)',text))
+        require(expected <= seen,'Missing GameTest roles: '+str(sorted(expected-seen)))
+        print('GameTest roles:', ', '.join(sorted(seen)))
     require(len(set(counts.values()))==1,'Different suite sizes with JEI')
     return counts

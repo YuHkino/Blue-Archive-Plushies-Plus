@@ -11,6 +11,7 @@ from zipfile import ZipFile
 
 from content import A, RES, ROOT, convert, digest, encode, load, source_paths, write_new
 from resource_rules import require
+from build_evidence import execute
 from target_checks import run_tests, verify_jar
 from build_targets import NEO, FABRIC, FULL, SAMPLE_ID, TARGETS, artifact
 
@@ -61,7 +62,7 @@ def build(source, target, output, gradle=None, offline=False):
     build_converted(source,target,output,files,resources,gradle,offline)
 
 
-def build_converted(source,target,output,files,resources,gradle=None,offline=True,gate=None):
+def build_converted(source,target,output,files,resources,gradle=None,offline=True,gate=None,verified=False):
     tests = {}
     require(not output.exists(), 'use a new output directory')
     scratch = ROOT/'.local'
@@ -78,13 +79,23 @@ def build_converted(source,target,output,files,resources,gradle=None,offline=Tru
                 if api:
                     require(Path(api).is_absolute() and Path(api).is_file(), 'Expected absolute JEI API path')
                     opts.append('-PjeiApiJar='+api)
+            if verified:
+                metadata = ROOT/'gradle/checksums'/target/'verification-metadata.xml'
+                destination = project/'gradle/verification-metadata.xml'
+                destination.parent.mkdir(parents=True,exist_ok=True)
+                shutil.copyfile(metadata,destination)
+                opts.extend(['--dependency-verification','strict'])
+                if target==FABRIC and api:
+                    require(hashlib.sha256(Path(api).read_bytes()).hexdigest() ==
+                            'b03f870ac561aeadda7d0d962d5fbec349c5daf9f3e2c6857802e09aee947078',
+                            'Unexpected Fabric JEI API checksum')
             wrapper = [str(job/'gradlew.bat')] if os.name=='nt' else ['sh','gradlew']
             env = os.environ.copy()
             cache = env.get('BAPP_'+target.split('-')[0].upper()+'_GRADLE_HOME')
             if cache:
                 require(Path(cache).is_absolute(), 'Expected absolute Gradle cache path')
                 env['GRADLE_USER_HOME'] = cache
-            subprocess.run([*wrapper,*opts,'build'], cwd=job,check=True,env=env)
+            execute([*wrapper,*opts,'build'],job,env)
             if gate:
                 tests = run_tests(target,job,project,[*wrapper,*opts],env,gate)
             if target==NEO:
