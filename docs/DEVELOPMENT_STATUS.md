@@ -5,7 +5,8 @@
 ## 当前版本与检查点
 
 - 默认分支 `main` 已快进至 `v1.0.0-rc.1`（`c75e461`）。后续开发在 `develop` 进行，参见[公共与加载器目录](ARCHITECTURE.md#layout)。
-- `1.2.0-beta.3-dev.10` [Studio 内容与构建接口](handoffs/studio-dev10.md) 本地验证完成，远端工作流未运行。仅完整目标开放统一构建。
+- `1.2.0-beta.3-dev.11` [MR-12 学院扩展](handoffs/studio-dev11.md) 本体本地开发，客户端视觉与 Studio 联调待验收。
+- `1.2.0-beta.3-dev.10` [Studio 内容与构建接口](handoffs/studio-dev10.md) develop b543de7，[远端双端普通构建](https://github.com/YuHkino/Blue-Archive-Plushies-Plus/actions/runs/53283956004)通过。
 - `1.2.0-beta.3-dev.7` [Forge 语音、字幕与可选联动](handoffs/forge-beta3-dev7.md) 开发检查点，专服三组各 54/54，未进入完整构建。
 - `1.2.0-beta.3-dev.6` [Forge 渲染与动作](handoffs/forge-beta3-dev6.md) 已封存至 develop（38fc9d8），干净源码专服 48/48。客户端及多人待实测，仅使用新建测试世界。
 - `1.2.0-beta.3-dev.5` [Forge 夏莱平板](handoffs/forge-beta3-dev5.md) 在 develop 封存（0c08b28）。

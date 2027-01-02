@@ -251,7 +251,8 @@ public final class TabletTests {
             roster.jump(id);
             h.assertTrue(roster.related().equals(catalogue.family(id)), "family mismatch " + id);
             h.assertTrue(
-                    roster.academy(id) == roster.academy(roster.base(id)), "school mismatch " + id);
+                    roster.academy(id).equals(roster.academy(roster.base(id))),
+                    "school mismatch " + id);
         }
         for (var pair : HeldBuffs.variants().entrySet()) {
             roster.jump(pair.getKey());
@@ -272,7 +273,9 @@ public final class TabletTests {
         empty.filter(Filter.ALL);
         h.assertTrue(empty.selected() != null, "empty recovery");
         var stars = Set.of("koyuki-ice", "hoshino");
-        roster.refine(TabletRoster.School.MILLENNIUM, id -> id.contains("koyuki"), stars);
+        com.mojang.logging.LogUtils.getLogger()
+                .info("BAPP_ACADEMY koyuki {}", roster.academy("koyuki"));
+        roster.refine(roster.academy("koyuki"), id -> id.contains("koyuki"), stars);
         roster.filter(Filter.FAVORITES);
         h.assertTrue(roster.cards().equals(List.of("koyuki-ice")), "school and stars");
         roster.jump("hoshino");

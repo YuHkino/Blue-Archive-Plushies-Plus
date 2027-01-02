@@ -85,7 +85,7 @@ public final class TabletScreen extends Screen {
         g.fill(0, 228, W, H, INK);
         label(g, literal("S C H A L E"), 9, 11, 76, WHITE);
         label(g, title, 95, 11, 180, 0xff9df7ff);
-        cardButton(g, 340, 6, 23, literal("×"), false);
+        cardButton(g, 340, 6, 23, literal("脳"), false);
         String role = featuredRole;
         label(g, tr("day", minecraft.level.getDayTime() / 24000 + 1), 12, 48, 107, 0xffb0fcff);
         g.fill(16, 61, 115, 62, 0xff69cdeb);
@@ -273,7 +273,9 @@ public final class TabletScreen extends Screen {
         label(g, text, x + 3, y + 4, w - 6, active ? INK : WHITE);
     }
 
-    private void refine(TabletRoster.School school) {
+    private final TabletAcademyMenu academyMenu = new TabletAcademyMenu(this);
+
+    void refine(String school) {
         String q = search.getValue().strip().toLowerCase(Locale.ROOT);
         roster.refine(
                 school,
@@ -288,8 +290,7 @@ public final class TabletScreen extends Screen {
     private void toolbar(GuiGraphics g, float partial) {
         g.fill(0, 230, W, H, INK);
         search.render(g, mx, my, partial);
-        g.fill(168, 235, 266, 251, hit(168, 235, 98, 16) ? BLUE : 0xff31547b);
-        label(g, tr(roster.school().name().toLowerCase(Locale.ROOT)), 170, 239, 94, WHITE);
+        academyMenu.button(g);
         String id = roster.selected();
         if (id != null) {
             g.fill(271, 235, 364, 251, hit(271, 235, 93, 16) ? 0xffffefac : 0xffffd55b);
@@ -535,6 +536,7 @@ public final class TabletScreen extends Screen {
             label(g, tr("empty"), 196, 83, 161, INK);
             paragraph(g, tr("record"), 201, 113, 152, 75);
         }
+        academyMenu.overlay(g);
         g.pose().popPose();
         if (tip != null) {
             g.renderTooltip(font, font.split(tip, Math.min(200, width / 2)), x, y);
@@ -573,6 +575,10 @@ public final class TabletScreen extends Screen {
         if (partners && (deleteMode > 0 || adoptionMode > 0)) {
             return partnerPage.partnerClick(button);
         }
+        if (!desk && !partners && academyMenu.click(button)) {
+            search.setFocused(false);
+            return true;
+        }
         if (button == 0 && hit(144, H, 84, 7)) {
             goHome();
             return true;
@@ -610,15 +616,6 @@ public final class TabletScreen extends Screen {
             } else {
                 search.mouseClicked(mx, my, button);
             }
-            return true;
-        }
-        if (hit(168, 235, 98, 16)) {
-            var options = TabletRoster.School.values();
-            refine(
-                    options[
-                            Math.floorMod(
-                                    roster.school().ordinal() + (button == 1 ? -1 : 1),
-                                    options.length)]);
             return true;
         }
         if (button == 0 && hit(271, 235, 93, 16) && roster.selected() != null) {
@@ -710,6 +707,9 @@ public final class TabletScreen extends Screen {
 
     @Override
     public boolean mouseScrolled(double x, double y, double dx, double dy) {
+        if (academyMenu.scroll(dy)) {
+            return true;
+        }
         if (student.open) {
             student.scroll(dy);
             return true;
@@ -753,6 +753,9 @@ public final class TabletScreen extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
+        if (academyMenu.key(key)) {
+            return true;
+        }
         if (student.open && student.key(key)) {
             return true;
         }

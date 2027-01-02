@@ -10,7 +10,8 @@ import role_history
 from texture_check import MAX_TEXTURE, check_png
 from motion_resources import validate_motions
 from voice_library import KEY, LIMIT, family_parents
-from resource_rules import NS, decode, require, validate
+from resource_rules import (NS, decode, require, validate, ACADEMY_FILE, ACADEMY_PREFIX,
+                            DEFAULT_ACADEMIES, MAX_ACADEMIES, academy_rows)
 
 ROOT = Path(__file__).resolve().parents[1]
 RES = ROOT/'src/main/resources'
@@ -26,15 +27,22 @@ UI_KEYS = {NS+'.album.file.'+key for key in ('play','playing','locked')}
 
 
 def supported_modules():
-    return {k: [1,2,3] if k=='variant_unlocks' else [v] for k,v in MODULES.items()}
+    return {k: [1,2,3] if k=='variant_unlocks' else [v] for k,v in MODULES.items()} | {'academies':[1]}
 
 
 def capabilities():
     from resource_rules import BASELINE, EVENTS, FIXED_TRIGGERS, PRESS_CONDITIONS, RESERVED, SCHOOLS
     from build import describe
     history = decode(role_history.BASE.read_bytes())
+    names = {row['name'] for row in DEFAULT_ACADEMIES['academies']}
+    labels = {}
+    for locale in LOCALES:
+        lang = decode((RES/A/'lang'/f'{locale}.json').read_bytes())
+        labels[locale] = {key:lang[key] for key in sorted(names)}
     return dict(describe(), protocol=MANIFEST['protocol'], major=MANIFEST['major'],
                 locales=LOCALES, schools=sorted(SCHOOLS), reservedIds=sorted(RESERVED),
+                academyDefaults=DEFAULT_ACADEMIES, academyLocales=labels, academyLimit=MAX_ACADEMIES,
+                academyNamePrefix=ACADEMY_PREFIX, optionalModules=['academies'],
                 effects=decode(BASELINE.read_bytes())['effects'], requiredUI=sorted(UI_KEYS),
                 maxTextureSide=MAX_TEXTURE, history=history, historySha256=history_hash(history),
                 unlocks=dict(v1=dict(fields=FIXED_TRIGGERS, integerRange=[1,32],
@@ -125,6 +133,8 @@ def source_paths(source=RES):
         return decode((source/'bapp'/f'{name}.json').read_bytes())
     ids, motions = get('plushies'), get('motions')['files']
     paths = layout(ids,get('materials'),motions)
+    if (source/'bapp/academies.json').is_file():
+        paths[ACADEMY_FILE] = 'bapp/academies.json'
     for folder, path in [('profiles', 'profiles'), ('textures', 'textures/block/plush')]:
         for p in (source/A/path).iterdir():
             if p.is_file():
@@ -135,11 +145,14 @@ def source_paths(source=RES):
 def export(source=RES):
     files = {name:(source/path).read_bytes() for name,path in source_paths(source).items()}
     version = decode(files['catalog/variant_unlocks.json'])['version']
-    files['content.json'] = encode(dict(MANIFEST,requires=dict(MODULES,variant_unlocks=version)))
+    modules = dict(MODULES,variant_unlocks=version)
+    if ACADEMY_FILE in files:
+        modules['academies'] = 1
+    files['content.json'] = encode(dict(MANIFEST,requires=modules))
     keys = strings(decode(files['catalog/plushies.json']),decode(files['catalog/motions.json'])['files'])
     for loc in LOCALES:
         lang = decode((source/A/'lang'/f'{loc}.json').read_bytes())
-        files[f'locales/{loc}.json'] = encode({k:v for k,v in lang.items() if owned(k,keys)})
+        files[f'locales/{loc}.json'] = encode({k:v for k,v in lang.items() if owned(k,keys) or k.startswith(ACADEMY_PREFIX)})
     return files
 
 
@@ -206,16 +219,20 @@ def inspect_content(files):
     parents = family_parents(buffs)
     rules, costs = table('variant_unlocks')['rules'], table('sewing')
     profiles = check_profiles(files, ids, set())
+    definitions = DEFAULT_ACADEMIES['academies'] + extensions(files)
+    schools = table('schools')
     designs = {}
     for key in ids:
         default = 'paper' if key in buffs else 'dance'
         designs[key] = dict(student=parents.get(key,key),
+                            school=schools.get(parents.get(key,key),'other'),
                             profile={k:list(v) for k,v in profiles[key].items()},
                             unlock=rules.get(key,dict(trigger=default)), explicitUnlock=key in rules,
                             sewing=costs['overrides'].get(key,costs['default']),
                             explicitSewing=key in costs['overrides'])
     lifecycle = table('lifecycle')['roles']
     return dict(version=1,contentSha256=digest(files),locales=LOCALES,designs=designs,
+                academies=sorted(definitions,key=lambda row:(row.get('order',500),row['id'])),
                 lifecycle={k:dict(state=v['state'],revision=v['revision']) for k,v in lifecycle.items()})
 
 
@@ -241,14 +258,22 @@ def review(files, resources):
     return report
 
 
+def extensions(files):
+    return academy_rows(decode(files[ACADEMY_FILE])) if ACADEMY_FILE in files else []
+
+
 def convert(files, *, release=False):
     manifest = decode(files['content.json'])
     require(manifest['protocol']==MANIFEST['protocol'] and type(manifest['major']) is int
             and manifest['major']==MANIFEST['major'] and type(manifest['minor']) is int and manifest['minor']>=0,
             'unsupported content protocol')
+    require(('academies' in manifest['requires'])==(ACADEMY_FILE in files),
+            'academies: file and required module must match')
     for name in MODULES.keys() | manifest['requires'].keys():
         version = manifest['requires'].get(name)
-        if name=='variant_unlocks':
+        if name=='academies':
+            require(type(version) is int and version==1, 'unsupported module: academies')
+        elif name=='variant_unlocks':
             require(type(version) is int and version in (1,2,3)
                     and version==decode(files['catalog/variant_unlocks.json'])['version'],
                     'unsupported or mismatched module: '+name)
@@ -263,6 +288,8 @@ def convert(files, *, release=False):
     for key in [*ids,*motions]:
         require(re.fullmatch('[a-z0-9_-]{1,128}',key), 'invalid id: '+key)
     paths = layout(ids, table('materials'), motions)
+    if ACADEMY_FILE in files:
+        paths[ACADEMY_FILE] = 'bapp/academies.json'
     for key in ids:
         profile = 'profiles/'+key+'.json'
         if profile in files:
@@ -293,8 +320,7 @@ def convert(files, *, release=False):
     for name in ('format','effects'):
         path = 'bapp/'+name+'.json'
         out[path] = (RES/path).read_bytes()
-    validate(out.get)
-    keys = strings(ids,motions) | UI_KEYS
+    keys = strings(ids,motions) | UI_KEYS | {row['name'] for row in extensions(files)}
     check_profiles(files, ids, keys)
     old = strings(decode((RES/'bapp/plushies.json').read_bytes()),
                   decode((RES/'bapp/motions.json').read_bytes())['files'])
@@ -306,7 +332,7 @@ def convert(files, *, release=False):
         values = decode(files[name])
         path = A+f'lang/{loc}.json'
         lang = decode((RES/path).read_bytes())
-        ui = {k:v for k,v in lang.items() if not owned(k,old)}
+        ui = {k:v for k,v in lang.items() if not owned(k,old) and not k.startswith(ACADEMY_PREFIX)}
         require(not ui.keys() & values.keys(), name+': core UI collision')
         for k,v in values.items():
             require(owned(k,keys) and isinstance(v,str) and v.strip(), name+': '+k)
@@ -315,6 +341,7 @@ def convert(files, *, release=False):
         locale_keys = values.keys()
         out[path] = encode(ui | values)
     require(files.keys()==expected, 'unexpected files: '+str(sorted(files.keys()-expected)[:3]))
+    validate(out.get)
     validate_motions(out.__getitem__)
     history = decode(role_history.BASE.read_bytes())
     roles = table('lifecycle')

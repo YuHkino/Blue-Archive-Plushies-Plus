@@ -15,7 +15,8 @@ modVersion 是共同版本号。Fabric 的运行时版本还包含 suffix。旧�
 | 字段 | Studio 如何使用 |
 |---|---|
 | protocol、major、modules | 校验工作区。variant_unlocks 支持 1、2、3，其他模块按各自数组判断 |
-| effects、schools、reservedIds、locales | 效果顺序不可重排。学院及保留 ID 由本体提供 |
+| effects、schools、reservedIds、locales | 效果顺序不可重排。schools 仅列内置学院，扩展由快照提供 |
+| optionalModules、academyDefaults、academyLocales、academyLimit、academyNamePrefix | [学院编辑与校验](STUDIO_ACADEMIES.md)，可选模块只在实际使用时写入 requires |
 | unlocks.v1、v2、v3 | 固定事件及参数、press 条件与匹配方式、完整事件表及范围。高版本保留低版本表达 |
 | history、historySha256 | 角色 ID 对应 state、revision 与 visual。保存导入时的摘要，改变时提示重新对比。不要用它替代内容摘要 |
 | maxTextureSide、requiredUI | PNG 宽高各 1–2048，检查块校验和、压缩数据和扫描行。四语保留 play、playing、locked 等完整键 |

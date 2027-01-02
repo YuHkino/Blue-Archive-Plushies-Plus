@@ -25,6 +25,7 @@ Beta.6 支持 [variant_unlocks v3 事件与条件](STUDIO_UNLOCKS.md)。模块�
 
 - 以现有运行资源为首次导入源，`export` 生成一份独立、可移走的内容快照。选定快照后它是各构建任务唯一的角色输入；不再向原工程回写，也不把快照作为第二份资源提交到本体。传统 Gradle 仍使用原工程。正式切换前须确定唯一内容仓库和审核人，禁止两边同时改角色。
 - 根清单字段及 v1 必需模块见机器清单。主版本或必需模块缺失、不认识、版本不符均停止写入。新 minor 只能增加可忽略字段。原始文件、对象扩展、列表顺序必须保留；不认识但可复制的文件仅可在工作区原样保留，当前构建拒绝清单外文件。新语义须先加模块能力，不能隐藏在可选字段。变更协议时另写迁移及回退说明。
+- [学院扩展](STUDIO_ACADEMIES.md)为可选模块，使用时须同时提供 `requires.academies=1` 和 `catalog/academies.json`。
 - `catalog/`：plushies（ID→来源）、buffs（家族/推荐）、colors、materials、lifecycle、schools、speakers、variant_unlocks、motions、sewing，均为同名 JSON，字段语义见运行时约定。效果顺序、格式标记、物品标签、UI 及注册代码属于本体。v1 的物品引用和模型仍采用当前语义，跨版本差异由新适配器映射或报错。
 - `designs/<id>/{model,item,state}.json`：元素、物品显示、状态；有半透明槽另含 translucent.json。纹理引用 `blue_archive_plushies_plus:block/plush/<name>` 对应 `textures/<name>.png`，可共享。模型原字节涉及指纹，编辑名称勿重排模型。不得复用历史 ID，视觉变更要升 revision 并复核动作。
 - `profiles/<id>.json`：资料及继承；当前变体共享本体资料，勿展开覆盖，勿补 CV。四语 `locales/{zh_cn,en_us,ja_jp,ko_kr}.json` 只含角色方块名、短名、album.file.*、已声明动作标题。动作文件为 `motions/<action>.json`。不导入语音、原包、签名、令牌或脚本。来源与授权须另行审查，不能由哈希证明。

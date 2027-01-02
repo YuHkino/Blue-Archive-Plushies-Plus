@@ -15,6 +15,8 @@ class Rules(unittest.TestCase):
     def setUp(self):
         self.base=ROOT/'src/main/resources'
         self.table={}
+        for lang in (self.base/'assets'/NS/'lang').glob('*.json'):
+            self.table[lang.relative_to(self.base).as_posix()]=decode(lang.read_bytes())
         for path in list((self.base/'bapp').glob('*.json'))+[self.base/TAG,self.base/f'data/{NS}/sewing.json']:
             self.table[path.relative_to(self.base).as_posix()]=decode(path.read_bytes())
 

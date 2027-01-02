@@ -1,7 +1,8 @@
 """Field diagnostics supplement the authoritative converter, never bypass it."""
 from content import (LOCALES, UI_KEYS, check_png, convert, decode, digest, encode, load,
                      strings, missing_profiles)
-from resource_rules import SCHOOLS, validate_unlocks
+from resource_rules import (SCHOOLS, validate_unlocks, academy_errors, academy_label,
+                            ACADEMY_FILE, ACADEMY_PREFIX)
 
 INVALID = (ValueError, KeyError, TypeError, IndexError, AttributeError, AssertionError,
            OSError, RecursionError, OverflowError)
@@ -25,19 +26,42 @@ def diagnose(files):
                         name,message=str(exc))
     ids = tables.get('catalog/plushies.json',[])
     keys = UI_KEYS | strings(ids,tables.get('catalog/motions.json',{}).get('files',{}))
+    defined = set(SCHOOLS)
+    labels = set()
+    modules = tables.get('content.json',{}).get('requires',{})
+    if (('academies' in modules)!=(ACADEMY_FILE in files)
+            or ('academies' in modules and (type(modules['academies'])!=int or modules['academies']!=1))):
+        yield issue('academy.module','content.json',field='requires.academies')
+    if ACADEMY_FILE in tables:
+        errors = list(academy_errors(tables[ACADEMY_FILE]))
+        for code,field in errors:
+            yield issue(code,ACADEMY_FILE,field=field)
+        if not errors:
+            for row in tables[ACADEMY_FILE]['academies']:
+                defined.add(row['id'])
+                labels.add(row['name'])
     for loc in LOCALES:
         name = f'locales/{loc}.json'
         if name not in files:
             yield issue('file.missing',name)
         elif name in tables:
+            for key in sorted(labels):
+                if not academy_label(tables[name].get(key)):
+                    yield issue('academy.translation',name,field=key)
+            for key in sorted(tables[name]):
+                if key.startswith(ACADEMY_PREFIX) and key not in labels:
+                    yield issue('academy.orphan',name,field=key)
             for key in sorted(keys):
                 value = tables[name].get(key)
                 if not isinstance(value,str) or not value.strip():
                     role = key.split('.')[-1] if key.split('.')[-1] in ids else ''
                     yield issue('locale.required',name,role,key)
     name = 'catalog/schools.json'
+    buffs = tables.get('catalog/buffs.json',{})
     for role,school in tables.get(name,{}).items():
-        if not isinstance(school,str) or school not in SCHOOLS:
+        if role not in buffs or 'student' in buffs[role]:
+            yield issue('school.base',name,role,role)
+        elif not isinstance(school,str) or school not in defined:
             yield issue('school.invalid',name,role,role)
     name = 'catalog/lifecycle.json'
     roles = tables.get(name,{}).get('roles',{})

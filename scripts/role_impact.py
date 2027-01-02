@@ -2,7 +2,7 @@
 from collections import defaultdict
 
 from content import (LOCALES, NS, candidate, check_profiles, convert, decode, digest,
-                     family_parents, require, role_history, strings)
+                     family_parents, require, role_history, strings, extensions)
 
 TARGET = {'hide':'hidden', 'restore':'active', 'retire':'retired', 'archive':'legacy'}
 TRANSITIONS = {'active':('hide','retire','archive'), 'hidden':('restore','retire','archive'),
@@ -41,7 +41,15 @@ class Index:
         self.words = defaultdict(set)
         self.actions = defaultdict(list)
         self.profiles = check_profiles(files,self.ids,set())
+        definitions = {row['id']:row for row in extensions(files)}
+        schools = table(files,'schools')
+        self.academies = {}
+        self.academy_names = defaultdict(set)
         for key in self.ids:
+            academy = definitions.get(schools.get(self.parents.get(key,key)))
+            if academy:
+                self.academies[key] = academy
+                self.academy_names[academy['name']].add(key)
             for texture in textures(files,key):
                 require(texture in files,'Missing texture: '+texture)
                 self.textures[texture].add(key)
@@ -121,6 +129,8 @@ def compare(old, new, *, unpublished=None):
             impact[key].add('unlock')
         if old.overrides.get(key)!=new.overrides.get(key):
             impact[key].add('sewing')
+        if old.academies.get(key)!=new.academies.get(key):
+            impact[key].add('academy')
         if old.actions[key]!=new.actions[key]:
             impact[key].add('motion')
     for name in ('plushies','colors','buffs','materials','schools','speakers'):
@@ -144,6 +154,8 @@ def compare(old, new, *, unpublished=None):
         for word in left.keys() | right.keys():
             if left.get(word)!=right.get(word):
                 users = old.words[word] | new.words[word]
+                users.update(old.academy_names.get(word,()))
+                users.update(new.academy_names.get(word,()))
                 if word in names:
                     users.add(names[word])
                 for key in users:

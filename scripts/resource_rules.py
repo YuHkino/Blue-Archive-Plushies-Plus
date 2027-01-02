@@ -6,7 +6,6 @@ from pathlib import Path
 
 NS = 'blue_archive_plushies_plus'
 BASELINE = Path(__file__).parent / 'compat/dev21.json'
-SCHOOLS = {'abydos','gehenna','millennium','arius','other'}
 RESERVED = {'sewing_station','blank_pattern','gift_box','pose_pin','schale_tablet',
             'bond_test_plus','bond_test_minus','action_controller','legacy_parcel'}
 
@@ -109,6 +108,53 @@ def validate_unlocks(data,buffs,active):
         elif field:
             require(type(r[field]) is int and 1<=r[field]<=32,label)
 
+ACADEMY_FILE = 'catalog/academies.json'
+ACADEMY_PREFIX = 'academy.'+NS+'.'
+DEFAULT_ACADEMIES = decode((BASELINE.parents[2]/'src/main/resources/bapp/academy_defaults.json').read_bytes())
+SCHOOLS = {row['id'] for row in DEFAULT_ACADEMIES['academies']}
+MAX_ACADEMIES = 128
+
+
+def academy_errors(data):
+    """Report row locations without interpreting untrusted IDs as keys or resource paths."""
+    if (not isinstance(data,dict) or set(data)!={'version','academies'}
+            or type(data.get('version')) is not int or data['version']!=1
+            or not isinstance(data.get('academies'),list) or len(data['academies'])>MAX_ACADEMIES):
+        yield 'academy.format','academies'
+        return
+    seen = SCHOOLS | {'any'}
+    for i,row in enumerate(data['academies']):
+        field = f'academies[{i}]'
+        if not isinstance(row,dict) or row.keys()-{'id','name','order','color'}:
+            yield 'academy.row',field
+            continue
+        key = row.get('id')
+        if not isinstance(key,str) or not re.fullmatch('[a-z][a-z0-9_]{0,47}',key):
+            yield 'academy.id',field+'.id'
+            continue
+        if key in seen:
+            yield 'academy.duplicate',field+'.id'
+        seen.add(key)
+        if row.get('name')!=ACADEMY_PREFIX+key:
+            yield 'academy.name',field+'.name'
+        order = row.get('order',500)
+        if type(order) is not int or not 0<=order<=9999:
+            yield 'academy.order',field+'.order'
+        color = row.get('color','#000000')
+        if not isinstance(color,str) or not re.fullmatch('#[0-9a-fA-F]{6}',color):
+            yield 'academy.color',field+'.color'
+
+
+def academy_rows(data):
+    for code,field in academy_errors(data):
+        raise ValueError(ACADEMY_FILE+': '+field+' '+code)
+    return data['academies']
+
+
+def academy_label(value):
+    return isinstance(value,str) and bool(value.strip()) and len(value.splitlines())==1 and value==value.strip()
+
+
 def validate(read, *, repair_tag=False):
     """read(relative path) returns bytes or None. Missing format means legacy layout."""
     def load(name, fallback=None):
@@ -162,8 +208,17 @@ def validate(read, *, repair_tag=False):
     schools, speakers = load('schools',{}), load('speakers',{})
     require(isinstance(schools,dict), 'schools: expected object')
     require(isinstance(speakers,dict), 'speakers: expected object')
+    allowed = set(SCHOOLS)
+    if read('bapp/academies.json') is not None:
+        rows = academy_rows(load('academies'))
+        allowed.update(row['id'] for row in rows)
+        for loc in ('zh_cn','en_us','ja_jp','ko_kr'):
+            lang = decode(read(f'assets/{NS}/lang/{loc}.json') or b'{}')
+            for row in rows:
+                require(academy_label(lang.get(row['name'])),loc+': '+row['name'])
     for k, school in schools.items():
-        require(k in buffs and isinstance(school,str) and school in SCHOOLS, 'schools.'+k)
+        require(k in buffs and 'student' not in buffs[k] and isinstance(school,str)
+                and school in allowed, 'schools.'+k)
     for k, speaker in speakers.items():
         require(k in ids and isinstance(speaker,str) and re.fullmatch('[a-z0-9_]+',speaker), 'speakers.'+k)
     for k, row in load('materials').items():

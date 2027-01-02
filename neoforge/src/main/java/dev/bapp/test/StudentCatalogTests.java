@@ -181,7 +181,7 @@ public final class StudentCatalogTests {
         h.assertTrue(
                 roster.base("beena").equals("hina")
                         && !HeldBuffs.variants().containsKey("beena")
-                        && roster.academy("beena") == roster.academy("hina"),
+                        && roster.academy("beena").equals(roster.academy("hina")),
                 "Beena identity or paper recipe changed");
         roster.filter(TabletRoster.Filter.OWNED);
         String first = roster.selected();

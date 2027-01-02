@@ -2,7 +2,7 @@ package dev.bapp.client;
 
 import static dev.bapp.client.TabletScreen.*;
 
-import java.util.Locale;
+import dev.bapp.TabletAcademies;
 import net.minecraft.client.gui.GuiGraphics;
 import org.lwjgl.glfw.GLFW;
 
@@ -78,7 +78,7 @@ final class StudentPage {
         pose.scale(1.5f, 1.5f, 1);
         ui.label(g, ui.name(id), -38, 0, 76, INK);
         pose.popPose();
-        ui.label(g, tr(ui.roster.academy(id).name().toLowerCase(Locale.ROOT)), 12, 185, 116, BLUE);
+        ui.label(g, TabletAcademies.get(ui.roster.academy(id)).label(), 12, 185, 116, BLUE);
         g.fill(38, 200, 102, 215, owned ? 0xffc9f9f5 : 0xffe2edf5);
         ui.label(g, tr(owned ? "owned" : "missing"), 39, 203, 62, owned ? 0xff137574 : BLUE);
         g.fill(140, 34, 364, 222, WHITE);

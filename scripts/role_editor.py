@@ -62,7 +62,10 @@ def update(old, key, files, tables, patch):
                 put(files,path,lang)
     for field,name in [('color','colors'),('school','schools'),('speaker','speakers')]:
         if field in patch:
-            tables[name][key] = patch[field]
+            if field=='school' and patch[field] is None:
+                tables[name].pop(key,None)
+            else:
+                tables[name][key] = patch[field]
     if 'effect' in patch:
         require(key in buffs,'Inherited recommendation: edit the base')
         buffs[key]['effect'] = patch['effect']

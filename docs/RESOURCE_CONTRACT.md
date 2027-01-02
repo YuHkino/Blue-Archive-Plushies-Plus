@@ -21,7 +21,8 @@
 | `materials.json` | 仅特殊 id → 材质层名 → 纹理槽数组；`koyuki-ice` 的 `translucent` 为 `["#2","#3"]`。 | 离线按面拆分，主体 cutout；客户端按层名注册。只有额外透明层已接通。新层必须联改导入、烘焙注册、渲染及验证。 |
 | `format.json` | `{"resource_schema":1}` | 无文件支持旧布局。显式 null 或未知版本校验失败。 |
 | `effects.json` | 原版效果 ID 数组，顺序即按钮顺序。 | schema 1 必须提供，保留 dev.21 的 14 项及顺序。移除某效果的最后一条推荐不会删除该选项。旧布局缺文件时按 buffs 首次出现顺序回退。 |
-| `schools.json` | 基础 id → `abydos/gehenna/millennium/arius/other`。 | 变体继承基础款，新基础款未指定为 other。整表缺失沿用旧学院映射。学院集合本轮不扩充。 |
+| `schools.json` | 基础款 ID → 已定义的学院 ID | 变体继承基础款，未指定为 other。整表缺失沿用旧学院映射。 |
+| `academy_defaults.json` 与可选的 `academies.json` | 本体内置定义和内容扩展 | 见 [MR-12 学院扩展](STUDIO_ACADEMIES.md)。筛选项 any 不可分配。 |
 | `speakers.json` | 款式 id → 录音选择中的说话人键，例如 `{"beena":"hina"}`。 | 本地打包读取，逐事件继承，见语音段。运行时仍读 voices 清单。 |
 
 ## 从源到成品

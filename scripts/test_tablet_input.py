@@ -34,6 +34,11 @@ public class TabletInputCheck extends BaseScreen {
         boolean key(int key) { return true; }
     }
     Student student=new Student();
+    static class AcademyMenu {
+        boolean scroll(double dy) { return false; }
+        boolean key(int key) { return false; }
+    }
+    AcademyMenu academyMenu=new AcademyMenu();
     static class Field {
         boolean focused;
         int calls;

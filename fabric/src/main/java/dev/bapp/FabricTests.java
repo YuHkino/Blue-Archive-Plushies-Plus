@@ -1157,7 +1157,10 @@ public final class FabricTests implements FabricGameTest {
                         && home.data().getString("featured").equals("hina"),
                 "home");
         var roster = new TabletRoster(() -> List.of("hina"));
-        roster.refine(TabletRoster.School.GEHENNA, key -> true, Set.of("hina"));
+        h.assertTrue(roster.academy("hina").equals(roster.academy("beena")), "inherited school");
+        com.mojang.logging.LogUtils.getLogger()
+                .info("BAPP_ACADEMY hina {}", roster.academy("hina"));
+        roster.refine(roster.academy("hina"), key -> true, Set.of("hina"));
         roster.filter(TabletRoster.Filter.FAVORITES);
         h.assertTrue(
                 roster.filteredSize() == 1 && "hina".equals(roster.selected()), "school favorites");

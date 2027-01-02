@@ -6,7 +6,6 @@ import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
 import java.util.HashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
@@ -37,22 +36,13 @@ public final class TabletRoster {
     private Predicate<String> search = id -> true;
     private Set<String> favorites = Set.of();
 
-    public enum School {
-        ANY,
-        ABYDOS,
-        GEHENNA,
-        MILLENNIUM,
-        ARIUS,
-        OTHER
-    }
+    private String school = TabletAcademies.ANY;
 
-    private School school = School.ANY;
-
-    public School school() {
+    public String school() {
         return school;
     }
 
-    private static final Map<String, School> SCHOOLS = loadSchools();
+    private static final Map<String, String> SCHOOLS = loadSchools();
 
     /**
      * Historical records can outlive a catalogue entry. Keep their IDs visible without inventing a
@@ -72,7 +62,7 @@ public final class TabletRoster {
                         : full);
     }
 
-    private static Map<String, School> loadSchools() {
+    private static Map<String, String> loadSchools() {
         try (var input = TabletRoster.class.getResourceAsStream("/bapp/schools.json")) {
             if (input == null) {
                 return null;
@@ -80,16 +70,13 @@ public final class TabletRoster {
             var data =
                     JsonParser.parseReader(new InputStreamReader(input, StandardCharsets.UTF_8))
                             .getAsJsonObject();
-            var map = new HashMap<String, School>();
+            var map = new HashMap<String, String>();
             data.entrySet()
                     .forEach(
                             e -> {
-                                var school =
-                                        School.valueOf(
-                                                e.getValue()
-                                                        .getAsString()
-                                                        .toUpperCase(Locale.ROOT));
-                                if (school == School.ANY
+                                String school =
+                                        TabletAcademies.get(e.getValue().getAsString()).id();
+                                if (school.equals(TabletAcademies.ANY)
                                         || !Bapp.PLUSHIES.containsKey(e.getKey())
                                         || !TabletAccess.base(e.getKey()).equals(e.getKey())) {
                                     throw new IllegalArgumentException(
@@ -103,23 +90,23 @@ public final class TabletRoster {
         }
     }
 
-    public School academy(String id) {
+    public String academy(String id) {
         if (SCHOOLS != null) {
-            return SCHOOLS.getOrDefault(base(id), School.OTHER);
+            return SCHOOLS.getOrDefault(base(id), TabletAcademies.OTHER);
         }
         return switch (base(id)) {
-            case "shiroko", "hoshino", "serika", "nonomi", "ayane" -> School.ABYDOS;
+            case "shiroko", "hoshino", "serika", "nonomi", "ayane" -> "abydos";
             case "hina", "mutsuki", "haruka", "kayoko", "aru", "ako", "chinatsu", "iori" ->
-                    School.GEHENNA;
+                    "gehenna";
             case "yuuka", "koyuki", "rio", "noa", "toki", "asuna", "karin", "neru", "akane" ->
-                    School.MILLENNIUM;
-            case "atsuko", "saori", "hiyori", "misaki" -> School.ARIUS;
-            default -> School.OTHER;
+                    "millennium";
+            case "atsuko", "saori", "hiyori", "misaki" -> "arius";
+            default -> TabletAcademies.OTHER;
         };
     }
 
-    public void refine(School school, Predicate<String> query, Set<String> favorites) {
-        this.school = school;
+    public void refine(String school, Predicate<String> query, Set<String> favorites) {
+        this.school = TabletAcademies.get(school).id();
         this.search = query;
         this.favorites = Set.copyOf(favorites);
         filter(filter);
@@ -173,7 +160,10 @@ public final class TabletRoster {
         visible =
                 all.stream()
                         .filter(search)
-                        .filter(id -> school == School.ANY || school == academy(id))
+                        .filter(
+                                id ->
+                                        school.equals(TabletAcademies.ANY)
+                                                || school.equals(academy(id)))
                         .filter(
                                 id ->
                                         switch (next) {
@@ -215,7 +205,7 @@ public final class TabletRoster {
         if (!all.contains(id)) {
             return;
         }
-        school = School.ANY;
+        school = TabletAcademies.ANY;
         search = id2 -> true;
         filter(Filter.ALL);
         index = all.indexOf(id);

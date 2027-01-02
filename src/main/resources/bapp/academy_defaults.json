@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "academies": [
+    {"id":"abydos", "name":"blue_archive_plushies_plus.album.abydos", "order":100},
+    {"id":"gehenna", "name":"blue_archive_plushies_plus.album.gehenna", "order":200},
+    {"id":"millennium", "name":"blue_archive_plushies_plus.album.millennium", "order":300},
+    {"id":"arius", "name":"blue_archive_plushies_plus.album.arius", "order":400},
+    {"id":"other", "name":"blue_archive_plushies_plus.album.other", "order":10000}
+  ]
+}

@@ -79,6 +79,7 @@ def designs = new groovy.json.JsonSlurper().parse(catalogue).keySet().toList()
 processResources {
     inputs.file(catalogue)
     from('../src/main/resources') { spec ->
+        include 'bapp/academy_defaults.json', 'bapp/academies.json'
         include 'bapp/motions.json', 'bapp/motions/*.json', 'bapp/materials.json'
         include 'bapp/speakers.json', 'bapp/colors.json', 'data/blue_archive_plushies_plus/tags/item/plushies.json',
                 'dev/bapp/VoiceCue.class', 'dev/bapp/client/VoiceCaptions.class',
@@ -224,6 +225,10 @@ if (providers.gradleProperty('forgeGameTests').isPresent()) {
             ['en_us', 'zh_cn', 'ja_jp', 'ko_kr'].each {
                 required.add(assets + "lang/${it}.json".toString())
                 required.add("assets/bapp_forge/lang/${it}.json".toString())
+            }
+            required.add('bapp/academy_defaults.json')
+            if (file('../src/main/resources/bapp/academies.json').isFile()) {
+                required.add('bapp/academies.json')
             }
             new java.util.zip.ZipFile(skeleton.get().asFile).withCloseable { archive ->
                 required.each { path ->
